@@ -8,6 +8,7 @@ RECYCLARR_API_KEY = "dev-server-api-key-0123456789abcdef"
 [tools]
 # The Helm chart's values.schema.json is generated, so a helm-schema update can change it
 "aqua:dadav/helm-schema" = "0.24.0"
+bun = "latest"
 cloudflare-cf = "latest"
 dotnet = "11"
 ffmpeg = "latest"
@@ -40,6 +41,30 @@ timeout --foreground 120 httpyac send "http/${usage_file?}.http" --all --bail -o
 '''
 
 # CI runs the same command with --check (reusable-helm.yml)
+# web/package.json defines the web UI's commands; these tasks only call them
+[tasks."web:install"]
+description = "Install the web UI's packages"
+dir = "web"
+run = "bun install"
+
+[tasks."web:dev"]
+description = "Run the web UI's Vite dev server"
+depends = ["web:install"]
+dir = "web"
+run = "bun run dev"
+
+[tasks."web:build"]
+description = "Type-check and build the web UI into web/dist"
+depends = ["web:install"]
+dir = "web"
+run = "bun run build"
+
+[tasks."web:lint"]
+description = "Run ESLint and the Prettier check on the web UI"
+depends = ["web:install"]
+dir = "web"
+run = "bun run lint"
+
 [tasks.helm-schema]
 description = "Regenerate the Helm chart's values.schema.json from the @schema annotations in values.yaml"
 run = "helm-schema --chart-search-root charts/recyclarr --no-dependencies --skip-auto-generation title,description,required,default --append-newline"
