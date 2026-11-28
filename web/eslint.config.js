@@ -1,4 +1,5 @@
 import js from "@eslint/js"
+import { plugin as shadcn } from "@shadcn/lint"
 import globals from "globals"
 import reactHooks from "eslint-plugin-react-hooks"
 import reactRefresh from "eslint-plugin-react-refresh"
@@ -18,8 +19,21 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    plugins: { shadcn },
     rules: {
       "react-refresh/only-export-components": "off",
+      // Styling must come from the theme tokens in src/index.css
+      "shadcn/no-raw-colors": "error",
+      "shadcn/no-arbitrary-values": "error",
+      "shadcn/no-inline-styles": "error",
+      "shadcn/no-unknown-classes": "error",
+    },
+  },
+  {
+    // shadcn component source styles its own internals
+    files: ["src/components/ui/**"],
+    rules: {
+      "shadcn/no-arbitrary-values": "off",
     },
   },
 ])
