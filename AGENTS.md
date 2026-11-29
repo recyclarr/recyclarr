@@ -96,6 +96,14 @@ suppress the hook: `SKIP=no-review-markers pre-commit run --files <files>`
   or decorators, or test substitution; do not create one for every service by default.
 - When registering types as themselves in Autofac, `RegisterType<>()` already registers "as self",
   so don't use `.AsSelf()`; it is redundant.
+- Parallel callers: any state reachable from more than one request, job, or thread (singletons,
+  static fields, caches, database rows) gets parallel callers. Choose the simplest safe design:
+  - Prefer no shared mutable state: share immutable data freely; give each caller its own mutable
+    data. When a singleton needs locks only for per-caller data, shorten its lifetime instead.
+  - Otherwise make each check and the change it depends on one atomic step: a single atomic
+    operation (one SQL statement, `Interlocked`, `ConcurrentDictionary.GetOrAdd`) for one value, a
+    lock when several values change together.
+  - State the chosen design in the type's documentation.
 
 ### Code Idioms
 
@@ -236,6 +244,8 @@ log.Information(message);
 
 - NEVER use `Console.WriteLine`. Exception: the ephemeral server's `READY:{port}` stdout handshake
   (ADR-010).
+- Secrets (API keys, passwords, session tokens) MUST NOT reach logs, exception messages, or response
+  bodies. Before logging a value a client controls, escape control characters and cap its length.
 
 ## Repository Structure
 

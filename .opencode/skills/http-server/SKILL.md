@@ -30,7 +30,12 @@ Rationale and the full resource model live in ADR-011; config representation in 
   on it.
 - No DELETE with a request body; bulk deletes are per-item calls in a client loop.
 - Probes and metrics live only on the management port (ADR-029), excluded from the OpenAPI spec.
-  Everything under `/api` requires the API key.
+  Everything under `/api` requires authentication except endpoints that start it (ADR-027); a new
+  `AllowAnonymous()` needs an ADR-027 change first.
+- GET and HEAD never change resources; the cross-site guard lets them through (ADR-040). Session
+  last-use tracking is the only write they cause.
+- Validators on anonymous endpoints cap every string's length.
+- Browser cookies go through `BrowserSessionCookie`; endpoints never add CORS.
 - All error responses use RFC 9457 Problem Details.
 - Collections return an object wrapping `*SummaryResponse` items; each item has a stable id for a
   future `/{id}` route (ADR-011).

@@ -192,6 +192,15 @@ Build failure results (exceptions, error responses) directly. Open real sockets 
 behavior is what the test checks; OS network stacks differ on resets and timeouts, so a socket used
 only to manufacture an exception can hang on one platform. `Recyclarr.Core.Tests` bans sockets.
 
+## Security and Parallel Behavior
+
+- Test authentication at the HTTP boundary: no credential, a wrong one, each accepted one, and a
+  cross-site request.
+- Shared state (root AGENTS.md, parallel callers): start parallel requests with `Task.WhenAll` and
+  assert every response is a documented status. This is not a real-time wait.
+- Assert secrets stay out of logs by registering a recording `ILogger` and checking its events.
+- Send hostile input to anonymous endpoints: oversized, malformed, and control characters.
+
 ## Running Tests
 
 - Unit and integration tests: `dotnet test` at solution level.

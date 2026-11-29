@@ -72,7 +72,10 @@ expresses the intent; never restate a convention.
 - `ExecuteUpdate`/`ExecuteDelete` bypass the change tracker and run immediately in their own
   transaction. Do not mix them with tracked changes in one unit of work; wrap several in an explicit
   transaction when they must be atomic.
-- Use concurrency tokens where concurrent writers can conflict; handle
+- Rows that parallel requests can change or delete: prefer one `ExecuteUpdate`/`ExecuteDelete`
+  over a tracked read, change, and `SaveChanges`. They return the affected row count; treat zero
+  as an outcome (row changed or gone), not an error.
+- Use concurrency tokens where concurrent tracked writers can conflict; handle
   `DbUpdateConcurrencyException`.
 - Escalate warnings that indicate bugs with `ConfigureWarnings(w => w.Throw(...))`.
 
