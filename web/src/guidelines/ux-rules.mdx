@@ -69,6 +69,14 @@ Every interactive component follows the same state model:
   Errors about one field show under that field instead.
 - Messages name the item and the outcome, for example "radarr-4k: sync failed".
 
+## Destructive actions
+
+- An action that removes data or cannot be undone, such as Delete, asks for confirmation in a dialog
+  first. The dialog names the item and the result, for example "Delete radarr-4k? This removes it
+  from your config."
+- The confirm button uses the `destructive` variant and repeats the action ("Delete"). Cancel closes
+  the dialog and changes nothing.
+
 ## Errors
 
 - If a page cannot load its data, it shows a `destructive` `Alert` in place of the content, with the

@@ -1,9 +1,10 @@
 ---
 name: web-ui
 description: >-
-  Use when building, changing, or reviewing the web UI under `web/`: pages, catalog components,
-  stories, styles, or theme tokens. Triggers on "build a screen", "add a page", "new component",
-  "fix the layout", "check the UI", or Storybook and screenshot work.
+  Use when planning, building, changing, testing, or reviewing the web UI under `web/`: UI specs,
+  pages, catalog components, stories and their play-function tests, styles, or theme tokens.
+  Triggers on "build a screen", "add a page", "new component", "fix the layout", "check the UI",
+  "write a UI spec", "story test", or Storybook and screenshot work.
 ---
 
 # Web UI
@@ -11,17 +12,50 @@ description: >-
 Build UI from the design system named in `web/AGENTS.md`, then prove every changed state against
 the UX rules in screenshots. A passing build does not prove the UI is correct.
 
-## Build
+## Start
 
-1. Read `web/AGENTS.md`, then read the UX rules file it names in full.
-2. Start Storybook in the background (`mise run web:storybook`) unless it already serves port
-   6006. Use the Storybook MCP tools (`docs-list`, `docs-show`) to choose catalog components and
-   their props before writing markup.
-3. List every state the UX rules require for the screen, including states the request omits.
-   Build each one; when a state needs a component the catalog lacks, add that component to the
-   catalog with stories first. Never defer a required state for that reason.
-4. Give each changed state of a page or component its own story, so the check below can render
-   it.
+1. The Storybook MCP tools (`docs-list`, `docs-show`) are required. If they are unavailable, stop
+   and tell the user before any other step.
+2. Read `web/AGENTS.md`, then read the UX rules file it names in full.
+
+## Spec
+
+The spec is part of the plan the user reviews and approves (`planning` skill); never write markup
+before approval. The spec sets the scope. Per screen, panel, or dialog, it lists:
+
+- A text layout sketch (`txt` block) of each distinct layout, showing its fields, controls, and
+  actions in place.
+- Every state in scope, including each action's own states: running, succeeded, failed, and any
+  confirmation step. Ask the user, before submitting the plan, about each state the UX rules
+  require that the request omits, and about actions users of that screen would likely expect
+  but the request omits.
+- The data each state shows, and its source: sample data in the page, or MSW handlers per story
+  for a page that calls the API.
+- Error cases: failed load, invalid input, failed action. Sample data simulates each failure
+  that a real server could return, so its state can be built and tested.
+- One observable acceptance outcome per state, each mapped to the story that proves it.
+
+## Build the look
+
+Build what each state looks like before its behavior, and get the user's review before going on.
+
+1. Update the catalog first: add or change each component the spec needs, with its stories,
+   before any page uses it. Choose components with `docs-show`. Never defer a spec state because
+   the catalog lacks a component.
+2. Give each state in the spec its own story. Implement only the behavior needed to reach the
+   state. A page that calls the API gets its data from MSW handlers in each story's
+   `parameters.msw`, never from a running server.
+3. Run the visual check below.
+4. Stop for the user's review. List every story added, changed, or removed, each with its
+   Storybook URL and what to look at. Apply feedback, repeat the visual check for affected
+   states, and continue only after the user approves.
+
+## Build the behavior
+
+1. Implement the behavior the spec defines, including connecting the screen to the app.
+2. Give each state story a `play` function that asserts its acceptance outcome, finding elements
+   by role and label.
+3. If this work changes how a reviewed state looks, stop for review again as above.
 
 ## Visual check
 
@@ -62,5 +96,6 @@ screenshots under the session temp directory with `--filename`, never in the rep
 
 ## Finish
 
-Run the checks in `web/AGENTS.md`. Report the stories checked and any UX rule a screen still
-fails; never report a failing state as done.
+Run the checks in `web/AGENTS.md`; `bun run test` fails on a failed `play` step or an
+accessibility violation, so fix the component rather than turn the check off. Report the stories
+checked and any UX rule a screen still fails; never report a failing state as done.

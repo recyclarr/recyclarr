@@ -27,8 +27,12 @@ The web UI is a React single-page app in TypeScript, kept in a top-level `web/` 
 - API client: Orval generates TypeScript types and TanStack Query hooks from the server's OpenAPI
   spec. The UI MUST NOT hand-write request or response types that the spec defines.
 - Forms and validation: React Hook Form with Zod.
-- Tests: Vitest for logic, Playwright for pages. Tests find elements by role and label, so a
-  component that hides its role from them fails review.
+- Tests: Vitest for logic. Storybook stories are the page and component tests: Storybook's Vitest
+  add-on runs every story in Chromium, runs its interaction steps, and fails the story on any
+  accessibility violation. Tests find elements by role and label, so a component that hides its role
+  from them fails review.
+- Page stories that call the API mock it with MSW (`msw-storybook-addon`), one set of handlers per
+  story, so every page state stays viewable in Storybook with fake data.
 - A library added later meets the same criteria as these: wide use (agents have seen it), active
   releases, and no conflict with the tests' role-and-label locators. Prefer one that ships agent
   guidance (docs index, MCP server, or skills).
@@ -40,6 +44,11 @@ The web UI is a React single-page app in TypeScript, kept in a top-level `web/` 
 - Fluent UI Blazor (web components): automated tests cannot locate its controls by role or label.
 - `src/` for the UI: the repository keeps `src/` for C# projects, and a separate top-level folder
   keeps JavaScript and .NET tooling apart.
+- Playwright tests against the running app: stories already cover each page state in a real browser.
+  Add them when the app has routing and real API data, which stories do not exercise.
+- Screenshot comparison (committed baselines or a hosted service): while the UI changes in most
+  tasks, it mostly reports intended changes that someone must accept. Revisit when the UI is stable
+  and unintended visual changes reach `master`.
 - npm: Bun installs packages and runs scripts faster, in one tool.
 - A separate repository: an API change and the UI change it requires would land in different pull
   requests, and the UI would need its own release process.
@@ -47,9 +56,11 @@ The web UI is a React single-page app in TypeScript, kept in a top-level `web/` 
 ## Consequences
 
 - Contributors and CI need Bun in addition to the .NET SDK.
-- CI runs lint, type checks, Vitest, and Playwright for `web/`; Renovate updates its packages.
+- CI runs lint, type checks, the builds, and the story tests for `web/` on every push and pull
+  request that changes it; Renovate updates its packages.
 - The project owns the shadcn component source it adds and updates it with the shadcn CLI.
 
 ## History
 
 - 2026-11-28: React with shadcn/ui and TanStack in a top-level `web/` folder.
+- 2026-11-29: Stories replace Playwright as the page tests; MSW mocks the API in stories.

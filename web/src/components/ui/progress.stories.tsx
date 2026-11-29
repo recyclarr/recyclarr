@@ -8,7 +8,8 @@ const meta = {
     docs: {
       description: {
         component:
-          "Shows how far a running task has got, from 0 to 100. Put a text label next to it.",
+          "Shows how far a running task has got, from 0 to 100. Put a text label next to it, and " +
+          "name the bar with `aria-label` or `aria-labelledby`.",
       },
     },
   },
@@ -19,6 +20,7 @@ const meta = {
       </div>
     ),
   ],
+  args: { "aria-label": "Sync progress" },
   argTypes: { value: { control: { type: "range", min: 0, max: 100 } } },
 } satisfies Meta<typeof Progress>
 
