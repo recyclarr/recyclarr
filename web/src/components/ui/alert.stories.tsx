@@ -18,6 +18,8 @@ const meta = {
   },
   argTypes: {
     variant: { control: "select", options: ["default", "destructive"] },
+    // Alert content is markup, which cannot be edited as raw data
+    children: { control: false },
   },
 } satisfies Meta<typeof Alert>
 
