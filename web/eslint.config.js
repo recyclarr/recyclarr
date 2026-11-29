@@ -26,7 +26,13 @@ export default defineConfig([
       // Styling must come from the theme tokens in src/index.css
       "shadcn/no-raw-colors": "error",
       "shadcn/no-arbitrary-values": "error",
-      "shadcn/no-inline-styles": "error",
+      "shadcn/no-inline-styles": [
+        "error",
+        {
+          message:
+            "Inline styles bypass the theme. Use theme token classes from src/index.css; for dynamic values, set a CSS custom property.",
+        },
+      ],
       "shadcn/no-unknown-classes": "error",
     },
   },
