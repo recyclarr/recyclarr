@@ -59,7 +59,10 @@ Build what each state looks like before its behavior, and get the user's review 
    skill).
 2. Give each state story a `play` function that asserts its acceptance outcome, finding elements
    by role and label.
-3. If this work changes how a reviewed state looks, stop for review again as above.
+3. Call the API only through the generated client. The server's HttpOnly cookie carries the
+   session: never put credentials or tokens in `localStorage`, `sessionStorage`, script-readable
+   cookies, or URLs. Password fields set `autocomplete`.
+4. If this work changes how a reviewed state looks, stop for review again as above.
 
 ## Visual check
 
