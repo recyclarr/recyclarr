@@ -1,8 +1,12 @@
+import { AppFrame } from "@/components/app-frame"
+import { NAV } from "@/navigation"
+import { InstancesPage } from "@/pages/instances-page"
+
 export function App() {
   return (
-    <main className="flex min-h-svh p-6">
-      <h1 className="font-heading text-xl font-medium">Recyclarr</h1>
-    </main>
+    <AppFrame nav={NAV} currentHref="#instances">
+      <InstancesPage />
+    </AppFrame>
   )
 }
 
