@@ -4,7 +4,10 @@ import { DocsContainer } from "@storybook/addon-docs/blocks"
 import { withThemeByClassName } from "@storybook/addon-themes"
 import { themes } from "storybook/theming"
 
+import { trackInputModality } from "../src/lib/input-modality"
 import "../src/index.css"
+
+trackInputModality()
 
 function isDarkMode() {
   return document.documentElement.classList.contains("dark")
