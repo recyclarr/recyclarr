@@ -52,7 +52,9 @@ Build what each state looks like before its behavior, and get the user's review 
 
 ## Build the behavior
 
-1. Implement the behavior the spec defines, including connecting the screen to the app.
+1. Implement the behavior the spec defines. Connect the screen to the app only when the API it
+   calls is on `master` or merges with it; until then it stays in Storybook (`feature-delivery`
+   skill).
 2. Give each state story a `play` function that asserts its acceptance outcome, finding elements
    by role and label.
 3. If this work changes how a reviewed state looks, stop for review again as above.
