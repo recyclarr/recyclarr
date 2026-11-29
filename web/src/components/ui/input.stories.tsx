@@ -60,3 +60,13 @@ export const Disabled: Story = {
   ...WithLabel,
   args: { defaultValue: "sonarr-main", disabled: true },
 }
+
+/**
+ * A value the user can read, select, and copy but not change, such as a setting that comes from
+ * a YAML file. It shows a faded lock at its right end. Unlike `disabled`, it is not dimmed and
+ * stays focusable.
+ */
+export const ReadOnly: Story = {
+  ...WithLabel,
+  args: { defaultValue: "sonarr-main", readOnly: true },
+}
