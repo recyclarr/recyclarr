@@ -69,6 +69,11 @@ a consumer needs them.
 - **No DELETE with a request body.** Bulk deletion happens per-item
   (`DELETE .../custom-formats/{id}`); the client loops. RFC 9110 gives DELETE bodies no defined
   semantics and intermediaries may drop them.
+- **Placement follows the consumer.** `/api` holds the versioned contract that programs call (JSON
+  requests and responses, generated clients, API version rules). URLs a browser opens directly (UI
+  pages, the API reference, sign-in redirect targets) live on the API port outside `/api`: they stay
+  stable but carry no API version, so a version bump never moves a URL that an operator registered
+  elsewhere. Operational endpoints live on the management port.
 - **Probes and metrics are not API routes.** They live on the management port (ADR-029), outside
   this grammar, the OpenAPI spec, and the generated client, so API version bumps never move them.
 - **Errors** follow RFC 9457 Problem Details on every endpoint, with coded problems (ADR-043).
@@ -98,3 +103,4 @@ a consumer needs them.
 - 2026-09-26: Collections return wrapped summary items.
 - 2026-10-16: Resource model matched to implemented routes.
 - 2026-10-17: Health moves from `/health` to the management port (ADR-029).
+- 2026-11-29: Route placement follows the consumer: `/api`, browser URLs, or the management port.
