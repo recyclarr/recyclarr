@@ -7,6 +7,8 @@
       "baseUrl": "http://localhost:7982",
       "managementUrl": "http://localhost:7983",
       "apiKey": "{{$processEnv RECYCLARR_API_KEY}}",
+      "authUsername": "{{$processEnv RECYCLARR_AUTH_USERNAME}}",
+      "authPassword": "{{$processEnv RECYCLARR_AUTH_PASSWORD}}",
       "preview": true,
       "destructive": false
     }

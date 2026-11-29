@@ -68,21 +68,39 @@ internal sealed class OpenApiDocumentHttpTest : ServerHttpFixture
         undescribed.Should().BeEmpty();
     }
 
+    // Every operation accepts the API key or a browser session; only the endpoints that start
+    // authentication are anonymous (ADR-027, ADR-040).
     [Test]
-    public async Task Every_api_operation_requires_the_bearer_scheme()
+    public async Task Every_api_operation_except_sign_in_requires_the_key_or_a_session()
     {
         var document = await GetDocument();
         var schemes = document!["components"]!["securitySchemes"]!.AsObject();
-        var scheme = schemes.Should().ContainSingle().Which;
-        var unsecured = document["paths"]!
+        var operations = document["paths"]!
             .AsObject()
-            .SelectMany(path => path.Value!.AsObject().Select(op => (path.Key, Op: op.Value!)))
-            .Where(x => x.Op["security"]?[0]?[scheme.Key] is null)
-            .Select(x => x.Key);
+            .SelectMany(path =>
+                path.Value!.AsObject()
+                    .Select(op =>
+                        (
+                            Name: $"{op.Key.ToUpperInvariant()} {path.Key}",
+                            Schemes: (op.Value!["security"]?.AsArray() ?? [])
+                                .SelectMany(r => r!.AsObject().Select(s => s.Key))
+                                .ToList()
+                        )
+                    )
+            )
+            .ToList();
 
-        scheme.Value!["type"]!.GetValue<string>().Should().Be("http");
-        scheme.Value["scheme"]!.GetValue<string>().Should().Be("bearer");
-        unsecured.Should().BeEmpty();
+        schemes["ApiKey"]!["scheme"]!.GetValue<string>().Should().Be("bearer");
+        schemes["Session"]!["in"]!.GetValue<string>().Should().Be("cookie");
+        operations
+            .Where(x => x.Schemes.Count == 0)
+            .Select(x => x.Name)
+            .Should()
+            .BeEquivalentTo("GET /api/v1/auth/sign-in-options", "POST /api/v1/auth/session");
+        operations
+            .Where(x => x.Schemes.Count > 0)
+            .Should()
+            .AllSatisfy(x => x.Schemes.Should().BeEquivalentTo("ApiKey", "Session"));
     }
 
     // Data records are referenced only through this map, so clients depend on it for typed data

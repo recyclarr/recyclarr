@@ -5,8 +5,9 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Recyclarr.Server.Persistence;
 
 /// <summary>
-/// Recyclarr-owned data in the server database: sync job records. The job queue is not stored here;
-/// Quartz keeps it in memory, and these records are the only durable job data (ADR-024).
+/// Recyclarr-owned data in the server database: sync job records and browser sessions (ADR-040).
+/// The job queue is not stored here; Quartz keeps it in memory, and these records are the only
+/// durable job data (ADR-024).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -33,6 +34,10 @@ internal sealed class ServerDbContext(DbContextOptions<ServerDbContext> options)
 
     public DbSet<SyncJobRecord> SyncJobs => Set<SyncJobRecord>();
     public DbSet<SyncJobInstanceRecord> SyncJobInstances => Set<SyncJobInstanceRecord>();
+    public DbSet<BrowserSessionRecord> BrowserSessions => Set<BrowserSessionRecord>();
+
+    public DbSet<LocalUserFingerprintRecord> LocalUserFingerprints =>
+        Set<LocalUserFingerprintRecord>();
 
     // Escalates warnings that indicate a query bug: nondeterministic row limits and cartesian
     // explosion from several collection includes.

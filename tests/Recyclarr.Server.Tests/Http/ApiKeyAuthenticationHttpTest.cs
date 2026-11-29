@@ -7,8 +7,8 @@ using Recyclarr.Server.TestLibrary;
 namespace Recyclarr.Server.Tests.Http;
 
 /// <summary>
-/// Everything under /api requires the server API key as a bearer token; everything outside it is
-/// anonymous (ADR-027).
+/// Everything under /api requires the server API key as a bearer token, or a browser session,
+/// except the endpoints that start authentication; everything outside it is anonymous (ADR-027).
 /// </summary>
 internal sealed class ApiKeyAuthenticationHttpTest : ServerHttpFixture
 {

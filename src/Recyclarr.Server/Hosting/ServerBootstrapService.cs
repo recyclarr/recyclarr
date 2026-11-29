@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Recyclarr.Migration;
+using Recyclarr.Server.Api.Auth;
 using Recyclarr.Server.Diagnostics;
 using Recyclarr.Server.Features.Diagnostics.List;
 using Recyclarr.Server.Logging;
@@ -24,6 +25,7 @@ internal sealed class ServerBootstrapService(
     ServerLogger logger,
     IDbContextFactory<ServerDbContext> serverDb,
     ISyncJobStore jobs,
+    LocalUserCheck localUserCheck,
     SettingsBindResult settings,
     IConfiguration configuration,
     ServerDiagnostics diagnostics,
@@ -122,6 +124,7 @@ internal sealed class ServerBootstrapService(
         // The host runs every StartingAsync before any StartAsync, so the job queue has not started
         // and any active job was cut off by the previous shutdown.
         jobs.InterruptActive();
+        localUserCheck.Run();
     }
 
     public Task StartAsync(CancellationToken ct) => Task.CompletedTask;

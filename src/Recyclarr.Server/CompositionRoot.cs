@@ -65,6 +65,10 @@ internal static class CompositionRoot
 
         builder.RegisterType<DataDirectoryLock>().SingleInstance();
         builder.RegisterType<ServerApiKey>().SingleInstance();
+        builder.RegisterType<SignInSettings>().SingleInstance();
+        builder.RegisterType<LocalUserCheck>();
+        builder.RegisterType<FailedSignInLimit>().SingleInstance();
+        builder.RegisterType<DatabaseBrowserSessionStore>().As<IBrowserSessionStore>();
         builder.RegisterType<ConsoleReadySignal>().As<IReadySignal>().SingleInstance();
         builder.RegisterType<ListenUrls>();
         builder.RegisterType<ManagementPort>();
