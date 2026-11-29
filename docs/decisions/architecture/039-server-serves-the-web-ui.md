@@ -19,7 +19,7 @@ The server MUST serve the built web UI from its API port, at the same origin as 
 - Paths outside `/api` that match no file return the UI's `index.html`, so client-side routes load
   directly. Paths under `/api` never fall back to the UI.
 - The UI files contain no secrets and are anonymous, like the other non-`/api` routes on the API
-  port (ADR-027). Every API call the UI makes still requires the key.
+  port (ADR-027). Every API call the UI makes still requires authentication.
 
 ## Rejected Options
 
@@ -31,8 +31,9 @@ The server MUST serve the built web UI from its API port, at the same origin as 
 ## Consequences
 
 - The server release and Docker image grow by the size of the UI build.
-- How the browser obtains and sends the API key is a separate decision (REC-210).
+- How the browser authenticates to the API is a separate decision (REC-210).
 
 ## History
 
 - 2026-11-28: The server serves the web UI from its API port.
+- 2026-11-29: The UI's API calls require authentication, not specifically the API key.
