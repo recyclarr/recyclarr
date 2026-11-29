@@ -249,11 +249,14 @@ log.Information(message);
   - `reference/`: External reference materials (Discord summaries, upstream docs)
 - `http/`: httpyac requests against the server API
 - `schemas/`: JSON Schemas for `recyclarr.yml`, `settings.yml` (server), and `cli.yml` (CLI)
+- `web/`: Web UI and its Storybook component catalog. MUST read `web/AGENTS.md` before working
+  there; it owns web checks, formatting, and design-system rules. The .NET rules in this file
+  (`dotnet test`, E2E, smoke test, CSharpier) do not apply to `web/`.
 - `Directory.Packages.props`: NuGet central package management
 
 ## Tooling Requirements
 
-- CSharpier is the only code formatter; do not format code with `dotnet format` or other tools.
+- CSharpier is the only C# formatter; do not format code with `dotnet format` or other tools.
   `dotnet format analyzers` may apply analyzer code fixes; run CSharpier afterward.
 - MUST run `pre-commit run --files <file1> <file2> ...` for all changes
 - Gitignore: add a pattern only for output this repository's tools produce; OS and editor files
