@@ -78,7 +78,9 @@ export function AppFrame(props: {
             </SidebarGroup>
           </SidebarContent>
         </Sidebar>
-        <SidebarInset>
+        {/* min-w-0 lets wide content, such as a table, scroll in its own container instead of
+            widening the page */}
+        <SidebarInset className="min-w-0">
           <header className="flex h-14 items-center gap-2 border-b px-4 md:hidden">
             <SidebarTrigger />
             <Brand />
