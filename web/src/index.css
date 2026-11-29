@@ -5,6 +5,9 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Focus outlines only after keyboard use; see src/lib/input-modality.ts */
+@custom-variant focus-visible (&:focus-visible:not(:where([data-input="pointer"] *)));
+
 /* Only the theme tokens below exist as colors. Black and white stay because shadcn components use
    them for backdrops and slider handles. */
 @theme {
@@ -74,7 +77,8 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.9 0.01 240);
   --input: oklch(0.9 0.01 240);
-  --ring: oklch(0.56 0.11 165);
+  /* Focus outline: a muted sea green, softer than primary */
+  --ring: oklch(0.72 0.06 165);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -88,7 +92,7 @@
   --sidebar-accent: oklch(0.94 0.035 165);
   --sidebar-accent-foreground: oklch(0.2 0.02 250);
   --sidebar-border: oklch(0.9 0.01 240);
-  --sidebar-ring: oklch(0.56 0.11 165);
+  --sidebar-ring: oklch(0.72 0.06 165);
 }
 
 .dark {
@@ -109,7 +113,7 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 10%);
-  --ring: oklch(0.74 0.12 165);
+  --ring: oklch(0.5 0.06 165);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -122,12 +126,16 @@
   --sidebar-accent: oklch(0.3 0.04 165);
   --sidebar-accent-foreground: oklch(0.96 0.005 240);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.74 0.12 165);
+  --sidebar-ring: oklch(0.5 0.06 165);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  /* The browser's own focus outline, which the focus-visible variant above does not cover */
+  [data-input="pointer"] :focus-visible {
+    outline-style: none;
   }
   body {
     @apply bg-background text-foreground;
