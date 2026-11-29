@@ -1,0 +1,21 @@
+import { Meta } from "@storybook/addon-docs/blocks"
+
+<Meta title="Guidelines/UX rules" />
+
+# UX rules
+
+Rules that every page and catalog component follows.
+
+## Screen sizes
+
+Every page and component works on phones, tablets, and desktops, from a screen width of 360 pixels
+up.
+
+- Build for the narrow screen first, then add Tailwind breakpoint prefixes (`sm:`, `md:`, `lg:`) for
+  wider screens.
+- Content never scrolls sideways at 360 pixels. Wide content, such as a table, scrolls inside its
+  own container.
+- Navigation collapses into a menu button on narrow screens.
+- Buttons and other controls stay large enough to tap.
+- Check each change at phone, tablet, and desktop sizes with the viewport button in the Storybook
+  toolbar.
