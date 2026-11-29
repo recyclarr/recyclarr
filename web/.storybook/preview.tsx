@@ -32,6 +32,10 @@ function ThemedDocsContainer(props: ComponentProps<typeof DocsContainer>) {
 const preview: Preview = {
   // A docs page per component, where its usage notes appear
   tags: ["autodocs"],
+  // The docs table otherwise expands ReactNode into its full TypeScript union
+  argTypes: {
+    children: { table: { type: { summary: "ReactNode" } } },
+  },
   parameters: {
     controls: {
       matchers: {

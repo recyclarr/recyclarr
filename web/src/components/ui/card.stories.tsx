@@ -26,6 +26,8 @@ const meta = {
       },
     },
   },
+  // Card content is markup, which cannot be edited as raw data
+  argTypes: { children: { control: false } },
   decorators: [
     (Story) => (
       <div className="max-w-sm">

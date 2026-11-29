@@ -91,12 +91,9 @@ const meta = {
     },
   },
   args: { nav: NAV, currentHref: "#instances", children: <SamplePage /> },
-  // The docs table otherwise expands ReactNode into its full TypeScript union
+  // Page content and icon components cannot be edited as raw data
   argTypes: {
-    children: {
-      control: false,
-      table: { type: { summary: "ReactNode" } },
-    },
+    children: { control: false },
     nav: { control: false },
   },
 } satisfies Meta<typeof AppFrame>
