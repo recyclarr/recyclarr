@@ -10,5 +10,7 @@ const config: StorybookConfig = {
     "@storybook/addon-vitest",
   ],
   framework: "@storybook/react-vite",
+  // MSW's service worker, which mocks the API in stories; kept out of the app build
+  staticDirs: ["./public"],
 }
 export default config

@@ -8,7 +8,13 @@ import tseslint from "typescript-eslint"
 import { defineConfig, globalIgnores } from "eslint/config"
 
 export default defineConfig([
-  globalIgnores(["dist", "storybook-static"]),
+  globalIgnores([
+    "dist",
+    "storybook-static",
+    "src/api/generated",
+    // Vendored by `msw init`
+    ".storybook/public",
+  ]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [
