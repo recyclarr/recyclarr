@@ -43,3 +43,9 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Closed: Story = {}
+
+export const Open: Story = {
+  args: { defaultOpen: true },
+  // An open sheet covers the page, so the docs page shows it in its own frame
+  parameters: { docs: { story: { inline: false, height: "320px" } } },
+}
