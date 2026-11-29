@@ -77,6 +77,7 @@ internal static class ServerLifecycle
 
                 // Fail closed: without a key the server would serve its API to anyone (ADR-027).
                 app.Services.GetRequiredService<ServerApiKey>();
+                app.Services.GetRequiredService<SignInSettings>();
                 var listenUrls = app.Services.GetRequiredService<ListenUrls>();
                 listenUrls.EnsureValidPorts();
 

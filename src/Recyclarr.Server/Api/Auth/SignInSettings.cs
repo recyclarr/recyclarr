@@ -1,0 +1,135 @@
+using System.Globalization;
+using Recyclarr.Platform;
+using Recyclarr.Server.Hosting;
+
+namespace Recyclarr.Server.Api.Auth;
+
+/// <summary>
+/// The single user that signs in to the web UI with a username and password (ADR-040).
+/// </summary>
+internal sealed record LocalUser(string Username, string Password);
+
+/// <summary>
+/// Browser sign-in settings from the <c>RECYCLARR_AUTH_</c> environment variables (ADR-040): which
+/// sign-in modes are on, and how long an unused session lives.
+/// </summary>
+/// <remarks>
+/// Read once, when the server starts; changing a value needs a restart. Resolving this type fails
+/// startup when a setting is invalid, so the server never runs with a half-configured sign-in. An
+/// ephemeral server offers no sign-in and ignores the variables, because no browser can reach it.
+/// </remarks>
+internal sealed class SignInSettings
+{
+    public const string UsernameVariable = "RECYCLARR_AUTH_USERNAME";
+    public const string PasswordVariable = "RECYCLARR_AUTH_PASSWORD";
+    public const string SessionDaysVariable = "RECYCLARR_AUTH_SESSION_DAYS";
+    public const string LocalMethod = "local";
+    public const int MinimumPasswordLength = 12;
+
+    // Fixed so the sign-in endpoint can refuse longer input without revealing the configured
+    // lengths. Raise them if users need more.
+    public const int MaximumUsernameLength = 64;
+    public const int MaximumPasswordLength = 128;
+    public const int DefaultSessionDays = 30;
+
+    public SignInSettings(EnvironmentSecrets secrets, IConfiguration configuration, ServerMode mode)
+    {
+        if (mode == ServerMode.Ephemeral)
+        {
+            SessionLifetime = TimeSpan.FromDays(DefaultSessionDays);
+            return;
+        }
+
+        try
+        {
+            LocalUser = ResolveLocalUser(secrets);
+            SessionLifetime = ResolveSessionLifetime(configuration);
+        }
+        catch (EnvironmentException e)
+        {
+            throw new FatalException(e.Message);
+        }
+    }
+
+    /// <summary>
+    /// Null when local sign-in is off.
+    /// </summary>
+    public LocalUser? LocalUser { get; }
+
+    /// <summary>
+    /// How long a session may go unused before it ends.
+    /// </summary>
+    public TimeSpan SessionLifetime { get; }
+
+    /// <summary>
+    /// The sign-in modes that are on; empty when no browser can sign in.
+    /// </summary>
+    public IReadOnlyList<string> Methods => LocalUser is null ? [] : [LocalMethod];
+
+    private static LocalUser? ResolveLocalUser(EnvironmentSecrets secrets)
+    {
+        var username = secrets.Locate(UsernameVariable, "username");
+        var password = secrets.Locate(PasswordVariable, "password");
+
+        if (username is null && password is null)
+        {
+            return null;
+        }
+
+        if (username is null || password is null)
+        {
+            throw new EnvironmentException(
+                $"Set both {UsernameVariable} and {PasswordVariable} to enable local sign-in, or "
+                    + "neither to turn it off"
+            );
+        }
+
+        if (password.Length < MinimumPasswordLength)
+        {
+            throw new EnvironmentException(
+                $"The sign-in password in {PasswordVariable} must be at least "
+                    + $"{MinimumPasswordLength} characters"
+            );
+        }
+
+        if (password.Length > MaximumPasswordLength)
+        {
+            throw new EnvironmentException(
+                $"The sign-in password in {PasswordVariable} must be at most "
+                    + $"{MaximumPasswordLength} characters"
+            );
+        }
+
+        if (username.Length > MaximumUsernameLength)
+        {
+            throw new EnvironmentException(
+                $"The sign-in username in {UsernameVariable} must be at most "
+                    + $"{MaximumUsernameLength} characters"
+            );
+        }
+
+        return new LocalUser(username, password);
+    }
+
+    private static TimeSpan ResolveSessionLifetime(IConfiguration configuration)
+    {
+        var value = configuration[SessionDaysVariable];
+        if (string.IsNullOrEmpty(value))
+        {
+            return TimeSpan.FromDays(DefaultSessionDays);
+        }
+
+        if (
+            !int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var days)
+            || days < 1
+            || days > TimeSpan.MaxValue.Days
+        )
+        {
+            throw new EnvironmentException(
+                $"{SessionDaysVariable} must be a whole number of days, at least 1 (got '{value}')"
+            );
+        }
+
+        return TimeSpan.FromDays(days);
+    }
+}

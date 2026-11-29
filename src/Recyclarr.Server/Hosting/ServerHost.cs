@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Recyclarr.Logging;
 using Recyclarr.Platform;
 using Recyclarr.Server.Api;
+using Recyclarr.Server.Api.Auth;
 using Recyclarr.Server.Logging;
 using Recyclarr.Server.Observability;
 using Recyclarr.Server.OutboundHttp;
@@ -202,6 +203,7 @@ internal static class ServerHost
 
         app.UseSerilogRequestLogging();
         app.UseAuthentication();
+        app.UseMiddleware<CrossSiteRequestGuard>();
         app.UseAuthorization();
         if (!launch.IsDocumentGeneration)
         {

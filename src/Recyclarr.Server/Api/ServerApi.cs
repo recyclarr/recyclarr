@@ -2,9 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using FastEndpoints;
 using FastEndpoints.OpenApi;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.OpenApi;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.OpenApi;
 using Recyclarr.Server.Api.Auth;
 using Recyclarr.Server.Api.OpenApi;
@@ -41,22 +39,7 @@ internal static class ServerApi
             }
 
             // FastEndpoints requires authentication on every endpoint that does not opt out.
-            // AddAuthentication() would also register ASP.NET data protection, which only cookie
-            // and remote sign-in schemes use. Its startup service creates a key ring and, with no
-            // persistent key storage configured, warns on every start. The API key scheme
-            // needs only the authentication core, URL encoding, and a clock. A dependency that
-            // later needs data protection fails to resolve its provider instead of silently
-            // getting keys that a restart discards.
-            services.AddAuthenticationCore(o =>
-                o.DefaultScheme = ApiKeyAuthenticationHandler.SchemeName
-            );
-            services.AddWebEncoders();
-            services.TryAddSingleton(TimeProvider.System);
-            new AuthenticationBuilder(services).AddScheme<
-                AuthenticationSchemeOptions,
-                ApiKeyAuthenticationHandler
-            >(ApiKeyAuthenticationHandler.SchemeName, configureOptions: null);
-            services.AddAuthorization();
+            services.AddServerAuthentication();
         }
     }
 
@@ -124,8 +107,19 @@ internal static class ServerApi
             ApiKeyAuthenticationHandler.SchemeName,
             new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer" }
         );
+        o.AddAuth(
+            SessionAuthenticationHandler.SchemeName,
+            new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.ApiKey,
+                In = ParameterLocation.Cookie,
+                Name = BrowserSessionCookie.Name,
+                Description = "The browser session cookie that signing in sets.",
+            }
+        );
         o.TagDescriptions = t =>
         {
+            t["Auth"] = "Browser sign-in and sessions for the web UI.";
             t["Config Templates"] =
                 "Starter configurations generated from guide data, and include templates from "
                 + "resource providers.";
@@ -166,7 +160,8 @@ internal static class ServerApi
     }
 
     // FastEndpoints declares 401 with only a reason phrase, and not at all on endpoints that clear
-    // default responses. Everything under /api requires the key (ADR-027).
+    // default responses. Every /api endpoint requires authentication except the anonymous ones
+    // that start it (ADR-027); those carry no security requirement and get no generic 401.
     private static Task DocumentUnauthorizedResponses(
         OpenApiDocument document,
         OpenApiDocumentTransformerContext context,
@@ -180,10 +175,25 @@ internal static class ServerApi
         foreach (var operation in operations)
         {
             operation.Responses ??= [];
+            if (operation.Security is not { Count: > 0 })
+            {
+                // FastEndpoints still adds its reason-phrase 401; an endpoint's own 401 stays.
+                if (
+                    operation.Responses.TryGetValue("401", out var unauthorized)
+                    && unauthorized.Description == "Unauthorized"
+                )
+                {
+                    operation.Responses.Remove("401");
+                }
+
+                continue;
+            }
+
             operation.Responses["401"] = new OpenApiResponse
             {
                 Description =
-                    "The request has no valid server API key in its Authorization header.",
+                    "The request has no valid server API key in its Authorization header and no "
+                    + "active browser session cookie.",
                 Content = new Dictionary<string, IOpenApiMediaType>
                 {
                     ["application/problem+json"] = new OpenApiMediaType
