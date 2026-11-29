@@ -53,6 +53,12 @@ depends = ["web:install"]
 dir = "web"
 run = "bun run dev"
 
+[tasks."web:storybook"]
+description = "Run the web UI component catalog (Storybook) and its agent MCP server"
+depends = ["web:install"]
+dir = "web"
+run = "bun run storybook"
+
 [tasks."web:build"]
 description = "Type-check and build the web UI into web/dist"
 depends = ["web:install"]

@@ -53,15 +53,16 @@ repos:
         language: system
         files: ^web/
         pass_filenames: false
+      # Both tools resolve plugins and package.json from their working directory, so they run
+      # inside web/ with the web/ prefix stripped from each file path.
       - id: web-prettier
         name: Run Prettier on web UI files
-        # Prettier resolves config plugins from its working directory, so run it inside web/
         entry: bash -c 'cd web && node_modules/.bin/prettier --write --ignore-unknown "${@#web/}"' --
         language: system
         files: ^web/
       - id: web-eslint
         name: Run ESLint on web UI files
-        entry: web/node_modules/.bin/eslint --fix
+        entry: bash -c 'cd web && node_modules/.bin/eslint --fix "${@#web/}"' --
         language: system
         files: ^web/.*\.(ts|tsx|js)$
 
