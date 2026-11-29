@@ -91,6 +91,14 @@ const meta = {
     },
   },
   args: { nav: NAV, currentHref: "#instances", children: <SamplePage /> },
+  // The docs table otherwise expands ReactNode into its full TypeScript union
+  argTypes: {
+    children: {
+      control: false,
+      table: { type: { summary: "ReactNode" } },
+    },
+    nav: { control: false },
+  },
 } satisfies Meta<typeof AppFrame>
 
 export default meta
