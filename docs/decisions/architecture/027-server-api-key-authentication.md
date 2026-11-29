@@ -58,8 +58,9 @@ environment, either directly or through a file the environment names.
   exception.
 - A generated key needs a writable location, a way to show it to the user, and rotation rules. It
   also hides a missing configuration instead of reporting it.
-- OAuth2 adds an identity provider and token lifecycle for clients that are all machines on a local
-  network.
+- OAuth2 for machine clients (the CLI, schedulers, scripts): it adds an identity provider and token
+  lifecycle that unattended clients on a local network do not need. How people sign in to the web UI
+  is a separate decision (REC-210).
 
 ## Consequences
 
@@ -75,3 +76,4 @@ environment, either directly or through a file the environment names.
 - 2026-10-12: Require a bearer key from `RECYCLARR_API_KEY` on every `/api` request.
 - 2026-10-17: Anonymous probes move to the management port (ADR-029).
 - 2026-10-24: Accept the key from `RECYCLARR_API_KEY_FILE`; require at least 32 characters.
+- 2026-11-29: Limit the OAuth2 rejection to machine clients; web UI sign-in is decided separately.
