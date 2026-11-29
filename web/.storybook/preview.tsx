@@ -16,7 +16,7 @@ const DEFAULT_THEME = "dark"
 function themeFromUrl() {
   const globals = new URLSearchParams(location.search).get("globals") ?? ""
   const entry = globals.split(";").find((g) => g.startsWith("theme:"))
-  return entry?.slice("theme:".length) ?? DEFAULT_THEME
+  return entry?.slice("theme:".length) || DEFAULT_THEME
 }
 
 /**
@@ -31,7 +31,7 @@ function ThemedDocsContainer(props: ComponentProps<typeof DocsContainer>) {
 
   useEffect(() => {
     const onGlobals = (payload: { globals: { theme?: string } }) =>
-      setTheme(payload.globals.theme ?? DEFAULT_THEME)
+      setTheme(payload.globals.theme || DEFAULT_THEME)
     channel.on(GLOBALS_UPDATED, onGlobals)
     return () => channel.off(GLOBALS_UPDATED, onGlobals)
   }, [channel])
