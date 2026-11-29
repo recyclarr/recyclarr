@@ -4,6 +4,8 @@ import { withThemeByClassName } from "@storybook/addon-themes"
 import "../src/index.css"
 
 const preview: Preview = {
+  // A docs page per component, where its usage notes appear
+  tags: ["autodocs"],
   parameters: {
     controls: {
       matchers: {
