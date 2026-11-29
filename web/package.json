@@ -27,6 +27,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10",
+    "@playwright/cli": "^0.1.25",
     "@shadcn/lint": "^0.2.5",
     "@storybook/addon-a11y": "^10.6.9",
     "@storybook/addon-docs": "^10.6.9",

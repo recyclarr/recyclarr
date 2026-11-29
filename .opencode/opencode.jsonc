@@ -6,4 +6,14 @@
       "extensions": [".cs"],
     },
   },
+  "mcp": {
+    "servers": {
+      // Connects only while `mise run web:storybook` runs
+      "storybook": {
+        "type": "remote",
+        "url": "http://localhost:6006/mcp",
+        "oauth": false,
+      },
+    },
+  },
 }
