@@ -31,9 +31,11 @@ environment, either directly or through a file the environment names.
   handshake (ADR-019). Both server modes follow this rule.
 - The server reads the file on every request, so a rotated file applies without a restart. If the
   file later becomes unreadable or invalid, requests are rejected and the cause is logged.
-- Everything under `/api` requires the key; everything else on the API port (the OpenAPI document,
-  the API reference UI) is anonymous. No endpoint inside `/api` opts out. Management endpoints are
-  anonymous and live on a separate port (ADR-029).
+- Every `/api` endpoint requires an authenticated caller: the key, or a browser session (ADR-040).
+  The only exceptions are the endpoints that start authentication (signing in, and listing the
+  sign-in modes); each is marked anonymous explicitly, and no other endpoint may be. What sits
+  outside `/api` on the API port is anonymous (ADR-011). Management endpoints are anonymous and live
+  on a separate port (ADR-029).
 - A rejected request gets 401 with `WWW-Authenticate: Bearer` and a Problem Details body.
 - The CLI resolves the environment the same way, once per command, and falls back to
   `server.api_key` in `cli.yml` only when neither variable is set (ADR-021). Because the server
@@ -59,8 +61,8 @@ environment, either directly or through a file the environment names.
 - A generated key needs a writable location, a way to show it to the user, and rotation rules. It
   also hides a missing configuration instead of reporting it.
 - OAuth2 for machine clients (the CLI, schedulers, scripts): it adds an identity provider and token
-  lifecycle that unattended clients on a local network do not need. How people sign in to the web UI
-  is a separate decision (REC-210).
+  lifecycle that unattended clients on a local network do not need. People sign in to the web UI as
+  ADR-040 decides.
 
 ## Consequences
 
@@ -77,3 +79,5 @@ environment, either directly or through a file the environment names.
 - 2026-10-17: Anonymous probes move to the management port (ADR-029).
 - 2026-10-24: Accept the key from `RECYCLARR_API_KEY_FILE`; require at least 32 characters.
 - 2026-11-29: Limit the OAuth2 rejection to machine clients; web UI sign-in is decided separately.
+- 2026-11-29: `/api` also accepts browser sessions; only endpoints that start authentication are
+  anonymous.

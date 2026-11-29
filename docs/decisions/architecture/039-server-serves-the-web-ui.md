@@ -31,7 +31,7 @@ The server MUST serve the built web UI from its API port, at the same origin as 
 ## Consequences
 
 - The server release and Docker image grow by the size of the UI build.
-- How the browser authenticates to the API is a separate decision (REC-210).
+- How the browser authenticates to the API is a separate decision (ADR-040).
 
 ## History
 
