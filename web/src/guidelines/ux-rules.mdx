@@ -19,3 +19,67 @@ up.
 - Buttons and other controls stay large enough to tap.
 - Check each change at phone, tablet, and desktop sizes with the viewport button in the Storybook
   toolbar.
+
+## Page layout
+
+- Every page renders inside `AppFrame`. Pages never build their own navigation or outer frame.
+- A page starts with a header: the page title (`h1`), a one-line description, and the page's main
+  action on the right. On narrow screens the action wraps below the title.
+- Group related content in a `Card`. Arrange cards in a grid that starts at one column and adds
+  columns as the screen widens.
+- Use one `default` (sea green) button per area for its main action. Other actions use `outline`,
+  `secondary`, or `ghost`.
+
+## Navigation
+
+- The main navigation is the sidebar in `AppFrame`. The current page shows with sea green text on a
+  tinted background.
+- Below 768 pixels the sidebar hides. A top bar shows the logo and a menu button that slides the
+  sidebar in over the page.
+- Use tabs only to switch between views of the same kind of data on one page, never for page
+  navigation.
+
+## Interaction states
+
+Every interactive component follows the same state model:
+
+- Not selected: muted text.
+- Hover: a weaker form of the selected look (brighter text, a gray hint of the selected shape). A
+  hover is never as strong as the selection.
+- Selected: sea green, and no change on hover.
+- Keyboard focus: the soft sea green focus outline, shown only after keyboard use.
+- Disabled: dimmed and not clickable.
+
+## Forms and validation
+
+- Each field has a visible `Label` linked to it. Placeholders show examples, never labels.
+- Changes apply only when the user clicks Save. Cancel discards them. While saving, the Save button
+  is disabled and shows a spinner.
+- Check fields when the user saves, then again as each invalid field changes. An invalid field has
+  `aria-invalid` and its error text directly below it.
+- Error text says what to change, for example "Start the URL with http:// or https://".
+
+## Result messages
+
+- Success (saved, sync finished): a short pop-up message that fades out on its own.
+- Failure: an `Alert` on the page that stays until the problem is fixed or the user dismisses it.
+  Errors about one field show under that field instead.
+- Messages name the item and the outcome, for example "radarr-4k: sync failed".
+
+## Errors
+
+- If a page cannot load its data, it shows a `destructive` `Alert` in place of the content, with the
+  reason and a way to retry.
+- Never show raw error codes or stack traces alone. Add a plain sentence about what happened and
+  what to do.
+
+## Empty states
+
+When a list or page has no data yet, show a short sentence that says why it is empty and a button
+for the first step, for example "No instances yet" with an "Add instance" button.
+
+## Loading states
+
+- While a page or card loads its data, show placeholder shapes (`Skeleton`) in the layout of the
+  content, not a blank area.
+- While an action runs, disable its button and show a spinner in it. Do not block the whole page.
