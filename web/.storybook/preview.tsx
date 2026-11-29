@@ -2,6 +2,7 @@ import { useEffect, useState, type ComponentProps } from "react"
 import type { Preview } from "@storybook/react-vite"
 import { DocsContainer } from "@storybook/addon-docs/blocks"
 import { withThemeByClassName } from "@storybook/addon-themes"
+import { GLOBALS_UPDATED } from "storybook/internal/core-events"
 import { themes } from "storybook/theming"
 
 import { trackInputModality } from "../src/lib/input-modality"
@@ -9,22 +10,36 @@ import "../src/index.css"
 
 trackInputModality()
 
-function isDarkMode() {
-  return document.documentElement.classList.contains("dark")
+const DEFAULT_THEME = "dark"
+
+/** The theme selected in the toolbar, as carried in the preview URL (`globals=theme:light`). */
+function themeFromUrl() {
+  const globals = new URLSearchParams(location.search).get("globals") ?? ""
+  const entry = globals.split(";").find((g) => g.startsWith("theme:"))
+  return entry?.slice("theme:".length) ?? DEFAULT_THEME
 }
 
 /**
- * Docs pages use Storybook's own theme, which stays light by default. This container follows the
- * "dark" class that the theme toolbar puts on <html>, so docs pages match the selected mode.
+ * Docs pages use Storybook's own theme, which stays light by default, and the theme decorator only
+ * runs on pages that render a story. This container follows the toolbar's theme itself and sets the
+ * same "dark" class on <html>, so every docs page, including story-less guideline pages, matches
+ * the selected mode.
  */
 function ThemedDocsContainer(props: ComponentProps<typeof DocsContainer>) {
-  const [dark, setDark] = useState(isDarkMode)
+  const { channel } = props.context
+  const [theme, setTheme] = useState(themeFromUrl)
 
   useEffect(() => {
-    const observer = new MutationObserver(() => setDark(isDarkMode()))
-    observer.observe(document.documentElement, { attributeFilter: ["class"] })
-    return () => observer.disconnect()
-  }, [])
+    const onGlobals = (payload: { globals: { theme?: string } }) =>
+      setTheme(payload.globals.theme ?? DEFAULT_THEME)
+    channel.on(GLOBALS_UPDATED, onGlobals)
+    return () => channel.off(GLOBALS_UPDATED, onGlobals)
+  }, [channel])
+
+  const dark = theme === "dark"
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark)
+  }, [dark])
 
   return <DocsContainer {...props} theme={dark ? themes.dark : themes.light} />
 }
@@ -49,7 +64,7 @@ const preview: Preview = {
     // Same light/dark mechanism as the app: the "dark" class on <html>
     withThemeByClassName({
       themes: { light: "", dark: "dark" },
-      defaultTheme: "dark",
+      defaultTheme: DEFAULT_THEME,
       parentSelector: "html",
     }),
   ],
