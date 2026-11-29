@@ -18,7 +18,9 @@ Load the `web-ui` skill for UI changes; it owns the build and visual check proce
 
 ## Checks
 
-- `bun run lint`, `bun run typecheck`, `bun run build`, `bun run build-storybook`.
+- `bun run lint`, `bun run typecheck`, `bun run build`, `bun run build-storybook`, and
+  `bun run test` (every story in headless Chromium; needs no running Storybook). CI runs all of
+  them.
 - Format with `bun run format` (Prettier), not CSharpier.
 
 ## Editing this file

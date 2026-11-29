@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Web UI
+
+# Owned work lands on master without pull requests, so pushes to any branch run the checks too
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "web/**"
+      - ".config/mise.toml"
+      - ".github/workflows/web.yml"
+  push:
+    branches: ["**"]
+    paths:
+      - "web/**"
+      - ".config/mise.toml"
+      - ".github/workflows/web.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: web
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Same Bun as developers get from .config/mise.toml
+      - name: Setup Bun
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: bun
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Build
+        run: bun run build
+
+      - name: Build Storybook
+        run: bun run build-storybook
+
+      - name: Install Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Story Tests
+        run: bun run test

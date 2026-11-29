@@ -14,10 +14,14 @@ description: >-
   `scripts/coverage.py`; running the pre-completion smoke test; investigating flaky tests, coverage gaps, or
   Testcontainers setup. Triggers on phrases like "write a test", "fix this
   test", "improve coverage", "add an E2E case", "mock this dependency", or
-  any edit to `*.Tests.csproj` or files under `tests/**`.
+  any edit to `*.Tests.csproj` or files under `tests/**`. Covers .NET tests only;
+  `web/` story tests belong to the `web-ui` skill.
 ---
 
 # Testing Patterns and Infrastructure
+
+Web UI tests under `web/` are Storybook story tests; the `web-ui` skill owns how to write and run
+them, and nothing below applies to them.
 
 ## Technical Stack
 

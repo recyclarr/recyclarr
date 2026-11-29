@@ -10,6 +10,7 @@
     "typecheck": "tsc -b",
     "preview": "vite preview",
     "storybook": "storybook dev -p 6006",
+    "test": "vitest run",
     "build-storybook": "storybook build"
   },
   "dependencies": {
@@ -34,21 +35,25 @@
     "@storybook/addon-docs": "^10.6.9",
     "@storybook/addon-mcp": "^10.6.9",
     "@storybook/addon-themes": "^10.6.9",
+    "@storybook/addon-vitest": "^10.6.9",
     "@storybook/react-vite": "^10.6.9",
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitest/browser-playwright": "^5.1.2",
     "@vitejs/plugin-react": "^6",
     "eslint": "^10",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
     "eslint-plugin-storybook": "^10.6.9",
+    "playwright": "^1.65.1",
     "globals": "^17",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "storybook": "^10.6.9",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8",
-    "vite": "^8"
+    "vite": "^8",
+    "vitest": "^5.1.2"
   }
 }

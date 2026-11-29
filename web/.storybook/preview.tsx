@@ -59,6 +59,8 @@ const preview: Preview = {
       },
     },
     docs: { container: ThemedDocsContainer },
+    // An accessibility violation fails the story's test
+    a11y: { test: "error" },
   },
   decorators: [
     // Same light/dark mechanism as the app: the "dark" class on <html>

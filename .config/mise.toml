@@ -71,6 +71,12 @@ depends = ["web:install"]
 dir = "web"
 run = "bun run lint"
 
+[tasks."web:test"]
+description = "Run every web UI story as a test (interactions and accessibility) in Chromium"
+depends = ["web:install"]
+dir = "web"
+run = "bun run test"
+
 [tasks.helm-schema]
 description = "Regenerate the Helm chart's values.schema.json from the @schema annotations in values.yaml"
 run = "helm-schema --chart-search-root charts/recyclarr --no-dependencies --skip-auto-generation title,description,required,default --append-newline"

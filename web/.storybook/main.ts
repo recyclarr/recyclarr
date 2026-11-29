@@ -7,6 +7,7 @@ const config: StorybookConfig = {
     "@storybook/addon-docs",
     "@storybook/addon-mcp",
     "@storybook/addon-themes",
+    "@storybook/addon-vitest",
   ],
   framework: "@storybook/react-vite",
 }
