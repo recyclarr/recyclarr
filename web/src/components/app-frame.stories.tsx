@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { expect, fn } from "storybook/test"
 
 import { NAV } from "@/navigation"
 import { InstancesPage } from "@/pages/instances-page"
@@ -31,3 +32,37 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
+
+const signedIn = { username: "robert", onSignOut: fn() }
+
+/** The sidebar footer names the signed-in user and offers Sign out. */
+export const SignedIn: Story = {
+  args: { user: signedIn },
+  play: async ({ canvas, args, userEvent }) => {
+    await expect(canvas.getByText("robert")).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Sign out" }))
+    await expect(args.user?.onSignOut).toHaveBeenCalled()
+  },
+}
+
+/** While signing out, the button is disabled and shows a spinner. */
+export const SigningOut: Story = {
+  args: { user: { ...signedIn, signingOut: true } },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("button", { name: "Sign out" })
+    ).toBeDisabled()
+  },
+}
+
+/** Sign-out could not reach the server: an alert above the page says the user is still signed in. */
+export const SignOutFailed: Story = {
+  args: {
+    user: { ...signedIn, signOutFailed: true, onDismissSignOutFailure: fn() },
+  },
+  play: async ({ canvas, args, userEvent }) => {
+    await expect(canvas.getByRole("alert")).toHaveTextContent("still signed in")
+    await userEvent.click(canvas.getByRole("button", { name: "Dismiss" }))
+    await expect(args.user?.onDismissSignOutFailure).toHaveBeenCalled()
+  },
+}

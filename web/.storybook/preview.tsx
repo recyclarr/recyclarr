@@ -1,7 +1,9 @@
-import { useEffect, useState, type ComponentProps } from "react"
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react"
 import type { Preview } from "@storybook/react-vite"
 import { DocsContainer } from "@storybook/addon-docs/blocks"
 import { withThemeByClassName } from "@storybook/addon-themes"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { mswLoader } from "msw-storybook-addon/csf3"
 import { GLOBALS_UPDATED } from "storybook/internal/core-events"
 import { themes } from "storybook/theming"
 
@@ -44,9 +46,20 @@ function ThemedDocsContainer(props: ComponentProps<typeof DocsContainer>) {
   return <DocsContainer {...props} theme={dark ? themes.dark : themes.light} />
 }
 
+function StoryQueryClient(props: { children: ReactNode }) {
+  const [client] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  )
+  return (
+    <QueryClientProvider client={client}>{props.children}</QueryClientProvider>
+  )
+}
+
 const preview: Preview = {
   // A docs page per component, where its usage notes appear
   tags: ["autodocs"],
+  // Pages that call the API get their responses from each story's `parameters.msw` handlers
+  loaders: [mswLoader()],
   // The docs table otherwise expands ReactNode into its full TypeScript union
   argTypes: {
     children: { table: { type: { summary: "ReactNode" } } },
@@ -63,6 +76,13 @@ const preview: Preview = {
     a11y: { test: "error" },
   },
   decorators: [
+    // A fresh cache per story, so one story's API responses never show in another. Failed
+    // requests are not retried, so error states render at once.
+    (Story) => (
+      <StoryQueryClient>
+        <Story />
+      </StoryQueryClient>
+    ),
     // Same light/dark mechanism as the app: the "dark" class on <html>
     withThemeByClassName({
       themes: { light: "", dark: "dark" },

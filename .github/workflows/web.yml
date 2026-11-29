@@ -7,12 +7,15 @@ on:
   pull_request:
     paths:
       - "web/**"
+      # The web UI's API client is generated from this spec
+      - "src/Recyclarr.Server/Recyclarr.Server.json"
       - ".config/mise.toml"
       - ".github/workflows/web.yml"
   push:
     branches: ["**"]
     paths:
       - "web/**"
+      - "src/Recyclarr.Server/Recyclarr.Server.json"
       - ".config/mise.toml"
       - ".github/workflows/web.yml"
 
