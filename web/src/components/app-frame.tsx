@@ -15,6 +15,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar"
+import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 export type NavItem = {
@@ -35,7 +36,8 @@ function Brand() {
 /**
  * The frame around every page: a sidebar with the main navigation, and the page content beside
  * it. Below 768 pixels the sidebar hides; a top bar shows the logo and a menu button that slides
- * the sidebar in over the page.
+ * the sidebar in over the page. The frame also shows the pop-up messages that pages send with
+ * `toast()`.
  */
 export function AppFrame(props: {
   nav: NavItem[]
@@ -84,6 +86,7 @@ export function AppFrame(props: {
           <div className="flex-1 px-4 py-6 md:px-8">{props.children}</div>
         </SidebarInset>
       </SidebarProvider>
+      <Toaster />
     </TooltipProvider>
   )
 }
