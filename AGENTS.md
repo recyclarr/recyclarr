@@ -177,6 +177,10 @@ Build success does not cover all IDE inspections. Before completing C# changes, 
 - **EXCEPTION**: Backward compatibility *NOT REQUIRED* if modifying unreleased functionality (use
   git logs since latest tag to determine; also check `[Unreleased]` section of `CHANGELOG.md`)
 
+## Delivery
+
+`master` MUST stay releasable at every commit: everything a release lets users reach is complete.
+
 ## YAML Schema Maintenance
 
 The JSON schemas in `schemas/` are the single source of truth for the structure and validation of
