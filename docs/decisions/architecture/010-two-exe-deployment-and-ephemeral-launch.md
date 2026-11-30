@@ -32,9 +32,9 @@ server, so `docker exec` commands never start an ephemeral server.
 4. When the CLI exits or crashes, the lifeline stops the server.
 
 The `READY` line replaces health-check polling. An ephemeral server writes nothing else to stdout
-and only error log events to stderr, so a server that exits before `READY` (for example, invalid
-configuration) can tell the CLI why. The CLI does not forward server logs; the server's own log
-files hold them.
+and only error log events to stderr, so a server that exits before `READY` (for example, no provider
+data) can tell the CLI why. The CLI does not forward server logs; the server's own log files hold
+them.
 
 ### Lifeline and mode are separate flags
 
