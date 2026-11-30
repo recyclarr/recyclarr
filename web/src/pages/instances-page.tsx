@@ -262,30 +262,34 @@ export function InstancesPage({
         <NoInstances onAdd={() => openForm({ mode: "add" })} />
       )}
       {(load.status === "loading" || instances.length > 0) && (
-        <div
-          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
-          aria-busy={load.status === "loading"}
-        >
-          {load.status === "loading" ? (
-            <LoadingCards />
-          ) : (
-            instances.map((i) => (
-              <InstanceCard
-                key={i.name}
-                instance={i}
-                onOpen={() =>
-                  openForm({
-                    mode: i.source === "yaml" ? "view" : "edit",
-                    instance: i,
-                  })
-                }
-                onDelete={() => {
-                  setDeleteName(i.name)
-                  setDeleteOpen(true)
-                }}
-              />
-            ))
-          )}
+        // Columns follow the width beside the sidebar, not the screen: a column appears only when
+        // each card still fits its footer buttons in one row (about 16rem per card)
+        <div className="@container">
+          <div
+            className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3"
+            aria-busy={load.status === "loading"}
+          >
+            {load.status === "loading" ? (
+              <LoadingCards />
+            ) : (
+              instances.map((i) => (
+                <InstanceCard
+                  key={i.name}
+                  instance={i}
+                  onOpen={() =>
+                    openForm({
+                      mode: i.source === "yaml" ? "view" : "edit",
+                      instance: i,
+                    })
+                  }
+                  onDelete={() => {
+                    setDeleteName(i.name)
+                    setDeleteOpen(true)
+                  }}
+                />
+              ))
+            )}
+          </div>
         </div>
       )}
 
