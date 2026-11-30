@@ -17,8 +17,8 @@
 - Requests that change Sonarr/Radarr state MUST carry `# @disabled !destructive`. `--all` ignores
   `--tag`, so tags cannot exclude them.
 - Exports from `# @loop` iterations do not reach later regions; share loop state via `$global`.
-- Run against an existing server (root `AGENTS.md`). MUST wrap runs in `timeout`; polling loops can
-  hang. Pass `--bail` so a failed or cancelled request stops the run:
+- Run against a sandbox server (root `AGENTS.md`, Local Processes). MUST wrap runs in `timeout`;
+  polling loops can hang. Pass `--bail` so a failed or cancelled request stops the run:
 
 ```sh
 timeout 120 httpyac send 'http/*.http' --all --bail --timeout 10000 --var service=radarr

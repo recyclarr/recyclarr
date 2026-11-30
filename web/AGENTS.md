@@ -12,7 +12,11 @@ Build UI only from these sources; read them instead of guessing:
   it. When a page needs a component the catalog lacks, add it to the catalog with stories first.
 - Theme tokens: `src/index.css`. Lint rejects raw colors, arbitrary values, and inline styles.
 - Storybook MCP server (`storybook` in `.opencode/opencode.jsonc`): component docs and story preview
-  URLs. It connects only while `mise run web:storybook` runs (port 6006).
+  URLs. It connects to the user's Storybook on port 6006 in every session.
+  - MUST NOT start or restart Storybook; ask the user to.
+  - Before work that needs it (MCP tools, preview URLs, visual checks), confirm port 6006 responds;
+    otherwise stop and ask the user to start it.
+  - After changing `.storybook/` or Storybook dependencies, stop and ask the user to restart it.
 
 Load the `web-ui` skill for UI changes; it owns the build and visual check procedure.
 
