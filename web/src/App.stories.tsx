@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { createMemoryHistory } from "@tanstack/react-router"
 import { delay, http, HttpResponse } from "msw"
-import { expect, waitFor } from "storybook/test"
+import { expect, userEvent, waitFor } from "storybook/test"
 
 import { useDiagnosticsList } from "@/api/generated/recyclarr"
 
-import { App } from "./App"
+import { App, createAppRouter, type AppRouter } from "./App"
 
 const OPTIONS = "/api/v1/auth/sign-in-options"
 const SESSION = "/api/v1/auth/session"
@@ -28,23 +29,121 @@ const signOutSucceeds = http.delete(
   () => new HttpResponse(null, { status: 204 })
 )
 
+// Each story's router starts at its `parameters.path`; play functions read its address from here
+let router: AppRouter
+
 const meta = {
-  component: App,
+  title: "App",
   parameters: {
     layout: "fullscreen",
+    path: "/instances",
     msw: [signInOptions, signedIn, signOutSucceeds],
   },
-} satisfies Meta<typeof App>
+  beforeEach: ({ parameters }) => {
+    router = createAppRouter(
+      createMemoryHistory({ initialEntries: [parameters.path as string] })
+    )
+  },
+  render: () => <App router={router} />,
+} satisfies Meta
 
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** A signed-in browser sees the app, with the username in the sidebar footer. */
+/** The address the app shows, once it settles on the expected one. */
+async function expectAddress(href: string) {
+  await waitFor(() => expect(router.state.location.href).toBe(href))
+}
+
+/**
+ * A signed-in browser sees the Instances page at its own address, with the username in the
+ * sidebar footer and the tab titled for the page.
+ */
 export const Default: Story = {
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("robert")).toBeVisible()
+    await expect(
+      canvas.getByRole("link", { name: "Instances" })
+    ).toHaveAttribute("aria-current", "page")
+    await waitFor(() => expect(document.title).toBe("Instances - Recyclarr"))
   },
 }
+
+/** The site root opens the Instances page. */
+export const RootAddress: Story = {
+  parameters: { path: "/" },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("robert")).toBeVisible()
+    await expectAddress("/instances")
+  },
+}
+
+/** An address that is no page shows "Page not found" inside the app. */
+export const UnknownAddress: Story = {
+  parameters: { path: "/foo" },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("heading", { name: "Page not found" })
+    ).toBeVisible()
+    await expectAddress("/foo")
+  },
+}
+
+/** Without a session, a page address goes to the sign-in page, which names it as the return. */
+export const SignedOutRedirect: Story = {
+  parameters: { msw: [signInOptions, signedOut] },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByLabelText("Username")).toBeVisible()
+    await expectAddress("/sign-in?returnTo=%2Finstances")
+    await waitFor(() => expect(document.title).toBe("Sign in - Recyclarr"))
+  },
+}
+
+/** A signed-in browser that opens the sign-in page goes on to its return address. */
+export const SignedInAtSignIn: Story = {
+  parameters: { path: "/sign-in?returnTo=%2Ffoo" },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("heading", { name: "Page not found" })
+    ).toBeVisible()
+    await expectAddress("/foo")
+  },
+}
+
+type Canvas = Parameters<NonNullable<Story["play"]>>[0]["canvas"]
+
+async function signIn(canvas: Canvas) {
+  await userEvent.type(await canvas.findByLabelText("Username"), "robert")
+  await userEvent.type(
+    canvas.getByLabelText("Password"),
+    "correct horse battery"
+  )
+  await userEvent.click(canvas.getByRole("button", { name: "Sign in" }))
+}
+
+/** Signing in with the given `returnTo` value leads to the Instances page. */
+function leadsHome(returnTo: string): Story {
+  return {
+    parameters: {
+      path: `/sign-in?returnTo=${encodeURIComponent(returnTo)}`,
+      msw: [signInOptions, signedOut, http.post(SESSION, robert)],
+    },
+    play: async ({ canvas }) => {
+      await signIn(canvas)
+      await expect(await canvas.findByText("robert")).toBeVisible()
+      await expectAddress("/instances")
+    },
+  }
+}
+
+/** A return address on another host leads to the Instances page instead. */
+export const ReturnToOtherHost = leadsHome("//evil.example")
+
+/** A full URL as the return address leads to the Instances page instead. */
+export const ReturnToFullUrl = leadsHome("https://evil.example/")
+
+/** Browsers read a backslash as `/`, so a return address with one leads to the Instances page. */
+export const ReturnWithBackslash = leadsHome("/\\evil.example")
 
 /** Placeholder shapes while the app asks the server whether the browser is signed in. */
 export const Checking: Story = {
@@ -60,20 +159,21 @@ export const Checking: Story = {
   },
 }
 
-/** Without a session the sign-in page shows; signing in opens the app in its place. */
-export const SignedOutThenIn: Story = {
+/**
+ * Signing in returns to the page the user asked for. The sign-in page leaves the history, so Back
+ * does not show the form again.
+ */
+export const SignInReturns: Story = {
   parameters: {
     msw: [signInOptions, signedOut, http.post(SESSION, robert)],
   },
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.type(await canvas.findByLabelText("Username"), "robert")
-    await userEvent.type(
-      canvas.getByLabelText("Password"),
-      "correct horse battery"
-    )
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByLabelText("Username")).toBeVisible()
     await expect(canvas.queryByText("Your session ended")).toBeNull()
-    await userEvent.click(canvas.getByRole("button", { name: "Sign in" }))
+    await signIn(canvas)
     await expect(await canvas.findByText("robert")).toBeVisible()
+    await expectAddress("/instances")
+    await expect(router.history.canGoBack()).toBe(false)
   },
 }
 
@@ -99,6 +199,7 @@ export const SessionEndsWhileUsing: Story = {
     await expect(await canvas.findByText("robert")).toBeVisible()
     window.dispatchEvent(new Event("visibilitychange"))
     await expect(await canvas.findByText("Your session ended")).toBeVisible()
+    await expectAddress("/sign-in?returnTo=%2Finstances")
   },
 }
 
@@ -140,14 +241,15 @@ export const OtherRequestEndsSession: Story = {
   },
 }
 
-/** Sign out returns to the sign-in page, without the session-ended notice. */
+/** Sign out goes to the sign-in page, without the session-ended notice or a return address. */
 export const SignOut: Story = {
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas }) => {
     await userEvent.click(
       await canvas.findByRole("button", { name: "Sign out" })
     )
     await expect(await canvas.findByLabelText("Username")).toBeVisible()
     await expect(canvas.queryByText("Your session ended")).toBeNull()
+    await expectAddress("/sign-in")
   },
 }
 

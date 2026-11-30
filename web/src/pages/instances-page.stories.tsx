@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite"
 import { userEvent, within } from "storybook/test"
 
 import { AppFrame } from "@/components/app-frame"
+import { withStoryRouter } from "@/lib/story-router"
 import { NAV } from "@/navigation"
 
 import { createSampleBackend, type InstancesBackend } from "./instances-backend"
@@ -43,10 +44,11 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <AppFrame nav={NAV} currentHref="#instances">
+      <AppFrame nav={NAV} currentHref="/instances">
         <Story />
       </AppFrame>
     ),
+    withStoryRouter,
   ],
   args: { backend: createSampleBackend() },
   argTypes: { backend: { control: false } },
