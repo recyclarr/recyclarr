@@ -46,7 +46,9 @@ Build what each state looks like before its behavior, and get the user's review 
    state. A page that calls the API gets its data from MSW handlers in each story's
    `parameters.msw`, never from a running server. For pages and components outside
    `components/ui/`, the first story is `Default`, the normal state with typical data; the rest
-   follow the spec's state order.
+   follow the spec's state order. In `components/ui/`, name each story for the state or variant it
+   shows (`Open`, `Hidden`); use `Default` only for the default variant or a single-state
+   component, and put the most common state first.
 3. Run the visual check below.
 4. Stop for the user's review. List every story added, changed, or removed, each with its
    Storybook URL and what to look at. Apply feedback, repeat the visual check for affected
