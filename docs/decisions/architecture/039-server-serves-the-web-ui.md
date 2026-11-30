@@ -13,11 +13,13 @@ deployment unit.
 
 The server MUST serve the built web UI from its API port, at the same origin as `/api`.
 
-- The release builds the UI first and packages its files with the server, so each server version
-  ships the UI built from the same commit.
+- The release builds the UI first and embeds its files in the server executable, so each server
+  version ships the UI built from the same commit, and installs that copy only the executables (such
+  as Homebrew) keep it. A release build fails when the UI build is missing.
 - The UI calls the API with relative URLs; no API base URL is configured in the UI.
-- Paths outside `/api` that match no file return the UI's `index.html`, so client-side routes load
-  directly. Paths under `/api` never fall back to the UI.
+- Paths outside `/api` that match no file and have no file extension return the UI's `index.html`,
+  so client-side routes load directly. A missing file with an extension returns 404. Paths under
+  `/api` never fall back to the UI.
 - The UI files contain no secrets and are anonymous, like the other non-`/api` routes on the API
   port (ADR-027). Every API call the UI makes still requires authentication.
 
@@ -37,3 +39,4 @@ The server MUST serve the built web UI from its API port, at the same origin as 
 
 - 2026-11-28: The server serves the web UI from its API port.
 - 2026-11-29: The UI's API calls require authentication, not specifically the API key.
+- 2026-11-29: The UI files are embedded in the server executable.

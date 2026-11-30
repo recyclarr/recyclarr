@@ -1,0 +1,125 @@
+using System.Net;
+using Autofac;
+using Microsoft.Extensions.FileProviders;
+using Recyclarr.Server.TestLibrary;
+using Recyclarr.Server.WebUi;
+
+namespace Recyclarr.Server.Tests.WebUi;
+
+/// <summary>
+/// The server serves the web UI on the API port at the same origin as <c>/api</c>, and its page
+/// URLs load directly without falling back over the API (ADR-039).
+/// </summary>
+internal sealed class WebUiHostingHttpTest : ServerHttpFixture
+{
+    private const string IndexMarker = "<div id=\"root\"></div>";
+    private const string AssetPath = "/assets/index-abc123.js";
+
+    protected override void RegisterStubsAndMocks(ContainerBuilder builder)
+    {
+        // The container owns and disposes the provider
+        builder
+            .Register(_ => new PhysicalFileProvider(
+                Path.Combine(AppContext.BaseDirectory, "WebUi", "Files")
+            ))
+            .SingleInstance();
+        builder.Register(c => new WebUiFiles(c.Resolve<PhysicalFileProvider>())).SingleInstance();
+    }
+
+    [Test]
+    [Arguments("/")]
+    [Arguments("/instances")]
+    [Arguments("/sign-in?returnTo=%2Finstances")]
+    public async Task Page_urls_return_the_ui_without_credentials(string path)
+    {
+        using var client = AnonymousClient();
+
+        using var response = await client.GetAsync(new Uri(path, UriKind.Relative));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("text/html");
+        response.Headers.CacheControl?.NoCache.Should().BeTrue();
+        (await response.Content.ReadAsStringAsync()).Should().Contain(IndexMarker);
+    }
+
+    [Test]
+    public async Task Hashed_ui_files_are_served_with_a_long_cache_lifetime()
+    {
+        using var client = AnonymousClient();
+
+        using var response = await client.GetAsync(new Uri(AssetPath, UriKind.Relative));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Headers.CacheControl?.ToString().Should().Contain("immutable");
+        (await response.Content.ReadAsStringAsync()).Should().Contain("recyclarr");
+    }
+
+    [Test]
+    [Arguments("/assets/missing.js")]
+    [Arguments("/api/v1/does-not-exist")]
+    [Arguments("/api")]
+    public async Task Missing_files_and_unknown_api_paths_return_404(string path)
+    {
+        using var client = CreateClient();
+
+        using var response = await client.GetAsync(new Uri(path, UriKind.Relative));
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await response.Content.ReadAsStringAsync()).Should().NotContain(IndexMarker);
+    }
+
+    [Test]
+    public async Task A_wrong_method_on_an_api_route_still_returns_405()
+    {
+        using var client = CreateClient();
+
+        using var response = await client.PutAsync(
+            new Uri("/api/v1/diagnostics", UriKind.Relative),
+            null
+        );
+
+        response.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
+    }
+
+    [Test]
+    public async Task Only_reads_fall_back_to_the_ui()
+    {
+        using var client = AnonymousClient();
+
+        using var response = await client.PostAsync(new Uri("/instances", UriKind.Relative), null);
+
+        (await response.Content.ReadAsStringAsync()).Should().NotContain(IndexMarker);
+    }
+
+    [Test]
+    public async Task Api_routes_still_require_authentication()
+    {
+        using var client = AnonymousClient();
+
+        using var response = await client.GetAsync(
+            new Uri("/api/v1/diagnostics", UriKind.Relative)
+        );
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
+    public async Task A_server_built_without_the_ui_serves_only_the_api()
+    {
+        ConfigureServer(b => b.RegisterInstance(new WebUiFiles(new NullFileProvider())));
+        using var client = CreateClient();
+
+        using var page = await client.GetAsync(new Uri("/instances", UriKind.Relative));
+        using var api = await client.GetAsync(new Uri("/api/v1/diagnostics", UriKind.Relative));
+
+        page.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        api.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    private HttpClient AnonymousClient()
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = null;
+        return client;
+    }
+}

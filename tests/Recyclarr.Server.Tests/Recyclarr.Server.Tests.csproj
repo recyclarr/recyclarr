@@ -9,4 +9,7 @@
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Refit.Reflection" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="WebUi\Files\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
