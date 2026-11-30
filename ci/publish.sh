@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Publishes every release executable for one runtime into a shared output directory, which
 # downstream steps (smoke test, signing, archiving) treat as the release unit for that runtime.
+# Requires the web UI build in web/dist.
 # Usage: ci/publish.sh <runtime> [--output-dir DIR] [--configuration NAME] [--no-single-file]
 #                      [--no-compress] [--ready-to-run]
 set -euo pipefail
@@ -30,6 +31,12 @@ while (($#)); do
     esac
     shift
 done
+
+# The server embeds the web UI build (ADR-039); a release without it would serve no UI.
+if [[ ! -f web/dist/index.html ]]; then
+    echo "web/dist/index.html is missing; build the web UI first (mise run web:build)" >&2
+    exit 1
+fi
 
 if [[ $single_file == true ]]; then
     args+=(

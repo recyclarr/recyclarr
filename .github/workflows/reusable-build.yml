@@ -32,6 +32,12 @@ jobs:
       - name: Setup .NET & Tools
         uses: $/.github/actions/setup-dotnet
 
+      - name: Download Web UI
+        uses: $/.github/actions/download-tar
+        with:
+          name: web-ui
+          path: web/dist
+
       - name: Publish
         shell: bash
         env:
