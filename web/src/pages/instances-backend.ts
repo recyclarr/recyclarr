@@ -20,7 +20,6 @@ export type Instance = {
   service: Service
   source: InstanceSource
   baseUrl: string
-  deleteOldCustomFormats: boolean
   /** Major version from the last sync, such as "v5". Absent until a sync reports it. */
   version?: string
   /** Result of the last health check. Absent until a check reports it. */
@@ -30,10 +29,9 @@ export type Instance = {
 }
 
 /** The fields a user writes when adding or editing. An absent `apiKey` keeps the stored key. */
-export type InstanceChanges = Pick<
-  Instance,
-  "name" | "service" | "baseUrl" | "deleteOldCustomFormats"
-> & { apiKey?: string }
+export type InstanceChanges = Pick<Instance, "name" | "service" | "baseUrl"> & {
+  apiKey?: string
+}
 
 /** An absent `apiKey` means the stored key of the instance named `instanceName`. */
 export type ConnectionTarget = Pick<Instance, "service" | "baseUrl"> & {
@@ -63,7 +61,6 @@ export const SAMPLE_INSTANCES: Instance[] = [
     service: "sonarr",
     source: "yaml",
     baseUrl: "http://sonarr:8989",
-    deleteOldCustomFormats: false,
     version: "v4",
     healthy: true,
     lastSync: "5 minutes ago",
@@ -73,7 +70,6 @@ export const SAMPLE_INSTANCES: Instance[] = [
     service: "radarr",
     source: "yaml",
     baseUrl: "http://radarr:7878",
-    deleteOldCustomFormats: true,
     version: "v5",
     healthy: true,
     lastSync: "5 minutes ago",
@@ -83,7 +79,6 @@ export const SAMPLE_INSTANCES: Instance[] = [
     service: "radarr",
     source: "app",
     baseUrl: "http://radarr-4k:7878",
-    deleteOldCustomFormats: false,
     version: "v5",
     healthy: false,
     lastSync: "2 days ago",

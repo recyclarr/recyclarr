@@ -28,7 +28,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
-import { Switch } from "@/components/ui/switch"
 
 import {
   SERVICE_NAMES,
@@ -52,7 +51,6 @@ type Fields = {
   service: Service | ""
   baseUrl: string
   apiKey: string
-  deleteOldCustomFormats: boolean
 }
 
 type CheckedField = "name" | "service" | "baseUrl" | "apiKey"
@@ -96,17 +94,11 @@ function fieldErrors(
 
 function initialFields(instance?: Instance): Fields {
   if (!instance) {
-    return {
-      name: "",
-      service: "",
-      baseUrl: "",
-      apiKey: "",
-      deleteOldCustomFormats: false,
-    }
+    return { name: "", service: "", baseUrl: "", apiKey: "" }
   }
-  const { name, service, baseUrl, deleteOldCustomFormats } = instance
+  const { name, service, baseUrl } = instance
   // The server never returns the stored key, so editing starts with an empty key field
-  return { name, service, baseUrl, apiKey: "", deleteOldCustomFormats }
+  return { name, service, baseUrl, apiKey: "" }
 }
 
 function FieldError(props: { field: CheckedField; error?: string }) {
@@ -271,7 +263,6 @@ function InstanceForm({
       name: fields.name.trim(),
       service: fields.service,
       baseUrl: fields.baseUrl.trim(),
-      deleteOldCustomFormats: fields.deleteOldCustomFormats,
     }
     setSaving(true)
     setSaveError(undefined)
@@ -359,27 +350,6 @@ function InstanceForm({
           <FieldError field="apiKey" error={errors.apiKey} />
         </div>
 
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="instance-delete-old">
-              Delete old custom formats
-            </Label>
-            <p
-              id="instance-delete-old-description"
-              className="text-sm text-muted-foreground"
-            >
-              Removes custom formats that are no longer in your config or the
-              guide.
-            </p>
-          </div>
-          <Switch
-            id="instance-delete-old"
-            aria-describedby="instance-delete-old-description"
-            checked={fields.deleteOldCustomFormats}
-            onCheckedChange={(v) => update("deleteOldCustomFormats", v)}
-          />
-        </div>
-
         <ConnectionTest
           backend={backend}
           label={displayName}
@@ -454,14 +424,6 @@ function InstanceDetails(props: {
           label="API key"
           value="Set in the YAML file"
         />
-        <div className="flex items-start justify-between gap-4">
-          <Label htmlFor="instance-delete-old">Delete old custom formats</Label>
-          <Switch
-            id="instance-delete-old"
-            checked={instance.deleteOldCustomFormats}
-            disabled
-          />
-        </div>
         <ConnectionTest
           backend={props.backend}
           label={instance.name}
