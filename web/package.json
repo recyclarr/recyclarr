@@ -4,13 +4,13 @@
   "type": "module",
   "scripts": {
     "generate": "orval",
-    "dev": "bun run generate && vite",
+    "dev": "bun run generate && vite --strictPort",
     "build": "bun run generate && tsc -b && vite build",
     "lint": "bun run generate && eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "bun run generate && tsc -b",
     "preview": "vite preview",
-    "storybook": "bun run generate && storybook dev -p 6006",
+    "storybook": "bun run generate && storybook dev -p 6006 --exact-port",
     "test": "bun run generate && vitest run",
     "build-storybook": "bun run generate && storybook build"
   },

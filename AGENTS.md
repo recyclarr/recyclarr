@@ -300,6 +300,7 @@ log.Information(message);
   `docker compose up -d`
 - `query_issues.py`: Query CodeQL alerts from the GitHub code scanning API
   - Flags: `-p <path>`, `-r <rule>`, `-s <severity>` (default: warning), `-b <branch>`
+- `sandbox-server.sh` (`mise run sandbox`): Server isolated from `mise run dev` (Local Processes)
 - `record-demo.sh` (`mise run demo`): Re-record the README demo from
   `.github/assets/sync-preview.tape`
 
@@ -313,10 +314,15 @@ Test conventions live in the `testing` skill.
 
 ### Local Processes
 
-Before starting the server or another backend process, check for a running one (e.g. the user's
-`dotnet watch`) with `pgrep -af 'dotnet|recyclarr'` and `ss -ltnp`. Reuse it when it serves the
-task. MUST NOT stop it or start a parallel instance. If it blocks the task (stale build, port
-conflict, shared state), stop and ask the user to shut it down.
+The user's `mise run dev` (server, web dev server, Storybook) owns the default ports and the dev
+config's state. MUST NOT stop, restart, or send requests to those processes. Their full output,
+overwritten on each start, is in `/tmp/recyclarr-dev/{server,web,storybook}.log`; read it to
+diagnose them.
+
+- Server or web dev server needed: run `mise run sandbox` (`--web` adds the web dev server). It
+  prints `RECYCLARR_SERVER_URL` and the management URL. Set that variable for CLI runs; pass both
+  URLs to httpyac as `--var baseUrl=<url> --var managementUrl=<url>`.
+- Storybook: follow `web/AGENTS.md`.
 
 Run long-lived processes (server, `dotnet watch`) as background shell tasks; read their output there
 and stop them through the same tool when done. NEVER use `pkill -f`; it can match and kill your own

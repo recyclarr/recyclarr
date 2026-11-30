@@ -4,6 +4,8 @@
 DOTNET_ROLL_FORWARD = "Major"
 DOTNET_WATCH_RESTART_ON_RUDE_EDIT = "true"
 RECYCLARR_API_KEY = "dev-server-api-key-0123456789abcdef"
+RECYCLARR_AUTH_USERNAME = "dev"
+RECYCLARR_AUTH_PASSWORD = "dev-password-0123"
 
 [tools]
 # The Helm chart's values.schema.json is generated, so a helm-schema update can change it
@@ -22,6 +24,45 @@ python = "latest"
 ttyd = { version = "latest", os = ["linux", "windows"] }
 uv = "latest"
 vhs = "latest"
+
+[vars]
+# The user's dev services (fixed ports, one stack at a time) write their whole output here,
+# overwritten on each start. Agent-started processes never write here.
+dev_logs = "/tmp/recyclarr-dev"
+
+[tasks.dev]
+description = "Run the server (dotnet watch), the web UI dev server, and Storybook together"
+depends = ["server:watch", "web:dev", "web:storybook", "dev:urls"]
+
+# The dev services log only to files; this prints where, then their URLs once all three respond.
+# Fixed ports (strict in web/package.json) keep these URLs valid.
+[tasks."dev:urls"]
+hide = true
+run = '''
+printf 'Logs: %s/{server,web,storybook}.log\n' "{{vars.dev_logs}}"
+for url in http://localhost:7982 http://localhost:5173 http://localhost:6006; do
+    until curl -so /dev/null "$url"; do sleep 1; done
+done
+printf '\nReady:\n'
+printf '  Web UI:        http://localhost:5173 (sign in as %s / %s)\n' \
+    "$RECYCLARR_AUTH_USERNAME" "$RECYCLARR_AUTH_PASSWORD"
+printf '  Storybook:     http://localhost:6006\n'
+printf '  API reference: http://localhost:7982/scalar/\n\n'
+'''
+
+[tasks."server:watch"]
+description = "Run the server under dotnet watch on the ports in settings.yml"
+run = '''
+mkdir -p "{{vars.dev_logs}}"
+dotnet watch --project src/Recyclarr.Server > "{{vars.dev_logs}}/server.log" 2>&1
+'''
+# The server serves no page that needs browser refresh. SDK 11.0.100 also crashes while setting
+# browser refresh up (KeyNotFoundException for event 1021); keep this off at least until a fixed SDK.
+env = { DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH = "1" }
+
+[tasks.sandbox]
+description = "Run a server isolated from mise run dev (own config copy, ports, build); --web adds Vite"
+file = "scripts/sandbox-server.sh"
 
 [tasks.demo]
 description = "Record the README sync demo (.github/assets/sync-preview.webp)"
@@ -51,13 +92,19 @@ run = "bun install"
 description = "Run the web UI's Vite dev server"
 depends = ["web:install"]
 dir = "web"
-run = "bun run dev"
+run = '''
+mkdir -p "{{vars.dev_logs}}"
+bun run dev > "{{vars.dev_logs}}/web.log" 2>&1
+'''
 
 [tasks."web:storybook"]
 description = "Run the web UI component catalog (Storybook) and its agent MCP server"
 depends = ["web:install"]
 dir = "web"
-run = "bun run storybook"
+run = '''
+mkdir -p "{{vars.dev_logs}}"
+bun run storybook > "{{vars.dev_logs}}/storybook.log" 2>&1
+'''
 
 [tasks."web:build"]
 description = "Type-check and build the web UI into web/dist"

@@ -240,15 +240,15 @@ failure. Run coverage BEFORE writing tests to understand gaps.
 
 AGENTS.md (Smoke Test) says when this is required.
 
-1. Run `git -C ../dev-configs pull`. Prefix server and CLI commands with `mise exec --`, which sets
+1. Run `git -C ../dev-configs pull`. Prefix CLI commands with `mise exec --`, which sets
    `RECYCLARR_CONFIG_DIR` to `../dev-configs/appdata`.
 2. Run `docker compose up -d` to start the whole `compose.yaml` stack.
-3. Unless AGENTS.md Local Processes finds a server to reuse, start
-   `dotnet run --project src/Recyclarr.Server` as a background task and wait for `API listening on`
-   in its output. `cli.yml` points the CLI at
-   this server. Use the CLI's ephemeral server only when testing ephemeral mode itself.
-4. Run `dotnet run --project src/Recyclarr.Cli -- sync --preview`. A run with no changes proves
-   little; also run a config that exercises the changed behavior.
+3. Start `mise run sandbox` as a background task (AGENTS.md Local Processes) and wait for
+   `API listening on` in its output. It copies the dev config at startup; restart it after editing
+   that config. Use the CLI's ephemeral server only when testing ephemeral mode itself.
+4. Run `dotnet run --project src/Recyclarr.Cli -- sync --preview` with `RECYCLARR_SERVER_URL` set
+   to the sandbox's URL. A run with no changes proves little; also run a config that exercises the
+   changed behavior.
 5. Revert dev-configs edits unless they stay useful. Report useful edits to the user and commit them
    in `../dev-configs` only after approval.
 6. Stop the processes and containers you started.
