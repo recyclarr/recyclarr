@@ -3,8 +3,8 @@ using Recyclarr.TrashGuide;
 
 namespace Recyclarr.Server.Sync;
 
-// The instances loaded and validated once at startup. Configuration is fixed for the life of the
-// process; changes require a restart (ADR-019).
+// The validated instances of one published configuration snapshot. A configuration change that
+// validates publishes a new instance; this one never changes (ADR-019).
 internal sealed record ServerConfiguration(IReadOnlyList<IServiceConfiguration> Instances)
 {
     public IReadOnlyList<string> InstanceNames => [.. Instances.Select(x => x.InstanceName)];
