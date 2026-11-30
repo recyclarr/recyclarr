@@ -9,7 +9,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Web UI: Sign in with a local username and password set in the server's environment variables
+- Web UI: Open Recyclarr in a browser at the server's address (port 7982 by default) and sign in
+  with a local username and password set in the server's environment variables
 - Server: `--help` and `--version` options
 - Kubernetes: Helm chart alert rules, a Grafana dashboard, StatefulSet support, and restoring new
   storage from a volume snapshot or backup

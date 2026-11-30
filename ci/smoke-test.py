@@ -2,7 +2,8 @@
 # /// script
 # requires-python = ">=3.12"
 # ///
-"""Verify published binaries start: the CLI reports a version and the server logs its address."""
+"""Verify published binaries start: the CLI reports a version, and the server logs its address and
+serves the web UI."""
 
 import argparse
 import json
@@ -14,6 +15,8 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 STARTUP_TIMEOUT_SECONDS = 30
@@ -118,6 +121,7 @@ def smoke_server(server: Path, config_dir: Path) -> None:
             # Redirected stdout makes the server log JSON; it logs its API address once ready.
             if '"message_template":"API listening on {Address}"' in line:
                 print(f"Recyclarr server started successfully: {line}")
+                check_web_ui(json.loads(line), output)
                 return
         fail(
             f"Recyclarr server did not start within {STARTUP_TIMEOUT_SECONDS} seconds",
@@ -126,6 +130,42 @@ def smoke_server(server: Path, config_dir: Path) -> None:
     finally:
         process.kill()
         process.wait()
+
+
+def check_web_ui(listening: dict, output: list[str]) -> None:
+    """A release server serves the web UI it embeds, including at a page URL (ADR-039)."""
+    address = find_value(listening, "Address")
+    if not isinstance(address, str):
+        fail("Recyclarr server logged no API address", output)
+    for path in ("/", "/instances"):
+        try:
+            with urllib.request.urlopen(f"{address}{path}", timeout=10) as response:
+                content_type = response.headers.get_content_type()
+                body = response.read().decode("utf-8", errors="replace")
+        except urllib.error.URLError as error:
+            fail(f"Web UI request for {path} failed: {error}", output)
+        if content_type != "text/html" or '<div id="root">' not in body:
+            fail(
+                f"Web UI request for {path} returned no UI page ({content_type})",
+                output,
+            )
+    print(f"Recyclarr server serves the web UI at {address}")
+
+
+def find_value(node: object, key: str) -> object:
+    """The first value stored under key anywhere in a parsed JSON log event."""
+    if isinstance(node, dict):
+        if key in node:
+            return node[key]
+        children = list(node.values())
+    elif isinstance(node, list):
+        children = node
+    else:
+        return None
+    for child in children:
+        if (value := find_value(child, key)) is not None:
+            return value
+    return None
 
 
 def read_lines(
