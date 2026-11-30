@@ -333,6 +333,16 @@ shell.
 Before reporting a `feat`, `fix`, `perf`, or `src/` refactor complete, MUST run E2E tests and the
 smoke test from the `testing` skill unprompted.
 
+### Acceptance Audits
+
+These rules override the global audit triggers.
+
+- Skip the audit when every change stays out of shipped artifacts (dev tasks, `scripts/`, agent
+  instructions and skills, contributor docs) and running the changed workflow worked.
+- Always audit changes to authentication and secret handling; persisted data (migrations, loading
+  user YAML and settings); state that parallel requests or jobs share; the public API or its OpenAPI
+  spec; and release or CI workflows.
+
 ## Commits and Changelog
 
 Load the `commit-conventions` skill before choosing a commit type or scope.
