@@ -23,6 +23,7 @@ using Recyclarr.Server.Sync.Notifications.Apprise;
 using Recyclarr.Server.Sync.Progress;
 using Recyclarr.Server.Sync.Results;
 using Recyclarr.Server.Sync.Schedule;
+using Recyclarr.Server.WebUi;
 using Recyclarr.Settings.Models;
 using Recyclarr.Sync;
 using Refit;
@@ -72,6 +73,7 @@ internal static class CompositionRoot
         builder.RegisterType<ConsoleReadySignal>().As<IReadySignal>().SingleInstance();
         builder.RegisterType<ListenUrls>();
         builder.RegisterType<ManagementPort>();
+        builder.Register(_ => WebUiFiles.Embedded()).SingleInstance();
 
         RegisterSyncServices(builder);
     }
