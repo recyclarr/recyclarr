@@ -324,7 +324,7 @@ jobs:
       # signer refuse it.
       - name: Sign Release Manifest
         id: packslip
-        uses: jdx/packslip@9d5b1c469ba90d26b6dbd0a0162e84a95da524d5 # v1.11.5
+        uses: jdx/packslip@85105b1b987eb6f1e7c90e8a7bb84ac204370749 # v1.11.6
         with:
           manifest: ci/packslip.toml
           artifacts: archive/**/recyclarr-*.zip archive/**/recyclarr-*.tar.xz
