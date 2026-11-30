@@ -7,11 +7,12 @@ import { authGetSession, type SessionResponse } from "@/api/generated/recyclarr"
 /**
  * Whether this browser is signed in, as the app last learned from the server. `ended` marks a
  * session that ended while the user was signed in (it expired, or the server restarted with other
- * credentials), so the sign-in page can say why it appears.
+ * credentials), so the sign-in page can say why it appears. `byUser` marks a session the user
+ * ended by signing out, so the app does not offer to return to the page they left.
  */
 export type BrowserSession =
   | { status: "signed-in"; username: string }
-  | { status: "signed-out"; ended: boolean }
+  | { status: "signed-out"; ended: boolean; byUser?: boolean }
 
 // Not the generated `GET /auth/session` key: this cache entry holds `BrowserSession`, not the
 // response body
@@ -93,7 +94,13 @@ export function useBrowserSession() {
       }
       queryClient.setQueryData<BrowserSession>(SESSION_KEY, signedIn)
     },
-    signedOut: () =>
-      queryClient.setQueryData<BrowserSession>(SESSION_KEY, SIGNED_OUT),
+    signedOut: () => {
+      const signedOut: BrowserSession = {
+        status: "signed-out",
+        ended: false,
+        byUser: true,
+      }
+      queryClient.setQueryData<BrowserSession>(SESSION_KEY, signedOut)
+    },
   }
 }

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import { expect, fn } from "storybook/test"
 
+import { withStoryRouter } from "@/lib/story-router"
 import { NAV } from "@/navigation"
 import { InstancesPage } from "@/pages/instances-page"
 
@@ -8,6 +9,7 @@ import { AppFrame } from "./app-frame"
 
 const meta = {
   component: AppFrame,
+  decorators: [withStoryRouter],
   parameters: {
     layout: "fullscreen",
     docs: {
@@ -20,7 +22,7 @@ const meta = {
       },
     },
   },
-  args: { nav: NAV, currentHref: "#instances", children: <InstancesPage /> },
+  args: { nav: NAV, currentHref: "/instances", children: <InstancesPage /> },
   // Page content and icon components cannot be edited as raw data
   argTypes: {
     children: { control: false },
@@ -31,7 +33,14 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const Default: Story = {}
+/** The sidebar marks the page the user is on. */
+export const Default: Story = {
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("link", { name: "Instances" })
+    ).toHaveAttribute("aria-current", "page")
+  },
+}
 
 const signedIn = { username: "robert", onSignOut: fn() }
 

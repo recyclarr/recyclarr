@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { Link } from "@tanstack/react-router"
 import {
   CircleAlert,
   LoaderCircle,
@@ -109,6 +110,7 @@ function Brand() {
  * it. Below 768 pixels the sidebar hides; a top bar shows the logo and a menu button that slides
  * the sidebar in over the page. The frame also shows the pop-up messages that pages send with
  * `toast()`. With `user`, the sidebar footer shows who is signed in and a Sign out button.
+ * Sidebar links switch pages through the app's router, so the frame renders only inside one.
  */
 export function AppFrame(props: {
   nav: NavItem[]
@@ -133,15 +135,15 @@ export function AppFrame(props: {
                         asChild
                         isActive={item.href === props.currentHref}
                       >
-                        <a
-                          href={item.href}
+                        <Link
+                          to={item.href}
                           aria-current={
                             item.href === props.currentHref ? "page" : undefined
                           }
                         >
                           <item.icon />
                           <span>{item.title}</span>
-                        </a>
+                        </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}
