@@ -65,6 +65,12 @@ Recyclarr rule chooses it. _Avoid_: Configured value, set value
 **Unmanaged value**: A value nothing in Recyclarr decides, so the sync keeps the service's value. On
 a created resource, that is the service default.
 
+**API instance**: A Sonarr or Radarr instance whose configuration Recyclarr stores and clients
+change through the Recyclarr API. _Avoid_: Managed instance, UI-owned instance, app instance
+
+**YAML instance**: A Sonarr or Radarr instance whose configuration the user maintains in YAML files.
+_Avoid_: Unmanaged instance, user-managed instance
+
 **Fault**: An unexpected operational or software failure during a sync. A fault is not an outcome.
 
 **Progress**: A transient observation of ongoing sync execution. Progress is not part of a terminal

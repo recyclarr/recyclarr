@@ -43,11 +43,13 @@ configuration resolved against it.
 
 - Each source implements update, mark good, and revert to last good. Git marks the good commit with
   `refs/recyclarr/last-good`, which also keeps its objects alive across shallow fetches.
-- After an update, the configuration is resolved against the new data. Valid: mark good and publish.
-  Invalid: revert and keep the current snapshot. Startup fails only when no valid snapshot results.
-- Configuration counts as invalid when it does not load, for example when an include names a
-  template that a provider update removed. Guide content that a sync cannot use, such as a removed
-  custom format, is reported by the sync, not rolled back.
+- Each updated provider is checked on its own: the configuration is resolved against its new data.
+  An update that makes a valid instance invalid is reverted; updates from other providers in the
+  same tick are kept, marked good, and published. Guide data is shared by every instance, so a
+  provider update is never applied to only some instances.
+- An instance counts as invalid when it does not load, for example when its include names a template
+  that a provider update removed. Guide content that a sync cannot use, such as a removed custom
+  format, is reported by the sync, not rolled back.
 - Each tick also checks the configuration inputs (ADR-019). When they changed, a failed resolve is
   attributed to the configuration: provider updates from that tick are reverted without blame.
 
@@ -77,3 +79,4 @@ configuration resolved against it.
 - 2026-10-21: Refresh provider data in the background with a TTL, guard it with a reader-writer
   lock, and revert updates that make the configuration invalid.
 - 2026-11-05: Check configuration inputs on each tick and attribute failures to changed inputs.
+- 2026-11-30: Check and revert each provider update on its own, against each instance (ADR-019).
