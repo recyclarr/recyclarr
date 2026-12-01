@@ -51,8 +51,12 @@ internal sealed class ServerDatabase : IDisposable
     // set has a single owner.
     public void Configure(DbContextOptionsBuilder options, string migrationsHistoryTable)
     {
+        // Split queries: a job loads its progress and requested instances, two collections that
+        // would multiply each other's rows in one joined query.
         options.UseSqlite(ConnectionString, sqlite =>
-            sqlite.MigrationsHistoryTable(migrationsHistoryTable)
+            sqlite
+                .MigrationsHistoryTable(migrationsHistoryTable)
+                .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)
         );
     }
 

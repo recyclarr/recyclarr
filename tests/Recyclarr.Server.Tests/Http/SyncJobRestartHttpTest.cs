@@ -5,7 +5,6 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Recyclarr.Server.Persistence;
 using Recyclarr.Server.Sync;
-using Recyclarr.Server.Sync.Results;
 using Recyclarr.Server.TestLibrary;
 using Recyclarr.Server.Tests.Reusable;
 using Recyclarr.Sync.Results;
@@ -84,9 +83,7 @@ internal sealed class SyncJobRestartHttpTest
             using var _ = first.CreateClient();
             var store = first.Services.GetRequiredService<ISyncJobStore>();
             id = store.CreateManualJob(["finished", "running", "waiting"]).Id;
-            var finished = SyncJobResultsResponseMapper.MapInstance(
-                new SyncInstanceResult("finished", SupportedServices.Radarr, [])
-            );
+            var finished = new SyncInstanceResult("finished", SupportedServices.Radarr, []);
             store.Update(id, job =>
             {
                 job.Status = SyncJobStatus.Running;

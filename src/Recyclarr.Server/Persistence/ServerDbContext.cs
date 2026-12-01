@@ -5,7 +5,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Recyclarr.Server.Persistence;
 
 /// <summary>
-/// Recyclarr-owned data in the server database: sync job records and browser sessions (ADR-040).
+/// Recyclarr-owned data in the server database: instance identities (ADR-042), sync job records,
+/// and browser sessions (ADR-040).
 /// The job queue is not stored here; Quartz keeps it in memory, and these records are the only
 /// durable job data (ADR-024).
 /// </summary>
@@ -32,8 +33,13 @@ internal sealed class ServerDbContext(DbContextOptions<ServerDbContext> options)
 {
     public const string MigrationsHistoryTable = "__ServerMigrationsHistory";
 
+    public DbSet<InstanceRecord> Instances => Set<InstanceRecord>();
+    public DbSet<ApiInstanceRecord> ApiInstances => Set<ApiInstanceRecord>();
     public DbSet<SyncJobRecord> SyncJobs => Set<SyncJobRecord>();
     public DbSet<SyncJobInstanceRecord> SyncJobInstances => Set<SyncJobInstanceRecord>();
+
+    public DbSet<SyncJobRequestedInstanceRecord> SyncJobRequestedInstances =>
+        Set<SyncJobRequestedInstanceRecord>();
     public DbSet<BrowserSessionRecord> BrowserSessions => Set<BrowserSessionRecord>();
 
     public DbSet<LocalUserFingerprintRecord> LocalUserFingerprints =>
@@ -63,6 +69,37 @@ internal sealed class ServerDbContext(DbContextOptions<ServerDbContext> options)
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<SyncJobRecord>().Navigation(x => x.Progress).AutoInclude();
+        // Names compare ignoring case in the database too, so the unique index and name lookups
+        // agree with how the rest of the server matches instance names.
+        modelBuilder.Entity<InstanceRecord>().Property(x => x.Name).UseCollation("NOCASE");
+
+        var job = modelBuilder.Entity<SyncJobRecord>();
+        job.Navigation(x => x.Progress).AutoInclude();
+        job.Navigation(x => x.RequestedInstances).AutoInclude();
+
+        // Instance rows are never deleted (ADR-042); restricting the delete makes that explicit.
+        modelBuilder
+            .Entity<SyncJobInstanceRecord>()
+            .HasOne(x => x.Instance)
+            .WithMany()
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<SyncJobInstanceRecord>().Navigation(x => x.Instance).AutoInclude();
+
+        modelBuilder
+            .Entity<ApiInstanceRecord>()
+            .HasOne(x => x.Instance)
+            .WithOne()
+            .HasForeignKey<ApiInstanceRecord>(x => x.InstanceId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder
+            .Entity<SyncJobRequestedInstanceRecord>()
+            .HasOne(x => x.Instance)
+            .WithMany()
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder
+            .Entity<SyncJobRequestedInstanceRecord>()
+            .Navigation(x => x.Instance)
+            .AutoInclude();
     }
 }
