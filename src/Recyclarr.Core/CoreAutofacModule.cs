@@ -7,7 +7,6 @@ using Recyclarr.Compatibility;
 using Recyclarr.Compatibility.Radarr;
 using Recyclarr.Compatibility.Sonarr;
 using Recyclarr.Config;
-using Recyclarr.Config.Filtering;
 using Recyclarr.Config.Models;
 using Recyclarr.Config.Parsing;
 using Recyclarr.Config.Parsing.ErrorHandling;
@@ -120,18 +119,6 @@ public class CoreAutofacModule : Module
         builder.RegisterType<InstanceScopeFactory>();
         builder.RegisterType<InstanceSyncProcessor>();
 
-        // Filter Processors
-        builder.RegisterType<ConfigFilterProcessor>();
-        builder
-            .RegisterTypes(
-                typeof(NonExistentInstancesFilter),
-                typeof(DuplicateInstancesFilter),
-                typeof(SplitInstancesFilter),
-                typeof(InvalidInstancesFilter)
-            )
-            .As<IConfigFilter>()
-            .OrderByRegistration();
-
         // Keyed include processors
         builder
             .RegisterType<ConfigIncludeProcessor>()
@@ -161,6 +148,9 @@ public class CoreAutofacModule : Module
         builder.RegisterType<SonarrConfigYamlValidator>().As<IValidator>();
 
         builder.RegisterType<ServiceConfigYamlValidator>().As<IValidator<ServiceConfigYaml>>();
+        builder
+            .RegisterType<ServiceConfigurationValidator>()
+            .As<IValidator<IServiceConfiguration>>();
     }
 
     private static void RegisterPlatform(ContainerBuilder builder)

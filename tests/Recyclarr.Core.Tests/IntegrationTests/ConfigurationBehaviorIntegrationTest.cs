@@ -38,8 +38,7 @@ internal sealed class ConfigurationBehaviorIntegrationTest : CoreIntegrationTest
         config.BaseUrl.Should().Be(new Uri("http://localhost:7878"));
         config.ApiKey.Should().Be("asdf");
         config.InstanceName.Should().Be("instance1");
-        config.YamlPath.Should().NotBeNull();
-        config.YamlPath?.FullName.Should().Be(Fs.CurrentDirectory().File("manual.yml").FullName);
+        config.Source.Should().Be(new YamlInstanceSource(Fs.CurrentDirectory().File("manual.yml")));
     }
 
     [Test]
@@ -250,7 +249,10 @@ internal sealed class ConfigurationBehaviorIntegrationTest : CoreIntegrationTest
         var loaded = LoadFile(yaml, fileName).Should().ContainSingle().Which;
         var config = loaded.Yaml.Should().BeOfType<RadarrConfigYaml>().Which;
         return (RadarrConfiguration)
-            config.ToRadarrConfiguration(loaded.InstanceName, loaded.YamlPath);
+            config.ToRadarrConfiguration(
+                loaded.InstanceName,
+                new YamlInstanceSource(loaded.YamlPath!)
+            );
     }
 
     private IReadOnlyCollection<LoadedConfigYaml> LoadFile(

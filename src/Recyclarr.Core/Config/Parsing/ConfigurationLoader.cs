@@ -1,17 +1,25 @@
 ﻿using System.IO.Abstractions;
+using Recyclarr.Config.Parsing.ErrorHandling;
 using Recyclarr.Config.Parsing.PostProcessing;
+using Recyclarr.Config.Parsing.PostProcessing.ConfigMerging;
 using Recyclarr.Logging;
 using Recyclarr.TrashGuide;
 using Serilog.Context;
 
 namespace Recyclarr.Config.Parsing;
 
+/// <summary>
+/// One instance section of a config file. <see cref="Error"/> is set when post-processing the
+/// instance failed, for example when an include does not resolve; <see cref="Yaml"/> is then the
+/// section as written.
+/// </summary>
 public record LoadedConfigYaml
 {
     public required string InstanceName { get; init; }
     public required SupportedServices ServiceType { get; init; }
     public required ServiceConfigYaml Yaml { get; init; }
     public IFileInfo? YamlPath { get; init; }
+    public string? Error { get; init; }
 }
 
 public class ConfigurationLoader(
@@ -39,6 +47,8 @@ public class ConfigurationLoader(
         return ProcessLoadedConfigs(parser.Load<RootConfigYaml>(streamFactory));
     }
 
+    // Each instance is post-processed on its own, so an include that fails affects only the
+    // instance that uses it.
     private List<LoadedConfigYaml> ProcessLoadedConfigs(RootConfigYaml? config)
     {
         if (config is null)
@@ -46,36 +56,85 @@ public class ConfigurationLoader(
             return [];
         }
 
-        config = postProcessors.Aggregate(config, (current, processor) =>
-            processor.Process(current)
-        );
-
         if (config.IsConfigEmpty())
         {
             log.Warning("Configuration is empty");
         }
 
-        return Enumerable
-            .Empty<LoadedConfigYaml>()
-            .Concat(AsLoadedConfig(config.Radarr, SupportedServices.Radarr))
-            .Concat(AsLoadedConfig(config.Sonarr, SupportedServices.Sonarr))
-            .ToList();
+        return
+        [
+            .. ProcessEach(
+                config.Radarr,
+                SupportedServices.Radarr,
+                x => new RootConfigYaml { Radarr = x },
+                x => x.Radarr
+            ),
+            .. ProcessEach(
+                config.Sonarr,
+                SupportedServices.Sonarr,
+                x => new RootConfigYaml { Sonarr = x },
+                x => x.Sonarr
+            ),
+        ];
+    }
 
-        IEnumerable<LoadedConfigYaml> AsLoadedConfig<T>(
-            IReadOnlyDictionary<string, T?>? configs,
-            SupportedServices serviceType
-        )
-            where T : ServiceConfigYaml
+    private IEnumerable<LoadedConfigYaml> ProcessEach<T>(
+        IReadOnlyDictionary<string, T?>? configs,
+        SupportedServices serviceType,
+        Func<Dictionary<string, T?>, RootConfigYaml> wrap,
+        Func<RootConfigYaml, IReadOnlyDictionary<string, T?>?> unwrap
+    )
+        where T : ServiceConfigYaml
+    {
+        foreach (var (name, yaml) in configs ?? new Dictionary<string, T?>())
         {
-            return configs
-                ?.Where(x => x.Value is not null)
-                .Select(kvp => new LoadedConfigYaml
-                {
-                    InstanceName = kvp.Key,
-                    ServiceType = serviceType,
-                    Yaml = kvp.Value!,
-                })
-                ?? [];
+            if (yaml is null)
+            {
+                continue;
+            }
+
+            var loaded = new LoadedConfigYaml
+            {
+                InstanceName = name,
+                ServiceType = serviceType,
+                Yaml = yaml,
+            };
+
+            yield return Process(
+                loaded,
+                wrap(new Dictionary<string, T?> { [name] = yaml }),
+                unwrap
+            );
         }
     }
+
+    private LoadedConfigYaml Process<T>(
+        LoadedConfigYaml loaded,
+        RootConfigYaml config,
+        Func<RootConfigYaml, IReadOnlyDictionary<string, T?>?> unwrap
+    )
+        where T : ServiceConfigYaml
+    {
+        try
+        {
+            var processed = postProcessors.Aggregate(config, (current, processor) =>
+                processor.Process(current)
+            );
+            return unwrap(processed)?.GetValueOrDefault(loaded.InstanceName) is { } result
+                ? loaded with
+                {
+                    Yaml = result,
+                }
+                : loaded;
+        }
+        catch (YamlIncludeException e)
+        {
+            return loaded with { Error = Describe(e) };
+        }
+    }
+
+    private static string Describe(YamlIncludeException e) =>
+        e.InnerException is ConfigParsingException parse
+            ? $"{e.Message}: {parse.Message}"
+            : e.Message;
 }

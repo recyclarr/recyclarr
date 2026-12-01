@@ -18,7 +18,7 @@ internal sealed class ConfigYamlExtensionsTest
         var yaml = new MediaManagementConfigYaml { PropersAndRepacks = yamlValue };
         var serviceYaml = new RadarrConfigYaml { MediaManagement = yaml };
 
-        var result = serviceYaml.ToRadarrConfiguration("test", null);
+        var result = serviceYaml.ToRadarrConfiguration("test", new ApiInstanceSource());
 
         result.MediaManagement.PropersAndRepacks.Should().Be(expected);
     }
@@ -31,7 +31,7 @@ internal sealed class ConfigYamlExtensionsTest
         var yaml = new MediaManagementConfigYaml { PropersAndRepacks = yamlValue };
         var serviceYaml = new RadarrConfigYaml { MediaManagement = yaml };
 
-        var result = serviceYaml.ToRadarrConfiguration("test", null);
+        var result = serviceYaml.ToRadarrConfiguration("test", new ApiInstanceSource());
 
         result
             .MediaManagement.PropersAndRepacks.Should()
@@ -44,7 +44,7 @@ internal sealed class ConfigYamlExtensionsTest
         var yaml = new MediaManagementConfigYaml { PropersAndRepacks = "invalid_value" };
         var serviceYaml = new RadarrConfigYaml { MediaManagement = yaml };
 
-        var act = () => serviceYaml.ToRadarrConfiguration("test", null);
+        var act = () => serviceYaml.ToRadarrConfiguration("test", new ApiInstanceSource());
 
         act.Should().Throw<YamlException>().WithMessage("*Invalid propers_and_repacks value*");
     }
@@ -55,7 +55,7 @@ internal sealed class ConfigYamlExtensionsTest
         var yaml = new MediaManagementConfigYaml { PropersAndRepacks = null };
         var serviceYaml = new RadarrConfigYaml { MediaManagement = yaml };
 
-        var result = serviceYaml.ToRadarrConfiguration("test", null);
+        var result = serviceYaml.ToRadarrConfiguration("test", new ApiInstanceSource());
 
         result.MediaManagement.PropersAndRepacks.Should().BeNull();
     }
@@ -65,7 +65,7 @@ internal sealed class ConfigYamlExtensionsTest
     {
         var serviceYaml = new RadarrConfigYaml { MediaManagement = null };
 
-        var result = serviceYaml.ToRadarrConfiguration("test", null);
+        var result = serviceYaml.ToRadarrConfiguration("test", new ApiInstanceSource());
 
         result.MediaManagement.PropersAndRepacks.Should().BeNull();
     }
@@ -76,7 +76,7 @@ internal sealed class ConfigYamlExtensionsTest
         var yaml = new MediaManagementConfigYaml { PropersAndRepacks = "do_not_prefer" };
         var serviceYaml = new SonarrConfigYaml { MediaManagement = yaml };
 
-        var result = serviceYaml.ToSonarrConfiguration("test", null);
+        var result = serviceYaml.ToSonarrConfiguration("test", new ApiInstanceSource());
 
         result.MediaManagement.PropersAndRepacks.Should().Be(PropersAndRepacksMode.DoNotPrefer);
     }
@@ -108,7 +108,7 @@ internal sealed class ConfigYamlExtensionsTest
             ],
         };
 
-        var result = serviceYaml.ToSonarrConfiguration("test", null);
+        var result = serviceYaml.ToSonarrConfiguration("test", new ApiInstanceSource());
 
         result
             .QualityProfiles.Should()
@@ -151,7 +151,7 @@ internal sealed class ConfigYamlExtensionsTest
             ],
         };
 
-        var result = serviceYaml.ToRadarrConfiguration("test", null);
+        var result = serviceYaml.ToRadarrConfiguration("test", new ApiInstanceSource());
 
         result
             .CustomFormats.Should()
@@ -183,7 +183,7 @@ internal sealed class ConfigYamlExtensionsTest
             ],
         };
 
-        var result = serviceYaml.ToRadarrConfiguration("test", null);
+        var result = serviceYaml.ToRadarrConfiguration("test", new ApiInstanceSource());
 
         result
             .CustomFormats.Should()
@@ -210,7 +210,7 @@ internal sealed class ConfigYamlExtensionsTest
             ],
         };
 
-        var result = serviceYaml.ToRadarrConfiguration("test", null);
+        var result = serviceYaml.ToRadarrConfiguration("test", new ApiInstanceSource());
 
         result
             .CustomFormats.Should()
@@ -237,7 +237,7 @@ internal sealed class ConfigYamlExtensionsTest
             ],
         };
 
-        var result = serviceYaml.ToSonarrConfiguration("test", null);
+        var result = serviceYaml.ToSonarrConfiguration("test", new ApiInstanceSource());
 
         result
             .CustomFormats.Should()
