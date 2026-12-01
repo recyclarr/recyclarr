@@ -56,6 +56,7 @@ internal sealed class RecyclarrTestHarness : IAsyncDisposable
     private RecyclarrServerProcess? _server;
     private HttpClient? _serverClient;
     private ISyncApi? _sync;
+    private IInstancesApi? _instances;
 
     /// <summary>
     /// The server's config directory. It also holds sync state, which must survive server
@@ -65,6 +66,14 @@ internal sealed class RecyclarrTestHarness : IAsyncDisposable
 
     public ISyncApi Sync =>
         _sync ?? throw new InvalidOperationException("The server has not been started.");
+
+    public IInstancesApi Instances =>
+        _instances ?? throw new InvalidOperationException("The server has not been started.");
+
+    /// <summary>The Sonarr container's address and API key, for instances added through the API.</summary>
+    public Uri SonarrUrl => new($"http://localhost:{_sonarrContainer.GetMappedPublicPort(8989)}");
+
+    public static string ServiceApiKey => ApiKey;
 
     public T SonarrApi<T>()
         where T : class => RestService.For<T>(_sonarr, ServarrRefitSettings);
@@ -224,11 +233,13 @@ internal sealed class RecyclarrTestHarness : IAsyncDisposable
             ServerApiKey
         );
         _sync = RestService.For<ISyncApi>(_serverClient, ServerRefitSettings);
+        _instances = RestService.For<IInstancesApi>(_serverClient, ServerRefitSettings);
     }
 
     private async Task StopServerAsync()
     {
         _sync = null;
+        _instances = null;
         _serverClient?.Dispose();
         _serverClient = null;
 
