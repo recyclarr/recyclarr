@@ -1,17 +1,25 @@
 using System.Globalization;
 using System.IO.Abstractions;
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Autofac;
+using Recyclarr.Server.Features.Diagnostics.List;
 using Recyclarr.Server.Features.Sync.CreateJob;
 using Recyclarr.Server.TestLibrary;
 using Serilog.Events;
 
 namespace Recyclarr.Server.Tests.Http;
 
-// Configuration is loaded once while the host starts (ADR-019). These tests start the real host,
-// so a configuration problem surfaces as a startup failure rather than as a request error.
+// Configuration is loaded while the host starts (ADR-019). These tests start the real host. Instance
+// problems never stop it; settings problems do.
 internal sealed class ServerStartupConfigurationTest : ServerHttpFixture
 {
+    private static readonly JsonSerializerOptions ServerJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+    };
+
     private readonly RecordingLogger _log = new();
 
     protected override void RegisterStubsAndMocks(ContainerBuilder builder)
@@ -32,8 +40,8 @@ internal sealed class ServerStartupConfigurationTest : ServerHttpFixture
             base_url: http://localhost:7878
             api_key: ""
         """,
-        "Invalid instance {Instance}: {Message}",
-        DisplayName = "Invalid instance stops startup"
+        "instanceLeftOut",
+        DisplayName = "Invalid instance is left out"
     )]
     [Arguments(
         """
@@ -46,8 +54,8 @@ internal sealed class ServerStartupConfigurationTest : ServerHttpFixture
             base_url: http://localhost:8989
             api_key: second
         """,
-        "Duplicate instance: {Instance}",
-        DisplayName = "Duplicate instance stops startup"
+        "instanceLeftOut",
+        DisplayName = "Duplicate instance is left out"
     )]
     [Arguments(
         """
@@ -59,8 +67,8 @@ internal sealed class ServerStartupConfigurationTest : ServerHttpFixture
             base_url: http://localhost:7878
             api_key: second
         """,
-        "Instances {Instances} share the same base URL: {BaseUrl}",
-        DisplayName = "Split instances stop startup"
+        "instanceLeftOut",
+        DisplayName = "Instances sharing a base URL are left out"
     )]
     [Arguments(
         """
@@ -70,22 +78,70 @@ internal sealed class ServerStartupConfigurationTest : ServerHttpFixture
             api_key: asdf
             unknown_property: invalid
         """,
-        "Config parsing failed in {File}: {Message}",
-        DisplayName = "Parse failure stops startup"
+        "configFileUnreadable",
+        DisplayName = "Unreadable file is listed"
     )]
-    public void Invalid_configuration_stops_startup_and_logs_the_problem(
+    public async Task Invalid_configuration_starts_and_lists_the_problem(
         string yaml,
-        string expectedTemplate
+        string expectedCode
     )
     {
         AddConfig(yaml);
+        Fs.AddFile(
+            Paths.YamlConfigDirectory.File("valid.yml"),
+            new MockFileData(
+                """
+                sonarr:
+                  valid-instance:
+                    base_url: http://valid:8989
+                    api_key: asdf
+                """
+            )
+        );
 
-        var start = () => CreateClient();
+        using var client = CreateClient();
+        var diagnostics = await client.GetFromJsonAsync<ListDiagnosticsResponse>(
+            new Uri("/api/v1/diagnostics", UriKind.Relative),
+            ServerJson
+        );
+        var sync = await client.PostAsJsonAsync(
+            new Uri("/api/v1/sync/jobs", UriKind.Relative),
+            new CreateSyncJobRequest { Instances = ["valid-instance"] }
+        );
 
-        start.Should().Throw<Exception>();
-        _log.Events.Should()
-            .Contain(evt =>
-                evt.Level == LogEventLevel.Error && evt.MessageTemplate.Text == expectedTemplate
+        diagnostics!.Diagnostics.Should().Contain(x => x.Code == expectedCode);
+        _log.Events.Should().Contain(evt => evt.Level == LogEventLevel.Error);
+        sync.StatusCode.Should().Be(HttpStatusCode.Accepted);
+    }
+
+    [Test]
+    public async Task Sync_that_names_a_left_out_instance_is_rejected_with_its_errors()
+    {
+        AddConfig(
+            """
+            radarr:
+              invalid-instance:
+                base_url: http://localhost:7878
+                api_key: ""
+            """
+        );
+
+        using var client = CreateClient();
+        var response = await client.PostAsJsonAsync(
+            new Uri("/api/v1/sync/jobs", UriKind.Relative),
+            new CreateSyncJobRequest { Instances = ["invalid-instance"] }
+        );
+        var problem = await response.Content.ReadFromJsonAsync<CreateSyncJobProblemDetails>(
+            ServerJson
+        );
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        problem!
+            .InvalidInstances.Should()
+            .ContainSingle()
+            .Which.Should()
+            .BeEquivalentTo(
+                new InvalidInstanceResponse("invalid-instance", ["api_key must be set"])
             );
     }
 

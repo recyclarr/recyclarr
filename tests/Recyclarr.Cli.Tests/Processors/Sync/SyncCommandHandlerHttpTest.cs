@@ -227,6 +227,26 @@ internal sealed class SyncCommandHandlerHttpTest : CliServerHttpFixture
     }
 
     [Test]
+    public async Task A_request_for_an_invalid_instance_reports_its_errors()
+    {
+        Fs.AddFile(
+            Paths.ConfigDirectory.File("recyclarr.yml"),
+            new MockFileData("radarr:\n  broken:\n    base_url: http://localhost:7878\n")
+        );
+
+        var result = await RunSync(new CreateSyncJobRequest { Instances = ["broken"] });
+
+        result.Should().Be(ExitStatus.Failed);
+        LogEntries
+            .Should()
+            .Contain(x =>
+                x.Level == LogEventLevel.Error
+                && x.Message.Contains("broken", StringComparison.Ordinal)
+                && x.Message.Contains("api_key must be set", StringComparison.Ordinal)
+            );
+    }
+
+    [Test]
     public async Task Outcomes_appear_in_the_diagnostics_panel_and_the_log_with_their_instance()
     {
         AddInstanceConfig(InstanceName, Failed.InstanceName);

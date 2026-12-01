@@ -5,9 +5,7 @@ using FastEndpoints;
 using Microsoft.Extensions.DependencyInjection;
 using Recyclarr.Pipelines.MediaManagement;
 using Recyclarr.Server.Features.Sync.CreateJob;
-using Recyclarr.Server.Features.Sync.GetResults;
 using Recyclarr.Server.Sync;
-using Recyclarr.Server.Sync.Results;
 using Recyclarr.Server.TestLibrary;
 using Recyclarr.Server.Tests.Reusable;
 using Recyclarr.Sync.Results;
@@ -83,10 +81,10 @@ internal sealed class SyncJobsHttpTest : ServerHttpFixture
         store.Update(job.Id, current =>
         {
             current.Status = SyncJobStatus.Running;
-            current.Progress = current.Progress.Start("completed").Complete(Map(completed));
+            current.Progress = current.Progress.Start("completed").Complete((completed));
             current.Progress = current.Progress.Start("running");
-            current.Progress = current.Progress.Start("partial").Complete(Map(partial));
-            current.Progress = current.Progress.Start("failed").Complete(Map(failed));
+            current.Progress = current.Progress.Start("partial").Complete((partial));
+            current.Progress = current.Progress.Start("failed").Complete((failed));
         });
 
         using var client = CreateClient();
@@ -179,7 +177,7 @@ internal sealed class SyncJobsHttpTest : ServerHttpFixture
         store.Update(job.Id, current => current.Status = SyncJobStatus.Running);
         store.Update(job.Id, current =>
         {
-            current.Progress = current.Progress.Start("completed").Complete(Map(completed));
+            current.Progress = current.Progress.Start("completed").Complete((completed));
             current.Progress = current.Progress.Start("interrupted").Stop();
             current.FaultReference = "run-fault";
             current.Status = SyncJobStatus.Partial;
@@ -352,7 +350,4 @@ internal sealed class SyncJobsHttpTest : ServerHttpFixture
 
         response.StatusCode.Should().Be(HttpStatusCode.Accepted);
     }
-
-    private static SyncInstanceResultsResponse Map(SyncInstanceResult result) =>
-        SyncJobResultsResponseMapper.MapInstance(result);
 }

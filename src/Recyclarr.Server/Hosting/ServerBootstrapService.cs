@@ -114,12 +114,14 @@ internal sealed class ServerBootstrapService(
         }
 
         migrations.RunAll();
-        await resources.RefreshAsync(RefreshMode.Startup, ct);
 
+        // The database holds API instances, which the first configuration resolve reads.
         await using (var db = await serverDb.CreateDbContextAsync(ct))
         {
             await db.Database.MigrateAsync(ct);
         }
+
+        await resources.RefreshAsync(RefreshMode.Startup, ct);
 
         // The host runs every StartingAsync before any StartAsync, so the job queue has not started
         // and any active job was cut off by the previous shutdown.

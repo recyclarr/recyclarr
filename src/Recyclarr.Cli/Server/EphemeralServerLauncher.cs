@@ -94,7 +94,7 @@ internal sealed class EphemeralServerLauncher(IFileSystem fs) : IAsyncDisposable
             return await ready.Task;
         }
 
-        // The server exited before it was ready (usually invalid configuration, ADR-019). The
+        // The server exited before it was ready (for example, no guide data could be fetched). The
         // execution completes only after stderr is drained, so the error list is complete.
         await _execution;
         throw new ServerStartException(errors);

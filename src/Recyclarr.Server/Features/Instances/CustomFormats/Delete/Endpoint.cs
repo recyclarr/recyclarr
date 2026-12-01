@@ -25,8 +25,8 @@ internal sealed class Endpoint(InstanceServiceCaller caller)
             s.Summary = "Delete an instance custom format";
             s.Description =
                 "Deletes a custom format from a configured Sonarr or Radarr instance, whether or "
-                + "not Recyclarr manages it. The server reads instance configuration at startup, "
-                + "so an instance added later is unknown until a restart.";
+                + "not Recyclarr manages it. An instance left out of syncs because its "
+                + "configuration is invalid is not found.";
             s.Responses[204] = "The custom format was deleted.";
             s.Responses[400] = "The ID is not an integer.";
             s.Responses[404] =
