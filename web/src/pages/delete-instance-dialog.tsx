@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 
+import { errorMessage } from "./instance-display"
+
 /**
  * Asks the user to confirm deleting an instance. The dialog stays open while the delete runs and
  * when it fails, so the failure shows beside the action that caused it.
@@ -21,7 +23,7 @@ export function DeleteInstanceDialog(props: {
   name: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  remove: (name: string) => Promise<void>
+  remove: (name: string) => Promise<unknown>
   onDeleted: (name: string) => void
 }) {
   const [deleting, setDeleting] = useState(false)
@@ -40,7 +42,7 @@ export function DeleteInstanceDialog(props: {
       await props.remove(props.name)
       props.onDeleted(props.name)
     } catch (e) {
-      setError((e as Error).message)
+      setError(errorMessage(e))
     } finally {
       setDeleting(false)
     }

@@ -3,12 +3,11 @@ import { createMemoryHistory } from "@tanstack/react-router"
 import { delay, http, HttpResponse } from "msw"
 import { expect, userEvent, waitFor } from "storybook/test"
 
-import { useDiagnosticsList } from "@/api/generated/recyclarr"
-
 import { App, createAppRouter, type AppRouter } from "./App"
 
 const OPTIONS = "/api/v1/auth/sign-in-options"
 const SESSION = "/api/v1/auth/session"
+const INSTANCES = "/api/v1/instances"
 const DIAGNOSTICS = "/api/v1/diagnostics"
 
 const unauthorized = () =>
@@ -29,6 +28,12 @@ const signOutSucceeds = http.delete(
   () => new HttpResponse(null, { status: 204 })
 )
 
+// The Instances page's own requests, for stories that reach it
+const instancesPage = [
+  http.get(INSTANCES, () => HttpResponse.json({ instances: [] })),
+  http.get(DIAGNOSTICS, () => HttpResponse.json({ diagnostics: [] })),
+]
+
 // Each story's router starts at its `parameters.path`; play functions read its address from here
 let router: AppRouter
 
@@ -37,7 +42,7 @@ const meta = {
   parameters: {
     layout: "fullscreen",
     path: "/instances",
-    msw: [signInOptions, signedIn, signOutSucceeds],
+    msw: [signInOptions, signedIn, signOutSucceeds, ...instancesPage],
   },
   beforeEach: ({ parameters }) => {
     router = createAppRouter(
@@ -126,7 +131,12 @@ function leadsHome(returnTo: string): Story {
   return {
     parameters: {
       path: `/sign-in?returnTo=${encodeURIComponent(returnTo)}`,
-      msw: [signInOptions, signedOut, http.post(SESSION, robert)],
+      msw: [
+        signInOptions,
+        signedOut,
+        http.post(SESSION, robert),
+        ...instancesPage,
+      ],
     },
     play: async ({ canvas }) => {
       await signIn(canvas)
@@ -165,7 +175,12 @@ export const Checking: Story = {
  */
 export const SignInReturns: Story = {
   parameters: {
-    msw: [signInOptions, signedOut, http.post(SESSION, robert)],
+    msw: [
+      signInOptions,
+      signedOut,
+      http.post(SESSION, robert),
+      ...instancesPage,
+    ],
   },
   play: async ({ canvas }) => {
     await expect(await canvas.findByLabelText("Username")).toBeVisible()
@@ -193,6 +208,7 @@ export const SessionEndsWhileUsing: Story = {
       http.get(SESSION, () =>
         ++sessionChecks === 1 ? robert() : unauthorized()
       ),
+      ...instancesPage,
     ],
   },
   play: async ({ canvas }) => {
@@ -204,40 +220,21 @@ export const SessionEndsWhileUsing: Story = {
 }
 
 /**
- * Stands in for a page that loads data from the API. The story starts its request on click,
- * after the app shows the user as signed in.
- */
-function OtherPageRequest() {
-  const diagnostics = useDiagnosticsList({ query: { enabled: false } })
-  return (
-    <button type="button" onClick={() => void diagnostics.refetch()}>
-      Load diagnostics
-    </button>
-  )
-}
-
-/**
  * The session ends while the user works: a page's own API request gets 401, and the sign-in page
  * replaces the app with the session-ended notice.
  */
 export const OtherRequestEndsSession: Story = {
-  decorators: [
-    (Story) => (
-      <>
-        <OtherPageRequest />
-        <Story />
-      </>
-    ),
-  ],
   parameters: {
-    msw: [signInOptions, signedIn, http.get(DIAGNOSTICS, unauthorized)],
+    msw: [
+      signInOptions,
+      signedIn,
+      http.get(INSTANCES, unauthorized),
+      ...instancesPage,
+    ],
   },
-  play: async ({ canvas, userEvent }) => {
-    await expect(await canvas.findByText("robert")).toBeVisible()
-    await userEvent.click(
-      canvas.getByRole("button", { name: "Load diagnostics" })
-    )
+  play: async ({ canvas }) => {
     await expect(await canvas.findByText("Your session ended")).toBeVisible()
+    await expectAddress("/sign-in?returnTo=%2Finstances")
   },
 }
 
@@ -260,6 +257,7 @@ export const SignOutFailed: Story = {
       signInOptions,
       signedIn,
       http.delete(SESSION, () => HttpResponse.error()),
+      ...instancesPage,
     ],
   },
   play: async ({ canvas, userEvent }) => {
@@ -280,7 +278,12 @@ export const SignOutFailed: Story = {
  */
 export const SignOutAfterSessionEnded: Story = {
   parameters: {
-    msw: [signInOptions, signedIn, http.delete(SESSION, unauthorized)],
+    msw: [
+      signInOptions,
+      signedIn,
+      http.delete(SESSION, unauthorized),
+      ...instancesPage,
+    ],
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(
