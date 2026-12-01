@@ -84,7 +84,12 @@ expresses the intent; never restate a convention.
 - Commit migrations; review every generated one. Renames scaffold as drop and add; replace with
   `RenameColumn`/`RenameTable`. Never reference entity types or the context inside a migration.
 - Never combine `EnsureCreated` with migrations.
-- Never remove a migration applied outside a local database; add a corrective one.
+- Until a migration is committed, fold later schema changes into it instead of adding another:
+  keep its ID, replace its designer model with the new one, and confirm
+  `dotnet ef migrations has-pending-model-changes` reports none. Tell the user which local
+  databases applied the old version and the SQL that brings them to the new one.
+- Never remove or edit a committed migration, or one applied outside a local database; add a
+  corrective one.
 - Multiple contexts in one database: separate migration sets and `MigrationsHistoryTable` names.
   Multiple providers: one migration set per provider, each in its own assembly.
 - Seed with `UseSeeding` and `UseAsyncSeeding`, both implemented and idempotent. `HasData` only for
