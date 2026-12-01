@@ -1,0 +1,156 @@
+using Microsoft.EntityFrameworkCore;
+using Recyclarr.Server.Instances;
+
+namespace Recyclarr.Server.Persistence;
+
+/// <summary>
+/// Instance identity rows and API instance settings in the server database (ADR-041, ADR-042).
+/// </summary>
+/// <remarks>
+/// Registered as a single instance: one gate serializes every check for an existing name with the
+/// change that depends on it, so parallel callers never add a name twice or rename onto a name
+/// another caller just took.
+/// </remarks>
+internal sealed class DatabaseInstanceStore(IDbContextFactory<ServerDbContext> dbFactory)
+    : IInstanceRegistry,
+        IApiInstanceStore
+{
+    private readonly Lock _gate = new();
+
+    public IReadOnlyDictionary<string, int> Ensure(IEnumerable<string> names)
+    {
+        var wanted = names.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        lock (_gate)
+        {
+            using var db = dbFactory.CreateDbContext();
+            var ids = Lookup(db, wanted);
+            var added = wanted
+                .Where(x => !ids.ContainsKey(x))
+                .Select(x => new InstanceRecord { Name = x })
+                .ToList();
+
+            if (added.Count == 0)
+            {
+                return ids;
+            }
+
+            db.Instances.AddRange(added);
+            db.SaveChanges();
+            foreach (var record in added)
+            {
+                ids[record.Name] = record.Id;
+            }
+
+            return ids;
+        }
+    }
+
+    public IReadOnlyList<ApiInstance> GetAll()
+    {
+        using var db = dbFactory.CreateDbContext();
+        return db
+            .ApiInstances.OrderBy(x => x.InstanceId)
+            .Select(x => new ApiInstance(x.Instance!.Name, x.Service, x.BaseUrl, x.ApiKey))
+            .ToList();
+    }
+
+    public void Create(ApiInstance instance)
+    {
+        lock (_gate)
+        {
+            using var db = dbFactory.CreateDbContext();
+            var identity = FindOrAdd(db, instance.Name);
+            db.ApiInstances.Add(
+                new ApiInstanceRecord
+                {
+                    Instance = identity,
+                    Service = instance.Service,
+                    BaseUrl = instance.BaseUrl,
+                    ApiKey = instance.ApiKey,
+                }
+            );
+            db.SaveChanges();
+        }
+    }
+
+    public void Update(string name, ApiInstance instance)
+    {
+        lock (_gate)
+        {
+            using var db = dbFactory.CreateDbContext();
+            using var transaction = db.Database.BeginTransaction();
+            var record = db.ApiInstances.Include(x => x.Instance)
+                .FirstOrDefault(x => x.Instance!.Name == name)
+                ?? throw new InvalidOperationException($"API instance {name} is not stored");
+
+            var identity = record.Instance!;
+            if (!identity.Name.Equals(instance.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                AbsorbEarlierHistory(db, identity, instance.Name);
+            }
+
+            identity.Name = instance.Name;
+            record.Service = instance.Service;
+            record.BaseUrl = instance.BaseUrl;
+            record.ApiKey = instance.ApiKey;
+            db.SaveChanges();
+            transaction.Commit();
+        }
+    }
+
+    public void Delete(string name)
+    {
+        lock (_gate)
+        {
+            using var db = dbFactory.CreateDbContext();
+            db.ApiInstances.Where(x => x.Instance!.Name == name).ExecuteDelete();
+        }
+    }
+
+    private static InstanceRecord FindOrAdd(ServerDbContext db, string name)
+    {
+        var identity = db.Instances.FirstOrDefault(x => x.Name == name);
+        if (identity is not null)
+        {
+            return identity;
+        }
+
+        identity = new InstanceRecord { Name = name };
+        db.Instances.Add(identity);
+        return identity;
+    }
+
+    // A rename onto a name seen before takes over that name's history, the same as a returning
+    // name takes back its row (ADR-042). The earlier row's records move to the renamed row, and
+    // the earlier row is removed so the name stays unique.
+    private static void AbsorbEarlierHistory(
+        ServerDbContext db,
+        InstanceRecord identity,
+        string newName
+    )
+    {
+        var earlier = db
+            .Instances.Where(x => x.Name == newName && x.Id != identity.Id)
+            .Select(x => (int?)x.Id)
+            .FirstOrDefault();
+        if (earlier is not { } earlierId)
+        {
+            return;
+        }
+
+        db.SyncJobInstances.Where(x => x.InstanceId == earlierId)
+            .ExecuteUpdate(x => x.SetProperty(r => r.InstanceId, identity.Id));
+        db.SyncJobRequestedInstances.Where(x => x.InstanceId == earlierId)
+            .ExecuteUpdate(x => x.SetProperty(r => r.InstanceId, identity.Id));
+        db.Instances.Where(x => x.Id == earlierId).ExecuteDelete();
+    }
+
+    // The NOCASE collation on Name makes Contains match names ignoring case.
+    private static Dictionary<string, int> Lookup(ServerDbContext db, List<string> names) =>
+        db
+            .Instances.AsNoTracking()
+            .Where(x => names.Contains(x.Name))
+            .Select(x => new { x.Name, x.Id })
+            .ToList()
+            .ToDictionary(x => x.Name, x => x.Id, StringComparer.OrdinalIgnoreCase);
+}
