@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from "react"
+import { useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import {
   CircleAlert,
   Eye,
+  LoaderCircle,
   Lock,
   Pencil,
   Plus,
@@ -10,6 +12,16 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
+import {
+  getDiagnosticsListQueryKey,
+  getInstancesListQueryKey,
+  instancesDelete,
+  useDiagnosticsList,
+  useInstancesList,
+  type ConfigFileErrorDiagnosticData,
+  type DiagnosticResponse,
+  type InstanceResponse,
+} from "@/api/generated/recyclarr"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -32,39 +44,62 @@ import {
 import { DeleteInstanceDialog } from "./delete-instance-dialog"
 import { InstanceFormSheet, type FormTarget } from "./instance-form-sheet"
 import {
-  createSampleBackend,
+  errorMessage,
+  healthOf,
+  isNotSyncing,
+  problemEffect,
   SERVICE_NAMES,
-  type Instance,
-  type InstancesBackend,
-} from "./instances-backend"
+  timeAgo,
+} from "./instance-display"
 
-const sampleBackend = createSampleBackend()
+/** "Has errors" while the latest settings have errors, otherwise health from the last sync. */
+function StatusBadge({ instance }: { instance: InstanceResponse }) {
+  if (problemEffect(instance)) {
+    return <Badge variant="destructive">Has errors</Badge>
+  }
+  const health = healthOf(instance.lastSync)
+  if (!health) return null
+  return (
+    <Badge variant={health.failed ? "destructive" : "outline"}>
+      {health.label}
+    </Badge>
+  )
+}
 
-type LoadState =
-  | { status: "loading" }
-  | { status: "failed"; reason: string }
-  | { status: "loaded"; instances: Instance[] }
-
-function HealthBadge({ healthy }: { healthy?: boolean }) {
-  if (healthy === undefined) return null
-  return healthy ? (
-    <Badge variant="outline">Healthy</Badge>
-  ) : (
-    <Badge variant="destructive">Unreachable</Badge>
+/** The effect and error count of a problem, or when the instance last synced. */
+function StatusLines(props: { instance: InstanceResponse; action: string }) {
+  const { instance } = props
+  const effect = problemEffect(instance)
+  if (!effect) {
+    return instance.lastSync
+      ? `Last sync ${timeAgo(instance.lastSync.finishedAt)}`
+      : "Never synced"
+  }
+  const count = instance.errors.length
+  return (
+    <>
+      <span>{effect}</span>
+      <span className="text-destructive">
+        {count === 1 ? "1 error" : `${count} errors`}: open {props.action} to
+        see {count === 1 ? "it" : "them"}.
+      </span>
+    </>
   )
 }
 
 /**
- * One instance. A YAML instance is read-only here: it shows a "YAML" badge, opens the panel in
- * view mode, and its delete button is disabled but still explains why in its tooltip.
+ * One instance. A YAML instance is read-only here: it shows a "YAML" badge with its file, opens
+ * the panel in view mode, and its delete button is disabled but still explains why in its
+ * tooltip. An instance that syncs skip cannot start a sync.
  */
 function InstanceCard(props: {
-  instance: Instance
+  instance: InstanceResponse
   onOpen: () => void
   onDelete: () => void
 }) {
   const { instance } = props
   const service = SERVICE_NAMES[instance.service]
+  const version = instance.lastSync?.serviceVersion
   const fromYaml = instance.source === "yaml"
   const deleteLabel = `Delete ${instance.name}`
 
@@ -73,23 +108,26 @@ function InstanceCard(props: {
       <CardHeader>
         <CardTitle>{instance.name}</CardTitle>
         <CardDescription>
-          {instance.version ? `${service} ${instance.version}` : service}
+          {version ? `${service} v${version}` : service}
         </CardDescription>
         <CardAction>
-          <HealthBadge healthy={instance.healthy} />
+          <StatusBadge instance={instance} />
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
         {fromYaml && (
-          <Badge variant="outline">
-            <Lock /> YAML
-          </Badge>
+          <span className="flex min-w-0 flex-wrap items-center gap-2">
+            <Badge variant="outline">
+              <Lock /> YAML
+            </Badge>
+            <span className="wrap-anywhere">{instance.file}</span>
+          </span>
         )}
-        {instance.lastSync ? `Last sync ${instance.lastSync}` : "Never synced"}
+        <StatusLines instance={instance} action={fromYaml ? "View" : "Edit"} />
       </CardContent>
       {/* mt-auto lines up the footers of cards that the grid stretches to one height */}
       <CardFooter className="mt-auto gap-2">
-        <Button variant="outline" size="sm">
+        <Button variant="outline" size="sm" disabled={isNotSyncing(instance)}>
           <RefreshCw /> Sync now
         </Button>
         <Button
@@ -142,16 +180,71 @@ function LoadingCards() {
   ))
 }
 
-function LoadFailed(props: { reason: string; onRetry: () => void }) {
+function LoadFailed(props: {
+  reason: string
+  retrying: boolean
+  onRetry: () => void
+}) {
   return (
     <Alert variant="destructive">
       <CircleAlert />
       <AlertTitle>Cannot load instances</AlertTitle>
       <AlertDescription className="flex flex-col items-start gap-3">
         {props.reason}
-        <Button variant="outline" size="sm" onClick={props.onRetry}>
-          <RefreshCw /> Try again
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={props.retrying}
+          onClick={props.onRetry}
+        >
+          {props.retrying ? (
+            <LoaderCircle className="animate-spin" />
+          ) : (
+            <RefreshCw />
+          )}
+          Try again
         </Button>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+/** The YAML files the server cannot read, from its `configFileUnreadable` diagnostics. */
+function unreadableFiles(diagnostics: DiagnosticResponse[] = []) {
+  return diagnostics
+    .filter((d) => d.code === "configFileUnreadable")
+    .map((d) => ({ id: d.id, ...(d.data as ConfigFileErrorDiagnosticData) }))
+}
+
+/** One alert for every unreadable file, so more files add list lines, not alerts. */
+function FilesUnreadable(props: { files: ReturnType<typeof unreadableFiles> }) {
+  const count = props.files.length
+  if (count === 0) return null
+  return (
+    <Alert variant="destructive">
+      <CircleAlert />
+      <AlertTitle>
+        {count === 1
+          ? "Cannot read a configuration file"
+          : `Cannot read ${count} configuration files`}
+      </AlertTitle>
+      {/* text-wrap balancing splits short errors early, so this list wraps normally */}
+      <AlertDescription className="text-wrap md:text-wrap">
+        <ul className="flex flex-col gap-1.5">
+          {props.files.map((f) => (
+            <li key={f.id} className="wrap-anywhere">
+              {f.file ? (
+                <code className="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs text-foreground">
+                  {f.file}
+                </code>
+              ) : (
+                "All configuration files"
+              )}
+              {" — "}
+              {f.error}
+            </li>
+          ))}
+        </ul>
       </AlertDescription>
     </Alert>
   )
@@ -176,59 +269,42 @@ function NoInstances(props: { onAdd: () => void }) {
 }
 
 /**
- * Lists the configured Sonarr and Radarr instances, with add, edit, and delete. `backend` is
- * where instances are read and written; it defaults to sample data until the server has an
- * instance API.
+ * Lists every Sonarr and Radarr instance the server knows, from YAML files and from the API, with
+ * add, edit, and delete for API instances. Unreadable YAML files show as alerts above the list.
  */
-export function InstancesPage({
-  backend = sampleBackend,
-}: {
-  backend?: InstancesBackend
-}) {
-  const [load, setLoad] = useState<LoadState>({ status: "loading" })
+export function InstancesPage() {
+  const queryClient = useQueryClient()
+  const list = useInstancesList()
+  const diagnostics = useDiagnosticsList()
   const [formTarget, setFormTarget] = useState<FormTarget>({ mode: "add" })
   const [formOpen, setFormOpen] = useState(false)
   const [deleteName, setDeleteName] = useState("")
   const [deleteOpen, setDeleteOpen] = useState(false)
 
-  const fetchInstances = useCallback(() => {
-    backend.load().then(
-      (instances) => setLoad({ status: "loaded", instances }),
-      (error: Error) => setLoad({ status: "failed", reason: error.message })
-    )
-  }, [backend])
+  const instances = list.data?.instances ?? []
+  const loading = list.isPending
 
-  useEffect(fetchInstances, [fetchInstances])
-
-  function retryLoad() {
-    setLoad({ status: "loading" })
-    fetchInstances()
+  // A write can change other instances' status and the server's diagnostics too
+  function refresh() {
+    void queryClient.invalidateQueries({ queryKey: getInstancesListQueryKey() })
+    void queryClient.invalidateQueries({
+      queryKey: getDiagnosticsListQueryKey(),
+    })
   }
-
-  const instances = load.status === "loaded" ? load.instances : []
 
   function openForm(target: FormTarget) {
     setFormTarget(target)
     setFormOpen(true)
   }
 
-  function saved(originalName: string | undefined, instance: Instance) {
-    setLoad({
-      status: "loaded",
-      instances:
-        originalName === undefined
-          ? [...instances, instance]
-          : instances.map((i) => (i.name === originalName ? instance : i)),
-    })
+  function saved(instance: InstanceResponse) {
+    refresh()
     setFormOpen(false)
     toast.success(`${instance.name}: saved`)
   }
 
   function deleted(name: string) {
-    setLoad({
-      status: "loaded",
-      instances: instances.filter((i) => i.name !== name),
-    })
+    refresh()
     setDeleteOpen(false)
     toast.success(`${name}: deleted`)
   }
@@ -255,21 +331,26 @@ export function InstancesPage({
         </div>
       </div>
 
-      {load.status === "failed" && (
-        <LoadFailed reason={load.reason} onRetry={retryLoad} />
+      <FilesUnreadable files={unreadableFiles(diagnostics.data?.diagnostics)} />
+      {list.isError && (
+        <LoadFailed
+          reason={errorMessage(list.error)}
+          retrying={list.isFetching}
+          onRetry={() => void list.refetch()}
+        />
       )}
-      {load.status === "loaded" && instances.length === 0 && (
+      {list.isSuccess && instances.length === 0 && (
         <NoInstances onAdd={() => openForm({ mode: "add" })} />
       )}
-      {(load.status === "loading" || instances.length > 0) && (
+      {(loading || instances.length > 0) && (
         // Columns follow the width beside the sidebar, not the screen: a column appears only when
         // each card still fits its footer buttons in one row (about 16rem per card)
         <div className="@container">
           <div
             className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3"
-            aria-busy={load.status === "loading"}
+            aria-busy={loading}
           >
-            {load.status === "loading" ? (
+            {loading ? (
               <LoadingCards />
             ) : (
               instances.map((i) => (
@@ -300,14 +381,13 @@ export function InstancesPage({
         takenNames={instances
           .map((i) => i.name)
           .filter((n) => n !== editedName)}
-        backend={backend}
         onSaved={saved}
       />
       <DeleteInstanceDialog
         name={deleteName}
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        remove={(name) => backend.remove(name)}
+        remove={(name) => instancesDelete(name)}
         onDeleted={deleted}
       />
     </div>

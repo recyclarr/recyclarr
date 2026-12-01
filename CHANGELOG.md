@@ -11,6 +11,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Web UI: Open Recyclarr in a browser at the server's address (port 7982 by default) and sign in
   with a local username and password set in the server's environment variables
+- Web UI: Add, edit, and delete Sonarr and Radarr instances, test their connection, and see each
+  instance's health, version, and last sync. Instances from YAML files are shown read-only
+- Server: API to list, add, change, and delete instances and to test an instance's connection
 - Server: `--help` and `--version` options
 - Kubernetes: Helm chart alert rules, a Grafana dashboard, StatefulSet support, and restoring new
   storage from a volume snapshot or backup
@@ -22,6 +25,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   without `-t`, instead of log messages. Add `--log` to get log messages (#1073)
 - API: The `/scalar` reference page remembers the API key you enter and no longer calls Scalar's
   online services
+- Server: An invalid instance, two instances with the same name or base URL, or a config file that
+  cannot be read no longer stops the server from starting. The problem instances are left out of
+  syncs and listed as server diagnostics, and every other instance keeps syncing
+- Server: A config edit that breaks one instance no longer rejects the whole edit. Other instances
+  in the edit apply, and the broken one keeps its last working settings
+- Sync: Naming an instance that is left out of syncs now shows that instance's errors
+- Server: A guide or template update that breaks an instance is held back on its own; updates from
+  other resource providers still apply
 
 ### Deprecated
 
@@ -32,6 +43,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Server: Command-line arguments could set any setting, including directories and the API key.
   Unknown arguments now stop startup; set those values with environment variables instead
+- Config: Two instances whose `base_url` differ only by a trailing slash or letter case were not
+  caught as pointing at the same server
 
 ## [9.0.0] - 2026-11-27
 
