@@ -337,17 +337,70 @@ internal abstract class RecyclarrSyncTests(SyncSession session)
             .OnlyContain(x => x.CustomFormatScores.Count > 0, "every profile score is reported");
     }
 
+    // An API instance holds only connection settings, so its sync must change nothing on the
+    // service it points at (ADR-041). 127.0.0.1 names the same Sonarr as the YAML instance's
+    // localhost URL without sharing its base URL.
+    [Test]
+    [DependsOn(nameof(Order6_guide_quality_group_rename_is_idempotent))]
+    [Timeout(60_000)]
+    public async Task Order7_api_instance_syncs_without_changing_the_service(CancellationToken ct)
+    {
+        var baseUrl = new UriBuilder(Harness.SonarrUrl) { Host = "127.0.0.1" }.Uri;
+        ContentOf(
+            await Harness.Instances.InstancesPost(
+                new CreateInstanceRequest
+                {
+                    Name = "sonarr_api",
+                    Service = SupportedServices.Sonarr,
+                    BaseUrl = baseUrl.ToString().TrimEnd('/'),
+                    ApiKey = RecyclarrTestHarness.ServiceApiKey,
+                },
+                ct
+            )
+        );
+
+        var results = await SyncSucceeds(
+            new CreateSyncJobRequest { Instances = ["sonarr_api"] },
+            ct
+        );
+        var instance = ContentOf(await Harness.Instances.InstancesGet("sonarr_api", ct));
+        await Harness.Instances.InstancesDelete("sonarr_api", ct);
+
+        var pipelines = results
+            .Instances.OfType<SyncInstanceResultsResponseSonarr>()
+            .Should()
+            .ContainSingle()
+            .Which.Pipelines;
+        var because =
+            "an API instance with only connection settings changes nothing; results:\n"
+            + Describe(results);
+        pipelines.CustomFormats?.Items.Should().BeEmpty(because);
+        pipelines.CustomFormats?.Deletes.Should().BeEmpty(because);
+        pipelines.QualityProfiles?.Items.Should().BeEmpty(because);
+        pipelines.QualitySizes.Should().BeNull(because);
+        pipelines.Naming.Should().BeNull(because);
+        pipelines.MediaManagement.Should().BeNull(because);
+        instance.LastSync?.ServiceVersion.Should().NotBeNullOrEmpty();
+    }
+
     /// <summary>
     /// Runs a sync job for every configured instance and requires it to succeed completely. The
     /// failure message carries the full job results so diagnostics are visible in test output.
     /// </summary>
-    private async Task<SyncJobResultsResponse> SyncSucceeds(CancellationToken ct)
+    private Task<SyncJobResultsResponse> SyncSucceeds(CancellationToken ct) =>
+        SyncSucceeds(
+            Harness.HasRadarr
+                ? new CreateSyncJobRequest()
+                : new CreateSyncJobRequest { Instances = ["sonarr_main"] },
+            ct
+        );
+
+    private async Task<SyncJobResultsResponse> SyncSucceeds(
+        CreateSyncJobRequest request,
+        CancellationToken ct
+    )
     {
         var sync = Harness.Sync;
-
-        var request = Harness.HasRadarr
-            ? new CreateSyncJobRequest()
-            : new CreateSyncJobRequest { Instances = ["sonarr_main"] };
         var created = ContentOf(await sync.JobsPost(request, ct));
 
         while (true)

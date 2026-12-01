@@ -5,7 +5,11 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
+using Autofac;
 using AwesomeAssertions.Execution;
+using Microsoft.Data.Sqlite;
+using Recyclarr.Server.Persistence;
+using Recyclarr.Server.TestLibrary;
 using TUnit.Core.Enums;
 
 namespace Recyclarr.Server.Tests;
@@ -133,7 +137,7 @@ internal sealed class ServerProcessTest
     }
 
     [Test]
-    public async Task An_ephemeral_server_that_cannot_start_explains_why_on_stderr()
+    public async Task An_ephemeral_server_with_an_invalid_instance_starts_and_reports_it_on_stderr()
     {
         ConfigDirectory
             .File("recyclarr.yml")
@@ -147,13 +151,13 @@ internal sealed class ServerProcessTest
             );
 
         using var server = Start($"--parent-pid={Environment.ProcessId}", "--ephemeral=true");
-        var output = server.StandardOutput.ReadToEndAsync();
         var errors = server.StandardError.ReadToEndAsync();
+        var ready = await server.StandardOutput.ReadLineAsync();
+        server.StandardInput.Close();
         await WaitForExitAsync(server);
 
-        server.ExitCode.Should().NotBe(0);
-        (await output).Should().NotContain("READY:");
-        (await errors).Should().Contain("base_url must start with 'http' or 'https'");
+        ready.Should().StartWith("READY:");
+        (await errors).Should().Contain("base_url must be an http or https URL");
     }
 
     [Test]
@@ -483,6 +487,69 @@ internal sealed class ServerProcessTest
         jobLine.Should().Contain("\"trace_id\":");
         server.StandardInput.Close();
         await WaitForExitAsync(server);
+    }
+
+    /// <summary>
+    /// API instances live only in a persistent server's database (ADR-041), so an ephemeral
+    /// server on the same configuration directory lists only YAML instances. An in-process server
+    /// stores the API instance, which keeps this to one real process.
+    /// </summary>
+    [Test]
+    public async Task An_ephemeral_server_lists_only_yaml_instances()
+    {
+        ConfigDirectory
+            .File("recyclarr.yml")
+            .WriteAllText(
+                """
+                radarr:
+                  movies:
+                    base_url: http://127.0.0.1:1
+                    api_key: abc
+                """
+            );
+        await StoreApiInstance("films");
+
+        using var server = Start($"--parent-pid={Environment.ProcessId}", "--ephemeral=true");
+        var ready = await ReadLineAsync(server, _ => true);
+        var apiPort = int.Parse(ready["READY:".Length..], CultureInfo.InvariantCulture);
+        using var http = new HttpClient();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", ApiKey);
+        var body = await http.GetStringAsync(LocalUri(apiPort, "/api/v1/instances"));
+        server.StandardInput.Close();
+        await WaitForExitAsync(server);
+
+        using var json = JsonDocument.Parse(body);
+        json.RootElement.GetProperty("instances")
+            .EnumerateArray()
+            .Select(x => x.GetProperty("name").GetString())
+            .Should()
+            .Equal("movies");
+    }
+
+    // Stores an API instance in this test's state database, as a persistent server would.
+    private async Task StoreApiInstance(string name)
+    {
+        StateDatabase.Directory!.Create();
+        await using (var persistent = new InProcessServer())
+        {
+            persistent.Configure(b =>
+                b.Register(_ => ServerDatabase.File(StateDatabase)).SingleInstance()
+            );
+            using var client = persistent.CreateClient();
+            using var created = await client.PostAsJsonAsync(
+                "/api/v1/instances",
+                new
+                {
+                    name,
+                    service = "radarr",
+                    baseUrl = "http://127.0.0.1:2",
+                    apiKey = "key",
+                }
+            );
+            created.StatusCode.Should().Be(HttpStatusCode.Created);
+        }
+
+        SqliteConnection.ClearAllPools();
     }
 
     private static Uri LocalUri(int port, string path) => new($"http://127.0.0.1:{port}{path}");
