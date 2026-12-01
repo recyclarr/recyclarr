@@ -24,7 +24,9 @@ internal sealed class SyncJobRecord
     public DateTimeOffset? ScheduledFor { get; set; }
 
     public SupportedServices? Service { get; set; }
-    public IReadOnlyCollection<string> Instances { get; set; } = [];
+
+    // The instances the request named, in request order; empty when it named none.
+    public List<SyncJobRequestedInstanceRecord> RequestedInstances { get; set; } = [];
     public bool Preview { get; set; }
 
     // For a skipped scheduled occurrence: the active job that caused the skip.
@@ -50,9 +52,27 @@ internal sealed class SyncJobInstanceRecord
     public SyncJobRecord? Job { get; set; }
 
     public int Ordinal { get; set; }
-    public required string Name { get; set; }
+    public int InstanceId { get; set; }
+    public InstanceRecord? Instance { get; set; }
     public InstanceProgressStatus Status { get; set; }
 
     // The instance's result in its v1 API representation, serialized once the instance finishes.
+    // The name stored inside it is replaced with the instance's current name when read.
     public string? ResultJson { get; set; }
+
+    // The Sonarr or Radarr version the run detected; null before detection finished.
+    public string? ServiceVersion { get; set; }
+}
+
+/// <summary>
+/// One instance a sync request named, in request order.
+/// </summary>
+[PrimaryKey(nameof(JobId), nameof(Ordinal))]
+internal sealed class SyncJobRequestedInstanceRecord
+{
+    public Guid JobId { get; set; }
+    public SyncJobRecord? Job { get; set; }
+    public int Ordinal { get; set; }
+    public int InstanceId { get; set; }
+    public InstanceRecord? Instance { get; set; }
 }

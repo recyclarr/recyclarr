@@ -13,13 +13,37 @@ internal static partial class SyncJobRecordMapper
     [MapPropertyFromSource(nameof(SyncJob.Request), Use = nameof(ToRequest))]
     [MapProperty(nameof(SyncJobRecord.SkippedByJobId), nameof(SyncJob.SkippedBy))]
     [MapperIgnoreSource(nameof(SyncJobRecord.Service))]
-    [MapperIgnoreSource(nameof(SyncJobRecord.Instances))]
+    [MapperIgnoreSource(nameof(SyncJobRecord.RequestedInstances))]
     [MapperIgnoreSource(nameof(SyncJobRecord.Preview))]
     public static partial SyncJob ToJob(SyncJobRecord record);
 
+    // Rows link to instances by ID (ADR-042); instanceIds holds the ID of every name the job uses.
+    public static SyncJobRecord ToRecord(SyncJob job, IReadOnlyDictionary<string, int> instanceIds)
+    {
+        var record = ToRecord(job);
+        record.RequestedInstances =
+        [
+            .. job.Request.Instances.Select(
+                (name, ordinal) =>
+                    new SyncJobRequestedInstanceRecord
+                    {
+                        Ordinal = ordinal,
+                        InstanceId = instanceIds[name],
+                    }
+            ),
+        ];
+        foreach (var (row, snapshot) in record.Progress.Zip(job.Progress.Instances))
+        {
+            row.InstanceId = instanceIds[snapshot.Name];
+        }
+
+        return record;
+    }
+
     [MapProperty(nameof(SyncJob.SkippedBy), nameof(SyncJobRecord.SkippedByJobId))]
     [MapNestedProperties(nameof(SyncJob.Request))]
-    public static partial SyncJobRecord ToRecord(SyncJob job);
+    [MapperIgnoreTarget(nameof(SyncJobRecord.RequestedInstances))]
+    private static partial SyncJobRecord ToRecord(SyncJob job);
 
     public static partial IQueryable<SyncJobSummary> ProjectToSummary(
         IQueryable<SyncJobRecord> query
@@ -59,25 +83,41 @@ internal static partial class SyncJobRecordMapper
         [MappingTarget] SyncJobInstanceRecord row
     );
 
+    // Names come from the linked instance rows, so a renamed instance shows its current name.
     private static ServerSyncSettings ToRequest(SyncJobRecord record) =>
-        new(record.Service, record.Instances, record.Preview);
+        new(
+            record.Service,
+            [.. record.RequestedInstances.OrderBy(x => x.Ordinal).Select(x => NameOf(x.Instance))],
+            record.Preview
+        );
 
     private static ProgressSnapshot ToProgress(List<SyncJobInstanceRecord> rows) =>
         ProgressSnapshot.Restore(rows.OrderBy(x => x.Ordinal).Select(ToSnapshot));
 
-    [MapProperty(nameof(SyncJobInstanceRecord.ResultJson), nameof(InstanceSnapshot.Result))]
-    [MapperIgnoreSource(nameof(SyncJobInstanceRecord.JobId))]
-    [MapperIgnoreSource(nameof(SyncJobInstanceRecord.Job))]
-    [MapperIgnoreSource(nameof(SyncJobInstanceRecord.Ordinal))]
-    private static partial InstanceSnapshot ToSnapshot(SyncJobInstanceRecord row);
+    // The stored result keeps the name the instance had when it finished; the current name
+    // replaces it.
+    private static InstanceSnapshot ToSnapshot(SyncJobInstanceRecord row)
+    {
+        var name = NameOf(row.Instance);
+        var result = row.ResultJson is { } json ? ToResult(json) with { Name = name } : null;
+        return new InstanceSnapshot(name, row.Status, result, row.ServiceVersion);
+    }
 
-    // The foreign key is set by EF from the Progress navigation when the job is added.
+    // Instance rows are auto-included with every job row.
+    private static string NameOf(InstanceRecord? instance) =>
+        instance?.Name
+        ?? throw new InvalidOperationException("Sync job row was read without its instance");
+
+    // The foreign keys are set from the Progress navigation and by ToRecord's instance IDs.
     private static List<SyncJobInstanceRecord> ToRows(ProgressSnapshot progress) =>
         progress.Instances.Select((snapshot, ordinal) => ToRow(snapshot, ordinal)).ToList();
 
     [MapProperty(nameof(InstanceSnapshot.Result), nameof(SyncJobInstanceRecord.ResultJson))]
+    [MapperIgnoreSource(nameof(InstanceSnapshot.Name))]
     [MapperIgnoreTarget(nameof(SyncJobInstanceRecord.JobId))]
     [MapperIgnoreTarget(nameof(SyncJobInstanceRecord.Job))]
+    [MapperIgnoreTarget(nameof(SyncJobInstanceRecord.InstanceId))]
+    [MapperIgnoreTarget(nameof(SyncJobInstanceRecord.Instance))]
     private static partial SyncJobInstanceRecord ToRow(InstanceSnapshot snapshot, int ordinal);
 
     private static JobId ToJobId(Guid id) => new() { Value = id };

@@ -15,12 +15,34 @@ partial class ServerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261129214751_AddBrowserSessions";
+    public override string LastMigrationId => "20261130224519_AddInstances";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder.HasAnnotation("ProductVersion", "11.0.0");
+
+        modelBuilder.Entity("Recyclarr.Server.Persistence.ApiInstanceRecord", b =>
+            {
+                b.Property<int>("InstanceId")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("ApiKey")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("BaseUrl")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Service")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("InstanceId");
+
+                b.ToTable("ApiInstances");
+            });
 
         modelBuilder.Entity("Recyclarr.Server.Persistence.BrowserSessionRecord", b =>
             {
@@ -50,6 +72,25 @@ partial class ServerDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("BrowserSessions");
             });
 
+        modelBuilder.Entity("Recyclarr.Server.Persistence.InstanceRecord", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("TEXT")
+                    .UseCollation("NOCASE");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("Instances");
+            });
+
         modelBuilder.Entity("Recyclarr.Server.Persistence.LocalUserFingerprintRecord", b =>
             {
                 b.Property<int>("Id")
@@ -77,11 +118,13 @@ partial class ServerDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Ordinal")
                     .HasColumnType("INTEGER");
 
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
+                b.Property<int>("InstanceId")
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("ResultJson")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ServiceVersion")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("Status")
@@ -89,6 +132,8 @@ partial class ServerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.HasKey("JobId", "Ordinal");
+
+                b.HasIndex("InstanceId");
 
                 b.ToTable("SyncJobInstances");
             });
@@ -107,10 +152,6 @@ partial class ServerDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<long?>("FinishedAt")
                     .HasColumnType("INTEGER");
-
-                b.PrimitiveCollection<string>("Instances")
-                    .IsRequired()
-                    .HasColumnType("TEXT");
 
                 b.Property<bool>("Preview")
                     .HasColumnType("INTEGER");
@@ -147,13 +188,69 @@ partial class ServerDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("SyncJobs");
             });
 
+        modelBuilder.Entity("Recyclarr.Server.Persistence.SyncJobRequestedInstanceRecord", b =>
+            {
+                b.Property<Guid>("JobId")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Ordinal")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("InstanceId")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("JobId", "Ordinal");
+
+                b.HasIndex("InstanceId");
+
+                b.ToTable("SyncJobRequestedInstances");
+            });
+
+        modelBuilder.Entity("Recyclarr.Server.Persistence.ApiInstanceRecord", b =>
+            {
+                b.HasOne("Recyclarr.Server.Persistence.InstanceRecord", "Instance")
+                    .WithOne()
+                    .HasForeignKey("Recyclarr.Server.Persistence.ApiInstanceRecord", "InstanceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Instance");
+            });
+
         modelBuilder.Entity("Recyclarr.Server.Persistence.SyncJobInstanceRecord", b =>
             {
+                b.HasOne("Recyclarr.Server.Persistence.InstanceRecord", "Instance")
+                    .WithMany()
+                    .HasForeignKey("InstanceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
                 b.HasOne("Recyclarr.Server.Persistence.SyncJobRecord", "Job")
                     .WithMany("Progress")
                     .HasForeignKey("JobId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
+
+                b.Navigation("Instance");
+
+                b.Navigation("Job");
+            });
+
+        modelBuilder.Entity("Recyclarr.Server.Persistence.SyncJobRequestedInstanceRecord", b =>
+            {
+                b.HasOne("Recyclarr.Server.Persistence.InstanceRecord", "Instance")
+                    .WithMany()
+                    .HasForeignKey("InstanceId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("Recyclarr.Server.Persistence.SyncJobRecord", "Job")
+                    .WithMany("RequestedInstances")
+                    .HasForeignKey("JobId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Instance");
 
                 b.Navigation("Job");
             });
@@ -161,6 +258,8 @@ partial class ServerDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Recyclarr.Server.Persistence.SyncJobRecord", b =>
             {
                 b.Navigation("Progress");
+
+                b.Navigation("RequestedInstances");
             });
 #pragma warning restore 612, 618
     }
