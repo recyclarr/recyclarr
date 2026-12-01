@@ -270,12 +270,14 @@ internal sealed class SyncJobRunnerTest : ServerIntegrationFixture
             SupportedServices.Radarr => new RadarrConfiguration
             {
                 InstanceName = name,
+                Source = new ApiInstanceSource(),
                 BaseUrl = new Uri("http://localhost"),
                 ApiKey = "api-key",
             },
             SupportedServices.Sonarr => new SonarrConfiguration
             {
                 InstanceName = name,
+                Source = new ApiInstanceSource(),
                 BaseUrl = new Uri("http://localhost"),
                 ApiKey = "api-key",
             },
