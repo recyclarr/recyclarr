@@ -114,7 +114,7 @@ internal sealed class ServerDiagnosticsLifecycleTest : ServerIntegrationFixture
     }
 
     [Test]
-    public async Task Invalid_edit_is_an_error_until_the_edit_is_corrected()
+    public async Task Unreadable_edit_is_an_error_until_the_edit_is_corrected()
     {
         WriteConfig();
         await Startup();
@@ -126,8 +126,25 @@ internal sealed class ServerDiagnosticsLifecycleTest : ServerIntegrationFixture
         WriteConfig();
         await Background();
 
-        listed.Code.Should().Be("configEditRejected");
+        listed.Code.Should().Be("configFileUnreadable");
         listed.Severity.Should().Be(OutcomeSeverity.Error);
+        CurrentCodes.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task Invalid_instance_edit_is_an_error_until_the_edit_is_corrected()
+    {
+        WriteConfig();
+        await Startup();
+        WriteConfig("quality_definition:\n      type: ''");
+
+        await Background();
+        var listed = Resolve<ServerDiagnostics>().Current.Should().ContainSingle().Which;
+        WriteConfig();
+        await Background();
+
+        listed.Code.Should().Be("instanceChangeRejected");
+        listed.Id.Should().Be("instanceChangeRejected:movies");
         CurrentCodes.Should().BeEmpty();
     }
 

@@ -1,86 +1,54 @@
 using System.IO.Abstractions;
+using FluentValidation;
 using Recyclarr.Common;
-using Recyclarr.Config.Filtering;
 using Recyclarr.Config.Models;
 using Recyclarr.Config.Parsing;
 using Recyclarr.Config.Parsing.ErrorHandling;
-using Recyclarr.Config.Parsing.PostProcessing.ConfigMerging;
+using Recyclarr.Server.Instances;
 
 namespace Recyclarr.Server.Sync;
 
-// Loaded instances plus the parse failures, filter diagnostics, and deprecations found while
-// loading them.
-internal sealed record ServerConfigLoadResult(
-    IReadOnlyList<IServiceConfiguration> Configs,
-    IReadOnlyList<ConfigParsingException> Failures,
-    IReadOnlyList<ConfigDeprecation> DeprecationWarnings,
-    IReadOnlyList<IFilterResult> FilterResults
-);
-
 /// <summary>
-/// The configuration a load produced, or null when it had errors, plus every problem the load
-/// found either way.
+/// Every YAML instance definition a load found, each with its configuration or its errors, plus
+/// the files that could not be read and the deprecations found.
 /// </summary>
 internal sealed record ServerConfigLoad(
-    ServerConfiguration? Configuration,
-    ConfigLoadDiagnostics Diagnostics
+    IReadOnlyList<InstanceCandidate> Candidates,
+    IReadOnlyList<ConfigFileFailure> FileFailures,
+    IReadOnlyList<ConfigDeprecation> Deprecations
 );
 
-// Loads the server's configuration directory and resolves it against the guide data bound to the
-// current scope (ADR-019). Parse failures and filter diagnostics are collected and logged.
+/// <summary>A deprecated property and the configuration file it was found in, when known.</summary>
+internal sealed record ConfigDeprecation(string? FileName, string Message);
+
+/// <summary>
+/// Loads the server's YAML configuration and resolves it against the guide data bound to the
+/// current scope (ADR-019). Each instance is checked on its own, so one invalid instance or
+/// unreadable file never hides the others; clashes between instances are judged later, by
+/// <see cref="InstancePool"/>, against every source.
+/// </summary>
 internal sealed class ServerConfigLoader(
     ILogger log,
     IConfigurationFinder finder,
     ConfigurationLoader loader,
-    ConfigFilterProcessor filterProcessor,
+    IValidator<ServiceConfigYaml> yamlValidator,
+    IValidator<IServiceConfiguration> validator,
     IConfigDiagnosticCollector diagnosticCollector
 )
 {
-    /// <summary>
-    /// Loads every configured instance, logging each configuration problem and deprecation. The
-    /// configuration is null when any configuration error exists, so an invalid configuration
-    /// never produces a snapshot.
-    /// </summary>
     public ServerConfigLoad LoadServerConfiguration()
     {
-        var result = LoadConfigs();
-        var diagnostics = ConfigLoadDiagnosticsBuilder.Build(result);
-        ConfigLoadDiagnosticsLogger.Log(log, diagnostics);
-
-        var configuration = diagnostics.HasServerConfigurationErrors
-            ? null
-            : new ServerConfiguration(result.Configs);
-        return new ServerConfigLoad(configuration, diagnostics);
-    }
-
-    private ServerConfigLoadResult LoadConfigs()
-    {
-        var allConfigs = new List<LoadedConfigYaml>();
-        var failures = new List<ConfigParsingException>();
+        var loaded = new List<LoadedConfigYaml>();
+        var failures = new List<ConfigFileFailure>();
         var deprecations = new List<ConfigDeprecation>();
         foreach (var file in FindConfigFiles(failures))
         {
             // The collector is shared by every file in this load, so the deprecations a file adds
             // are the ones past the count before it loaded.
             var deprecationsBefore = diagnosticCollector.Deprecations.Count;
-            try
+            if (LoadFile(file, loaded) is { } failure)
             {
-                allConfigs.AddRange(loader.Load(file));
-            }
-            catch (ConfigParsingException e)
-            {
-                e.FilePath = file;
-                failures.Add(e);
-            }
-            catch (YamlIncludeException e) when (e.InnerException is ConfigParsingException inner)
-            {
-                inner.FilePath = file;
-                failures.Add(inner);
-            }
-            // An include that does not resolve, for example a template a provider update removed.
-            catch (YamlIncludeException e)
-            {
-                failures.Add(new ConfigParsingException(e.Message, line: 0, e) { FilePath = file });
+                failures.Add(failure);
             }
 
             deprecations.AddRange(
@@ -90,44 +58,122 @@ internal sealed class ServerConfigLoader(
             );
         }
 
-        var allInstanceNames = allConfigs
-            .Select(x => x.InstanceName)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var candidates = loaded.Select(Check).ToList();
+        Log(candidates, failures, deprecations);
+        return new ServerConfigLoad(candidates, failures, deprecations);
+    }
 
-        var filterResult = filterProcessor.Filter(
-            new ConfigFilterCriteria(),
-            allConfigs,
-            allInstanceNames
+    // Adds the file's instance definitions to loaded, or returns why the file could not be read.
+    private ConfigFileFailure? LoadFile(IFileInfo file, List<LoadedConfigYaml> loaded)
+    {
+        try
+        {
+            loaded.AddRange(loader.Load(file));
+            return null;
+        }
+        catch (ConfigParsingException e)
+        {
+            return new ConfigFileFailure(file, Describe(e));
+        }
+    }
+
+    private static string Describe(ConfigParsingException e) =>
+        e.Line > 0 ? $"line {e.Line}: {e.Message}" : e.Message;
+
+    private InstanceCandidate Check(LoadedConfigYaml loaded)
+    {
+        var source = new YamlInstanceSource(
+            loaded.YamlPath
+                ?? throw new InvalidOperationException("Loaded YAML instance has no file")
         );
 
-        var configs = filterResult
-            .Configs.Select(x =>
-                x.Yaml switch
-                {
-                    RadarrConfigYaml radarr => radarr.ToRadarrConfiguration(
-                        x.InstanceName,
-                        x.YamlPath
-                    ),
-                    SonarrConfigYaml sonarr => sonarr.ToSonarrConfiguration(
-                        x.InstanceName,
-                        x.YamlPath
-                    ),
-                    _ => throw new InvalidOperationException("Unknown config type"),
-                }
+        if (loaded.Error is { } error)
+        {
+            return Invalid([InstanceError.General(error)]);
+        }
+
+        // YAML section checks name YAML paths, not instance settings, so their errors have no field
+        var yamlResult = yamlValidator.Validate(loaded.Yaml);
+        if (!yamlResult.IsValid)
+        {
+            return Invalid(yamlResult.Errors.Select(x => InstanceError.General(x.ErrorMessage)));
+        }
+
+        IServiceConfiguration config;
+        try
+        {
+            config = loaded.Yaml switch
+            {
+                RadarrConfigYaml radarr => radarr.ToRadarrConfiguration(
+                    loaded.InstanceName,
+                    source
+                ),
+                SonarrConfigYaml sonarr => sonarr.ToSonarrConfiguration(
+                    loaded.InstanceName,
+                    source
+                ),
+                _ => throw new InvalidOperationException("Unknown config type"),
+            };
+        }
+        catch (FormatException e)
+        {
+            return Invalid([InstanceError.General(e.Message)]);
+        }
+
+        var result = validator.Validate(config);
+        return result.IsValid
+            ? new InstanceCandidate(
+                loaded.InstanceName,
+                loaded.ServiceType,
+                source,
+                loaded.Yaml.BaseUrl,
+                config,
+                []
             )
-            .ToList();
+            : Invalid(result.Errors.Select(InstanceError.From));
 
-        return new ServerConfigLoadResult(
-            configs,
-            failures,
-            deprecations,
-            filterResult.FilterResults.ToList()
-        );
+        InstanceCandidate Invalid(IEnumerable<InstanceError> errors) =>
+            new(
+                loaded.InstanceName,
+                loaded.ServiceType,
+                source,
+                loaded.Yaml.BaseUrl,
+                null,
+                [.. errors]
+            );
+    }
+
+    private void Log(
+        List<InstanceCandidate> candidates,
+        List<ConfigFileFailure> failures,
+        List<ConfigDeprecation> deprecations
+    )
+    {
+        foreach (var failure in failures)
+        {
+            log.Error(
+                "Config file {File} could not be read: {Message}",
+                failure.File?.Name ?? "unknown",
+                failure.Message
+            );
+        }
+
+        foreach (var candidate in candidates)
+        {
+            foreach (var error in candidate.Errors)
+            {
+                log.Error("Invalid instance {Instance}: {Message}", candidate.Name, error.Message);
+            }
+        }
+
+        foreach (var deprecation in deprecations)
+        {
+            log.Warning("[DEPRECATED] {Message}", deprecation.Message);
+        }
     }
 
     // A server without configuration still serves guide data; it has nothing to sync.
-    private IReadOnlyCollection<IFileInfo> FindConfigFiles(List<ConfigParsingException> failures)
+    private IReadOnlyCollection<IFileInfo> FindConfigFiles(List<ConfigFileFailure> failures)
     {
         try
         {
@@ -139,7 +185,7 @@ internal sealed class ServerConfigLoader(
         }
         catch (ConflictingYamlFilesException e)
         {
-            failures.Add(new ConfigParsingException(e.Message, line: 0, e));
+            failures.Add(new ConfigFileFailure(null, e.Message));
             return [];
         }
     }

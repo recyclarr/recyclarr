@@ -1,16 +1,33 @@
 using Recyclarr.Config.Models;
+using Recyclarr.Server.Instances;
 using Recyclarr.TrashGuide;
 
 namespace Recyclarr.Server.Sync;
 
-// The validated instances of one published configuration snapshot. A configuration change that
-// validates publishes a new instance; this one never changes (ADR-019).
-internal sealed record ServerConfiguration(IReadOnlyList<IServiceConfiguration> Instances)
+/// <summary>
+/// Every instance name of one published configuration snapshot, with how its latest definition
+/// was judged (ADR-019). A change publishes a new value; this one never changes.
+/// </summary>
+internal sealed record ServerConfiguration(IReadOnlyList<InstanceState> States)
 {
+    public static readonly ServerConfiguration Empty = new([]);
+
+    /// <summary>The versions syncs use: every instance that is not left out.</summary>
+    public IReadOnlyList<IServiceConfiguration> Instances =>
+        [.. States.Select(x => x.Active).OfType<IServiceConfiguration>()];
+
     public IReadOnlyList<string> InstanceNames => [.. Instances.Select(x => x.InstanceName)];
 
+    public InstanceState? Find(string name) =>
+        States.FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Names that match no instance at all, left out or not.</summary>
     public IReadOnlyList<string> FindUnknown(IReadOnlyCollection<string> names) =>
-        [.. names.Where(name => !InstanceNames.Contains(name, StringComparer.OrdinalIgnoreCase))];
+        [.. names.Where(name => Find(name) is null)];
+
+    /// <summary>Named instances that exist but are left out of syncs.</summary>
+    public IReadOnlyList<InstanceState> FindLeftOut(IReadOnlyCollection<string> names) =>
+        [.. names.Select(Find).OfType<InstanceState>().Where(x => x.Active is null)];
 
     // An empty name list selects every instance of the requested service.
     public IReadOnlyList<IServiceConfiguration> Select(

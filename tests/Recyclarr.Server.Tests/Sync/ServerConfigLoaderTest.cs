@@ -28,21 +28,25 @@ internal sealed class ServerConfigLoaderTest : ServerIntegrationFixture
         AddConfig(Paths.ConfigDirectory.File("recyclarr.yml"), "from-main-file");
         AddConfig(Paths.YamlConfigDirectory.File("extra.yml"), "from-configs-directory");
 
-        var configuration = Resolve<ServerConfigLoader>().LoadServerConfiguration().Configuration;
+        var load = Resolve<ServerConfigLoader>().LoadServerConfiguration();
 
-        configuration.Should().NotBeNull();
-        configuration
-            .InstanceNames.Should()
+        load.Candidates.Should()
+            .OnlyContain(x => x.Configuration != null)
+            .And.Subject.Select(x => x.Name)
+            .Should()
             .BeEquivalentTo("from-main-file", "from-configs-directory");
     }
 
     [Test]
-    public void Conflicting_main_config_files_are_a_load_error()
+    public void Conflicting_main_config_files_fail_every_config_file()
     {
         AddConfig(Paths.ConfigDirectory.File("recyclarr.yml"), "yml");
         AddConfig(Paths.ConfigDirectory.File("recyclarr.yaml"), "yaml");
 
-        Resolve<ServerConfigLoader>().LoadServerConfiguration().Configuration.Should().BeNull();
+        var load = Resolve<ServerConfigLoader>().LoadServerConfiguration();
+
+        load.Candidates.Should().BeEmpty();
+        load.FileFailures.Should().ContainSingle().Which.File.Should().BeNull();
     }
 
     private const string SizeSection =
@@ -69,8 +73,10 @@ internal sealed class ServerConfigLoaderTest : ServerIntegrationFixture
             )
         );
 
-        var configuration = Resolve<ServerConfigLoader>().LoadServerConfiguration().Configuration;
+        var load = Resolve<ServerConfigLoader>().LoadServerConfiguration();
 
-        (configuration is not null).Should().Be(loads);
+        var candidate = load.Candidates.Should().ContainSingle().Which;
+        (candidate.Configuration is not null).Should().Be(loads);
+        candidate.Errors.Should().HaveCount(loads ? 0 : 1);
     }
 }

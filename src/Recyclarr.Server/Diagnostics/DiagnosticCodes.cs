@@ -62,11 +62,25 @@ internal static class DiagnosticCodes
         Warning
     );
 
-    // The edit has no effect, so the configuration the user asked for is not the one that syncs.
-    public static readonly DiagnosticCode<ConfigErrorsDiagnosticData> ConfigEditRejected = new(
-        "configEditRejected",
-        "A configuration change has errors, so syncs keep using the configuration from before "
-            + "the change.",
+    // The rest of this group are errors: the configuration the user asked for is not the one that
+    // syncs (ADR-019).
+    public static readonly DiagnosticCode<InstanceDiagnosticData> InstanceLeftOut = new(
+        "instanceLeftOut",
+        "An instance has never been valid, so it is left out of syncs until its errors are fixed.",
+        Error
+    );
+
+    public static readonly DiagnosticCode<InstanceDiagnosticData> InstanceChangeRejected = new(
+        "instanceChangeRejected",
+        "A change to an instance, or one of its definitions, was rejected, so syncs keep using "
+            + "its previous settings.",
+        Error
+    );
+
+    public static readonly DiagnosticCode<ConfigFileErrorDiagnosticData> ConfigFileUnreadable = new(
+        "configFileUnreadable",
+        "A configuration file could not be read, so its instances keep their last working "
+            + "settings.",
         Error
     );
 
@@ -105,8 +119,23 @@ internal sealed record SettingDiagnosticData(string File, int? Line);
 /// <summary>The configuration file the problem is in. Absent when it is not known.</summary>
 internal sealed record ConfigFileDiagnosticData(string? File);
 
-/// <summary>The configuration errors that made the change invalid.</summary>
-internal sealed record ConfigErrorsDiagnosticData(IReadOnlyList<string> Errors);
+/// <summary>
+/// The instance a problem is about and why its latest definition was not used. `source` is `yaml`
+/// or `api`; `file` is the YAML file, relative to the config directory, and is absent for API
+/// instances.
+/// </summary>
+internal sealed record InstanceDiagnosticData(
+    string Instance,
+    string Source,
+    string? File,
+    IReadOnlyList<string> Errors
+);
+
+/// <summary>
+/// A configuration file that could not be read, relative to the config directory. `file` is absent
+/// when the problem covers every configuration file.
+/// </summary>
+internal sealed record ConfigFileErrorDiagnosticData(string? File, string Error);
 
 /// <summary>
 /// The resource provider whose update was held back, and the configuration errors the update
