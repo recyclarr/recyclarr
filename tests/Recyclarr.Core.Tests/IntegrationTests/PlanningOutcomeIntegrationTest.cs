@@ -148,6 +148,7 @@ internal sealed class PlanningOutcomeIntegrationTest : CoreIntegrationTestFixtur
         var config = new RadarrConfiguration
         {
             InstanceName = "radarr",
+            Source = new ApiInstanceSource(),
             BaseUrl = new Uri("http://localhost"),
             ApiKey = "api-key",
             CustomFormats = [new CustomFormatConfig { TrashIds = ["direct-cf", "missing-cf"] }],
@@ -182,6 +183,7 @@ internal sealed class PlanningOutcomeIntegrationTest : CoreIntegrationTestFixtur
         var config = new RadarrConfiguration
         {
             InstanceName = "radarr",
+            Source = new ApiInstanceSource(),
             BaseUrl = new Uri("http://localhost"),
             ApiKey = "api-key",
             CustomFormats = [new CustomFormatConfig { TrashIds = ["direct-cf"] }],
@@ -242,6 +244,7 @@ internal sealed class PlanningOutcomeIntegrationTest : CoreIntegrationTestFixtur
         new()
         {
             InstanceName = "radarr",
+            Source = new ApiInstanceSource(),
             BaseUrl = new Uri("http://localhost"),
             ApiKey = "api-key",
             CustomFormats =
@@ -281,6 +284,7 @@ internal sealed class PlanningOutcomeIntegrationTest : CoreIntegrationTestFixtur
         new()
         {
             InstanceName = "radarr-non-blocking",
+            Source = new ApiInstanceSource(),
             BaseUrl = new Uri("http://localhost"),
             ApiKey = "api-key",
             CustomFormatGroups = new CustomFormatGroupsConfig
@@ -306,6 +310,7 @@ internal sealed class PlanningOutcomeIntegrationTest : CoreIntegrationTestFixtur
         new()
         {
             InstanceName = "radarr-handled-failure",
+            Source = new ApiInstanceSource(),
             BaseUrl = new Uri("http://localhost"),
             ApiKey = "api-key",
             CustomFormats =

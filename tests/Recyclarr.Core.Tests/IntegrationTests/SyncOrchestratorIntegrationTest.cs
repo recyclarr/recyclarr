@@ -487,6 +487,7 @@ internal sealed class SyncOrchestratorIntegrationTest
         new()
         {
             InstanceName = name,
+            Source = new ApiInstanceSource(),
             BaseUrl = new Uri("http://localhost"),
             ApiKey = "api-key",
         };

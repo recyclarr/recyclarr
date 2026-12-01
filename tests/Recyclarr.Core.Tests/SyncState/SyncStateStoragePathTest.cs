@@ -17,6 +17,7 @@ internal sealed class SyncStateStoragePathTest
         {
             BaseUrl = new Uri("http://something/foo/bar"),
             InstanceName = "thename",
+            Source = new ApiInstanceSource(),
         };
 
         return new SyncStateStoragePath(paths, config);

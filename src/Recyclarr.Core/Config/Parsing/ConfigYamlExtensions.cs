@@ -1,4 +1,3 @@
-using System.IO.Abstractions;
 using Recyclarr.Config.Models;
 using YamlDotNet.Core;
 
@@ -203,13 +202,13 @@ public static class ConfigYamlExtensions
     public static IServiceConfiguration ToRadarrConfiguration(
         this RadarrConfigYaml yaml,
         string instanceName,
-        IFileInfo? yamlPath
+        InstanceSource source
     )
     {
         return new RadarrConfiguration
         {
             InstanceName = instanceName,
-            YamlPath = yamlPath,
+            Source = source,
             BaseUrl = ParseUri(yaml.BaseUrl),
             ApiKey = yaml.ApiKey ?? "",
             DeleteOldCustomFormats = yaml.DeleteOldCustomFormats ?? false,
@@ -227,13 +226,13 @@ public static class ConfigYamlExtensions
     public static IServiceConfiguration ToSonarrConfiguration(
         this SonarrConfigYaml yaml,
         string instanceName,
-        IFileInfo? yamlPath
+        InstanceSource source
     )
     {
         return new SonarrConfiguration
         {
             InstanceName = instanceName,
-            YamlPath = yamlPath,
+            Source = source,
             BaseUrl = ParseUri(yaml.BaseUrl),
             ApiKey = yaml.ApiKey ?? "",
             DeleteOldCustomFormats = yaml.DeleteOldCustomFormats ?? false,
@@ -250,8 +249,13 @@ public static class ConfigYamlExtensions
 
     private static Uri ParseUri(string? baseUrl)
     {
-        return string.IsNullOrWhiteSpace(baseUrl)
-            ? new Uri("about:empty")
-            : new Uri(baseUrl.TrimEnd('/'));
+        if (string.IsNullOrWhiteSpace(baseUrl))
+        {
+            return ServiceConfiguration.UnsetBaseUrl;
+        }
+
+        return Uri.TryCreate(baseUrl.TrimEnd('/'), UriKind.Absolute, out var uri)
+            ? uri
+            : throw new FormatException("base_url must be an http or https URL");
     }
 }

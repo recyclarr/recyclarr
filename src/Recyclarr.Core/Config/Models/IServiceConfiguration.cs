@@ -1,11 +1,10 @@
-using System.IO.Abstractions;
 using Recyclarr.TrashGuide;
 
 namespace Recyclarr.Config.Models;
 
 public interface IServiceConfiguration
 {
-    IFileInfo? YamlPath { get; }
+    InstanceSource Source { get; }
     SupportedServices ServiceType { get; }
     string InstanceName { get; }
     Uri BaseUrl { get; }
