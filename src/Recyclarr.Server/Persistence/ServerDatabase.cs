@@ -51,12 +51,14 @@ internal sealed class ServerDatabase : IDisposable
     // set has a single owner.
     public void Configure(DbContextOptionsBuilder options, string migrationsHistoryTable)
     {
-        // Split queries: a job loads its progress and requested instances, two collections that
-        // would multiply each other's rows in one joined query.
+        // Single queries, though a job's progress and requested instances multiply each other's
+        // rows in one joined query (a job names only a few instances). The in-memory database
+        // locks each table separately: a split query keeps its first table locked while it waits
+        // for the next, which deadlocks with a write to both tables until the busy timeout ends.
         options.UseSqlite(ConnectionString, sqlite =>
             sqlite
                 .MigrationsHistoryTable(migrationsHistoryTable)
-                .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)
+                .UseQuerySplittingBehavior(QuerySplittingBehavior.SingleQuery)
         );
     }
 
