@@ -45,15 +45,13 @@ internal sealed class ServerDbContext(DbContextOptions<ServerDbContext> options)
     public DbSet<LocalUserFingerprintRecord> LocalUserFingerprints =>
         Set<LocalUserFingerprintRecord>();
 
-    // Escalates warnings that indicate a query bug: nondeterministic row limits and cartesian
-    // explosion from several collection includes.
+    // Escalates warnings that indicate a query bug: nondeterministic row limits.
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         optionsBuilder.ConfigureWarnings(w =>
             w.Throw(
                 CoreEventId.RowLimitingOperationWithoutOrderByWarning,
-                CoreEventId.FirstWithoutOrderByAndFilterWarning,
-                RelationalEventId.MultipleCollectionIncludeWarning
+                CoreEventId.FirstWithoutOrderByAndFilterWarning
             )
         );
     }

@@ -64,7 +64,8 @@ expresses the intent; never restate a convention.
   `IQueryable` projections qualify; check its documented projection limits.
 - When loading entities read-only, use `AsNoTracking`.
 - No lazy loading. Load related data explicitly; use `AsSplitQuery` when including sibling
-  collections.
+  collections, unless the database locks per table (SQLite shared cache): a split query holds its
+  first table while it waits for the next, and deadlocks with a write to both.
 - Paginate with a fully unique ordering; prefer keyset pagination over `Skip`/`Take`.
 - Keep translation in the database. Switch to client evaluation explicitly (`AsEnumerable`) only
   after filtering.
