@@ -70,8 +70,8 @@ dotnet run --project src/Recyclarr.Cli -- sync --preview
 ```
 
 To work on the server or web UI, run the server with hot reload, the web UI dev server, and
-Storybook together. mise sets a fixed development API key and web UI sign-in (`dev`,
-`dev-password-0123`):
+Storybook together. This also starts the `compose.yaml` services. mise sets a fixed development API
+key and web UI sign-in (`dev`, `dev-password-0123`):
 
 ```bash
 mise run dev

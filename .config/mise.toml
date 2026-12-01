@@ -31,8 +31,12 @@ vhs = "latest"
 dev_logs = "/tmp/recyclarr-dev"
 
 [tasks.dev]
-description = "Run the server (dotnet watch), the web UI dev server, and Storybook together"
-depends = ["server:watch", "web:dev", "web:storybook", "dev:urls"]
+description = "Start compose.yaml services; run the server (dotnet watch), web UI dev server, Storybook"
+depends = ["services", "server:watch", "web:dev", "web:storybook", "dev:urls"]
+
+[tasks.services]
+description = "Start the Sonarr, Radarr, and notification services in compose.yaml"
+run = "docker compose up -d --quiet-pull"
 
 # The dev services log only to files; this prints where, then their URLs once all three respond.
 # Fixed ports (strict in web/package.json) keep these URLs valid.
