@@ -1,3 +1,6 @@
+using Recyclarr.Server.Features.Sync.GetResults;
+using Recyclarr.Server.Sync.Progress;
+
 namespace Recyclarr.Server.Sync;
 
 /// <summary>
@@ -44,4 +47,22 @@ internal interface ISyncJobStore
     /// startup, before any job can run.
     /// </summary>
     void InterruptActive();
+
+    /// <summary>
+    /// The latest finished sync of each instance still retained, keyed by the instance's current
+    /// name (ignoring case). An instance counts as synced when its run succeeded, was partial, or
+    /// failed; runs that were interrupted or never reached it do not count.
+    /// </summary>
+    IReadOnlyDictionary<string, InstanceLastSync> LastSyncs();
 }
+
+/// <summary>
+/// One instance's latest finished sync. <see cref="Result"/> is its stored result;
+/// <see cref="ServiceVersion"/> is null when the run failed before it detected the version.
+/// </summary>
+internal sealed record InstanceLastSync(
+    DateTimeOffset FinishedAt,
+    InstanceProgressStatus Status,
+    SyncInstanceResultsResponse? Result,
+    string? ServiceVersion
+);

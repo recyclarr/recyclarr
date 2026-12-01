@@ -1,4 +1,3 @@
-using Recyclarr.Server.Sync.Results;
 using Recyclarr.Sync;
 using Recyclarr.Sync.Results;
 
@@ -20,7 +19,6 @@ internal sealed class SyncJobProgress(JobId jobId, ISyncJobStore store) : IInsta
     public void InstanceCompleted(SyncInstanceResult result)
     {
         _completed.Add(result);
-        var response = SyncJobResultsResponseMapper.MapInstance(result);
-        store.Update(jobId, job => job.Progress = job.Progress.Complete(response));
+        store.Update(jobId, job => job.Progress = job.Progress.Complete(result));
     }
 }

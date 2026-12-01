@@ -1,4 +1,3 @@
-using Recyclarr.Server.Sync.Results;
 using Recyclarr.Sync.Results;
 
 namespace Recyclarr.Server.Sync;
@@ -11,8 +10,7 @@ internal sealed class SyncJobFinalizer(ISyncJobStore store, TimeProvider time)
     {
         store.Update(jobId, job =>
         {
-            var instances = result.Instances.Select(SyncJobResultsResponseMapper.MapInstance);
-            job.Progress = job.Progress.Reconcile(instances).Stop();
+            job.Progress = job.Progress.Reconcile(result.Instances).Stop();
             job.Status = result.Status.ToJobStatus();
             job.FaultReference = result.Fault?.Reference;
             job.FinishedAt = time.GetUtcNow();

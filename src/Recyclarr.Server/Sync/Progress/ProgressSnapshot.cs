@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using Recyclarr.Server.Features.Sync.GetResults;
+using Recyclarr.Server.Sync.Results;
+using Recyclarr.Sync.Results;
 
 namespace Recyclarr.Server.Sync.Progress;
 
@@ -40,15 +42,9 @@ internal sealed record ProgressSnapshot
                 : null
         );
 
-    public ProgressSnapshot Complete(SyncInstanceResultsResponse result) =>
-        Update(result.Name, instance =>
-            instance.Status == InstanceProgressStatus.Running
-                ? instance with
-                {
-                    Status = ToProgressStatus(result.Status),
-                    Result = result,
-                }
-                : null
+    public ProgressSnapshot Complete(SyncInstanceResult result) =>
+        Update(result.InstanceName, instance =>
+            instance.Status == InstanceProgressStatus.Running ? Finished(instance, result) : null
         );
 
     public ProgressSnapshot Stop()
@@ -71,7 +67,7 @@ internal sealed record ProgressSnapshot
         return changed ? new ProgressSnapshot(instances) : this;
     }
 
-    public ProgressSnapshot Reconcile(IEnumerable<SyncInstanceResultsResponse> results)
+    public ProgressSnapshot Reconcile(IEnumerable<SyncInstanceResult> results)
     {
         var snapshot = this;
         foreach (var instanceResult in results)
@@ -98,16 +94,21 @@ internal sealed record ProgressSnapshot
         return new ProgressSnapshot(Instances.SetItem(index, updated));
     }
 
-    private ProgressSnapshot Reconcile(SyncInstanceResultsResponse result) =>
-        Update(result.Name, instance =>
-            instance.Result is null
-                ? instance with
-                {
-                    Status = ToProgressStatus(result.Status),
-                    Result = result,
-                }
-                : null
+    private ProgressSnapshot Reconcile(SyncInstanceResult result) =>
+        Update(result.InstanceName, instance =>
+            instance.Result is null ? Finished(instance, result) : null
         );
+
+    private static InstanceSnapshot Finished(InstanceSnapshot instance, SyncInstanceResult result)
+    {
+        var response = SyncJobResultsResponseMapper.MapInstance(result);
+        return instance with
+        {
+            Status = ToProgressStatus(response.Status),
+            Result = response,
+            ServiceVersion = result.ServiceVersion?.ToString(),
+        };
+    }
 
     private static InstanceProgressStatus ToProgressStatus(SyncCompletionStatus status) =>
         status switch
