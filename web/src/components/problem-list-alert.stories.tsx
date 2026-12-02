@@ -50,12 +50,12 @@ export const Dismissible: Story = {
         id: "sonarr-main",
         subject: "sonarr-main",
         message:
-          "Custom formats failed; quality profiles were blocked by custom formats.",
+          "Custom formats failed; quality profiles did not run because custom formats did not sync.",
       },
       {
         id: "radarr-main",
         subject: "radarr-main",
-        message: "Some changes were not applied: quality sizes partly synced.",
+        message: "Quality sizes partly synced.",
       },
       {
         id: "radarr-4k",

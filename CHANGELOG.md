@@ -12,7 +12,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Web UI: Open Recyclarr in a browser at the server's address (port 7982 by default) and sign in
   with a local username and password set in the server's environment variables
 - Web UI: Add, edit, and delete Sonarr and Radarr instances, test their connection, and see each
-  instance's health, version, and last sync. Instances from YAML files are shown read-only
+  instance's health, version, and last sync. Instances from YAML files are shown read-only. Sync one
+  instance or all of them, see which instances are syncing, and see why a sync failed
 - Server: API to list, add, change, and delete instances and to test an instance's connection
 - Server: `--help` and `--version` options
 - Kubernetes: Helm chart alert rules, a Grafana dashboard, StatefulSet support, and restoring new
