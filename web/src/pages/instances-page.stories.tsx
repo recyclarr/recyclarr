@@ -534,6 +534,24 @@ export const SyncFailedBadge: Story = {
   },
 }
 
+// Syncs
+
+const SYNC_JOB_ID = "0b6f3c1e-2a4d-4e8b-9c7f-5d1a2b3c4d5e"
+
+// TODO(REC-223 workstream 2): type `activeSync` once the generated client has it
+const inSync = (instance: InstanceResponse) =>
+  ({ ...instance, activeSync: { jobId: SYNC_JOB_ID } }) as InstanceResponse
+
+/** A sync started elsewhere (schedule, CLI, another tab) shows on its card when the page loads. */
+export const SyncStartedElsewhere: Story = {
+  beforeEach: seed([SONARR_MAIN, inSync(RADARR_MAIN), RADARR_4K]),
+}
+
+/** A sync of every instance: each card and Sync all show a spinner and are disabled. */
+export const SyncAllRunning: Story = {
+  beforeEach: seed(SAMPLE_INSTANCES.map(inSync)),
+}
+
 // Add panel
 
 /** The empty add form. */

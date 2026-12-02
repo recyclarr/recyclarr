@@ -22,6 +22,7 @@ import {
   type DiagnosticResponse,
   type InstanceResponse,
 } from "@/api/generated/recyclarr"
+import { ProblemListAlert } from "@/components/problem-list-alert"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -47,6 +48,7 @@ import {
   errorMessage,
   healthOf,
   isNotSyncing,
+  isSyncing,
   problemEffect,
   SERVICE_NAMES,
   timeAgo,
@@ -63,6 +65,19 @@ function StatusBadge({ instance }: { instance: InstanceResponse }) {
     <Badge variant={health.failed ? "destructive" : "outline"}>
       {health.label}
     </Badge>
+  )
+}
+
+/** A sync button's icon and label: a spinner and "Syncing" while busy. */
+function SyncLabel(props: { syncing: boolean; idle: string }) {
+  return props.syncing ? (
+    <>
+      <LoaderCircle className="animate-spin" /> Syncing
+    </>
+  ) : (
+    <>
+      <RefreshCw /> {props.idle}
+    </>
   )
 }
 
@@ -90,7 +105,8 @@ function StatusLines(props: { instance: InstanceResponse; action: string }) {
 /**
  * One instance. A YAML instance is read-only here: it shows a "YAML" badge with its file, opens
  * the panel in view mode, and its delete button is disabled but still explains why in its
- * tooltip. An instance that syncs skip cannot start a sync.
+ * tooltip. An instance that syncs skip cannot start a sync, and neither can one that a waiting or
+ * running sync already includes.
  */
 function InstanceCard(props: {
   instance: InstanceResponse
@@ -101,6 +117,7 @@ function InstanceCard(props: {
   const service = SERVICE_NAMES[instance.service]
   const version = instance.lastSync?.serviceVersion
   const fromYaml = instance.source === "yaml"
+  const syncing = isSyncing(instance)
   const deleteLabel = `Delete ${instance.name}`
 
   return (
@@ -127,8 +144,12 @@ function InstanceCard(props: {
       </CardContent>
       {/* mt-auto lines up the footers of cards that the grid stretches to one height */}
       <CardFooter className="mt-auto gap-2">
-        <Button variant="outline" size="sm" disabled={isNotSyncing(instance)}>
-          <RefreshCw /> Sync now
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={syncing || isNotSyncing(instance)}
+        >
+          <SyncLabel syncing={syncing} idle="Sync now" />
         </Button>
         <Button
           variant="outline"
@@ -216,37 +237,22 @@ function unreadableFiles(diagnostics: DiagnosticResponse[] = []) {
     .map((d) => ({ id: d.id, ...(d.data as ConfigFileErrorDiagnosticData) }))
 }
 
-/** One alert for every unreadable file, so more files add list lines, not alerts. */
+/** One alert for every unreadable file. */
 function FilesUnreadable(props: { files: ReturnType<typeof unreadableFiles> }) {
   const count = props.files.length
-  if (count === 0) return null
   return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>
-        {count === 1
+    <ProblemListAlert
+      title={
+        count === 1
           ? "Cannot read a configuration file"
-          : `Cannot read ${count} configuration files`}
-      </AlertTitle>
-      {/* text-wrap balancing splits short errors early, so this list wraps normally */}
-      <AlertDescription className="text-wrap md:text-wrap">
-        <ul className="flex flex-col gap-1.5">
-          {props.files.map((f) => (
-            <li key={f.id} className="wrap-anywhere">
-              {f.file ? (
-                <code className="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs text-foreground">
-                  {f.file}
-                </code>
-              ) : (
-                "All configuration files"
-              )}
-              {" — "}
-              {f.error}
-            </li>
-          ))}
-        </ul>
-      </AlertDescription>
-    </Alert>
+          : `Cannot read ${count} configuration files`
+      }
+      problems={props.files.map((f) => ({
+        id: f.id,
+        subject: f.file ?? "All configuration files",
+        message: f.error,
+      }))}
+    />
   )
 }
 
@@ -283,6 +289,7 @@ export function InstancesPage() {
 
   const instances = list.data?.instances ?? []
   const loading = list.isPending
+  const anySyncing = instances.some(isSyncing)
 
   // A write can change other instances' status and the server's diagnostics too
   function refresh() {
@@ -322,8 +329,11 @@ export function InstancesPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={instances.length === 0}>
-            <RefreshCw /> Sync all
+          <Button
+            variant="outline"
+            disabled={anySyncing || instances.every(isNotSyncing)}
+          >
+            <SyncLabel syncing={anySyncing} idle="Sync all" />
           </Button>
           <Button onClick={() => openForm({ mode: "add" })}>
             <Plus /> Add instance
