@@ -241,6 +241,17 @@ async function openPanel(
 const openEdit = (context: PlayContext, name: string) =>
   openPanel(context, "Edit", name)
 
+/**
+ * Waits until the open panel or dialog is gone. It stays in the page while it fades out, and
+ * hides the rest of the page from queries and the accessibility check until then. Under the full
+ * test run's load the fade can take over a second, so the wait allows longer than the default.
+ */
+async function closed(context: PlayContext, role: "dialog" | "alertdialog") {
+  await waitFor(() => expect(page(context).queryByRole(role)).toBeNull(), {
+    timeout: 5000,
+  })
+}
+
 async function openAdd(context: PlayContext) {
   const body = page(context)
   await body.findByRole("button", { name: "View sonarr-main" })
@@ -424,6 +435,7 @@ export const InvalidApiFixed: Story = {
     await expect(baseUrl).not.toHaveAttribute("aria-invalid")
     await save(panel)
     await expectToast(context, "radarr-4k: saved")
+    await closed(context, "dialog")
     const radarr4k = await card(context, "radarr-4k")
     await waitFor(() => expect(radarr4k.queryByText("Has errors")).toBeNull())
   },
@@ -641,6 +653,7 @@ export const EditCanceled: Story = {
     const panel = await openEdit(context, "radarr-4k")
     await userEvent.type(panel.getByLabelText("Name"), "-old")
     await userEvent.click(panel.getByRole("button", { name: "Cancel" }))
+    await closed(context, "dialog")
     const again = await openEdit(context, "radarr-4k")
     await expect(again.getByLabelText("Name")).toHaveValue("radarr-4k")
   },
@@ -802,9 +815,7 @@ export const DeleteCanceled: Story = {
   play: async (context) => {
     const dialog = await openDelete(context, "radarr-4k")
     await userEvent.click(dialog.getByRole("button", { name: "Cancel" }))
-    await waitFor(() =>
-      expect(page(context).queryByRole("alertdialog")).toBeNull()
-    )
+    await closed(context, "alertdialog")
     await card(context, "radarr-4k")
   },
 }
