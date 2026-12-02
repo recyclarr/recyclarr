@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http.Features;
@@ -6,6 +7,21 @@ namespace Recyclarr.Server.Observability;
 
 internal static class ManagementPipeline
 {
+    private const string LivePath = "/livez";
+    private const string ReadyPath = "/readyz";
+    private const string MetricsPath = "/metrics";
+
+    /// <summary>
+    /// Every path the management port serves. The API port must answer them with 404, so a probe
+    /// pointed at the wrong port fails instead of reading another page as healthy.
+    /// </summary>
+    public static readonly FrozenSet<string> Paths = FrozenSet.Create(
+        StringComparer.OrdinalIgnoreCase,
+        LivePath,
+        ReadyPath,
+        MetricsPath
+    );
+
     extension(WebApplication app)
     {
         /// <summary>
@@ -34,14 +50,14 @@ internal static class ManagementPipeline
         management.Use(SuppressTelemetry);
 
         var noChecks = new HealthCheckOptions { Predicate = _ => false };
-        management.UseHealthChecks("/livez", noChecks);
-        management.UseHealthChecks("/readyz", noChecks);
+        management.UseHealthChecks(LivePath, noChecks);
+        management.UseHealthChecks(ReadyPath, noChecks);
 
         // The Prometheus exporter is registered only when settings enable metrics.
         if (servesMetrics)
         {
             management.UseOpenTelemetryPrometheusScrapingEndpoint(ctx =>
-                ctx.Request.Path == "/metrics"
+                ctx.Request.Path == MetricsPath
             );
         }
 

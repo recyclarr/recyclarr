@@ -1,12 +1,14 @@
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Net.Http.Headers;
+using Recyclarr.Server.Observability;
 
 namespace Recyclarr.Server.WebUi;
 
 /// <summary>
 /// Serves the web UI on the API port, at the same origin as <c>/api</c> (ADR-039). UI files are
 /// anonymous. A path outside <c>/api</c> that matches no file and has no file extension returns
-/// <c>index.html</c>, so the UI's own page URLs load directly; paths under <c>/api</c> never do.
+/// <c>index.html</c>, so the UI's own page URLs load directly; paths under <c>/api</c> and the
+/// management port's paths never do.
 /// </summary>
 /// <remarks>
 /// Vite names every file under <c>assets/</c> after its content hash, so browsers may keep those
@@ -65,8 +67,8 @@ internal static class WebUiHosting
     }
 
     /// <summary>
-    /// Keeps the UI fallback route from matching paths under <c>/api</c>, so unknown API paths
-    /// keep their 404.
+    /// Keeps the UI fallback route from matching paths under <c>/api</c> and the management
+    /// port's paths, so they keep their 404 on the API port.
     /// </summary>
     private sealed class NotApiRouteConstraint : IRouteConstraint
     {
@@ -83,6 +85,7 @@ internal static class WebUiHosting
                 || !(
                     path.Equals("api", StringComparison.OrdinalIgnoreCase)
                     || path.StartsWith("api/", StringComparison.OrdinalIgnoreCase)
+                    || ManagementPipeline.Paths.Contains($"/{path}")
                 );
         }
     }
