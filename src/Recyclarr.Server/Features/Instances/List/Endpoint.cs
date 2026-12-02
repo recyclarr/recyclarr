@@ -30,10 +30,10 @@ internal sealed class Endpoint(
 
     public override async Task HandleAsync(CancellationToken ct)
     {
-        var lastSyncs = jobs.LastSyncs();
+        var syncStates = jobs.SyncStates();
         var instances = resources
             .Current.Configuration.States.Select(x =>
-                InstanceResponse.From(x, lastSyncs.GetValueOrDefault(x.Name), fileNames)
+                InstanceResponse.From(x, syncStates.GetValueOrDefault(x.Name), fileNames)
             )
             .ToList();
 

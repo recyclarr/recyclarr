@@ -1665,6 +1665,20 @@
   },
   "components": {
     "schemas": {
+      "ActiveSyncResponse": {
+        "required": [
+          "jobId"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "description": "The job; `GET /api/v1/sync/jobs/{id}` reports its progress.",
+            "format": "uuid"
+          }
+        },
+        "description": "A sync job that includes the instance and has not finished."
+      },
       "AllowedValuesProblemData": {
         "required": [
           "allowed"
@@ -2857,6 +2871,17 @@
             },
             "description": "Why the latest definition failed; empty when the status is `valid`."
           },
+          "activeSync": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The sync job that includes the instance while that job waits or runs, even after the\ninstance's own part finished; absent when no such job exists. With several, the oldest.",
+                "$ref": "#/components/schemas/ActiveSyncResponse"
+              }
+            ]
+          },
           "lastSync": {
             "oneOf": [
               {
@@ -2918,11 +2943,17 @@
       },
       "LastSyncResponse": {
         "required": [
+          "jobId",
           "finishedAt",
           "status"
         ],
         "type": "object",
         "properties": {
+          "jobId": {
+            "type": "string",
+            "description": "The sync job that ran the instance; `GET /api/v1/sync/jobs/{id}/results` has its results\nwhile the server keeps the job.",
+            "format": "uuid"
+          },
           "finishedAt": {
             "type": "string",
             "description": "When the sync job that ran the instance finished.",

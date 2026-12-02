@@ -44,7 +44,7 @@ internal sealed class Endpoint(
             return;
         }
 
-        var lastSync = jobs.LastSyncs().GetValueOrDefault(state.Name);
-        await Send.OkAsync(InstanceResponse.From(state, lastSync, fileNames), ct);
+        var syncState = jobs.SyncStates().GetValueOrDefault(state.Name);
+        await Send.OkAsync(InstanceResponse.From(state, syncState, fileNames), ct);
     }
 }

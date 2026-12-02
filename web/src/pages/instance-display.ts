@@ -58,14 +58,9 @@ export function problemEffect(instance: InstanceResponse) {
 export const isNotSyncing = (instance: InstanceResponse) =>
   instance.status !== "valid" && instance.status !== "changeRejected"
 
-// TODO(REC-223 workstream 2): read the generated `activeSync` once the instance API returns it
-type WithActiveSync = InstanceResponse & {
-  activeSync?: { jobId: string } | null
-}
-
 /** Whether a sync that includes the instance waits or runs now. */
 export const isSyncing = (instance: InstanceResponse) =>
-  (instance as WithActiveSync).activeSync != null
+  instance.activeSync != null
 
 export type Health = { label: string; failed: boolean }
 

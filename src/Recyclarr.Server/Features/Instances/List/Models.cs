@@ -42,12 +42,18 @@ internal sealed record InstanceResponse
     /// <summary>Why the latest definition failed; empty when the status is `valid`.</summary>
     public required IReadOnlyList<InstanceErrorResponse> Errors { get; init; }
 
+    /// <summary>
+    /// The sync job that includes the instance while that job waits or runs, even after the
+    /// instance's own part finished; absent when no such job exists. With several, the oldest.
+    /// </summary>
+    public ActiveSyncResponse? ActiveSync { get; init; }
+
     /// <summary>The latest finished sync of the instance; absent when it has never synced.</summary>
     public LastSyncResponse? LastSync { get; init; }
 
     public static InstanceResponse From(
         InstanceState state,
-        InstanceLastSync? lastSync,
+        InstanceSyncState? syncState,
         ConfigFileNames fileNames
     ) =>
         new()
@@ -68,8 +74,18 @@ internal sealed record InstanceResponse
             [
                 .. state.Errors.Select(x => new InstanceErrorResponse(x.FieldName, x.Message)),
             ],
-            LastSync = lastSync is null ? null : LastSyncResponse.From(lastSync),
+            ActiveSync = syncState?.ActiveJob is { } job
+                ? new ActiveSyncResponse { JobId = job.Value }
+                : null,
+            LastSync = syncState?.LastSync is { } last ? LastSyncResponse.From(last) : null,
         };
+}
+
+/// <summary>A sync job that includes the instance and has not finished.</summary>
+internal sealed record ActiveSyncResponse
+{
+    /// <summary>The job; `GET /api/v1/sync/jobs/{id}` reports its progress.</summary>
+    public required Guid JobId { get; init; }
 }
 
 /// <summary>
@@ -82,6 +98,12 @@ internal sealed record InstanceErrorResponse(string? Field, string Message);
 /// <summary>The latest finished sync of an instance.</summary>
 internal sealed record LastSyncResponse
 {
+    /// <summary>
+    /// The sync job that ran the instance; `GET /api/v1/sync/jobs/{id}/results` has its results
+    /// while the server keeps the job.
+    /// </summary>
+    public required Guid JobId { get; init; }
+
     /// <summary>When the sync job that ran the instance finished.</summary>
     public required DateTimeOffset FinishedAt { get; init; }
 
@@ -97,6 +119,7 @@ internal sealed record LastSyncResponse
     public static LastSyncResponse From(InstanceLastSync lastSync) =>
         new()
         {
+            JobId = lastSync.JobId.Value,
             FinishedAt = lastSync.FinishedAt,
             Status = lastSync.Status switch
             {

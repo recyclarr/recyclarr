@@ -249,6 +249,54 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
     }
 
     [Test]
+    public async Task Active_sync_names_the_oldest_waiting_or_running_job_of_each_instance()
+    {
+        using var client = CreateClient();
+        await Create(client, "films");
+        await Create(client, "series", "http://series:7878");
+        await Create(client, "idle", "http://idle:7878");
+        var jobs = Resolve<ISyncJobStore>();
+        var running = jobs.CreateManualJob(["series"]);
+        jobs.Update(running.Id, x => x.Status = SyncJobStatus.Running);
+        var waiting = jobs.CreateManualJob(["films"]);
+        jobs.CreateManualJob(["films", "series"]);
+
+        var instances = await List(client);
+
+        instances
+            .ToDictionary(x => x.Name, x => x.ActiveSync?.JobId)
+            .Should()
+            .BeEquivalentTo(
+                new Dictionary<string, Guid?>
+                {
+                    ["films"] = waiting.Id.Value,
+                    ["series"] = running.Id.Value,
+                    ["idle"] = null,
+                }
+            );
+    }
+
+    [Test]
+    public async Task Finished_sync_moves_from_active_sync_to_last_sync()
+    {
+        using var client = CreateClient();
+        await Create(client, "films");
+
+        var finished = Complete(new SyncInstanceResult("films", SupportedServices.Radarr, []));
+        var instance = (await List(client)).Single();
+
+        instance
+            .Should()
+            .BeEquivalentTo(
+                new
+                {
+                    ActiveSync = (ActiveSyncResponse?)null,
+                    LastSync = new { JobId = finished.Value },
+                }
+            );
+    }
+
+    [Test]
     public async Task Last_sync_names_the_failure_category_of_a_failed_sync()
     {
         using var client = CreateClient();
@@ -620,12 +668,13 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
     }
 
     // Records one finished manual sync of the given instance.
-    private void Complete(SyncInstanceResult result)
+    private JobId Complete(SyncInstanceResult result)
     {
         var jobs = Resolve<ISyncJobStore>();
         var job = jobs.CreateManualJob([result.InstanceName]);
         jobs.Update(job.Id, x => x.Status = SyncJobStatus.Running);
         Resolve<SyncJobFinalizer>().Complete(job.Id, new SyncRunResult([result]));
+        return job.Id;
     }
 
     [SuppressMessage(
