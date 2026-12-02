@@ -25,6 +25,7 @@ const DIAGNOSTICS = "/api/v1/diagnostics"
 const TEST_UNSAVED = "/api/v1/instances/test"
 const TEST_SAVED = "/api/v1/instances/:name/test"
 const SYNC_JOBS = "/api/v1/sync/jobs"
+const SYNC_JOB = "/api/v1/sync/jobs/:id"
 const SYNC_RESULTS = "/api/v1/sync/jobs/:id/results"
 
 const minutesAgo = (minutes: number) =>
@@ -102,6 +103,8 @@ let finishedJobs = new Map<string, FakeJob>()
 let plannedResults: Record<string, SyncInstanceResultsResponse[]> = {}
 /** How many list requests a new sync job stays active for. */
 let syncLength = 2
+/** Instance list requests so far in this story. */
+let listRequests = 0
 
 /** Sets the server's instances and diagnostics before a story renders. */
 function seed(
@@ -115,6 +118,7 @@ function seed(
     finishedJobs = new Map()
     plannedResults = {}
     syncLength = 2
+    listRequests = 0
   }
 }
 
@@ -124,12 +128,16 @@ function seed(
  */
 function syncing(
   results: Record<string, SyncInstanceResultsResponse[]>,
-  options: { instances?: InstanceResponse[]; running?: boolean } = {}
+  options: {
+    instances?: InstanceResponse[]
+    running?: boolean
+    length?: number
+  } = {}
 ) {
   return () => {
     seed(options.instances ?? SAMPLE_INSTANCES)()
     plannedResults = results
-    syncLength = options.running ? Infinity : 2
+    syncLength = options.running ? Infinity : (options.length ?? 2)
   }
 }
 
@@ -230,8 +238,20 @@ const server: HttpHandler[] = [
       { status: 202, headers: { Location: `${SYNC_JOBS}/${job.id}` } }
     )
   }),
+  http.get(SYNC_JOB, ({ params }) => {
+    const id = String(params.id)
+    const status = jobs.some((j) => j.id === id)
+      ? "Pending"
+      : finishedJobs.has(id) && "Succeeded"
+    if (!status) return problem(404, { errors: { "": ["No job has this ID"] } })
+    return HttpResponse.json({ id, status })
+  }),
   http.get(SYNC_RESULTS, ({ params }) => {
-    const job = finishedJobs.get(String(params.id))
+    const id = String(params.id)
+    if (jobs.some((j) => j.id === id)) {
+      return problem(409, { errors: { "": ["Sync job has not completed"] } })
+    }
+    const job = finishedJobs.get(id)
     if (!job) return problem(404, { errors: { "": ["No job has this ID"] } })
     const results: SyncJobResultsResponse = {
       id: job.id,
@@ -707,16 +727,20 @@ async function syncAll(context: PlayContext) {
 }
 
 /** The alert listing instances that did not sync. */
-async function syncProblems(context: PlayContext, title: string) {
-  const alert = await page(context).findByRole("alert", {}, SYNC_WAIT)
+async function syncProblems(
+  context: PlayContext,
+  title: string,
+  wait = SYNC_WAIT
+) {
+  const alert = await page(context).findByRole("alert", {}, wait)
   await expect(alert).toHaveTextContent(title)
   return within(alert)
 }
 
 /** Waits until a card's sync button is idle again: the sync ended and the card updated. */
-async function syncEnded(context: PlayContext, name: string) {
+async function syncEnded(context: PlayContext, name: string, wait = SYNC_WAIT) {
   const instance = await card(context, name)
-  await instance.findByRole("button", { name: "Sync now" }, SYNC_WAIT)
+  await instance.findByRole("button", { name: "Sync now" }, wait)
   return instance
 }
 
@@ -743,6 +767,48 @@ export const SyncQueued: Story = {
     const radarr = await syncNow(context, "radarr-main")
     const button = await radarr.findByRole("button", { name: "Syncing" })
     await expect(button).toBeDisabled()
+  },
+}
+
+/**
+ * Sync now while a sync started elsewhere, which the page has not seen yet, includes the same
+ * instance. The instance shows only the older sync, so the page's own sync waits unseen behind
+ * it; the page reports nothing until each ends, and neither fails.
+ */
+export const SyncQueuedBehindUnseen: Story = {
+  beforeEach: syncing(
+    { "radarr-main": [synced("radarr-main", "radarr")] },
+    { length: 4 }
+  ),
+  parameters: serverWith(
+    http.post(SYNC_JOBS, () => {
+      // The older job ends after two list requests, before the page's own job
+      createJob(["radarr-main"]).listsLeft = 2
+    })
+  ),
+  play: async (context) => {
+    const radarr = await syncNow(context, "radarr-main")
+    // The older sync ended; the page's own sync still waits or runs
+    await radarr.findByText("Last sync now", {}, SYNC_WAIT)
+    await expect(radarr.getByRole("button", { name: "Syncing" })).toBeDisabled()
+    await expect(page(context).queryByRole("alert")).toBeNull()
+    await syncEnded(context, "radarr-main", SYNC_WAIT)
+    await expect(page(context).queryByRole("alert")).toBeNull()
+  },
+}
+
+/** A sync started elsewhere that starts and ends between two reloads of the list is reported. */
+export const SyncBetweenPolls: Story = {
+  beforeEach: syncing({ "radarr-4k": [KEY_REJECTED] }),
+  parameters: serverWith(
+    http.get(INSTANCES, () => {
+      listRequests += 1
+      // Ends on the same request that would first show it
+      if (listRequests === 2) createJob(["radarr-4k"]).listsLeft = 1
+    })
+  ),
+  play: async (context) => {
+    await syncProblems(context, "radarr-4k did not sync", { timeout: 10000 })
   },
 }
 
