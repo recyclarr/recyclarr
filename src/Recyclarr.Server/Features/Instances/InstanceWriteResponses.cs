@@ -31,7 +31,7 @@ internal static class InstanceWriteResponses
             ?? throw new InvalidOperationException($"Written instance {name} is not published");
         return InstanceResponse.From(
             state,
-            jobs.LastSyncs().GetValueOrDefault(state.Name),
+            jobs.SyncStates().GetValueOrDefault(state.Name),
             fileNames
         );
     }

@@ -187,44 +187,80 @@ internal sealed class DatabaseSyncJobStore(
             Progress = new ProgressSnapshot(instanceNames),
         };
 
-    // Retention keeps at most MaxTerminalJobs finished jobs, so every candidate row is read and the
-    // latest per instance is chosen in memory.
-    public IReadOnlyDictionary<string, InstanceLastSync> LastSyncs()
+    // Retention keeps at most MaxTerminalJobs finished jobs, so every candidate row is read in one
+    // query and the active and latest job per instance are chosen in memory.
+    public IReadOnlyDictionary<string, InstanceSyncState> SyncStates()
     {
         using var db = dbFactory.CreateDbContext();
         var rows = db
             .SyncJobInstances.AsNoTracking()
             .Where(x =>
-                x.Job!.FinishedAt != null
-                && (
-                    x.Status == InstanceProgressStatus.Succeeded
-                    || x.Status == InstanceProgressStatus.Partial
-                    || x.Status == InstanceProgressStatus.Failed
+                x.Job!.Status == SyncJobStatus.Pending
+                || x.Job.Status == SyncJobStatus.Running
+                || (
+                    x.Job.FinishedAt != null
+                    && (
+                        x.Status == InstanceProgressStatus.Succeeded
+                        || x.Status == InstanceProgressStatus.Partial
+                        || x.Status == InstanceProgressStatus.Failed
+                    )
                 )
             )
-            .Select(x => new
-            {
+            .Select(x => new SyncStateRow(
                 x.Instance!.Name,
-                FinishedAt = x.Job!.FinishedAt!.Value,
+                x.JobId,
+                x.Job!.Status,
+                x.Job.CreatedAt,
+                x.Job.FinishedAt,
                 x.Status,
                 x.ResultJson,
-                x.ServiceVersion,
-            })
+                x.ServiceVersion
+            ))
             .ToList();
 
         return rows.GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(x => x.MaxBy(r => r.FinishedAt)!)
             .ToDictionary(
-                x => x.Name,
-                x => new InstanceLastSync(
-                    x.FinishedAt,
-                    x.Status,
-                    x.ResultJson is null ? null : StoredInstanceResult.Deserialize(x.ResultJson),
-                    x.ServiceVersion
-                ),
+                x => x.Key,
+                x => new InstanceSyncState(ActiveJob(x), LastSync(x)),
                 StringComparer.OrdinalIgnoreCase
             );
     }
+
+    private static JobId? ActiveJob(IEnumerable<SyncStateRow> rows) =>
+        rows.Where(x => x.JobStatus is SyncJobStatus.Pending or SyncJobStatus.Running)
+            .OrderBy(x => x.CreatedAt)
+            .ThenBy(x => x.JobId)
+            .Select(x => (JobId?)new JobId { Value = x.JobId })
+            .FirstOrDefault();
+
+    // Rows of active jobs have no finish time; the query kept only finished rows that count.
+    private static InstanceLastSync? LastSync(IEnumerable<SyncStateRow> rows)
+    {
+        var latest = rows.Where(x => x.FinishedAt is not null).MaxBy(x => x.FinishedAt);
+        if (latest?.FinishedAt is not { } finishedAt)
+        {
+            return null;
+        }
+
+        return new InstanceLastSync(
+            new JobId { Value = latest.JobId },
+            finishedAt,
+            latest.Status,
+            latest.ResultJson is null ? null : StoredInstanceResult.Deserialize(latest.ResultJson),
+            latest.ServiceVersion
+        );
+    }
+
+    private sealed record SyncStateRow(
+        string Name,
+        Guid JobId,
+        SyncJobStatus JobStatus,
+        DateTimeOffset CreatedAt,
+        DateTimeOffset? FinishedAt,
+        InstanceProgressStatus Status,
+        string? ResultJson,
+        string? ServiceVersion
+    );
 
     private IReadOnlyDictionary<string, int> InstanceIds(SyncJob job) =>
         instances.Ensure(job.Request.Instances.Concat(job.Progress.Instances.Select(x => x.Name)));

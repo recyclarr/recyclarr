@@ -49,18 +49,29 @@ internal interface ISyncJobStore
     void InterruptActive();
 
     /// <summary>
-    /// The latest finished sync of each instance still retained, keyed by the instance's current
-    /// name (ignoring case). An instance counts as synced when its run succeeded, was partial, or
-    /// failed; runs that were interrupted or never reached it do not count.
+    /// The sync state of each instance that any retained job includes, keyed by the instance's
+    /// current name (ignoring case). Both parts come from one read, so a job that finishes during
+    /// the call shows as either active or last, never as neither.
     /// </summary>
-    IReadOnlyDictionary<string, InstanceLastSync> LastSyncs();
+    IReadOnlyDictionary<string, InstanceSyncState> SyncStates();
 }
 
 /// <summary>
-/// One instance's latest finished sync. <see cref="Result"/> is its stored result;
-/// <see cref="ServiceVersion"/> is null when the run failed before it detected the version.
+/// Where an instance stands in sync jobs. <see cref="ActiveJob"/> is the oldest pending or running
+/// job that includes the instance, whether or not its own run has finished; null when none does.
+/// <see cref="LastSync"/> is the instance's latest finished sync; null when it has none. An
+/// instance counts as synced when its run succeeded, was partial, or failed; runs that were
+/// interrupted or never reached it do not count.
+/// </summary>
+internal sealed record InstanceSyncState(JobId? ActiveJob, InstanceLastSync? LastSync);
+
+/// <summary>
+/// One instance's latest finished sync, from the job <see cref="JobId"/>.
+/// <see cref="Result"/> is its stored result; <see cref="ServiceVersion"/> is null when the run
+/// failed before it detected the version.
 /// </summary>
 internal sealed record InstanceLastSync(
+    JobId JobId,
     DateTimeOffset FinishedAt,
     InstanceProgressStatus Status,
     SyncInstanceResultsResponse? Result,

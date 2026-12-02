@@ -25,13 +25,17 @@ const TEST_SAVED = "/api/v1/instances/:name/test"
 const minutesAgo = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString()
 
+const LAST_JOB_ID = "5e2d8a41-7c3b-4f60-9e1d-2a8b6c4f0d73"
+
 const succeeded = (serviceVersion: string): LastSyncResponse => ({
+  jobId: LAST_JOB_ID,
   finishedAt: minutesAgo(5),
   status: "succeeded",
   serviceVersion,
 })
 
 const failed = (failure: LastSyncResponse["failure"]): LastSyncResponse => ({
+  jobId: LAST_JOB_ID,
   finishedAt: minutesAgo(2 * 24 * 60),
   status: "failed",
   failure,
@@ -538,9 +542,10 @@ export const SyncFailedBadge: Story = {
 
 const SYNC_JOB_ID = "0b6f3c1e-2a4d-4e8b-9c7f-5d1a2b3c4d5e"
 
-// TODO(REC-223 workstream 2): type `activeSync` once the generated client has it
-const inSync = (instance: InstanceResponse) =>
-  ({ ...instance, activeSync: { jobId: SYNC_JOB_ID } }) as InstanceResponse
+const inSync = (instance: InstanceResponse): InstanceResponse => ({
+  ...instance,
+  activeSync: { jobId: SYNC_JOB_ID },
+})
 
 /** A sync started elsewhere (schedule, CLI, another tab) shows on its card when the page loads. */
 export const SyncStartedElsewhere: Story = {
