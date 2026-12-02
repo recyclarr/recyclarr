@@ -68,6 +68,24 @@ internal sealed class WebUiHostingHttpTest : ServerHttpFixture
         (await response.Content.ReadAsStringAsync()).Should().NotContain(IndexMarker);
     }
 
+    /// <summary>
+    /// A probe pointed at the API port by mistake must fail rather than read the UI page as
+    /// healthy; these paths are served only on the management port (ADR-029).
+    /// </summary>
+    [Test]
+    [Arguments("/livez")]
+    [Arguments("/readyz")]
+    [Arguments("/metrics")]
+    public async Task Management_paths_do_not_fall_back_to_the_ui(string path)
+    {
+        using var client = AnonymousClient();
+
+        using var response = await client.GetAsync(new Uri(path, UriKind.Relative));
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await response.Content.ReadAsStringAsync()).Should().NotContain(IndexMarker);
+    }
+
     [Test]
     public async Task A_wrong_method_on_an_api_route_still_returns_405()
     {
