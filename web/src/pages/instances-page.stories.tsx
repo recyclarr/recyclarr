@@ -3,10 +3,13 @@ import { delay, http, HttpResponse, type HttpHandler } from "msw"
 import { expect, userEvent, waitFor, within } from "storybook/test"
 
 import type {
+  CreateSyncJobRequest,
   DiagnosticResponse,
   InstanceResponse,
   LastSyncResponse,
   SupportedServices,
+  SyncInstanceResultsResponse,
+  SyncJobResultsResponse,
   TestInstanceRequest,
   TestSavedInstanceRequest,
 } from "@/api/generated/recyclarr"
@@ -21,6 +24,8 @@ const INSTANCE = "/api/v1/instances/:name"
 const DIAGNOSTICS = "/api/v1/diagnostics"
 const TEST_UNSAVED = "/api/v1/instances/test"
 const TEST_SAVED = "/api/v1/instances/:name/test"
+const SYNC_JOBS = "/api/v1/sync/jobs"
+const SYNC_RESULTS = "/api/v1/sync/jobs/:id/results"
 
 const minutesAgo = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString()
@@ -79,6 +84,25 @@ const SAMPLE_INSTANCES = [SONARR_MAIN, RADARR_MAIN, RADARR_4K]
 let stored: InstanceResponse[] = []
 let diagnostics: DiagnosticResponse[] = []
 
+/**
+ * A sync job of the fake server. It stays active for `listsLeft` more instance list requests,
+ * then writes each instance's last sync from `results`; an instance without a result never
+ * finished.
+ */
+type FakeJob = {
+  id: string
+  names: string[]
+  listsLeft: number
+  results: SyncInstanceResultsResponse[]
+}
+
+let jobs: FakeJob[] = []
+let finishedJobs = new Map<string, FakeJob>()
+/** Each instance's result in its next syncs, in order; the last one repeats. */
+let plannedResults: Record<string, SyncInstanceResultsResponse[]> = {}
+/** How many list requests a new sync job stays active for. */
+let syncLength = 2
+
 /** Sets the server's instances and diagnostics before a story renders. */
 function seed(
   instances: InstanceResponse[],
@@ -87,7 +111,80 @@ function seed(
   return () => {
     stored = instances
     diagnostics = serverDiagnostics
+    jobs = []
+    finishedJobs = new Map()
+    plannedResults = {}
+    syncLength = 2
   }
+}
+
+/**
+ * Sample instances whose syncs end with `results`, after one more list request than the one that
+ * shows them active. With `running`, syncs never end.
+ */
+function syncing(
+  results: Record<string, SyncInstanceResultsResponse[]>,
+  options: { instances?: InstanceResponse[]; running?: boolean } = {}
+) {
+  return () => {
+    seed(options.instances ?? SAMPLE_INSTANCES)()
+    plannedResults = results
+    syncLength = options.running ? Infinity : 2
+  }
+}
+
+function nextResult(name: string) {
+  const planned = plannedResults[name] ?? []
+  return planned.length > 1 ? planned.shift() : planned[0]
+}
+
+/** Starts a job like the server: the named instances, or every instance that can sync. */
+function createJob(names?: string[] | null) {
+  const selected = names?.length
+    ? names
+    : stored
+        .filter((i) => i.status === "valid" || i.status === "changeRejected")
+        .map((i) => i.name)
+  const job: FakeJob = {
+    id: crypto.randomUUID(),
+    names: selected,
+    listsLeft: syncLength,
+    results: selected.flatMap((n) => nextResult(n) ?? []),
+  }
+  jobs = [...jobs, job]
+  return job
+}
+
+/** Counts one list request against each active job and finishes those it was the last for. */
+function advanceJobs() {
+  for (const job of jobs) job.listsLeft -= 1
+  const done = jobs.filter((j) => j.listsLeft <= 0)
+  jobs = jobs.filter((j) => j.listsLeft > 0)
+  for (const job of done) {
+    finishedJobs.set(job.id, job)
+    stored = stored.map((instance) => {
+      const result = job.results.find((r) => r.name === instance.name)
+      if (!result) return instance
+      const lastSync: LastSyncResponse = {
+        jobId: job.id,
+        finishedAt: new Date().toISOString(),
+        status: result.status,
+        failure: result.failure,
+        serviceVersion: result.failure
+          ? instance.lastSync?.serviceVersion
+          : SAMPLE_VERSIONS[instance.service],
+      }
+      return { ...instance, lastSync }
+    })
+  }
+}
+
+/** The stored instances, each with the oldest active job that includes it. */
+function listed(): InstanceResponse[] {
+  return stored.map((instance) => {
+    const job = jobs.find((j) => j.names.includes(instance.name))
+    return job ? { ...instance, activeSync: { jobId: job.id } } : instance
+  })
 }
 
 function problem(status: number, body: object) {
@@ -121,7 +218,30 @@ const SAMPLE_VERSIONS = { sonarr: "4.0.10", radarr: "5.14.0" }
  * so a saved or deleted instance shows in the cards after the page reloads the list.
  */
 const server: HttpHandler[] = [
-  http.get(INSTANCES, () => HttpResponse.json({ instances: stored })),
+  http.get(INSTANCES, () => {
+    advanceJobs()
+    return HttpResponse.json({ instances: listed() })
+  }),
+  http.post(SYNC_JOBS, async ({ request }) => {
+    const body = (await request.json()) as CreateSyncJobRequest
+    const job = createJob(body.instances)
+    return HttpResponse.json(
+      { id: job.id, status: "Pending", createdAt: new Date().toISOString() },
+      { status: 202, headers: { Location: `${SYNC_JOBS}/${job.id}` } }
+    )
+  }),
+  http.get(SYNC_RESULTS, ({ params }) => {
+    const job = finishedJobs.get(String(params.id))
+    if (!job) return problem(404, { errors: { "": ["No job has this ID"] } })
+    const results: SyncJobResultsResponse = {
+      id: job.id,
+      status: job.results.some((r) => r.status !== "failed")
+        ? "succeeded"
+        : "failed",
+      instances: job.results,
+    }
+    return HttpResponse.json(results)
+  }),
   http.get(DIAGNOSTICS, () => HttpResponse.json({ diagnostics })),
   http.post(INSTANCES, async ({ request }) => {
     const body = (await request.json()) as InstanceResponse
@@ -547,14 +667,276 @@ const inSync = (instance: InstanceResponse): InstanceResponse => ({
   activeSync: { jobId: SYNC_JOB_ID },
 })
 
+/** A sync ends after the next poll, a second later; its result can take a few polls to show. */
+const SYNC_WAIT = { timeout: 5000 }
+
+const synced = (name: string, service: SupportedServices) =>
+  ({
+    name,
+    service,
+    status: "succeeded",
+    pipelines: {},
+  }) as SyncInstanceResultsResponse
+
+const syncFailed = (
+  name: string,
+  service: SupportedServices,
+  fields: Partial<SyncInstanceResultsResponse> = {}
+) =>
+  ({
+    name,
+    service,
+    status: "failed",
+    pipelines: {},
+    ...fields,
+  }) as SyncInstanceResultsResponse
+
+const KEY_REJECTED = syncFailed("radarr-4k", "radarr", {
+  failure: "serviceUnauthenticated",
+})
+
+async function syncNow(context: PlayContext, name: string) {
+  const instance = await card(context, name)
+  await userEvent.click(instance.getByRole("button", { name: "Sync now" }))
+  return instance
+}
+
+async function syncAll(context: PlayContext) {
+  await card(context, "sonarr-main")
+  await userEvent.click(page(context).getByRole("button", { name: "Sync all" }))
+}
+
+/** The alert listing instances that did not sync. */
+async function syncProblems(context: PlayContext, title: string) {
+  const alert = await page(context).findByRole("alert", {}, SYNC_WAIT)
+  await expect(alert).toHaveTextContent(title)
+  return within(alert)
+}
+
+/** Waits until a card's sync button is idle again: the sync ended and the card updated. */
+async function syncEnded(context: PlayContext, name: string) {
+  const instance = await card(context, name)
+  await instance.findByRole("button", { name: "Sync now" }, SYNC_WAIT)
+  return instance
+}
+
+/** After Sync now, the card shows the sync until it ends. */
+export const SyncRunning: Story = {
+  beforeEach: syncing({}, { running: true }),
+  play: async (context) => {
+    const radarr = await syncNow(context, "radarr-main")
+    const button = await radarr.findByRole("button", { name: "Syncing" })
+    await expect(button).toBeDisabled()
+  },
+}
+
+/** Sync now waits its turn behind a sync that already runs, and looks the same while it waits. */
+export const SyncQueued: Story = {
+  beforeEach: syncing(
+    {},
+    {
+      instances: [inSync(SONARR_MAIN), RADARR_MAIN, RADARR_4K],
+      running: true,
+    }
+  ),
+  play: async (context) => {
+    const radarr = await syncNow(context, "radarr-main")
+    const button = await radarr.findByRole("button", { name: "Syncing" })
+    await expect(button).toBeDisabled()
+  },
+}
+
+/** A sync that succeeds shows a pop-up and the card's new last sync time. */
+export const SyncSucceeded: Story = {
+  beforeEach: syncing({ "radarr-main": [synced("radarr-main", "radarr")] }),
+  play: async (context) => {
+    await syncNow(context, "radarr-main")
+    await shown(page(context).findByText("radarr-main: synced", {}, SYNC_WAIT))
+    const radarr = await syncEnded(context, "radarr-main")
+    await expect(radarr.getByText("Last sync now")).toBeVisible()
+  },
+}
+
+/** A failed sync gets an alert line with the reason, and the card's badge follows it. */
+export const SyncFailed: Story = {
+  beforeEach: syncing({ "radarr-4k": [KEY_REJECTED] }),
+  play: async (context) => {
+    await syncNow(context, "radarr-4k")
+    const alert = await syncProblems(context, "radarr-4k did not sync")
+    await expect(
+      alert.getByText("The server rejected the API key.", { exact: false })
+    ).toBeVisible()
+    const radarr4k = await syncEnded(context, "radarr-4k")
+    await expect(radarr4k.getByText("Key rejected")).toBeVisible()
+  },
+}
+
+/** A partial sync lists the parts that did not sync. */
+export const SyncPartial: Story = {
+  beforeEach: syncing({
+    "sonarr-main": [
+      syncFailed("sonarr-main", "sonarr", {
+        status: "partial",
+        pipelines: {
+          customFormats: {
+            status: "failed",
+            items: [],
+            deletes: [],
+            outcomes: [],
+          },
+          qualityProfiles: {
+            status: "blocked",
+            blockedBy: "customFormat",
+            items: [],
+            outcomes: [],
+          },
+        },
+      }),
+    ],
+  }),
+  play: async (context) => {
+    await syncNow(context, "sonarr-main")
+    const alert = await syncProblems(context, "sonarr-main did not sync")
+    await expect(
+      alert.getByText(
+        "Custom formats failed; quality profiles did not run because custom formats did not sync.",
+        { exact: false }
+      )
+    ).toBeVisible()
+  },
+}
+
+/** An instance the sync never finished, such as after a server restart. */
+export const SyncInterrupted: Story = {
+  beforeEach: syncing({}),
+  play: async (context) => {
+    await syncNow(context, "radarr-main")
+    const alert = await syncProblems(context, "radarr-main did not sync")
+    await expect(
+      alert.getByText("The sync stopped before radarr-main finished.", {
+        exact: false,
+      })
+    ).toBeVisible()
+  },
+}
+
+/** A sync of every instance: Sync all and each card show a spinner and are disabled. */
+export const SyncAllRunning: Story = {
+  beforeEach: syncing({}, { running: true }),
+  play: async (context) => {
+    await syncAll(context)
+    // Sync all and the three cards
+    await waitFor(
+      () =>
+        expect(
+          page(context).getAllByRole("button", { name: "Syncing" })
+        ).toHaveLength(4),
+      SYNC_WAIT
+    )
+    for (const button of page(context).getAllByRole("button", {
+      name: "Syncing",
+    })) {
+      await expect(button).toBeDisabled()
+    }
+  },
+}
+
+/** Sync all with one failure: one pop-up for the instances that synced, one alert line. */
+export const SyncAllMixed: Story = {
+  beforeEach: syncing({
+    "sonarr-main": [synced("sonarr-main", "sonarr")],
+    "radarr-main": [synced("radarr-main", "radarr")],
+    "radarr-4k": [KEY_REJECTED],
+  }),
+  play: async (context) => {
+    await syncAll(context)
+    await shown(page(context).findByText("2 instances synced", {}, SYNC_WAIT))
+    const alert = await syncProblems(context, "radarr-4k did not sync")
+    await expect(alert.getAllByRole("listitem")).toHaveLength(1)
+  },
+}
+
 /** A sync started elsewhere (schedule, CLI, another tab) shows on its card when the page loads. */
 export const SyncStartedElsewhere: Story = {
   beforeEach: seed([SONARR_MAIN, inSync(RADARR_MAIN), RADARR_4K]),
+  play: async (context) => {
+    const radarr = await card(context, "radarr-main")
+    await expect(radarr.getByRole("button", { name: "Syncing" })).toBeDisabled()
+    const sonarr = await card(context, "sonarr-main")
+    await expect(sonarr.getByRole("button", { name: "Sync now" })).toBeEnabled()
+  },
 }
 
-/** A sync of every instance: each card and Sync all show a spinner and are disabled. */
-export const SyncAllRunning: Story = {
-  beforeEach: seed(SAMPLE_INSTANCES.map(inSync)),
+/** The server refuses a sync of an instance whose settings broke since the page loaded. */
+export const SyncRejected: Story = {
+  parameters: serverWith(
+    http.post(SYNC_JOBS, () =>
+      problem(400, {
+        title: "The sync request names instances that are left out of syncs",
+        invalidInstances: [
+          { name: "radarr-main", errors: ["The base URL is not a valid URL."] },
+        ],
+      })
+    )
+  ),
+  play: async (context) => {
+    await syncNow(context, "radarr-main")
+    const alert = await syncProblems(context, "radarr-main did not sync")
+    await expect(
+      alert.getByText(
+        "Fix its settings first: The base URL is not a valid URL.",
+        {
+          exact: false,
+        }
+      )
+    ).toBeVisible()
+    const radarr = await card(context, "radarr-main")
+    await expect(radarr.getByRole("button", { name: "Sync now" })).toBeEnabled()
+  },
+}
+
+/** Sync all while the Recyclarr server cannot be reached. */
+export const SyncUnreachable: Story = {
+  parameters: serverWith(http.post(SYNC_JOBS, () => HttpResponse.error())),
+  play: async (context) => {
+    await syncAll(context)
+    const alert = await syncProblems(context, "All instances did not sync")
+    await expect(
+      alert.getByText("Cannot reach the Recyclarr server", { exact: false })
+    ).toBeVisible()
+  },
+}
+
+/** Dismiss removes the alert; the next failure shows it again. */
+export const SyncAlertDismissed: Story = {
+  beforeEach: syncing({ "radarr-4k": [KEY_REJECTED] }),
+  play: async (context) => {
+    await syncNow(context, "radarr-4k")
+    const alert = await syncProblems(context, "radarr-4k did not sync")
+    await userEvent.click(alert.getByRole("button", { name: "Dismiss" }))
+    await expect(page(context).queryByRole("alert")).toBeNull()
+    await syncEnded(context, "radarr-4k")
+    await syncNow(context, "radarr-4k")
+    await syncProblems(context, "radarr-4k did not sync")
+  },
+}
+
+/** A later sync that succeeds removes that instance's line from the alert. */
+export const SyncFixed: Story = {
+  beforeEach: syncing({
+    "radarr-4k": [KEY_REJECTED, synced("radarr-4k", "radarr")],
+  }),
+  play: async (context) => {
+    await syncNow(context, "radarr-4k")
+    await syncProblems(context, "radarr-4k did not sync")
+    await syncEnded(context, "radarr-4k")
+    await syncNow(context, "radarr-4k")
+    await shown(page(context).findByText("radarr-4k: synced", {}, SYNC_WAIT))
+    await waitFor(
+      () => expect(page(context).queryByRole("alert")).toBeNull(),
+      SYNC_WAIT
+    )
+  },
 }
 
 // Add panel

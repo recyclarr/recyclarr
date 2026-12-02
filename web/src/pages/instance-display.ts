@@ -12,7 +12,8 @@ export const SERVICE_NAMES: Record<SupportedServices, string> = {
   radarr: "Radarr",
 }
 
-const FAILURE_REASONS: Record<InstanceFailureCategory, string> = {
+/** A sentence for each way a call to Sonarr or Radarr can fail. */
+export const FAILURE_REASONS: Record<InstanceFailureCategory, string> = {
   serviceUnavailable: "The server could not be reached.",
   serviceUnauthenticated: "The server rejected the API key.",
   serviceUnauthorized: "The server denied access.",

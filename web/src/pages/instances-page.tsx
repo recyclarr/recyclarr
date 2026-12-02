@@ -17,7 +17,6 @@ import {
   getInstancesListQueryKey,
   instancesDelete,
   useDiagnosticsList,
-  useInstancesList,
   type ConfigFileErrorDiagnosticData,
   type DiagnosticResponse,
   type InstanceResponse,
@@ -48,11 +47,12 @@ import {
   errorMessage,
   healthOf,
   isNotSyncing,
-  isSyncing,
   problemEffect,
   SERVICE_NAMES,
   timeAgo,
 } from "./instance-display"
+import { ALL_INSTANCES, type SyncOutcome } from "./sync-outcome"
+import { useSyncTracking } from "./use-sync-tracking"
 
 /** "Has errors" while the latest settings have errors, otherwise health from the last sync. */
 function StatusBadge({ instance }: { instance: InstanceResponse }) {
@@ -110,14 +110,15 @@ function StatusLines(props: { instance: InstanceResponse; action: string }) {
  */
 function InstanceCard(props: {
   instance: InstanceResponse
+  syncing: boolean
+  onSync: () => void
   onOpen: () => void
   onDelete: () => void
 }) {
-  const { instance } = props
+  const { instance, syncing } = props
   const service = SERVICE_NAMES[instance.service]
   const version = instance.lastSync?.serviceVersion
   const fromYaml = instance.source === "yaml"
-  const syncing = isSyncing(instance)
   const deleteLabel = `Delete ${instance.name}`
 
   return (
@@ -148,6 +149,7 @@ function InstanceCard(props: {
           variant="outline"
           size="sm"
           disabled={syncing || isNotSyncing(instance)}
+          onClick={props.onSync}
         >
           <SyncLabel syncing={syncing} idle="Sync now" />
         </Button>
@@ -274,13 +276,42 @@ function NoInstances(props: { onAdd: () => void }) {
   )
 }
 
+/** One alert line for each instance whose latest sync, or refused start, did not sync. */
+function SyncProblems(props: {
+  problems: ReadonlyMap<string, string>
+  onDismiss: () => void
+}) {
+  const problems = [...props.problems].map(([name, reason]) => ({
+    id: name,
+    subject: name,
+    message: reason,
+  }))
+  return (
+    <ProblemListAlert
+      title={
+        problems.length === 1
+          ? `${problems[0].subject} did not sync`
+          : "Some instances did not sync"
+      }
+      problems={problems}
+      onDismiss={props.onDismiss}
+    />
+  )
+}
+
 /**
  * Lists every Sonarr and Radarr instance the server knows, from YAML files and from the API, with
- * add, edit, and delete for API instances. Unreadable YAML files show as alerts above the list.
+ * add, edit, and delete for API instances, and starts syncs. Unreadable YAML files show as alerts
+ * above the list. Every sync the server runs, whatever started it, shows on its cards, and its
+ * result shows when it ends: a pop-up for instances that synced, and an alert line for each that
+ * did not, kept until a later sync of that instance succeeds or the user dismisses the alert.
  */
 export function InstancesPage() {
   const queryClient = useQueryClient()
-  const list = useInstancesList()
+  const [syncProblems, setSyncProblems] = useState<ReadonlyMap<string, string>>(
+    new Map()
+  )
+  const { list, start, isBusy } = useSyncTracking(showOutcomes)
   const diagnostics = useDiagnosticsList()
   const [formTarget, setFormTarget] = useState<FormTarget>({ mode: "add" })
   const [formOpen, setFormOpen] = useState(false)
@@ -289,7 +320,33 @@ export function InstancesPage() {
 
   const instances = list.data?.instances ?? []
   const loading = list.isPending
-  const anySyncing = instances.some(isSyncing)
+  const anySyncing = instances.some(isBusy)
+
+  function showOutcomes(outcomes: SyncOutcome[]) {
+    const synced = outcomes.filter((o) => o.synced).map((o) => o.name)
+    if (synced.length === 1) toast.success(`${synced[0]}: synced`)
+    if (synced.length > 1) toast.success(`${synced.length} instances synced`)
+    setSyncProblems((current) => {
+      const next = new Map(current)
+      for (const o of outcomes) {
+        if (o.synced) next.delete(o.name)
+        else next.set(o.name, o.reason)
+      }
+      return next
+    })
+  }
+
+  function startSync(names?: string[]) {
+    // A new Sync all request replaces the line of one the server refused
+    if (!names) {
+      setSyncProblems((current) => {
+        const next = new Map(current)
+        next.delete(ALL_INSTANCES)
+        return next
+      })
+    }
+    void start(names)
+  }
 
   // A write can change other instances' status and the server's diagnostics too
   function refresh() {
@@ -332,6 +389,7 @@ export function InstancesPage() {
           <Button
             variant="outline"
             disabled={anySyncing || instances.every(isNotSyncing)}
+            onClick={() => startSync()}
           >
             <SyncLabel syncing={anySyncing} idle="Sync all" />
           </Button>
@@ -342,6 +400,10 @@ export function InstancesPage() {
       </div>
 
       <FilesUnreadable files={unreadableFiles(diagnostics.data?.diagnostics)} />
+      <SyncProblems
+        problems={syncProblems}
+        onDismiss={() => setSyncProblems(new Map())}
+      />
       {list.isError && (
         <LoadFailed
           reason={errorMessage(list.error)}
@@ -367,6 +429,8 @@ export function InstancesPage() {
                 <InstanceCard
                   key={i.name}
                   instance={i}
+                  syncing={isBusy(i)}
+                  onSync={() => startSync([i.name])}
                   onOpen={() =>
                     openForm({
                       mode: i.source === "yaml" ? "view" : "edit",
