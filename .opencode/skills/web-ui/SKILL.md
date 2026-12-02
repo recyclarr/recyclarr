@@ -35,6 +35,10 @@ before approval. The spec sets the scope. Per screen, panel, or dialog, it lists
   that a real server could return, so its state can be built and tested.
 - One observable acceptance outcome per state, each mapped to the story that proves it.
 
+Make "Build the look" the plan's first workstream, ahead of server, API, and behavior work, so the
+user reviews the UI in Storybook before other implementation starts. Stories mock any planned API
+with MSW. When the look cannot come first, the plan's order of work says why.
+
 ## Build the look
 
 Build what each state looks like before its behavior, and get the user's review before going on.
@@ -42,13 +46,19 @@ Build what each state looks like before its behavior, and get the user's review 
 1. Update the catalog first: add or change each component the spec needs, with its stories,
    before any page uses it. Choose components with `docs-show`. Never defer a spec state because
    the catalog lacks a component.
+   - Before adding a UI piece, search the catalog and the existing pages for the same pattern.
+     When a page already has it, move it into the catalog and use it in both places.
+   - Catalog components take data, not markup or styling, so every use looks the same. When
+     merging variants, keep the look the user already reviewed; ask when it is unclear which.
 2. Give each state in the spec its own story. Implement only the behavior needed to reach the
    state. A page that calls the API gets its data from MSW handlers in each story's
    `parameters.msw`, never from a running server. For pages and components outside
    `components/ui/`, the first story is `Default`, the normal state with typical data; the rest
    follow the spec's state order. In `components/ui/`, name each story for the state or variant it
    shows (`Open`, `Hidden`); use `Default` only for the default variant or a single-state
-   component, and put the most common state first.
+   component, and put the most common state first. A story shows a state of its own component;
+   show a combination of components in the stories of the component that combines them. After a
+   refactor, remove stories that repeat another story's state.
 3. Run the visual check below.
 4. Stop for the user's review. List every story added, changed, or removed, each with its
    Storybook URL and what to look at. Apply feedback, repeat the visual check for affected
