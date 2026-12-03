@@ -8,6 +8,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <DebugType>embedded</DebugType>
     <AnalysisMode>AllEnabledByDefault</AnalysisMode>
+    <!-- Style rules keep the SDK defaults plus .editorconfig. Without this, editors apply
+         AnalysisMode to style rules too and flag rules the build never checks (e.g. IDE0022). -->
+    <AnalysisModeStyle>Default</AnalysisModeStyle>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Suppress XML doc warnings caused by GenerateDocumentationFile (needed for IDE0005) -->
