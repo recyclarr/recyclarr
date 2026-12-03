@@ -136,7 +136,7 @@ export function rejectedOutcomes(
       ...invalid.map((i) => ({
         name: i.name,
         synced: false as const,
-        reason: `Fix its settings first: ${i.errors.join(" ")}`,
+        reason: `Fix its settings first: ${i.errors.map((e) => e.detail).join(" ")}`,
       })),
       ...unknown.map((name) => ({
         name,

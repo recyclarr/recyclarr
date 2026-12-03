@@ -205,8 +205,18 @@ function problem(status: number, body: object) {
 const writeRejected = () =>
   problem(409, {
     title: "Conflict",
-    errors: { baseUrl: ["Shares its base URL with sonarr-main"] },
+    problems: [
+      {
+        field: "baseUrl",
+        code: "baseUrlShared",
+        detail: "Shares its base URL with sonarr-main",
+        data: { instances: ["sonarr-main"] },
+      },
+    ],
   })
+
+const notFound = (code: string, detail: string) =>
+  problem(404, { problems: [{ code, detail }] })
 
 const never = async () => {
   await delay("infinite")
@@ -243,16 +253,23 @@ const server: HttpHandler[] = [
     const status = jobs.some((j) => j.id === id)
       ? "Pending"
       : finishedJobs.has(id) && "Succeeded"
-    if (!status) return problem(404, { errors: { "": ["No job has this ID"] } })
+    if (!status) return notFound("syncJobNotFound", "Sync job not found.")
     return HttpResponse.json({ id, status })
   }),
   http.get(SYNC_RESULTS, ({ params }) => {
     const id = String(params.id)
     if (jobs.some((j) => j.id === id)) {
-      return problem(409, { errors: { "": ["Sync job has not completed"] } })
+      return problem(409, {
+        problems: [
+          {
+            code: "syncJobNotFinished",
+            detail: "Sync job has not completed.",
+          },
+        ],
+      })
     }
     const job = finishedJobs.get(id)
-    if (!job) return problem(404, { errors: { "": ["No job has this ID"] } })
+    if (!job) return notFound("syncJobNotFound", "Sync job not found.")
     const results: SyncJobResultsResponse = {
       id: job.id,
       status: job.results.some((r) => r.status !== "failed")
@@ -282,7 +299,7 @@ const server: HttpHandler[] = [
   http.patch(INSTANCE, async ({ params, request }) => {
     const current = findStored(params.name)
     if (!current) {
-      return problem(404, { errors: { "": ["No instance has this name"] } })
+      return notFound("instanceNotFound", "No instance has this name.")
     }
     const body = (await request.json()) as Partial<InstanceResponse>
     const changed: InstanceResponse = {
@@ -306,7 +323,7 @@ const server: HttpHandler[] = [
   http.post(TEST_SAVED, async ({ params, request }) => {
     const current = findStored(params.name)
     if (!current) {
-      return problem(404, { errors: { "": ["No instance has this name"] } })
+      return notFound("instanceNotFound", "No instance has this name.")
     }
     const body = (await request.json()) as TestSavedInstanceRequest
     return connectionResult(current.service, body.baseUrl ?? current.baseUrl)
@@ -498,7 +515,9 @@ export const Empty: Story = {
 
 const BASE_URL_CLASH = {
   field: "baseUrl",
-  message: "Shares its base URL with radarr-main",
+  code: "baseUrlShared",
+  detail: "Shares its base URL with radarr-main",
+  data: { instances: ["radarr-main"] },
 }
 
 /**
@@ -516,8 +535,16 @@ export const InvalidYaml: Story = {
       file: "configs/anime.yml",
       status: "leftOut",
       errors: [
-        { field: "baseUrl", message: "base_url must be set" },
-        { field: "apiKey", message: "api_key must be set" },
+        {
+          field: "baseUrl",
+          code: "valueRequired",
+          detail: "base_url must be set",
+        },
+        {
+          field: "apiKey",
+          code: "valueRequired",
+          detail: "api_key must be set",
+        },
       ],
     },
   ]),
@@ -559,7 +586,7 @@ export const InvalidApi: Story = {
     ).toBeVisible()
     const panel = await openEdit(context, "radarr-4k")
     await expect(panel.getByLabelText("Base URL")).toHaveAccessibleDescription(
-      BASE_URL_CLASH.message
+      BASE_URL_CLASH.detail
     )
     await expect(panel.getByLabelText("Base URL")).toHaveAttribute(
       "aria-invalid",
@@ -599,7 +626,7 @@ export const ChangeRejected: Story = {
     ).toBeVisible()
     await expect(sonarr.getByRole("button", { name: "Sync now" })).toBeEnabled()
     const panel = await openPanel(context, "View", "sonarr-main")
-    await expect(panel.getByText(BASE_URL_CLASH.message)).toBeVisible()
+    await expect(panel.getByText(BASE_URL_CLASH.detail)).toBeVisible()
   },
 }
 
@@ -940,7 +967,25 @@ export const SyncRejected: Story = {
       problem(400, {
         title: "The sync request names instances that are left out of syncs",
         invalidInstances: [
-          { name: "radarr-main", errors: ["The base URL is not a valid URL."] },
+          {
+            name: "radarr-main",
+            errors: [
+              {
+                field: "baseUrl",
+                code: "invalidUrl",
+                detail: "The base URL is not a valid URL.",
+              },
+            ],
+          },
+        ],
+        problems: [
+          {
+            field: "instances",
+            code: "instanceLeftOut",
+            detail:
+              "Instance radarr-main is left out of syncs until its errors are fixed.",
+            data: { instance: "radarr-main" },
+          },
         ],
       })
     )
