@@ -7,11 +7,15 @@ using static Recyclarr.Server.Features.Sync.GetResults.OutcomeSeverity;
 namespace Recyclarr.Server.Diagnostics;
 
 /// <summary>
-/// A diagnostic code as published in the API: its wire value, the severity every diagnostic with
-/// this code carries, and the type of its data. Codes follow the same contract rules as outcome
-/// codes (ADR-016).
+/// A diagnostic code as published in the API: its wire value, what it means, the severity every
+/// diagnostic with this code carries, and the type of its data. Codes follow the same contract
+/// rules as outcome codes (ADR-016).
 /// </summary>
-internal sealed record DiagnosticCode<TData>(string Value, OutcomeSeverity Severity) : IOutcomeCode
+internal sealed record DiagnosticCode<TData>(
+    string Value,
+    string Description,
+    OutcomeSeverity Severity
+) : IOutcomeCode
     where TData : class
 {
     public Type? DataType => typeof(TData);
@@ -40,31 +44,45 @@ internal sealed record DiagnosticCode<TData>(string Value, OutcomeSeverity Sever
 internal static class DiagnosticCodes
 {
     public static readonly DiagnosticCode<EnvironmentVariableDiagnosticData> EnvironmentVariableRemoved =
-        new("environmentVariableRemoved", Warning);
+        new(
+            "environmentVariableRemoved",
+            "A Recyclarr 8 environment variable is still set; it has no effect.",
+            Warning
+        );
 
     public static readonly DiagnosticCode<SettingDiagnosticData> SettingDeprecated = new(
         "settingDeprecated",
+        "A settings file uses a deprecated setting.",
         Warning
     );
 
     public static readonly DiagnosticCode<ConfigFileDiagnosticData> ConfigPropertyDeprecated = new(
         "configPropertyDeprecated",
+        "A configuration file uses a deprecated property.",
         Warning
     );
 
     // The edit has no effect, so the configuration the user asked for is not the one that syncs.
     public static readonly DiagnosticCode<ConfigErrorsDiagnosticData> ConfigEditRejected = new(
         "configEditRejected",
+        "A configuration change has errors, so syncs keep using the configuration from before "
+            + "the change.",
         Error
     );
 
     public static readonly DiagnosticCode<ProviderErrorsDiagnosticData> GuideUpdateRejected = new(
         "guideUpdateRejected",
+        "A guide update would break the configuration, so syncs keep using the guide data from "
+            + "before the update.",
         Warning
     );
 
     public static readonly DiagnosticCode<ProviderUpdateDiagnosticData> ResourceProviderUpdateFailed =
-        new("resourceProviderUpdateFailed", Warning);
+        new(
+            "resourceProviderUpdateFailed",
+            "A resource provider could not be updated, so syncs use its last downloaded data.",
+            Warning
+        );
 
     public static IEnumerable<IOutcomeCode> All =>
         typeof(DiagnosticCodes)

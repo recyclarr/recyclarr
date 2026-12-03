@@ -93,7 +93,10 @@ Planning and pipeline outcomes share one envelope, mapped once on the server fro
 
 Clients MAY word an outcome themselves from `code` and `data` (ADR-043), show `message` for a code
 they do not word, and MUST handle an unknown code without failing. Each code's data shape is a
-server record; the OpenAPI document publishes those schemas and maps each code to its schema.
+server record; the OpenAPI document publishes those schemas and maps each code to its schema. The
+description of the envelope's `code` property lists every published code with one sentence on when a
+client receives it, generated from a description each code MUST declare. Clients learn the cases to
+handle from that list, since `code` has no enum.
 
 An outcome appears under each resource it affects, even when that repeats it. A response never
 refers to a resource elsewhere in the response by identity. One instance-level source of a problem
@@ -141,6 +144,8 @@ messages, stack traces, or C# type names.
 - A typed variant or named collection per outcome: each new outcome changes the schema, and an older
   client that switches over variants fails on one it does not know.
 - Outcomes without a server `message`: a client that does not know a code has nothing to show.
+- An open enum on `code` (known values or any string): the C# and TypeScript client generators
+  handle it poorly, and API reference pages show it as a choice between two types.
 - Changed values only: a client checking a planned profile against a policy must also read the
   service.
 - Full planned state beside separate change lists: reports each change twice, in two places.
@@ -165,3 +170,4 @@ messages, stack traces, or C# type names.
 - 2026-11-08: Results include every managed resource and value, changed or not.
 - 2026-11-12: Value objects hold only plan state; identity and reason sit beside them.
 - 2026-12-02: `message` becomes an English fallback; clients may word outcomes from code and data.
+- 2026-12-03: The OpenAPI document lists every code with its meaning.

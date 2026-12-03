@@ -18,8 +18,8 @@ with a code. No framework or library type, code, or text may reach a client.
 - `problems` holds one entry per problem: `field` (the wire name of the request input, absent when
   the problem concerns no single input), `code`, `detail` (English fallback text), and optional
   `data` (the values a client needs to word the problem itself).
-- Codes follow the contract rules of outcome codes (ADR-016): strings, published with their data
-  schemas in the OpenAPI document, additive to add and breaking to remove or reshape.
+- Codes follow the contract rules of outcome codes (ADR-016): strings, published with their meanings
+  and data schemas in the OpenAPI document, additive to add and breaking to remove or reshape.
 - A failure with no published code (model binding, a library rule default) MUST go out as a generic
   Recyclarr problem; the library text goes to the server log only.
 - Every request validation rule MUST name a published code; a test enforces this.

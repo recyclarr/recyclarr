@@ -9,7 +9,7 @@ namespace Recyclarr.Server.Api;
 /// A problem code as published in the API: its wire value and the type of its data. Codes follow
 /// the same contract rules as outcome codes (ADR-016).
 /// </summary>
-internal sealed record ProblemCode(string Value) : IOutcomeCode
+internal sealed record ProblemCode(string Value, string Description) : IOutcomeCode
 {
     public Type? DataType => null;
 
@@ -27,7 +27,7 @@ internal sealed record ProblemCode(string Value) : IOutcomeCode
 }
 
 /// <summary>A code whose problems always carry data of type <typeparamref name="TData"/>.</summary>
-internal sealed record ProblemCode<TData>(string Value) : IOutcomeCode
+internal sealed record ProblemCode<TData>(string Value, string Description) : IOutcomeCode
     where TData : class
 {
     public Type? DataType => typeof(TData);
@@ -52,34 +52,85 @@ internal static class ProblemCodes
 {
     // Request problems that no endpoint words itself: unreadable input, or a failure without a
     // Recyclarr code.
-    public static readonly ProblemCode InvalidRequest = new("invalidRequest");
-    public static readonly ProblemCode MalformedBody = new("malformedBody");
-    public static readonly ProblemCode InvalidValue = new("invalidValue");
+    public static readonly ProblemCode InvalidRequest = new(
+        "invalidRequest",
+        "The request is not valid in a way that no other code describes."
+    );
+
+    public static readonly ProblemCode MalformedBody = new(
+        "malformedBody",
+        "The request body is not valid JSON."
+    );
+
+    public static readonly ProblemCode InvalidValue = new(
+        "invalidValue",
+        "A request value is not valid in a way that no other code describes."
+    );
 
     public static readonly ProblemCode<AllowedValuesProblemData> ValueNotAllowed = new(
-        "valueNotAllowed"
+        "valueNotAllowed",
+        "A request value is not one of the values the input accepts."
     );
 
-    public static readonly ProblemCode ApiKeyRequired = new("apiKeyRequired");
+    public static readonly ProblemCode ApiKeyRequired = new(
+        "apiKeyRequired",
+        "The request has no valid server API key."
+    );
 
-    public static readonly ProblemCode ConfigTemplateNotFound = new("configTemplateNotFound");
-    public static readonly ProblemCode InstanceNotFound = new("instanceNotFound");
-    public static readonly ProblemCode CustomFormatNotFound = new("customFormatNotFound");
+    public static readonly ProblemCode ConfigTemplateNotFound = new(
+        "configTemplateNotFound",
+        "No config template has the requested ID."
+    );
+
+    public static readonly ProblemCode InstanceNotFound = new(
+        "instanceNotFound",
+        "No instance has the requested name."
+    );
+
+    public static readonly ProblemCode CustomFormatNotFound = new(
+        "customFormatNotFound",
+        "The instance has no custom format with the requested ID."
+    );
 
     public static readonly ProblemCode<ServiceFailureProblemData> ServiceRequestFailed = new(
-        "serviceRequestFailed"
+        "serviceRequestFailed",
+        "A call to the Sonarr or Radarr instance failed."
     );
 
-    public static readonly ProblemCode NoInstancesConfigured = new("noInstancesConfigured");
-    public static readonly ProblemCode NoInstancesSelected = new("noInstancesSelected");
+    public static readonly ProblemCode NoInstancesConfigured = new(
+        "noInstancesConfigured",
+        "The server configuration has no instances."
+    );
+
+    public static readonly ProblemCode NoInstancesSelected = new(
+        "noInstancesSelected",
+        "The request's service and instance filters match no configured instance."
+    );
+
     public static readonly ProblemCode<InstanceProblemData> UnknownInstance = new(
-        "unknownInstance"
+        "unknownInstance",
+        "The request names an instance that the configuration does not have."
     );
 
-    public static readonly ProblemCode SyncJobNotFound = new("syncJobNotFound");
-    public static readonly ProblemCode SyncJobNotFinished = new("syncJobNotFinished");
-    public static readonly ProblemCode SyncJobSkipped = new("syncJobSkipped");
-    public static readonly ProblemCode SyncResultsUnavailable = new("syncResultsUnavailable");
+    public static readonly ProblemCode SyncJobNotFound = new(
+        "syncJobNotFound",
+        "No sync job has the requested ID."
+    );
+
+    public static readonly ProblemCode SyncJobNotFinished = new(
+        "syncJobNotFinished",
+        "The sync job has not finished, so it has no results yet."
+    );
+
+    public static readonly ProblemCode SyncJobSkipped = new(
+        "syncJobSkipped",
+        "The sync job was skipped, so it has no results."
+    );
+
+    public static readonly ProblemCode SyncResultsUnavailable = new(
+        "syncResultsUnavailable",
+        "The server could not read the sync job's results."
+    );
 
     public static IEnumerable<IOutcomeCode> All =>
         typeof(ProblemCodes)

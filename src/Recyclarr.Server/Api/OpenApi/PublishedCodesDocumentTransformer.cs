@@ -9,14 +9,24 @@ using Recyclarr.Server.Sync.Results;
 namespace Recyclarr.Server.Api.OpenApi;
 
 /// <summary>
-/// Publishes the data shape of every outcome, diagnostic, and problem code. No endpoint references
-/// the data records (each envelope types <c>data</c> as an untyped object), so the generator would
-/// not emit them. This adds each record as a component schema and writes a map from code to schema
-/// on the envelope schema (<c>x-outcome-data</c> on <c>OutcomeResponse</c>,
-/// <c>x-diagnostic-data</c> on <c>DiagnosticResponse</c>, <c>x-problem-data</c> on
-/// <c>ProblemResponse</c>), so generated clients get typed classes.
+/// Publishes every outcome, diagnostic, and problem code on its envelope schema
+/// (<c>OutcomeResponse</c>, <c>DiagnosticResponse</c>, <c>ProblemResponse</c>).
 /// </summary>
-internal sealed class OutcomeDataDocumentTransformer : IOpenApiDocumentTransformer
+/// <remarks>
+/// <para>
+/// The envelope's <c>code</c> property description lists every code with its meaning. The list is
+/// prose rather than an <c>enum</c> on purpose: generated clients reject values missing from an
+/// enum, and codes are an open set (ADR-016). Description text is the one place that both API
+/// reference pages and generated client docs show without changing the property's type.
+/// </para>
+/// <para>
+/// No endpoint references the data records (each envelope types <c>data</c> as an untyped
+/// object), so the generator would not emit them. This adds each record as a component schema and
+/// writes a map from code to schema on the envelope (<c>x-outcome-data</c>,
+/// <c>x-diagnostic-data</c>, <c>x-problem-data</c>), so generated clients get typed classes.
+/// </para>
+/// </remarks>
+internal sealed class PublishedCodesDocumentTransformer : IOpenApiDocumentTransformer
 {
     public async Task TransformAsync(
         OpenApiDocument document,
@@ -65,8 +75,9 @@ internal sealed class OutcomeDataDocumentTransformer : IOpenApiDocumentTransform
             return;
         }
 
+        var codeList = codes.ToList();
         var map = new JsonObject();
-        foreach (var code in codes)
+        foreach (var code in codeList)
         {
             if (code.DataType is not { } dataType)
             {
@@ -90,6 +101,24 @@ internal sealed class OutcomeDataDocumentTransformer : IOpenApiDocumentTransform
 
         target.Extensions ??= new Dictionary<string, IOpenApiExtension>();
         target.Extensions[extensionName] = new JsonNodeExtension(map);
+        ListCodes(target, codeList);
+    }
+
+    // Replaces the property schema instead of editing it, because the generator may share one
+    // schema instance between properties of the same type.
+    private static void ListCodes(OpenApiSchema envelope, IReadOnlyList<IOutcomeCode> codes)
+    {
+        if (envelope.Properties?.TryGetValue("code", out var property) != true)
+        {
+            return;
+        }
+
+        var list = string.Join('\n', codes.Select(x => $"- `{x.Value}`: {x.Description}"));
+        envelope.Properties["code"] = new OpenApiSchema
+        {
+            Type = property!.Type,
+            Description = $"{property.Description}\n\nKnown codes:\n\n{list}",
+        };
     }
 
     // A schema created outside the document pass inlines nested types instead of referencing their

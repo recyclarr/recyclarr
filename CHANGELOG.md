@@ -15,6 +15,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Kubernetes: Helm chart option to fill new storage from a volume snapshot or a backup restore
 - API: Error responses list each problem with a stable code and its details, so clients can show
   errors in their own words
+- API: The API reference lists every error, sync result, and server diagnostic code with its meaning
 
 ### Deprecated
 

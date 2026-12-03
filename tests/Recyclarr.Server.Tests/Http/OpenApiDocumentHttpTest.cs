@@ -1,4 +1,7 @@
 using System.Text.Json.Nodes;
+using Recyclarr.Server.Api;
+using Recyclarr.Server.Diagnostics;
+using Recyclarr.Server.Sync.Results;
 using Recyclarr.Server.TestLibrary;
 
 namespace Recyclarr.Server.Tests.Http;
@@ -98,6 +101,38 @@ internal sealed class OpenApiDocumentHttpTest : ServerHttpFixture
             .Should()
             .OnlyContain(name => schemas.ContainsKey(name));
         map.Should().NotContainKey("customFormatCreateRejected");
+    }
+
+    // Codes are strings so new ones do not break clients; this list is how clients learn the cases
+    [Test]
+    public async Task Code_descriptions_list_every_published_code()
+    {
+        var document = await GetDocument();
+        var schemas = document!["components"]!["schemas"]!;
+        (string Envelope, IEnumerable<IOutcomeCode> Codes)[] catalogs =
+        [
+            ("OutcomeResponse", OutcomeCodes.All),
+            ("DiagnosticResponse", DiagnosticCodes.All),
+            ("ProblemResponse", ProblemCodes.All),
+        ];
+
+        var unlisted = catalogs.SelectMany(catalog =>
+        {
+            var description = schemas[catalog.Envelope]!["properties"]!["code"]![
+                "description"
+            ]!.GetValue<string>();
+            return catalog
+                .Codes.Where(code =>
+                    !description.Contains(
+                        $"- `{code.Value}`: {code.Description}",
+                        StringComparison.Ordinal
+                    )
+                )
+                .Select(code => $"{catalog.Envelope} {code.Value}");
+        });
+
+        catalogs.Should().OnlyContain(x => x.Codes.Any());
+        unlisted.Should().BeEmpty();
     }
 
     // Component names become generated client type names; a C# collection type must not reach them

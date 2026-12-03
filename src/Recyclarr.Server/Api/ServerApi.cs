@@ -140,7 +140,7 @@ internal static class ServerApi
             options.AddDocumentTransformer(DescribeDocument);
             options.AddDocumentTransformer(DocumentUnauthorizedResponses);
             options.AddDocumentTransformer<DiscriminatorDocumentTransformer>();
-            options.AddDocumentTransformer<OutcomeDataDocumentTransformer>();
+            options.AddDocumentTransformer<PublishedCodesDocumentTransformer>();
             options.AddSchemaTransformer<EnumDescriptionSchemaTransformer>();
         };
     }
