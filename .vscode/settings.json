@@ -1,5 +1,4 @@
 {
-  "dotnet-test-explorer.testProjectPath": "tests/**/*.Tests.csproj",
   "files.trimFinalNewlines": true,
   "files.insertFinalNewline": true,
   "httpyac.logRequest": true,
