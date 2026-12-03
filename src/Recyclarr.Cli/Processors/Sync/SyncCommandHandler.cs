@@ -114,24 +114,20 @@ internal class SyncCommandHandler(
         console.MarkupLineInterpolated($"[red]Error:[/] {message}");
         log.Error("Sync request rejected: {Message}", message);
 
-        foreach (var detail in problem?.Errors?.Values.SelectMany(x => x) ?? [])
+        // Each unknown instance is one of the problems, so only the available names remain.
+        foreach (var detail in problem?.Problems.Select(x => x.Detail) ?? [])
         {
             console.MarkupLineInterpolated($"  {detail}");
             log.Error("{Detail}", detail);
         }
 
-        if (problem?.UnknownInstances is { Count: > 0 } unknown)
+        if (problem?.UnknownInstances is { Count: > 0 })
         {
             var available = problem.AvailableInstances ?? [];
-            console.MarkupLineInterpolated($"  Unknown instances: {string.Join(", ", unknown)}");
             console.MarkupLineInterpolated(
                 $"  Available instances: {string.Join(", ", available)}"
             );
-            log.Error(
-                "Unknown instances {Unknown}; available instances {Available}",
-                unknown,
-                available
-            );
+            log.Error("Available instances: {Available}", available);
         }
     }
 }

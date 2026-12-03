@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Abstractions;
 using System.Net;
+using System.Text.Json.Nodes;
 using Autofac;
 using NSubstitute.ExceptionExtensions;
 using Recyclarr.ResourceProviders.Domain;
@@ -109,10 +110,14 @@ internal sealed class InstanceCustomFormatsHttpTest : ServerHttpFixture
 
         response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
         response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
-        body.Should()
-            .Contain("\"failure\":\"serviceUnauthenticated\"")
-            .And.NotContain("secret-api-key")
-            .And.NotContain("localhost:7878");
+        var json = JsonNode.Parse(body);
+        var failure = json?["failure"]?.GetValue<string>();
+        var code = json?["problems"]?[0]?["code"]?.GetValue<string>();
+        var problemFailure = json?["problems"]?[0]?["data"]?["failure"]?.GetValue<string>();
+        failure.Should().Be("serviceUnauthenticated");
+        code.Should().Be("serviceRequestFailed");
+        problemFailure.Should().Be("serviceUnauthenticated");
+        body.Should().NotContain("secret-api-key").And.NotContain("localhost:7878");
     }
 
     [SuppressMessage(

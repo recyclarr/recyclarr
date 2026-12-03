@@ -37,21 +37,23 @@ internal sealed class Endpoint(ILogger log, ISyncJobStore jobStore)
         var job = jobStore.Get(new JobId { Value = req.Id });
         if (job is null)
         {
-            AddError("Sync job not found");
+            AddError(ProblemCodes.SyncJobNotFound.Failure("Sync job not found."));
             await Send.ErrorsAsync(404, ct);
             return;
         }
 
         if (!job.Status.IsTerminal())
         {
-            AddError("Sync job has not completed");
+            AddError(ProblemCodes.SyncJobNotFinished.Failure("Sync job has not completed."));
             await Send.ErrorsAsync(409, ct);
             return;
         }
 
         if (job.Status == SyncJobStatus.Skipped)
         {
-            AddError("Sync job was skipped and has no results");
+            AddError(
+                ProblemCodes.SyncJobSkipped.Failure("Sync job was skipped and has no results.")
+            );
             await Send.ErrorsAsync(409, ct);
             return;
         }
@@ -63,7 +65,11 @@ internal sealed class Endpoint(ILogger log, ISyncJobStore jobStore)
         catch (Exception e) when (e is not OperationCanceledException)
         {
             log.Error(e, "Failed to return results for sync job {JobId}", job.Id);
-            AddError("Sync job results could not be returned");
+            AddError(
+                ProblemCodes.SyncResultsUnavailable.Failure(
+                    "Sync job results could not be returned."
+                )
+            );
             await Send.ErrorsAsync(500, ct);
         }
     }

@@ -1,6 +1,7 @@
 using System.IO.Abstractions;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json.Nodes;
 using Recyclarr.Server.TestLibrary;
 
 namespace Recyclarr.Server.Tests.Http;
@@ -29,6 +30,9 @@ internal sealed class ApiKeyAuthenticationHttpTest : ServerHttpFixture
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         response.Headers.WwwAuthenticate.Should().ContainSingle(h => h.Scheme == "Bearer");
         response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        var problem = await response.Content.ReadFromJsonAsync<JsonObject>();
+        var code = problem?["problems"]?[0]?["code"]?.GetValue<string>();
+        code.Should().Be("apiKeyRequired");
     }
 
     [Test]

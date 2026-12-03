@@ -1,5 +1,6 @@
 using FastEndpoints;
 using FluentValidation;
+using Recyclarr.Server.Api;
 using Recyclarr.Server.Sync;
 
 namespace Recyclarr.Server.Features.Sync.ListJobs;
@@ -44,13 +45,17 @@ internal sealed class Validator : Validator<ListSyncJobsRequest>
     {
         RuleFor(x => x.Status)
             .Must(IsNullOrName<SyncJobStatus>)
-            .WithMessage(
-                $"Status must be one of: {string.Join(", ", Enum.GetNames<SyncJobStatus>())}"
+            .WithProblem(
+                ProblemCodes.ValueNotAllowed,
+                $"Status must be one of: {string.Join(", ", Enum.GetNames<SyncJobStatus>())}",
+                new AllowedValuesProblemData(Enum.GetNames<SyncJobStatus>())
             );
         RuleFor(x => x.Trigger)
             .Must(IsNullOrName<SyncJobTrigger>)
-            .WithMessage(
-                $"Trigger must be one of: {string.Join(", ", Enum.GetNames<SyncJobTrigger>())}"
+            .WithProblem(
+                ProblemCodes.ValueNotAllowed,
+                $"Trigger must be one of: {string.Join(", ", Enum.GetNames<SyncJobTrigger>())}",
+                new AllowedValuesProblemData(Enum.GetNames<SyncJobTrigger>())
             );
     }
 

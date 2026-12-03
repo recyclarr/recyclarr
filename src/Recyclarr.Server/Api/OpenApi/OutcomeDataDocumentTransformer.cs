@@ -9,11 +9,12 @@ using Recyclarr.Server.Sync.Results;
 namespace Recyclarr.Server.Api.OpenApi;
 
 /// <summary>
-/// Publishes the data shape of every outcome and diagnostic code. No endpoint references the data
-/// records (each envelope types <c>data</c> as an untyped object), so the generator would not emit
-/// them. This adds each record as a component schema and writes a map from code to schema on the
-/// envelope schema (<c>x-outcome-data</c> on <c>OutcomeResponse</c>, <c>x-diagnostic-data</c> on
-/// <c>DiagnosticResponse</c>), so generated clients get typed classes.
+/// Publishes the data shape of every outcome, diagnostic, and problem code. No endpoint references
+/// the data records (each envelope types <c>data</c> as an untyped object), so the generator would
+/// not emit them. This adds each record as a component schema and writes a map from code to schema
+/// on the envelope schema (<c>x-outcome-data</c> on <c>OutcomeResponse</c>,
+/// <c>x-diagnostic-data</c> on <c>DiagnosticResponse</c>, <c>x-problem-data</c> on
+/// <c>ProblemResponse</c>), so generated clients get typed classes.
 /// </summary>
 internal sealed class OutcomeDataDocumentTransformer : IOpenApiDocumentTransformer
 {
@@ -37,6 +38,14 @@ internal sealed class OutcomeDataDocumentTransformer : IOpenApiDocumentTransform
             nameof(DiagnosticResponse),
             "x-diagnostic-data",
             DiagnosticCodes.All,
+            ct
+        );
+        await PublishAsync(
+            document,
+            context,
+            nameof(ProblemResponse),
+            "x-problem-data",
+            ProblemCodes.All,
             ct
         );
     }

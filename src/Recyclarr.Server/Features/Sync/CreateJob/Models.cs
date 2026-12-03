@@ -1,5 +1,7 @@
 using FastEndpoints;
 using FluentValidation;
+using Recyclarr.Server.Api;
+using Recyclarr.Server.Features.Guide;
 using Recyclarr.TrashGuide;
 
 namespace Recyclarr.Server.Features.Sync.CreateJob;
@@ -38,7 +40,7 @@ internal sealed record CreateSyncJobResponse
 /// Problem Details for a rejected sync request. A request that names unknown instances also
 /// lists the unknown and the available instance names.
 /// </summary>
-internal sealed class CreateSyncJobProblemDetails : HttpValidationProblemDetails
+internal sealed record CreateSyncJobProblemDetails : ApiProblemDetails
 {
     /// <summary>Requested instance names that no configured instance has.</summary>
     public IReadOnlyList<string>? UnknownInstances { get; init; }
@@ -51,6 +53,12 @@ internal sealed class Validator : Validator<CreateSyncJobRequest>
 {
     public Validator()
     {
-        RuleFor(x => x.Service).IsInEnum();
+        RuleFor(x => x.Service)
+            .IsInEnum()
+            .WithProblem(
+                ProblemCodes.ValueNotAllowed,
+                GuideRequest.InvalidServiceResponse,
+                GuideRequest.AllowedServices
+            );
     }
 }

@@ -74,8 +74,8 @@ internal class ExceptionHandler(IAnsiConsole console, ILogger log)
             return [ServiceFailureText.Describe(failure?.Failure)];
         }
 
-        var problem = await e.GetContentAsAsync<HttpValidationProblemDetails>();
-        var details = problem?.Errors?.Values.SelectMany(x => x) ?? [];
+        var problem = await e.GetContentAsAsync<ApiProblemDetails>();
+        var details = problem?.Problems.Select(x => x.Detail) ?? [];
         return [problem?.Title ?? e.Message, .. details];
     }
 }

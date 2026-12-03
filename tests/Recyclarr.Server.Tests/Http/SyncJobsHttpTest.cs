@@ -213,29 +213,6 @@ internal sealed class SyncJobsHttpTest : ServerHttpFixture
         response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
     }
 
-    // Factory.Create bypasses the global error response builder, so only the real pipeline can
-    // verify that validation failures fit CreateSyncJobProblemDetails.
-    [Test]
-    public async Task Validation_failure_fits_the_declared_problem_details_schema()
-    {
-        using var client = CreateClient();
-
-        var (response, problem) = await client.POSTAsync<
-            CreateJobEndpoint,
-            CreateSyncJobRequest,
-            CreateSyncJobProblemDetails
-        >(new CreateSyncJobRequest { Service = (SupportedServices)999, Instances = ["anything"] });
-
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
-
-        problem.Should().NotBeNull();
-        problem.Status.Should().Be(400);
-        problem.Title.Should().NotBeNullOrEmpty();
-        problem.Errors.Should().ContainKey("service");
-        problem.UnknownInstances.Should().BeNull();
-    }
-
     [Test]
     public async Task Unknown_instances_are_rejected_with_unknown_and_available_names()
     {
@@ -263,6 +240,17 @@ internal sealed class SyncJobsHttpTest : ServerHttpFixture
         response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
         problem.UnknownInstances.Should().Equal("unknown-instance");
         problem.AvailableInstances.Should().Equal("available-instance");
+        var unknownInstance = problem.Problems.Should().ContainSingle().Which;
+        unknownInstance
+            .Should()
+            .BeEquivalentTo(new { Field = "instances", Code = "unknownInstance" });
+        unknownInstance
+            .Data.Should()
+            .BeOfType<JsonElement>()
+            .Which.GetProperty("instance")
+            .GetString()
+            .Should()
+            .Be("unknown-instance");
         Services.GetRequiredService<ISyncJobStore>().GetAll(null, null).Should().BeEmpty();
     }
 

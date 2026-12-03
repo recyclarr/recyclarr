@@ -87,12 +87,13 @@ Planning and pipeline outcomes share one envelope, mapped once on the server fro
 
 - `code`: a string, never an enum, so a new code does not break generated clients
 - `severity` and `blocking`: fixed per code (ADR-033)
-- `message`: rendered by the server for people to read
+- `message`: English text rendered by the server, the fallback for a code a client does not word
 - `subject`: the resource the outcome is about, as a kind plus a trash ID, a name, or both
 - `data`: the facts specific to the code, as named values
 
-Clients display `message` and MUST handle an unknown code without failing. Each code's data shape is
-a server record; the OpenAPI document publishes those schemas and maps each code to its schema.
+Clients MAY word an outcome themselves from `code` and `data` (ADR-043), show `message` for a code
+they do not word, and MUST handle an unknown code without failing. Each code's data shape is a
+server record; the OpenAPI document publishes those schemas and maps each code to its schema.
 
 An outcome appears under each resource it affects, even when that repeats it. A response never
 refers to a resource elsewhere in the response by identity. One instance-level source of a problem
@@ -139,7 +140,7 @@ messages, stack traces, or C# type names.
 - An empty successful result while the job runs: hides that results do not exist yet.
 - A typed variant or named collection per outcome: each new outcome changes the schema, and an older
   client that switches over variants fails on one it does not know.
-- Clients rendering messages from outcome data: every client repeats the wording, and copies drift.
+- Outcomes without a server `message`: a client that does not know a code has nothing to show.
 - Changed values only: a client checking a planned profile against a policy must also read the
   service.
 - Full planned state beside separate change lists: reports each change twice, in two places.
@@ -163,3 +164,4 @@ messages, stack traces, or C# type names.
 - 2026-11-05: Outcomes use one envelope with a server-rendered message and string codes.
 - 2026-11-08: Results include every managed resource and value, changed or not.
 - 2026-11-12: Value objects hold only plan state; identity and reason sit beside them.
+- 2026-12-02: `message` becomes an English fallback; clients may word outcomes from code and data.

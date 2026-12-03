@@ -13,6 +13,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Kubernetes: Helm chart alert rules and a Grafana dashboard
 - Kubernetes: Helm chart option to run the server as a StatefulSet
 - Kubernetes: Helm chart option to fill new storage from a volume snapshot or a backup restore
+- API: Error responses list each problem with a stable code and its details, so clients can show
+  errors in their own words
+
+### Deprecated
+
+- API: The `errors` field in error responses; use `problems` instead. It will be removed in the next
+  major release
 
 ### Fixed
 

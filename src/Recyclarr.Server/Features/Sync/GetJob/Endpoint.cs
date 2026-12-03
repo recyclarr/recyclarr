@@ -34,7 +34,7 @@ internal sealed class Endpoint(ISyncJobStore jobStore)
         var job = jobStore.Get(new JobId { Value = req.Id });
         if (job is null)
         {
-            AddError("Sync job not found");
+            AddError(ProblemCodes.SyncJobNotFound.Failure("Sync job not found."));
             await Send.ErrorsAsync(404, ct);
             return;
         }

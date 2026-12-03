@@ -71,11 +71,12 @@ internal static class ServerApi
                 c.Endpoints.RoutePrefix = "api";
                 c.Versioning.Prefix = "v";
                 c.Versioning.PrependToRoute = true;
-                // FastEndpoints' own ProblemDetails is sealed, so endpoints cannot add RFC 9457
-                // extension members to it (FastEndpoints#637). ASP.NET's type can be subclassed
-                // with typed members.
-                c.Errors.ProducesMetadataType = typeof(HttpValidationProblemDetails);
+                // Recyclarr owns the error shape and its wording (ADR-043), so neither FastEndpoints'
+                // nor ASP.NET's Problem Details type reaches the wire.
+                c.Errors.ProducesMetadataType = typeof(ApiProblemDetails);
                 c.Errors.ResponseBuilder = ErrorResponses.Build;
+                c.Errors.GeneralErrorsField = ErrorResponses.GeneralErrorsField;
+                c.Binding.JsonExceptionTransformer = ErrorResponses.FromJsonException;
                 ConfigureWireJson(c.Serializer.Options);
                 c.Endpoints.NameGenerator = OperationIds.Generate;
                 c.Endpoints.Configurator = ep =>

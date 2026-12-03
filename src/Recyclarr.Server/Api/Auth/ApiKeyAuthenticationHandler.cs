@@ -50,10 +50,13 @@ internal sealed class ApiKeyAuthenticationHandler(
     {
         Response.Headers.WWWAuthenticate = "Bearer";
 
+        const string detail =
+            "Send the server API key as a bearer token in the Authorization header.";
         var problem = ErrorResponses.Apply(
-            new HttpValidationProblemDetails
+            new ApiProblemDetails
             {
-                Detail = "Send the server API key as a bearer token in the Authorization header.",
+                Detail = detail,
+                Problems = [ProblemCodes.ApiKeyRequired.Create(detail)],
             },
             Context,
             StatusCodes.Status401Unauthorized

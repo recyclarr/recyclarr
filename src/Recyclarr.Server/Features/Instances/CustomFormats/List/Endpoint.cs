@@ -45,7 +45,7 @@ internal sealed class Endpoint(InstanceServiceCaller caller)
 
         if (!result.InstanceFound)
         {
-            AddError("Instance is not configured");
+            AddError(ProblemCodes.InstanceNotFound.Failure("Instance is not configured."));
             await Send.ErrorsAsync(404, ct);
             return;
         }

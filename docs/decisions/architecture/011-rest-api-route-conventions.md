@@ -71,7 +71,7 @@ a consumer needs them.
   semantics and intermediaries may drop them.
 - **Probes and metrics are not API routes.** They live on the management port (ADR-029), outside
   this grammar, the OpenAPI spec, and the generated client, so API version bumps never move them.
-- **Errors** follow RFC 9457 Problem Details on every endpoint.
+- **Errors** follow RFC 9457 Problem Details on every endpoint, with coded problems (ADR-043).
 - **Collections return summaries.** A collection response is an object that wraps its item array, so
   paging or metadata can be added without a breaking change. Items carry only the fields list
   consumers need, plus a stable id that a `/{id}` route can use later. Name item DTOs

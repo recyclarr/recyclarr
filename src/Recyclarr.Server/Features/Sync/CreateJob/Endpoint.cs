@@ -54,7 +54,11 @@ internal sealed class Endpoint(
         var configuration = resources.Current.Configuration;
         if (configuration.Instances.Count == 0)
         {
-            AddError("No instances are configured on the server");
+            AddError(
+                ProblemCodes.NoInstancesConfigured.Failure(
+                    "No instances are configured on the server."
+                )
+            );
             await Send.ErrorsAsync(409, ct);
             return;
         }
@@ -70,7 +74,11 @@ internal sealed class Endpoint(
         var selected = configuration.Select(settings.Service, settings.Instances);
         if (selected.Count == 0)
         {
-            AddError("The sync request did not match any configured instance");
+            AddError(
+                ProblemCodes.NoInstancesSelected.Failure(
+                    "The sync request did not match any configured instance."
+                )
+            );
             await Send.ErrorsAsync(400, ct);
             return;
         }
@@ -103,6 +111,16 @@ internal sealed class Endpoint(
                 Title = "The sync request names instances that are not configured",
                 UnknownInstances = unknown,
                 AvailableInstances = available,
+                Problems =
+                [
+                    .. unknown.Select(name =>
+                        ProblemCodes.UnknownInstance.Create(
+                            $"No instance named {name} is configured.",
+                            new InstanceProblemData(name),
+                            field: "instances"
+                        )
+                    ),
+                ],
             },
             HttpContext,
             400

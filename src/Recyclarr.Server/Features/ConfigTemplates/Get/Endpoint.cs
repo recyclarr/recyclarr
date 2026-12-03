@@ -34,7 +34,7 @@ internal sealed class Endpoint(ConfigTemplateCatalog catalog, ConfigTemplateRend
         var template = catalog.Find(req.Id);
         if (template is null)
         {
-            AddError("Config template not found");
+            AddError(ProblemCodes.ConfigTemplateNotFound.Failure("Config template not found."));
             await Send.ErrorsAsync(404, ct);
             return;
         }

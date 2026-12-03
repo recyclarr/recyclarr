@@ -60,7 +60,7 @@ internal sealed class Endpoint(InstanceServiceCaller caller)
 
         if (!result.InstanceFound)
         {
-            AddError("Instance is not configured");
+            AddError(ProblemCodes.InstanceNotFound.Failure("Instance is not configured."));
             await Send.ErrorsAsync(404, ct);
             return;
         }
@@ -75,7 +75,11 @@ internal sealed class Endpoint(InstanceServiceCaller caller)
 
         if (!result.Value)
         {
-            AddError("Custom format does not exist in the instance");
+            AddError(
+                ProblemCodes.CustomFormatNotFound.Failure(
+                    "Custom format does not exist in the instance."
+                )
+            );
             await Send.ErrorsAsync(404, ct);
             return;
         }
