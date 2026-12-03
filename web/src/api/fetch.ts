@@ -1,10 +1,10 @@
+import type { ApiProblemDetails } from "@/api/generated/recyclarr"
+
 /** An RFC 9457 Problem Details body, as every server error response carries. */
-export type ProblemDetails = {
-  title?: string
-  detail?: string
-  status?: number
-  errors?: Record<string, string[]>
-}
+export type ProblemDetails = Pick<
+  ApiProblemDetails,
+  "title" | "detail" | "status" | "problems"
+>
 
 /**
  * The server answered with an error status. A failed `fetch` (server unreachable) throws the

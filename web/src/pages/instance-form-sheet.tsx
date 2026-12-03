@@ -10,6 +10,7 @@ import {
   instancesTestSaved,
   instancesUpdate,
   type InstanceResponse,
+  type ProblemResponse,
   type SupportedServices,
   type TestSavedInstanceRequest,
 } from "@/api/generated/recyclarr"
@@ -142,33 +143,27 @@ const SERVER_FIELDS: readonly string[] = ["name", "baseUrl", "apiKey"]
  * Sorts server errors into those about one form field and the rest. Several errors about one
  * field share its error slot.
  */
-function sortErrors(
-  errors: { field?: string | null; message: string }[]
-): ServerErrors {
+function sortErrors(errors: ProblemResponse[]): ServerErrors {
   const sorted: ServerErrors = { fields: {}, general: [] }
-  for (const { field, message } of errors) {
+  for (const { field, detail } of errors) {
     if (field && SERVER_FIELDS.includes(field)) {
       const key = field as CheckedField
-      sorted.fields[key] = [sorted.fields[key], message]
+      sorted.fields[key] = [sorted.fields[key], detail]
         .filter(Boolean)
         .join(" ")
     } else {
-      sorted.general.push(message)
+      sorted.general.push(detail)
     }
   }
   return sorted
 }
 
-/** A failed save's errors: Problem Details errors by field, or one plain reason. */
+/** A failed save's errors: Problem Details problems by field, or one plain reason. */
 function saveErrors(error: unknown): ServerErrors {
-  const problemErrors =
-    error instanceof ApiError ? error.problem?.errors : undefined
-  if (!problemErrors) return { fields: {}, general: [errorMessage(error)] }
-  return sortErrors(
-    Object.entries(problemErrors).flatMap(([field, messages]) =>
-      messages.map((message) => ({ field, message }))
-    )
-  )
+  const problems =
+    error instanceof ApiError ? error.problem?.problems : undefined
+  if (!problems?.length) return { fields: {}, general: [errorMessage(error)] }
+  return sortErrors(problems)
 }
 
 /** Why the server does not use the instance's latest settings, and what syncs do meanwhile. */
@@ -493,7 +488,7 @@ function InstanceDetails({ instance }: { instance: InstanceResponse }) {
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4">
         <ProblemAlert
           instance={instance}
-          errors={instance.errors.map((e) => e.message)}
+          errors={instance.errors.map((e) => e.detail)}
         />
         <dl className="flex flex-col divide-y text-sm">
           {rows.map(([label, value]) => (

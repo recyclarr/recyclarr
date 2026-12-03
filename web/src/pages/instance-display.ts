@@ -37,7 +37,7 @@ export function errorMessage(error: unknown) {
   const failure = (error.problem as ServiceFailureProblemDetails | undefined)
     ?.failure
   if (failure) return FAILURE_REASONS[failure]
-  const messages = Object.values(error.problem?.errors ?? {}).flat()
+  const messages = (error.problem?.problems ?? []).map((p) => p.detail)
   return messages.length > 0
     ? messages.join(" ")
     : "Recyclarr could not complete the request. Try again."
