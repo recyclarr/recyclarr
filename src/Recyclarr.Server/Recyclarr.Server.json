@@ -36,7 +36,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie."
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -70,7 +77,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie."
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -742,7 +756,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie."
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -803,7 +824,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie."
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -856,7 +884,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie."
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           },
           "502": {
             "description": "The Sonarr or Radarr instance could not complete the call. `failure` tells why.",
@@ -930,7 +965,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie."
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           },
           "404": {
             "description": "No instance has this name.",
@@ -992,7 +1034,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie."
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           },
           "404": {
             "description": "No instance has this name.",
@@ -1057,7 +1106,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie."
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1276,7 +1332,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie."
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           },
           "404": {
             "description": "No instance has this name.",
@@ -2292,7 +2355,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Identifies the kind of problem, for example `environmentVariableRemoved`.\n\nKnown codes:\n\n- `environmentVariableRemoved`: A Recyclarr 8 environment variable is still set; it has no effect.\n- `settingDeprecated`: A settings file uses a deprecated setting.\n- `configPropertyDeprecated`: A configuration file uses a deprecated property.\n- `configEditRejected`: A configuration change has errors, so syncs keep using the configuration from before the change.\n- `guideUpdateRejected`: A guide update would break the configuration, so syncs keep using the guide data from before the update.\n- `resourceProviderUpdateFailed`: A resource provider could not be updated, so syncs use its last downloaded data."
+            "description": "Identifies the kind of problem, for example `environmentVariableRemoved`.\n\nKnown codes:\n\n- `environmentVariableRemoved`: A Recyclarr 8 environment variable is still set; it has no effect.\n- `settingDeprecated`: A settings file uses a deprecated setting.\n- `configPropertyDeprecated`: A configuration file uses a deprecated property.\n- `instanceLeftOut`: An instance has never been valid, so it is left out of syncs until its errors are fixed.\n- `instanceChangeRejected`: A change to an instance, or one of its definitions, was rejected, so syncs keep using its previous settings.\n- `configFileUnreadable`: A configuration file could not be read, so its instances keep their last working settings.\n- `guideUpdateRejected`: A guide update would break the configuration, so syncs keep using the guide data from before the update.\n- `resourceProviderUpdateFailed`: A resource provider could not be updated, so syncs use its last downloaded data."
           },
           "severity": {
             "$ref": "#/components/schemas/OutcomeSeverity"
@@ -3716,7 +3779,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Identifies the problem, for example `syncJobNotFound`.\n\nKnown codes:\n\n- `invalidRequest`: The request is not valid in a way that no other code describes.\n- `malformedBody`: The request body is not valid JSON.\n- `invalidValue`: A request value is not valid in a way that no other code describes.\n- `valueNotAllowed`: A request value is not one of the values the input accepts.\n- `apiKeyRequired`: The request has no valid server API key.\n- `configTemplateNotFound`: No config template has the requested ID.\n- `instanceNotFound`: No instance has the requested name.\n- `customFormatNotFound`: The instance has no custom format with the requested ID.\n- `serviceRequestFailed`: A call to the Sonarr or Radarr instance failed.\n- `noInstancesConfigured`: The server configuration has no instances.\n- `noInstancesSelected`: The request's service and instance filters match no configured instance.\n- `unknownInstance`: The request names an instance that the configuration does not have.\n- `syncJobNotFound`: No sync job has the requested ID.\n- `syncJobNotFinished`: The sync job has not finished, so it has no results yet.\n- `syncJobSkipped`: The sync job was skipped, so it has no results.\n- `syncResultsUnavailable`: The server could not read the sync job's results."
+            "description": "Identifies the problem, for example `syncJobNotFound`.\n\nKnown codes:\n\n- `invalidRequest`: The request is not valid in a way that no other code describes.\n- `malformedBody`: The request body is not valid JSON.\n- `invalidValue`: A request value is not valid in a way that no other code describes.\n- `valueNotAllowed`: A request value is not one of the values the input accepts.\n- `valueRequired`: A required request value is missing or empty.\n- `valueTooLong`: A request value is longer than the input allows.\n- `invalidUrl`: A base URL is not an absolute http or https URL.\n- `apiKeyRequired`: The request has no valid server API key.\n- `crossSiteRequest`: A request that changes data uses a browser session but does not come from the Recyclarr web UI.\n- `noBrowserSession`: The request used the server API key, so it has no browser session to read or end.\n- `signInNotConfigured`: The server has no local user, so sign-in is not possible.\n- `tooManySignIns`: Too many sign-ins failed; the `Retry-After` header says when to try again.\n- `wrongCredentials`: The username or password is wrong.\n- `configTemplateNotFound`: No config template has the requested ID.\n- `instanceNotFound`: No instance has the requested name.\n- `customFormatNotFound`: The instance has no custom format with the requested ID.\n- `invalidInstanceName`: An instance name contains /, \\, ?, #, or control characters.\n- `instanceNameTaken`: Another instance already has this name.\n- `instanceFromYaml`: The instance comes from a YAML file, so the API cannot change or delete it.\n- `invalidInstanceConfig`: An instance's configuration is not valid in a way that no other code describes.\n- `configFileUnreadable`: The YAML file that defines the instance could not be read.\n- `duplicateInstanceName`: More than one place defines an instance with this name, and none of them is the definition in use.\n- `instanceRemoved`: A valid instance is no longer defined anywhere.\n- `baseUrlShared`: The instance has the same base URL as other instances.\n- `instanceWouldBreak`: The change would make another valid instance fail its checks, so it was not applied.\n- `serviceRequestFailed`: A call to the Sonarr or Radarr instance failed.\n- `noInstancesConfigured`: The server configuration has no instances.\n- `noInstancesSelected`: The request's service and instance filters match no configured instance.\n- `unknownInstance`: The request names an instance that the configuration does not have.\n- `instanceLeftOut`: The sync names an instance that is left out of syncs until its errors are fixed.\n- `syncJobNotFound`: No sync job has the requested ID.\n- `syncJobNotFinished`: The sync job has not finished, so it has no results yet.\n- `syncJobSkipped`: The sync job was skipped, so it has no results.\n- `syncResultsUnavailable`: The server could not read the sync job's results."
           },
           "detail": {
             "type": "string",
