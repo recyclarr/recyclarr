@@ -11,11 +11,10 @@ namespace Recyclarr.Server.Diagnostics;
 /// this code carries, and the type of its data. Codes follow the same contract rules as outcome
 /// codes (ADR-016).
 /// </summary>
-internal sealed class DiagnosticCode<TData>(string value, OutcomeSeverity severity) : IOutcomeCode
+internal sealed record DiagnosticCode<TData>(string Value, OutcomeSeverity Severity) : IOutcomeCode
     where TData : class
 {
-    public string Value => value;
-    public Type? DataType { get; } = typeof(TData);
+    public Type? DataType => typeof(TData);
 
     /// <summary>
     /// Creates a diagnostic whose ID combines this code with <paramref name="key"/>. The key names
@@ -25,9 +24,9 @@ internal sealed class DiagnosticCode<TData>(string value, OutcomeSeverity severi
     public DiagnosticResponse Create(string key, string message, TData data) =>
         new()
         {
-            Id = $"{value}:{key}",
-            Code = value,
-            Severity = severity,
+            Id = $"{Value}:{key}",
+            Code = Value,
+            Severity = Severity,
             Message = message,
             Data = data,
         };

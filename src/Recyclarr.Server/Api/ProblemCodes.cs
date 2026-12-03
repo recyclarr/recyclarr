@@ -9,36 +9,34 @@ namespace Recyclarr.Server.Api;
 /// A problem code as published in the API: its wire value and the type of its data. Codes follow
 /// the same contract rules as outcome codes (ADR-016).
 /// </summary>
-internal sealed class ProblemCode(string value) : IOutcomeCode
+internal sealed record ProblemCode(string Value) : IOutcomeCode
 {
-    public string Value => value;
     public Type? DataType => null;
 
     /// <summary>A failure that request validation and endpoints report through FastEndpoints.</summary>
     public ValidationFailure Failure(string detail, string? field = null) =>
-        new(field ?? ErrorResponses.GeneralErrorsField, detail) { ErrorCode = value };
+        new(field ?? ErrorResponses.GeneralErrorsField, detail) { ErrorCode = Value };
 
     public ProblemResponse Create(string detail, string? field = null) =>
         new()
         {
             Field = field,
-            Code = value,
+            Code = Value,
             Detail = detail,
         };
 }
 
 /// <summary>A code whose problems always carry data of type <typeparamref name="TData"/>.</summary>
-internal sealed class ProblemCode<TData>(string value) : IOutcomeCode
+internal sealed record ProblemCode<TData>(string Value) : IOutcomeCode
     where TData : class
 {
-    public string Value => value;
-    public Type? DataType { get; } = typeof(TData);
+    public Type? DataType => typeof(TData);
 
     public ProblemResponse Create(string detail, TData data, string? field = null) =>
         new()
         {
             Field = field,
-            Code = value,
+            Code = Value,
             Detail = detail,
             Data = data,
         };

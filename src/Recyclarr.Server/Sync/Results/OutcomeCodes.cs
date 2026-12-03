@@ -19,40 +19,38 @@ internal interface IOutcomeCode
 }
 
 /// <summary>A code whose outcomes carry no data.</summary>
-internal sealed class OutcomeCode(string value, OutcomeSeverity severity, bool blocking = false)
+internal sealed record OutcomeCode(string Value, OutcomeSeverity Severity, bool Blocking = false)
     : IOutcomeCode
 {
-    public string Value => value;
     public Type? DataType => null;
 
     public OutcomeResponse Create(string message, OutcomeSubjectResponse? subject = null) =>
         new()
         {
-            Code = value,
-            Severity = severity,
-            Blocking = blocking,
+            Code = Value,
+            Severity = Severity,
+            Blocking = Blocking,
             Message = message,
             Subject = subject,
         };
 }
 
 /// <summary>A code whose outcomes always carry data of type <typeparamref name="TData"/>.</summary>
-internal sealed class OutcomeCode<TData>(
-    string value,
-    OutcomeSeverity severity,
-    bool blocking = false
+internal sealed record OutcomeCode<TData>(
+    string Value,
+    OutcomeSeverity Severity,
+    bool Blocking = false
 ) : IOutcomeCode
     where TData : class
 {
-    public string Value => value;
-    public Type? DataType { get; } = typeof(TData);
+    public Type? DataType => typeof(TData);
 
     public OutcomeResponse Create(string message, OutcomeSubjectResponse? subject, TData data) =>
         new()
         {
-            Code = value,
-            Severity = severity,
-            Blocking = blocking,
+            Code = Value,
+            Severity = Severity,
+            Blocking = Blocking,
             Message = message,
             Subject = subject,
             Data = data,
@@ -75,35 +73,35 @@ internal static class OutcomeCodes
     public static readonly OutcomeCode CustomFormatReferenceMismatch = new(
         "customFormatReferenceMismatch",
         Error,
-        blocking: true
+        Blocking: true
     );
 
     public static readonly OutcomeCode CustomFormatGroupReferenceMismatch = new(
         "customFormatGroupReferenceMismatch",
         Error,
-        blocking: true
+        Blocking: true
     );
 
     public static readonly OutcomeCode CustomFormatGroupSkipReferenceMismatch = new(
         "customFormatGroupSkipReferenceMismatch",
         Error,
-        blocking: true
+        Blocking: true
     );
 
     public static readonly OutcomeCode<CustomFormatGroupMemberOutcomeData> CustomFormatGroupSelectReferenceMismatch =
-        new("customFormatGroupSelectReferenceMismatch", Error, blocking: true);
+        new("customFormatGroupSelectReferenceMismatch", Error, Blocking: true);
 
     public static readonly OutcomeCode<CustomFormatGroupMemberOutcomeData> CustomFormatGroupExcludeReferenceMismatch =
-        new("customFormatGroupExcludeReferenceMismatch", Error, blocking: true);
+        new("customFormatGroupExcludeReferenceMismatch", Error, Blocking: true);
 
     public static readonly OutcomeCode<QualityProfileReferenceOutcomeData> CustomFormatGroupQualityProfileReferenceMismatch =
-        new("customFormatGroupQualityProfileReferenceMismatch", Error, blocking: true);
+        new("customFormatGroupQualityProfileReferenceMismatch", Error, Blocking: true);
 
     public static readonly OutcomeCode<ProfileNamesOutcomeData> CustomFormatQualityProfileReferenceAmbiguous =
-        new("customFormatQualityProfileReferenceAmbiguous", Error, blocking: true);
+        new("customFormatQualityProfileReferenceAmbiguous", Error, Blocking: true);
 
     public static readonly OutcomeCode<QualityProfileReferenceAmbiguousOutcomeData> CustomFormatGroupQualityProfileReferenceAmbiguous =
-        new("customFormatGroupQualityProfileReferenceAmbiguous", Error, blocking: true);
+        new("customFormatGroupQualityProfileReferenceAmbiguous", Error, Blocking: true);
 
     public static readonly OutcomeCode<CustomFormatGroupMemberOutcomeData> CustomFormatGroupRequiredItemSelected =
         new("customFormatGroupRequiredItemSelected", Info);
