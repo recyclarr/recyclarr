@@ -176,6 +176,13 @@ internal static class ServerApi
             {
                 Description =
                     "The request has no valid server API key in its Authorization header.",
+                Content = new Dictionary<string, IOpenApiMediaType>
+                {
+                    ["application/problem+json"] = new OpenApiMediaType
+                    {
+                        Schema = new OpenApiSchemaReference(nameof(ApiProblemDetails), document),
+                    },
+                },
             };
         }
 

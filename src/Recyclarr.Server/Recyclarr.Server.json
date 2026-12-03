@@ -26,7 +26,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header."
+            "description": "The request has no valid server API key in its Authorization header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -56,7 +63,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header."
+            "description": "The request has no valid server API key in its Authorization header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -97,7 +111,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header."
+            "description": "The request has no valid server API key in its Authorization header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           },
           "404": {
             "description": "No template has this id.",
@@ -137,7 +158,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header."
+            "description": "The request has no valid server API key in its Authorization header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -188,7 +216,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header."
+            "description": "The request has no valid server API key in its Authorization header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -239,7 +274,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header."
+            "description": "The request has no valid server API key in its Authorization header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -290,7 +332,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header."
+            "description": "The request has no valid server API key in its Authorization header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -341,7 +390,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header."
+            "description": "The request has no valid server API key in its Authorization header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -392,7 +448,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header."
+            "description": "The request has no valid server API key in its Authorization header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -443,7 +506,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header."
+            "description": "The request has no valid server API key in its Authorization header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -484,7 +554,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header."
+            "description": "The request has no valid server API key in its Authorization header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           },
           "404": {
             "description": "No configured instance has this name.",
@@ -578,7 +655,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header."
+            "description": "The request has no valid server API key in its Authorization header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -642,7 +726,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header."
+            "description": "The request has no valid server API key in its Authorization header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -707,7 +798,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header."
+            "description": "The request has no valid server API key in its Authorization header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -759,7 +857,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header."
+            "description": "The request has no valid server API key in its Authorization header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           },
           "404": {
             "description": "No job has this ID.",
@@ -821,7 +926,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header."
+            "description": "The request has no valid server API key in its Authorization header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           },
           "404": {
             "description": "No job has this ID.",
@@ -881,7 +993,14 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header."
+            "description": "The request has no valid server API key in its Authorization header.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
