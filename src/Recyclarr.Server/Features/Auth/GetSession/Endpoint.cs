@@ -33,7 +33,11 @@ internal sealed class Endpoint : EndpointWithoutRequest<SessionResponse>
     {
         if (User.Identity?.AuthenticationType != SessionAuthenticationHandler.SchemeName)
         {
-            AddError("The request used the server API key, which has no browser session");
+            AddError(
+                ProblemCodes.NoBrowserSession.Failure(
+                    "The request used the server API key, which has no browser session."
+                )
+            );
             await Send.ErrorsAsync(404, ct);
             return;
         }

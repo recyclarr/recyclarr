@@ -133,12 +133,13 @@ internal class SyncCommandHandler(
         foreach (var invalid in problem?.InvalidInstances ?? [])
         {
             console.MarkupLineInterpolated($"  Instance {invalid.Name} has errors:");
-            foreach (var instanceError in invalid.Errors)
+            var details = invalid.Errors.Select(x => x.Detail).ToList();
+            foreach (var detail in details)
             {
-                console.MarkupLineInterpolated($"    {instanceError}");
+                console.MarkupLineInterpolated($"    {detail}");
             }
 
-            log.Error("Instance {Instance} has errors: {Errors}", invalid.Name, invalid.Errors);
+            log.Error("Instance {Instance} has errors: {Errors}", invalid.Name, details);
         }
     }
 }

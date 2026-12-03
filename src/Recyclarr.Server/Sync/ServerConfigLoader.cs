@@ -4,6 +4,7 @@ using Recyclarr.Common;
 using Recyclarr.Config.Models;
 using Recyclarr.Config.Parsing;
 using Recyclarr.Config.Parsing.ErrorHandling;
+using Recyclarr.Server.Api;
 using Recyclarr.Server.Instances;
 
 namespace Recyclarr.Server.Sync;
@@ -89,14 +90,14 @@ internal sealed class ServerConfigLoader(
 
         if (loaded.Error is { } error)
         {
-            return Invalid([InstanceError.General(error)]);
+            return Invalid([ConfigError(error)]);
         }
 
         // YAML section checks name YAML paths, not instance settings, so their errors have no field
         var yamlResult = yamlValidator.Validate(loaded.Yaml);
         if (!yamlResult.IsValid)
         {
-            return Invalid(yamlResult.Errors.Select(x => InstanceError.General(x.ErrorMessage)));
+            return Invalid(yamlResult.Errors.Select(x => ConfigError(x.ErrorMessage)));
         }
 
         IServiceConfiguration config;
@@ -117,7 +118,7 @@ internal sealed class ServerConfigLoader(
         }
         catch (FormatException e)
         {
-            return Invalid([InstanceError.General(e.Message)]);
+            return Invalid([ConfigError(e.Message)]);
         }
 
         var result = validator.Validate(config);
@@ -142,6 +143,10 @@ internal sealed class ServerConfigLoader(
                 [.. errors]
             );
     }
+
+    // YAML checks word their own errors; the server publishes them under one general code.
+    private static InstanceError ConfigError(string message) =>
+        InstanceError.Of(ProblemCodes.InvalidInstanceConfig, message);
 
     private void Log(
         List<InstanceCandidate> candidates,

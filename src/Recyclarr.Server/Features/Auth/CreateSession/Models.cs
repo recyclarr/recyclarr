@@ -1,5 +1,5 @@
 using FastEndpoints;
-using FluentValidation;
+using Recyclarr.Server.Api;
 using Recyclarr.Server.Api.Auth;
 
 namespace Recyclarr.Server.Features.Auth.CreateSession;
@@ -20,7 +20,7 @@ internal sealed class Validator : Validator<CreateSessionRequest>
 {
     public Validator()
     {
-        RuleFor(x => x.Username).NotEmpty().MaximumLength(SignInSettings.MaximumUsernameLength);
-        RuleFor(x => x.Password).NotEmpty().MaximumLength(SignInSettings.MaximumPasswordLength);
+        RuleFor(x => x.Username).Required().LengthAtMost(SignInSettings.MaximumUsernameLength);
+        RuleFor(x => x.Password).Required().LengthAtMost(SignInSettings.MaximumPasswordLength);
     }
 }

@@ -1,4 +1,5 @@
 using System.Reflection;
+using Recyclarr.Server.Api;
 using Recyclarr.Server.Features.Diagnostics.List;
 using Recyclarr.Server.Features.Sync.GetResults;
 using Recyclarr.Server.Sync.Results;
@@ -122,13 +123,13 @@ internal sealed record ConfigFileDiagnosticData(string? File);
 /// <summary>
 /// The instance a problem is about and why its latest definition was not used. `source` is `yaml`
 /// or `api`; `file` is the YAML file, relative to the config directory, and is absent for API
-/// instances.
+/// instances. `errors` uses the problem codes of error responses.
 /// </summary>
 internal sealed record InstanceDiagnosticData(
     string Instance,
     string Source,
     string? File,
-    IReadOnlyList<string> Errors
+    IReadOnlyList<ProblemResponse> Errors
 );
 
 /// <summary>

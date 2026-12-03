@@ -7,6 +7,7 @@ using Recyclarr.Config.Models;
 using Recyclarr.Config.Parsing;
 using Recyclarr.ResourceProviders.Infrastructure;
 using Recyclarr.ResourceProviders.Storage;
+using Recyclarr.Server.Api;
 using Recyclarr.Server.Diagnostics;
 using Recyclarr.Server.Features.Diagnostics.List;
 using Recyclarr.Server.Instances;
@@ -266,7 +267,13 @@ internal sealed class ResourceCoordinator(
                     ?? x with
                     {
                         Status = InstanceStatus.LeftOut,
-                        Errors = [InstanceError.General("The instance is no longer defined")],
+                        Errors =
+                        [
+                            InstanceError.Of(
+                                ProblemCodes.InstanceRemoved,
+                                "The instance is no longer defined"
+                            ),
+                        ],
                     }
                 )
                 .Where(x => x.Status != InstanceStatus.Valid),
@@ -334,8 +341,15 @@ internal sealed class ResourceCoordinator(
             {
                 // Errors of other instances name no field of the written one
                 return new ApiInstanceWriteResult([
-                    .. broken.SelectMany(x =>
-                        x.Errors.Select(e => InstanceError.General($"{x.Name}: {e.Message}"))
+                    .. broken.Select(x =>
+                        InstanceError.Of(
+                            ProblemCodes.InstanceWouldBreak,
+                            $"{x.Name}: {string.Join("; ", x.Errors.Select(e => e.Message))}",
+                            new BrokenInstanceProblemData(
+                                x.Name,
+                                [.. x.Errors.Select(e => e.ToProblem())]
+                            )
+                        )
                     ),
                 ]);
             }
@@ -364,7 +378,8 @@ internal sealed class ResourceCoordinator(
         var state = merge.Configuration.Find(written);
         return state is { Status: InstanceStatus.Valid, Source: ApiInstanceSource }
             ? null
-            : state?.Errors ?? [InstanceError.General("The instance was not stored")];
+            : state?.Errors
+                ?? [InstanceError.Of(ProblemCodes.InvalidRequest, "The instance was not stored")];
     }
 
     // The configuration in use is now this one, so its deprecations and instance problems replace
@@ -452,7 +467,7 @@ internal sealed class ResourceCoordinator(
             name,
             ConfigFileNames.SourceName(source),
             fileNames.FileOf(source),
-            [.. errors.Select(x => x.Message)]
+            [.. errors.Select(x => x.ToProblem())]
         );
 
     // A short key that is the same for the same text, for diagnostics identified by a message

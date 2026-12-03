@@ -32,6 +32,6 @@ internal sealed class Validator : Validator<UpdateInstanceRequest>
             .OverridePropertyName("name")
             .When(x => x.NewName is not null);
         RuleFor(x => x.BaseUrl!).InstanceBaseUrl().When(x => x.BaseUrl is not null);
-        RuleFor(x => x.ApiKey).NotEmpty().MaximumLength(256).When(x => x.ApiKey is not null);
+        RuleFor(x => x.ApiKey!).InstanceApiKey().When(x => x.ApiKey is not null);
     }
 }

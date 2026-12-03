@@ -42,7 +42,7 @@ internal sealed class Endpoint(
     {
         if (resources.Current.Configuration.Find(req.Name) is not { } state)
         {
-            AddError("No instance has this name");
+            AddError(ProblemCodes.InstanceNotFound.Failure("No instance has this name."));
             await Send.ErrorsAsync(404, ct);
             return;
         }
@@ -50,13 +50,23 @@ internal sealed class Endpoint(
         var baseUrl = req.BaseUrl ?? state.BaseUrl;
         if (baseUrl is null || !InstanceRequestRules.IsHttpUrl(baseUrl))
         {
-            AddError(x => x.BaseUrl, "The instance has no valid saved base URL; send baseUrl");
+            AddError(
+                ProblemCodes.ValueRequired.Failure(
+                    "The instance has no valid saved base URL; send baseUrl.",
+                    "baseUrl"
+                )
+            );
         }
 
         var apiKey = req.ApiKey ?? StoredKey(state);
         if (string.IsNullOrEmpty(apiKey))
         {
-            AddError(x => x.ApiKey, "The instance has no saved API key; send apiKey");
+            AddError(
+                ProblemCodes.ValueRequired.Failure(
+                    "The instance has no saved API key; send apiKey.",
+                    "apiKey"
+                )
+            );
         }
 
         if (ValidationFailed || baseUrl is null || apiKey is null)

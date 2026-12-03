@@ -51,16 +51,8 @@ internal sealed class Endpoint(
 
         if (resources.Current.Configuration.Find(req.Name) is { } existing)
         {
-            await SendErrorsAsync(
-                409,
-                [
-                    new InstanceError(
-                        InstanceField.Name,
-                        $"An instance named {existing.Name} already exists"
-                    ),
-                ],
-                ct
-            );
+            AddError(InstanceWriteResponses.NameTaken(existing.Name));
+            await Send.ErrorsAsync(409, ct);
             return;
         }
 

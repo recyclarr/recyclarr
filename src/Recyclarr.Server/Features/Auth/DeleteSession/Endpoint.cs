@@ -28,7 +28,11 @@ internal sealed class Endpoint(IBrowserSessionStore sessions, ILogger log) : End
         var sessionId = User.FindFirst(SessionAuthenticationHandler.SessionIdClaim)?.Value;
         if (sessionId is null)
         {
-            AddError("The request used the server API key, which has no browser session");
+            AddError(
+                ProblemCodes.NoBrowserSession.Failure(
+                    "The request used the server API key, which has no browser session."
+                )
+            );
             await Send.ErrorsAsync(404, ct);
             return;
         }

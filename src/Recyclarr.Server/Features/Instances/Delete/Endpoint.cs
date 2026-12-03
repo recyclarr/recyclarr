@@ -39,14 +39,19 @@ internal sealed class Endpoint(ResourceCoordinator resources, IApiInstanceStore 
     {
         if (resources.Current.Configuration.Find(req.Name) is not { } state)
         {
-            AddError("No instance has this name");
+            AddError(ProblemCodes.InstanceNotFound.Failure("No instance has this name."));
             await Send.ErrorsAsync(404, ct);
             return;
         }
 
         if (state.Source is not ApiInstanceSource)
         {
-            AddError($"{state.Name} comes from a YAML file; remove it from the file");
+            AddError(
+                ProblemCodes.InstanceFromYaml.Failure(
+                    $"{state.Name} comes from a YAML file; remove it from the file.",
+                    new InstanceProblemData(state.Name)
+                )
+            );
             await Send.ErrorsAsync(409, ct);
             return;
         }

@@ -39,8 +39,12 @@ internal sealed record InstanceResponse
     /// </summary>
     public required string Status { get; init; }
 
-    /// <summary>Why the latest definition failed; empty when the status is `valid`.</summary>
-    public required IReadOnlyList<InstanceErrorResponse> Errors { get; init; }
+    /// <summary>
+    /// Why the latest definition failed, with the problem codes of error responses; empty when the
+    /// status is `valid`. `field` names the instance setting an error is about (`name`, `baseUrl`,
+    /// or `apiKey`; more may be added).
+    /// </summary>
+    public required IReadOnlyList<ProblemResponse> Errors { get; init; }
 
     /// <summary>
     /// The sync job that includes the instance while that job waits or runs, even after the
@@ -70,10 +74,7 @@ internal sealed record InstanceResponse
                 InstanceStatus.LeftOut => "leftOut",
                 _ => throw new ArgumentOutOfRangeException(nameof(state), state.Status, null),
             },
-            Errors =
-            [
-                .. state.Errors.Select(x => new InstanceErrorResponse(x.FieldName, x.Message)),
-            ],
+            Errors = [.. state.Errors.Select(x => x.ToProblem())],
             ActiveSync = syncState?.ActiveJob is { } job
                 ? new ActiveSyncResponse { JobId = job.Value }
                 : null,
@@ -87,13 +88,6 @@ internal sealed record ActiveSyncResponse
     /// <summary>The job; `GET /api/v1/sync/jobs/{id}` reports its progress.</summary>
     public required Guid JobId { get; init; }
 }
-
-/// <summary>
-/// One reason an instance definition failed a check. `field` names the instance setting it is
-/// about (`name`, `baseUrl`, or `apiKey`; more may be added), so a client can show the error beside
-/// that setting. Absent when the error is about no single setting.
-/// </summary>
-internal sealed record InstanceErrorResponse(string? Field, string Message);
 
 /// <summary>The latest finished sync of an instance.</summary>
 internal sealed record LastSyncResponse

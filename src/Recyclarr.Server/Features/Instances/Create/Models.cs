@@ -1,5 +1,5 @@
 using FastEndpoints;
-using FluentValidation;
+using Recyclarr.Server.Features.Guide;
 using Recyclarr.TrashGuide;
 
 namespace Recyclarr.Server.Features.Instances.Create;
@@ -26,8 +26,8 @@ internal sealed class Validator : Validator<CreateInstanceRequest>
     public Validator()
     {
         RuleFor(x => x.Name).InstanceName();
-        RuleFor(x => x.Service).IsInEnum();
+        RuleFor(x => x.Service).SupportedService();
         RuleFor(x => x.BaseUrl).InstanceBaseUrl();
-        RuleFor(x => x.ApiKey).NotEmpty().MaximumLength(256);
+        RuleFor(x => x.ApiKey).InstanceApiKey();
     }
 }

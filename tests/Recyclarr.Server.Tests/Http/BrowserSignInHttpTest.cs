@@ -4,6 +4,7 @@ using System.IO.Abstractions;
 using System.Net;
 using Autofac;
 using Microsoft.Extensions.Time.Testing;
+using Recyclarr.Server.Api;
 using Recyclarr.Server.Api.Auth;
 using Recyclarr.Server.Hosting;
 using Recyclarr.Server.Persistence;
@@ -108,10 +109,9 @@ internal sealed class BrowserSignInHttpTest : ServerHttpFixture
             SignInRoute,
             new { Username = user, Password = password }
         );
-        var body = await response.Content.ReadAsStringAsync();
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        body.Should().Contain("The username or password is wrong");
+        (await ProblemCode(response)).Should().Be("wrongCredentials");
         response.Headers.Contains("Set-Cookie").Should().BeFalse();
     }
 
@@ -127,6 +127,7 @@ internal sealed class BrowserSignInHttpTest : ServerHttpFixture
 
         options?.Methods.Should().BeEmpty();
         signIn.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ProblemCode(signIn)).Should().Be("signInNotConfigured");
     }
 
     [Test]
@@ -265,6 +266,7 @@ internal sealed class BrowserSignInHttpTest : ServerHttpFixture
         var afterWindow = await client.PostAsJsonAsync(SignInRoute, new { Username, Password });
 
         blocked.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        (await ProblemCode(blocked)).Should().Be("tooManySignIns");
         blocked.Headers.RetryAfter?.Delta.Should().Be(TimeSpan.FromSeconds(60));
         afterWindow.StatusCode.Should().Be(HttpStatusCode.OK);
     }
@@ -420,6 +422,7 @@ internal sealed class BrowserSignInHttpTest : ServerHttpFixture
         var response = await client.SendAsync(request);
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ProblemCode(response)).Should().Be("crossSiteRequest");
     }
 
     [Test]
@@ -430,7 +433,11 @@ internal sealed class BrowserSignInHttpTest : ServerHttpFixture
         var response = await client.GetAsync(SignInRoute);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ProblemCode(response)).Should().Be("noBrowserSession");
     }
+
+    private static async Task<string?> ProblemCode(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<ApiProblemDetails>())?.Problems.Single().Code;
 
     private void AddInstance()
     {
