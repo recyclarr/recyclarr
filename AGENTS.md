@@ -113,11 +113,14 @@ suppress the hook: `SKIP=no-review-markers pre-commit run --files <files>`
     to guard internal callers. Defensive copies belong only where untrusted callers cross a trust
     boundary.
 - Record shape: a record is either fully positional or declares no primary constructor.
-  - Positional records may add only computed get-only members, and only when never serialized.
+  - Positional records may add methods and computed get-only properties; computed properties only
+    when never serialized.
   - Base records declare no primary constructor. A derived record may be positional only when its
     base has no stored properties; otherwise it uses `required` properties.
-  - Prefer `required` over positional parameters for serialized fields: System.Text.Json enforces
-    `required` but fills missing constructor parameters with defaults.
+  - A record read from JSON is positional only when every field is always present and its options
+    set `RespectRequiredConstructorParameters`. Otherwise it declares properties: `required` for
+    always-present fields, plain for optional ones. The build flags a missing `required` (CS8618); a
+    nullable parameter without a default fails only when written JSON omits it on read-back.
 - Mark the base of a fixed variant set `closed` so `switch` expressions over it are exhaustive
   without a `_ => throw` arm. Use a `union` instead when the cases are unrelated existing types
   rather than subtypes of a base you own.
