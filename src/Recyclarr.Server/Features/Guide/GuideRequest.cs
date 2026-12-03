@@ -20,12 +20,21 @@ internal sealed class GuideRequestValidator : Validator<GuideRequest>
 {
     public GuideRequestValidator()
     {
-        RuleFor(x => x.Service)
-            .IsInEnum()
-            .WithProblem(
-                ProblemCodes.ValueNotAllowed,
-                GuideRequest.InvalidServiceResponse,
-                GuideRequest.AllowedServices
-            );
+        RuleFor(x => x.Service).SupportedService();
+    }
+}
+
+internal static class ServiceRuleExtensions
+{
+    extension<T, TProperty>(IRuleBuilder<T, TProperty> rule)
+    {
+        /// <summary>Accepts only a <see cref="SupportedServices"/> value.</summary>
+        public IRuleBuilderOptions<T, TProperty> SupportedService() =>
+            rule.IsInEnum()
+                .WithProblem(
+                    ProblemCodes.ValueNotAllowed,
+                    GuideRequest.InvalidServiceResponse,
+                    GuideRequest.AllowedServices
+                );
     }
 }

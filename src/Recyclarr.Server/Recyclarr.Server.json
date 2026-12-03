@@ -30,7 +30,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -64,7 +64,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -115,7 +115,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -125,7 +125,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -135,7 +135,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -145,7 +145,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -787,7 +787,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -797,7 +797,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -850,7 +850,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -924,7 +924,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -937,7 +937,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -947,7 +947,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -999,7 +999,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -1041,7 +1041,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -1051,7 +1051,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -1270,7 +1270,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -1283,7 +1283,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -1765,6 +1765,25 @@
           "mediaManagement"
         ],
         "type": "string"
+      },
+      "BrokenInstanceProblemData": {
+        "required": [
+          "instance",
+          "problems"
+        ],
+        "type": "object",
+        "properties": {
+          "instance": {
+            "type": "string"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemResponse"
+            }
+          }
+        },
+        "description": "Another instance that the change would make fail its checks, and why."
       },
       "ConfigFileDiagnosticData": {
         "required": [
@@ -2743,30 +2762,11 @@
           "errors": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/ProblemResponse"
             }
           }
         },
-        "description": "The instance a problem is about and why its latest definition was not used. `source` is `yaml`\nor `api`; `file` is the YAML file, relative to the config directory, and is absent for API\ninstances."
-      },
-      "InstanceErrorResponse": {
-        "required": [
-          "field",
-          "message"
-        ],
-        "type": "object",
-        "properties": {
-          "field": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "description": "One reason an instance definition failed a check. `field` names the instance setting it is\nabout (`name`, `baseUrl`, or `apiKey`; more may be added), so a client can show the error beside\nthat setting. Absent when the error is about no single setting."
+        "description": "The instance a problem is about and why its latest definition was not used. `source` is `yaml`\nor `api`; `file` is the YAML file, relative to the config directory, and is absent for API\ninstances. `errors` uses the problem codes of error responses."
       },
       "InstanceFailureCategory": {
         "enum": [
@@ -2801,7 +2801,7 @@
             "type": "string"
           }
         },
-        "description": "The instance name the request gave."
+        "description": "The instance the problem is about."
       },
       "InstanceProgressStatusResponse": {
         "enum": [
@@ -2867,9 +2867,9 @@
           "errors": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/InstanceErrorResponse"
+              "$ref": "#/components/schemas/ProblemResponse"
             },
-            "description": "Why the latest definition failed; empty when the status is `valid`."
+            "description": "Why the latest definition failed, with the problem codes of error responses; empty when the\nstatus is `valid`. `field` names the instance setting an error is about (`name`, `baseUrl`,\nor `apiKey`; more may be added)."
           },
           "activeSync": {
             "oneOf": [
@@ -2911,6 +2911,21 @@
           }
         }
       },
+      "InstancesProblemData": {
+        "required": [
+          "instances"
+        ],
+        "type": "object",
+        "properties": {
+          "instances": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "The other instances involved."
+      },
       "InvalidInstanceResponse": {
         "required": [
           "name",
@@ -2924,10 +2939,11 @@
           "errors": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/ProblemResponse"
             }
           }
-        }
+        },
+        "description": "An instance left out of syncs; `errors` uses the problem codes of error responses."
       },
       "LanguageOutcomeData": {
         "required": [
@@ -3156,6 +3172,19 @@
             "$ref": "#/components/schemas/QualitySizeValueResponse"
           }
         }
+      },
+      "MaximumLengthProblemData": {
+        "required": [
+          "maximum"
+        ],
+        "type": "object",
+        "properties": {
+          "maximum": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "The longest value the input accepts, in characters."
       },
       "MediaManagementPipelineResponse": {
         "required": [
@@ -3683,7 +3712,7 @@
               "null",
               "string"
             ],
-            "description": "The request input the problem is about, by its wire name: a body property, query parameter,\nor route value. Absent when the problem is about no single input."
+            "description": "The input the problem is about, by its wire name: a body property, query parameter, route\nvalue, or instance setting. Absent when the problem is about no single input."
           },
           "code": {
             "type": "string",
@@ -3697,15 +3726,33 @@
             "description": "Facts specific to the code. Absent when the code has none. The `x-problem-data` extension\nof this schema maps each code to the schema of its data."
           }
         },
-        "description": "One problem with a request. New codes may be added; a client that does not know a code can\nstill show `detail`.",
+        "description": "One problem with a request or an instance definition. New codes may be added; a client that\ndoes not know a code can still show `detail`.",
         "x-problem-data": {
           "valueNotAllowed": {
             "$ref": "#/components/schemas/AllowedValuesProblemData"
+          },
+          "valueTooLong": {
+            "$ref": "#/components/schemas/MaximumLengthProblemData"
+          },
+          "instanceNameTaken": {
+            "$ref": "#/components/schemas/InstanceProblemData"
+          },
+          "instanceFromYaml": {
+            "$ref": "#/components/schemas/InstanceProblemData"
+          },
+          "baseUrlShared": {
+            "$ref": "#/components/schemas/InstancesProblemData"
+          },
+          "instanceWouldBreak": {
+            "$ref": "#/components/schemas/BrokenInstanceProblemData"
           },
           "serviceRequestFailed": {
             "$ref": "#/components/schemas/ServiceFailureProblemData"
           },
           "unknownInstance": {
+            "$ref": "#/components/schemas/InstanceProblemData"
+          },
+          "instanceLeftOut": {
             "$ref": "#/components/schemas/InstanceProblemData"
           }
         }

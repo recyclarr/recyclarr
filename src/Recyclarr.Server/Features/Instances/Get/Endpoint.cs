@@ -39,7 +39,7 @@ internal sealed class Endpoint(
     {
         if (resources.Current.Configuration.Find(req.Name) is not { } state)
         {
-            AddError("No instance has this name");
+            AddError(ProblemCodes.InstanceNotFound.Failure("No instance has this name."));
             await Send.ErrorsAsync(404, ct);
             return;
         }

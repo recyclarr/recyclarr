@@ -41,12 +41,14 @@ internal sealed class CrossSiteRequestGuard(RequestDelegate next)
 
     public static Task Reject(HttpContext context)
     {
+        const string detail =
+            "Requests that change data with a browser session must come from the Recyclarr web "
+            + "UI.";
         var problem = ErrorResponses.Apply(
-            new HttpValidationProblemDetails
+            new ApiProblemDetails
             {
-                Detail =
-                    "Requests that change data with a browser session must come from the "
-                    + "Recyclarr web UI.",
+                Detail = detail,
+                Problems = [ProblemCodes.CrossSiteRequest.Create(detail)],
             },
             context,
             StatusCodes.Status403Forbidden

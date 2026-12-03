@@ -82,8 +82,19 @@ internal sealed class Endpoint(
                     [
                         .. leftOut.Select(x => new InvalidInstanceResponse(
                             x.Name,
-                            [.. x.Errors.Select(e => e.Message)]
+                            [.. x.Errors.Select(e => e.ToProblem())]
                         )),
+                    ],
+                    Problems =
+                    [
+                        .. leftOut.Select(x =>
+                            ProblemCodes.InstanceLeftOut.Create(
+                                $"Instance {x.Name} is left out of syncs until its errors are "
+                                    + "fixed.",
+                                new InstanceProblemData(x.Name),
+                                field: "instances"
+                            )
+                        ),
                     ],
                 }
             );

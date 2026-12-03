@@ -1,4 +1,5 @@
 using Recyclarr.Config.Models;
+using Recyclarr.Server.Api;
 using Recyclarr.Server.Sync;
 
 namespace Recyclarr.Server.Instances;
@@ -56,7 +57,8 @@ internal static class InstancePool
                 ignored.AddRange(
                     definitions.Select(x => new IgnoredDefinition(
                         x,
-                        NameError(
+                        NameTaken(
+                            held.Name,
                             $"{held.Name} is already defined in a file that could not be read"
                         )
                     ))
@@ -75,7 +77,13 @@ internal static class InstancePool
                         Reject(
                             chosen,
                             lastGood,
-                            [NameError($"{chosen.Name} is defined more than once")]
+                            [
+                                InstanceError.Of(
+                                    ProblemCodes.DuplicateInstanceName,
+                                    $"{chosen.Name} is defined more than once",
+                                    InstanceField.Name
+                                ),
+                            ]
                         )
                     );
                     continue;
@@ -86,7 +94,10 @@ internal static class InstancePool
                         .Where(x => x != incumbent)
                         .Select(x => new IgnoredDefinition(
                             x,
-                            NameError($"{incumbent.Name} is already defined elsewhere")
+                            NameTaken(
+                                incumbent.Name,
+                                $"{incumbent.Name} is already defined elsewhere"
+                            )
                         ))
                 );
                 chosen = incumbent;
@@ -138,7 +149,10 @@ internal static class InstancePool
                         : InstanceStatus.ChangeRejected,
                     Errors =
                     [
-                        InstanceError.General($"Its file could not be read: {failure.Message}"),
+                        InstanceError.Of(
+                            ProblemCodes.ConfigFileUnreadable,
+                            $"Its file could not be read: {failure.Message}"
+                        ),
                     ],
                 }
             );
@@ -179,10 +193,12 @@ internal static class InstancePool
 
                 foreach (var loser in losers)
                 {
-                    var others = members.Where(x => x != loser).Select(x => x.Name);
-                    var error = new InstanceError(
-                        InstanceField.BaseUrl,
-                        $"Shares its base URL with {string.Join(", ", others)}"
+                    var others = members.Where(x => x != loser).Select(x => x.Name).ToList();
+                    var error = InstanceError.Of(
+                        ProblemCodes.BaseUrlShared,
+                        $"Shares its base URL with {string.Join(", ", others)}",
+                        new InstancesProblemData(others),
+                        InstanceField.BaseUrl
                     );
                     states[loser.Name] = Demote(
                         loser,
@@ -194,7 +210,13 @@ internal static class InstancePool
         }
     }
 
-    private static InstanceError NameError(string message) => new(InstanceField.Name, message);
+    private static InstanceError NameTaken(string holder, string message) =>
+        InstanceError.Of(
+            ProblemCodes.InstanceNameTaken,
+            message,
+            new InstanceProblemData(holder),
+            InstanceField.Name
+        );
 
     private static InstanceState Demote(
         InstanceState state,

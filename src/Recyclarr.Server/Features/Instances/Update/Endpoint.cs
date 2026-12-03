@@ -44,21 +44,20 @@ internal sealed class Endpoint(
     {
         if (resources.Current.Configuration.Find(Route<string>("name") ?? "") is not { } state)
         {
-            await SendErrorsAsync(404, [InstanceError.General("No instance has this name")], ct);
+            AddError(ProblemCodes.InstanceNotFound.Failure("No instance has this name."));
+            await Send.ErrorsAsync(404, ct);
             return;
         }
 
         if (state.Source is not ApiInstanceSource)
         {
-            await SendErrorsAsync(
-                409,
-                [
-                    InstanceError.General(
-                        $"{state.Name} comes from a YAML file; change it in the file"
-                    ),
-                ],
-                ct
+            AddError(
+                ProblemCodes.InstanceFromYaml.Failure(
+                    $"{state.Name} comes from a YAML file; change it in the file.",
+                    new InstanceProblemData(state.Name)
+                )
             );
+            await Send.ErrorsAsync(409, ct);
             return;
         }
 
@@ -81,16 +80,8 @@ internal sealed class Endpoint(
         var renamedOnto = resources.Current.Configuration.Find(changed.Name);
         if (renamedOnto is not null && renamedOnto.Name != state.Name)
         {
-            await SendErrorsAsync(
-                409,
-                [
-                    new InstanceError(
-                        InstanceField.Name,
-                        $"An instance named {renamedOnto.Name} already exists"
-                    ),
-                ],
-                ct
-            );
+            AddError(InstanceWriteResponses.NameTaken(renamedOnto.Name));
+            await Send.ErrorsAsync(409, ct);
             return;
         }
 

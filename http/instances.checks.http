@@ -17,7 +17,7 @@ Content-Type: application/json
 }
 
 ?? status == 409
-?? body errors.name isArray
+?? body problems[0].code == instanceNameTaken
 
 ###
 

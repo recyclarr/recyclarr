@@ -1,4 +1,5 @@
 using FluentValidation;
+using Recyclarr.Server.Api;
 
 namespace Recyclarr.Server.Features.Instances;
 
@@ -17,14 +18,19 @@ internal static class InstanceRequestRules
     extension<T>(IRuleBuilder<T, string> rule)
     {
         public IRuleBuilderOptions<T, string> InstanceName() =>
-            rule.NotEmpty()
-                .MaximumLength(128)
+            rule.Required()
+                .LengthAtMost(128)
                 .Must(x => x.IndexOfAny(UrlBreakingCharacters) < 0 && !x.Any(char.IsControl))
-                .WithMessage("name cannot contain /, \\, ?, #, or control characters");
+                .WithProblem(
+                    ProblemCodes.InvalidInstanceName,
+                    "The name cannot contain /, \\, ?, #, or control characters."
+                );
 
         public IRuleBuilderOptions<T, string> InstanceBaseUrl() =>
-            rule.MaximumLength(2048)
+            rule.LengthAtMost(2048)
                 .Must(IsHttpUrl)
-                .WithMessage("baseUrl must be an http or https URL");
+                .WithProblem(ProblemCodes.InvalidUrl, "The base URL must be an http or https URL.");
+
+        public IRuleBuilderOptions<T, string> InstanceApiKey() => rule.Required().LengthAtMost(256);
     }
 }

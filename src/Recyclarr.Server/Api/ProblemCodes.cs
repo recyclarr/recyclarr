@@ -32,6 +32,14 @@ internal sealed record ProblemCode<TData>(string Value, string Description) : IO
 {
     public Type? DataType => typeof(TData);
 
+    /// <inheritdoc cref="ProblemCode.Failure"/>
+    public ValidationFailure Failure(string detail, TData data, string? field = null) =>
+        new(field ?? ErrorResponses.GeneralErrorsField, detail)
+        {
+            ErrorCode = Value,
+            CustomState = data,
+        };
+
     public ProblemResponse Create(string detail, TData data, string? field = null) =>
         new()
         {
@@ -72,10 +80,22 @@ internal static class ProblemCodes
         "A request value is not one of the values the input accepts."
     );
 
+    public static readonly ProblemCode ValueRequired = new("valueRequired");
+
+    public static readonly ProblemCode<MaximumLengthProblemData> ValueTooLong = new("valueTooLong");
+
+    public static readonly ProblemCode InvalidUrl = new("invalidUrl");
+
     public static readonly ProblemCode ApiKeyRequired = new(
         "apiKeyRequired",
         "The request has no valid server API key."
     );
+
+    public static readonly ProblemCode CrossSiteRequest = new("crossSiteRequest");
+    public static readonly ProblemCode NoBrowserSession = new("noBrowserSession");
+    public static readonly ProblemCode SignInNotConfigured = new("signInNotConfigured");
+    public static readonly ProblemCode TooManySignIns = new("tooManySignIns");
+    public static readonly ProblemCode WrongCredentials = new("wrongCredentials");
 
     public static readonly ProblemCode ConfigTemplateNotFound = new(
         "configTemplateNotFound",
@@ -90,6 +110,28 @@ internal static class ProblemCodes
     public static readonly ProblemCode CustomFormatNotFound = new(
         "customFormatNotFound",
         "The instance has no custom format with the requested ID."
+    );
+
+    public static readonly ProblemCode InvalidInstanceName = new("invalidInstanceName");
+
+    public static readonly ProblemCode<InstanceProblemData> InstanceNameTaken = new(
+        "instanceNameTaken"
+    );
+
+    public static readonly ProblemCode<InstanceProblemData> InstanceFromYaml = new(
+        "instanceFromYaml"
+    );
+
+    // Instance check errors. They appear in error responses and in each instance's error list.
+    public static readonly ProblemCode InvalidInstanceConfig = new("invalidInstanceConfig");
+    public static readonly ProblemCode ConfigFileUnreadable = new("configFileUnreadable");
+    public static readonly ProblemCode DuplicateInstanceName = new("duplicateInstanceName");
+    public static readonly ProblemCode InstanceRemoved = new("instanceRemoved");
+
+    public static readonly ProblemCode<InstancesProblemData> BaseUrlShared = new("baseUrlShared");
+
+    public static readonly ProblemCode<BrokenInstanceProblemData> InstanceWouldBreak = new(
+        "instanceWouldBreak"
     );
 
     public static readonly ProblemCode<ServiceFailureProblemData> ServiceRequestFailed = new(
@@ -110,6 +152,10 @@ internal static class ProblemCodes
     public static readonly ProblemCode<InstanceProblemData> UnknownInstance = new(
         "unknownInstance",
         "The request names an instance that the configuration does not have."
+    );
+
+    public static readonly ProblemCode<InstanceProblemData> InstanceLeftOut = new(
+        "instanceLeftOut"
     );
 
     public static readonly ProblemCode SyncJobNotFound = new(
@@ -145,6 +191,10 @@ internal static class ProblemRuleExtensions
 {
     extension<T, TProperty>(IRuleBuilderOptions<T, TProperty> rule)
     {
+        /// <summary>Reports the rule's failure with a published problem code.</summary>
+        public IRuleBuilderOptions<T, TProperty> WithProblem(ProblemCode code, string detail) =>
+            rule.WithErrorCode(code.Value).WithMessage(detail);
+
         /// <summary>Reports the rule's failure with a published problem code and its data.</summary>
         public IRuleBuilderOptions<T, TProperty> WithProblem<TData>(
             ProblemCode<TData> code,
@@ -154,6 +204,20 @@ internal static class ProblemRuleExtensions
             where TData : class =>
             rule.WithErrorCode(code.Value).WithMessage(detail).WithState(_ => data);
     }
+
+    extension<T>(IRuleBuilder<T, string> rule)
+    {
+        public IRuleBuilderOptions<T, string> Required() =>
+            rule.NotEmpty().WithProblem(ProblemCodes.ValueRequired, "A value is required.");
+
+        public IRuleBuilderOptions<T, string> LengthAtMost(int maximum) =>
+            rule.MaximumLength(maximum)
+                .WithProblem(
+                    ProblemCodes.ValueTooLong,
+                    $"The value must be at most {maximum} characters.",
+                    new MaximumLengthProblemData(maximum)
+                );
+    }
 }
 
 // The data shapes of problem codes. The OpenAPI document publishes them as schemas because no
@@ -162,8 +226,20 @@ internal static class ProblemRuleExtensions
 /// <summary>The values the input accepts.</summary>
 internal sealed record AllowedValuesProblemData(IReadOnlyList<string> Allowed);
 
-/// <summary>The instance name the request gave.</summary>
+/// <summary>The longest value the input accepts, in characters.</summary>
+internal sealed record MaximumLengthProblemData(int Maximum);
+
+/// <summary>The instance the problem is about.</summary>
 internal sealed record InstanceProblemData(string Instance);
+
+/// <summary>The other instances involved.</summary>
+internal sealed record InstancesProblemData(IReadOnlyList<string> Instances);
+
+/// <summary>Another instance that the change would make fail its checks, and why.</summary>
+internal sealed record BrokenInstanceProblemData(
+    string Instance,
+    IReadOnlyList<ProblemResponse> Problems
+);
 
 /// <summary>Why the call to the Sonarr or Radarr instance failed.</summary>
 internal sealed record ServiceFailureProblemData(InstanceFailureCategory Failure);

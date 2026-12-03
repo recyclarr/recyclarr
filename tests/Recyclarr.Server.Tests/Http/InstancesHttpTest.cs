@@ -168,12 +168,21 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
         instances
             .Single(x => x.Name == "broken")
             .Errors.Should()
-            .Equal(new InstanceErrorResponse("apiKey", "api_key must be set"));
+            .ContainSingle()
+            .Which.Should()
+            .BeEquivalentTo(
+                new
+                {
+                    Field = "apiKey",
+                    Code = "valueRequired",
+                    Detail = "api_key must be set",
+                }
+            );
         body.Should().NotContain(StoredKey).And.NotContain("yaml-secret-key");
     }
 
     [Test]
-    public async Task Errors_name_their_field_when_they_have_one()
+    public async Task Errors_name_their_code_and_their_field_when_they_have_one()
     {
         AddYaml(
             """
@@ -197,13 +206,18 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
         instances
             .Where(x => x.Name is "first" or "second")
             .Should()
-            .AllSatisfy(x => x.Errors.Should().ContainSingle().Which.Field.Should().Be("baseUrl"));
+            .AllSatisfy(x =>
+                x.Errors.Should()
+                    .ContainSingle()
+                    .Which.Should()
+                    .BeEquivalentTo(new { Field = "baseUrl", Code = "baseUrlShared" })
+            );
         instances
             .Single(x => x.Name == "sizes")
             .Errors.Should()
             .ContainSingle()
-            .Which.Field.Should()
-            .BeNull();
+            .Which.Should()
+            .BeEquivalentTo(new { Field = (string?)null, Code = "invalidInstanceConfig" });
     }
 
     [Test]
@@ -432,6 +446,11 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
 
         edit.StatusCode.Should().Be(HttpStatusCode.Conflict);
         delete.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        foreach (var response in new[] { edit, delete })
+        {
+            var problem = await response.Content.ReadFromJsonAsync<ApiProblemDetails>(Json);
+            problem!.Problems.Should().ContainSingle().Which.Code.Should().Be("instanceFromYaml");
+        }
         (await List(client))
             .Single(x => x.Name == "movies")
             .BaseUrl.Should()
@@ -439,14 +458,39 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
     }
 
     [Test]
-    [Arguments("movies", "http://films2:7878", "name", DisplayName = "Name of a YAML instance")]
-    [Arguments("films2", "http://movies:7878/", "baseUrl", DisplayName = "Base URL of YAML")]
-    [Arguments("FILMS", "http://films2:7878", "name", DisplayName = "Name of an API instance")]
-    [Arguments("films2", "http://films:7878", "baseUrl", DisplayName = "Base URL of API")]
+    [Arguments(
+        "movies",
+        "http://films2:7878",
+        "name",
+        "instanceNameTaken",
+        DisplayName = "Name of a YAML instance"
+    )]
+    [Arguments(
+        "films2",
+        "http://movies:7878/",
+        "baseUrl",
+        "baseUrlShared",
+        DisplayName = "Base URL of YAML"
+    )]
+    [Arguments(
+        "FILMS",
+        "http://films2:7878",
+        "name",
+        "instanceNameTaken",
+        DisplayName = "Name of an API instance"
+    )]
+    [Arguments(
+        "films2",
+        "http://films:7878",
+        "baseUrl",
+        "baseUrlShared",
+        DisplayName = "Base URL of API"
+    )]
     public async Task Clashing_writes_are_refused_under_their_field_and_change_nothing(
         string name,
         string baseUrl,
-        string field
+        string field,
+        string code
     )
     {
         AddYaml(YamlInstances);
@@ -455,10 +499,10 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
         var before = await List(client);
 
         var response = await Create(client, name, baseUrl);
-        var problem = await response.Content.ReadFromJsonAsync<HttpValidationProblemDetails>(Json);
+        var problem = await response.Content.ReadFromJsonAsync<ApiProblemDetails>(Json);
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        problem!.Errors.Should().ContainKey(field);
+        problem!.Problems.Should().Contain(x => x.Field == field && x.Code == code);
         (await List(client)).Should().BeEquivalentTo(before);
         Resolve<IApiInstanceStore>().GetAll().Should().ContainSingle();
     }
@@ -495,10 +539,14 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
             new UpdateInstanceRequest { NewName = "a/b" },
             Json
         );
-        var body = await response.Content.ReadAsStringAsync();
+        var problem = await response.Content.ReadFromJsonAsync<ApiProblemDetails>(Json);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        body.Should().Contain("\"errors\":{\"name\":");
+        problem!
+            .Problems.Should()
+            .ContainSingle()
+            .Which.Should()
+            .BeEquivalentTo(new { Field = "name", Code = "invalidInstanceName" });
         (await List(client)).Single().Name.Should().Be("films");
     }
 

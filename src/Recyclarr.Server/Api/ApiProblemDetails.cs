@@ -41,14 +41,14 @@ internal record ApiProblemDetails
 }
 
 /// <summary>
-/// One problem with a request. New codes may be added; a client that does not know a code can
-/// still show `detail`.
+/// One problem with a request or an instance definition. New codes may be added; a client that
+/// does not know a code can still show `detail`.
 /// </summary>
 internal sealed record ProblemResponse
 {
     /// <summary>
-    /// The request input the problem is about, by its wire name: a body property, query parameter,
-    /// or route value. Absent when the problem is about no single input.
+    /// The input the problem is about, by its wire name: a body property, query parameter, route
+    /// value, or instance setting. Absent when the problem is about no single input.
     /// </summary>
     public string? Field { get; init; }
 

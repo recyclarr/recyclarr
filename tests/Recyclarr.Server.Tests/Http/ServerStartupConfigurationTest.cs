@@ -141,8 +141,25 @@ internal sealed class ServerStartupConfigurationTest : ServerHttpFixture
             .ContainSingle()
             .Which.Should()
             .BeEquivalentTo(
-                new InvalidInstanceResponse("invalid-instance", ["api_key must be set"])
+                new
+                {
+                    Name = "invalid-instance",
+                    Errors = new[]
+                    {
+                        new
+                        {
+                            Field = "apiKey",
+                            Code = "valueRequired",
+                            Detail = "api_key must be set",
+                        },
+                    },
+                }
             );
+        problem
+            .Problems.Should()
+            .ContainSingle()
+            .Which.Should()
+            .BeEquivalentTo(new { Field = "instances", Code = "instanceLeftOut" });
     }
 
     [Test]

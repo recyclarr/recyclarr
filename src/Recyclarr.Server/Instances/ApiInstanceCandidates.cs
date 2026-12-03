@@ -1,5 +1,6 @@
 using FluentValidation;
 using Recyclarr.Config.Models;
+using Recyclarr.Server.Api;
 using Recyclarr.TrashGuide;
 
 namespace Recyclarr.Server.Instances;
@@ -22,7 +23,11 @@ internal sealed class ApiInstanceCandidates(
         if (!Uri.TryCreate(instance.BaseUrl, UriKind.Absolute, out var baseUrl))
         {
             return Invalid([
-                new InstanceError(InstanceField.BaseUrl, "base_url must be an http or https URL"),
+                InstanceError.Of(
+                    ProblemCodes.InvalidUrl,
+                    "base_url must be an http or https URL",
+                    InstanceField.BaseUrl
+                ),
             ]);
         }
 

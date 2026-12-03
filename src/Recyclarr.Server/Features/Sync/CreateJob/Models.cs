@@ -1,5 +1,4 @@
 using FastEndpoints;
-using FluentValidation;
 using Recyclarr.Server.Api;
 using Recyclarr.Server.Features.Guide;
 using Recyclarr.TrashGuide;
@@ -56,18 +55,13 @@ internal sealed record CreateSyncJobProblemDetails : ApiProblemDetails
     public IReadOnlyList<InvalidInstanceResponse>? InvalidInstances { get; init; }
 }
 
-internal sealed record InvalidInstanceResponse(string Name, IReadOnlyList<string> Errors);
+/// <summary>An instance left out of syncs; `errors` uses the problem codes of error responses.</summary>
+internal sealed record InvalidInstanceResponse(string Name, IReadOnlyList<ProblemResponse> Errors);
 
 internal sealed class Validator : Validator<CreateSyncJobRequest>
 {
     public Validator()
     {
-        RuleFor(x => x.Service)
-            .IsInEnum()
-            .WithProblem(
-                ProblemCodes.ValueNotAllowed,
-                GuideRequest.InvalidServiceResponse,
-                GuideRequest.AllowedServices
-            );
+        RuleFor(x => x.Service).SupportedService();
     }
 }

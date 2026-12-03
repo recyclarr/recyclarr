@@ -61,7 +61,11 @@ internal sealed class Endpoint(
 
         if (settings.Value.LocalUser is not { } user)
         {
-            AddError("Local sign-in is not configured on the server");
+            AddError(
+                ProblemCodes.SignInNotConfigured.Failure(
+                    "Local sign-in is not configured on the server."
+                )
+            );
             await Send.ErrorsAsync(403, ct);
             return;
         }
@@ -70,7 +74,11 @@ internal sealed class Endpoint(
         {
             HttpContext.Response.Headers.RetryAfter = Math.Ceiling(wait.TotalSeconds)
                 .ToString(CultureInfo.InvariantCulture);
-            AddError("Too many failed sign-ins; wait, then try again");
+            AddError(
+                ProblemCodes.TooManySignIns.Failure(
+                    "Too many failed sign-ins; wait, then try again."
+                )
+            );
             await Send.ErrorsAsync(429, ct);
             return;
         }
@@ -80,7 +88,7 @@ internal sealed class Endpoint(
         if (!matches)
         {
             log.Warning("Failed sign-in for username {Username}", ForLog(req.Username));
-            AddError("The username or password is wrong");
+            AddError(ProblemCodes.WrongCredentials.Failure("The username or password is wrong."));
             await Send.ErrorsAsync(401, ct);
             return;
         }
