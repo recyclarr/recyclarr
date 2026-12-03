@@ -35,12 +35,16 @@ internal enum CustomFormatInclusionReason
 }
 
 /// <summary>How the configuration selected a custom format.</summary>
-internal sealed record CustomFormatSelectionResponse(
-    CustomFormatSource Source,
-    string? GroupName,
-    CustomFormatInclusionReason InclusionReason,
-    IReadOnlyList<string> ProfileNames
-);
+internal sealed record CustomFormatSelectionResponse
+{
+    public required CustomFormatSource Source { get; init; }
+
+    /// <summary>Absent when the format did not come from a group.</summary>
+    public string? GroupName { get; init; }
+
+    public required CustomFormatInclusionReason InclusionReason { get; init; }
+    public required IReadOnlyList<string> ProfileNames { get; init; }
+}
 
 internal enum CustomFormatSpecificationChange
 {

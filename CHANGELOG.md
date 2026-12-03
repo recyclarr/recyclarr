@@ -25,6 +25,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Server: Command-line arguments could set any setting, including directories and the API key.
   Unknown arguments now stop startup; set those values with environment variables instead
+- API: Sync results described a custom format's group name as always present, though it is left out
+  when the format did not come from a group
 
 ## [9.0.0] - 2026-11-27
 

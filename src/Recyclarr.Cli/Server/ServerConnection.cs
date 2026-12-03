@@ -27,6 +27,7 @@ internal sealed class ServerConnection(HttpClient client, IAsyncDisposable? owne
             {
                 DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
                 RespectNullableAnnotations = true,
+                RespectRequiredConstructorParameters = true,
                 Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
             }
         ),

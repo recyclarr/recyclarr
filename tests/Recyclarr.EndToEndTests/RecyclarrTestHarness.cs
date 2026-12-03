@@ -38,6 +38,7 @@ internal sealed class RecyclarrTestHarness : IAsyncDisposable
             {
                 DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
                 RespectNullableAnnotations = true,
+                RespectRequiredConstructorParameters = true,
                 Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
             }
         ),

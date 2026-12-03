@@ -1320,7 +1320,6 @@
       "CustomFormatSelectionResponse": {
         "required": [
           "source",
-          "groupName",
           "inclusionReason",
           "profileNames"
         ],
@@ -1333,7 +1332,8 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "Absent when the format did not come from a group."
           },
           "inclusionReason": {
             "$ref": "#/components/schemas/CustomFormatInclusionReason"
