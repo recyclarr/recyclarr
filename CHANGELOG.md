@@ -10,12 +10,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Server: `--help` and `--version` options
-- Kubernetes: Helm chart alert rules and a Grafana dashboard
-- Kubernetes: Helm chart option to run the server as a StatefulSet
-- Kubernetes: Helm chart option to fill new storage from a volume snapshot or a backup restore
-- API: Error responses list each problem with a stable code and its details, so clients can show
-  errors in their own words
-- API: The API reference lists every error, sync result, and server diagnostic code with its meaning
+- Kubernetes: Helm chart alert rules, a Grafana dashboard, StatefulSet support, and restoring new
+  storage from a volume snapshot or backup
+- API: Error responses give each problem a stable code, and the API reference lists the meaning of
+  every error, sync result, and server diagnostic code, so clients can word messages themselves
 
 ### Changed
 
@@ -31,8 +29,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Server: Command-line arguments could set any setting, including directories and the API key.
   Unknown arguments now stop startup; set those values with environment variables instead
-- API: Sync results described a custom format's group name as always present, though it is left out
-  when the format did not come from a group
 
 ## [9.0.0] - 2026-11-27
 
