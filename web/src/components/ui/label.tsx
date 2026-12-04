@@ -4,6 +4,10 @@ import * as React from "react"
 import { cn } from "cn"
 import { Label as LabelPrimitive } from "radix-ui"
 
+/**
+ * The visible name of a form field. Every field has one, linked with `htmlFor` to the field's `id`
+ * so that clicking the label focuses the field. Placeholders never replace a label.
+ */
 function Label({
   className,
   ...props

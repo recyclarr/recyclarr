@@ -1,21 +1,10 @@
-import type { Meta, StoryObj } from "@storybook/react-vite"
 import { CircleAlert, CircleCheck } from "lucide-react"
 
+import preview from "../../../.storybook/preview"
 import { Badge } from "./badge"
 
-const meta = {
+const meta = preview.meta({
   component: Badge,
-  parameters: {
-    docs: {
-      description: {
-        component: [
-          "A short status label. Use `default` for success (synced, healthy), `destructive`",
-          "for failures, `secondary` for neutral states (skipped, unchanged), and `outline`",
-          "for quiet labels. Add a status icon before the text for success and failure.",
-        ].join(" "),
-      },
-    },
-  },
   args: { children: "Healthy" },
   argTypes: {
     variant: {
@@ -30,12 +19,9 @@ const meta = {
       ],
     },
   },
-} satisfies Meta<typeof Badge>
+})
 
-export default meta
-type Story = StoryObj<typeof meta>
-
-export const Success: Story = {
+export const Success = meta.story({
   args: {
     children: (
       <>
@@ -43,9 +29,9 @@ export const Success: Story = {
       </>
     ),
   },
-}
+})
 
-export const Failure: Story = {
+export const Failure = meta.story({
   args: {
     variant: "destructive",
     children: (
@@ -54,10 +40,10 @@ export const Failure: Story = {
       </>
     ),
   },
-}
+})
 
-export const Neutral: Story = {
+export const Neutral = meta.story({
   args: { variant: "secondary", children: "Skipped" },
-}
+})
 
-export const Quiet: Story = { args: { variant: "outline" } }
+export const Quiet = meta.story({ args: { variant: "outline" } })

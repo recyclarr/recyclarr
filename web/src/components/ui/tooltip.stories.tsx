@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite"
 import { RefreshCw, Trash2 } from "lucide-react"
 
+import preview from "../../../.storybook/preview"
 import { Button } from "./button"
 import {
   Tooltip,
@@ -9,18 +9,8 @@ import {
   TooltipTrigger,
 } from "./tooltip"
 
-const meta = {
+const meta = preview.meta({
   component: Tooltip,
-  parameters: {
-    docs: {
-      description: {
-        component: [
-          "A short hint shown on hover or keyboard focus. Use it to name icon-only buttons.",
-          "Never put information only in a tooltip: phones cannot hover.",
-        ].join(" "),
-      },
-    },
-  },
   render: (args) => (
     <TooltipProvider>
       <Tooltip {...args}>
@@ -33,21 +23,18 @@ const meta = {
       </Tooltip>
     </TooltipProvider>
   ),
-} satisfies Meta<typeof Tooltip>
+})
 
-export default meta
-type Story = StoryObj<typeof meta>
+export const IconButton = meta.story()
 
-export const IconButton: Story = {}
-
-export const Open: Story = { args: { defaultOpen: true } }
+export const Open = meta.story({ args: { defaultOpen: true } })
 
 /**
  * A disabled button ignores the pointer and keyboard, so its tooltip could never open. To explain
  * why an action is unavailable, mark the button `aria-disabled` instead of `disabled` and give it
  * no click handler: it looks dimmed, stays focusable, and shows its tooltip.
  */
-export const DisabledButton: Story = {
+export const DisabledButton = meta.story({
   args: { defaultOpen: true },
   render: (args) => (
     <TooltipProvider>
@@ -69,4 +56,4 @@ export const DisabledButton: Story = {
       </Tooltip>
     </TooltipProvider>
   ),
-}
+})

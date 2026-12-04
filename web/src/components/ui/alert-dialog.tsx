@@ -4,6 +4,13 @@ import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
 
+/**
+ * Asks the user to confirm an action that removes data or cannot be undone. The title names the
+ * item and the action; the description says what happens. The confirm button uses the
+ * `destructive` variant and repeats the action. Cancel changes nothing. When the action can fail,
+ * use a plain `Button` in place of `AlertDialogAction` so the dialog stays open to show the
+ * failure.
+ */
 function AlertDialog({
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {

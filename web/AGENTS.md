@@ -8,8 +8,13 @@ from `web/`.
 Build UI only from these sources; read them instead of guessing:
 
 - UX rules: `src/guidelines/ux-rules.mdx` (Storybook: Guidelines/UX rules).
-- Component catalog: `src/components/ui/` and `src/components/`, each with a `*.stories.tsx` beside
-  it. When a page needs a component the catalog lacks, add it to the catalog with stories first.
+- Component catalog: each folder below is one Storybook section (mapping in `.storybook/main.ts`).
+  Every component and page has a `*.stories.tsx` beside it; story files set no `title`. When a page
+  needs a component the catalog lacks, add it to the catalog with stories first.
+  - `src/components/ui/`: primitives, mostly shadcn/ui, with no knowledge of Recyclarr.
+  - `src/components/`: Recyclarr parts used by more than one page or by the app frame.
+  - `src/pages/`: one page per file. A page with parts of its own gets a folder holding the page,
+    its parts, and their stories (`src/pages/instances/`).
 - Theme tokens: `src/index.css`. Lint rejects raw colors, arbitrary values, and inline styles.
 - Storybook MCP server (`storybook` in `.opencode/opencode.jsonc`): component docs and story preview
   URLs. It connects to the user's Storybook on port 6006 in every session.
@@ -26,6 +31,9 @@ Load the `web-ui` skill for UI changes; it owns the build and visual check proce
   `bun run test` (every story in headless Chromium; needs no running Storybook). CI runs all of
   them.
 - Format with `bun run format` (Prettier), not CSharpier.
+- `tsc` is TypeScript 7 (`@typescript/native`). The `typescript` package is TypeScript 6 under an
+  alias, because typescript-eslint and Storybook's docgen need its compiler API. Keep both until
+  those tools support TypeScript 7.
 
 ## Editing this file
 

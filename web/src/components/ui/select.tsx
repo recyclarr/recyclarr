@@ -3,6 +3,10 @@ import { cn } from "cn"
 import { Select as SelectPrimitive } from "radix-ui"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
+/**
+ * Picks one value from a short, fixed list. Pair it with a `Label` linked to the trigger's `id`.
+ * For yes/no settings use `Switch` instead.
+ */
 function Select({
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {

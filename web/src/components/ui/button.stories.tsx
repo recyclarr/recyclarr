@@ -1,23 +1,10 @@
-import type { Meta, StoryObj } from "@storybook/react-vite"
 import { LoaderCircle, RefreshCw } from "lucide-react"
 
+import preview from "../../../.storybook/preview"
 import { Button } from "./button"
 
-const meta = {
+const meta = preview.meta({
   component: Button,
-  parameters: {
-    docs: {
-      description: {
-        component: [
-          "Use `default` for the main action of a screen or card; keep one per area.",
-          "Use `outline` or `secondary` for other actions, `ghost` for toolbar and navigation",
-          "actions, `destructive` for actions that delete data, and `link` for inline navigation.",
-          "Icons go before the label. While an action runs, disable the button and show a",
-          "spinning `LoaderCircle` icon.",
-        ].join(" "),
-      },
-    },
-  },
   args: { children: "Sync now" },
   argTypes: {
     variant: {
@@ -33,28 +20,25 @@ const meta = {
     },
     size: { control: "select", options: ["default", "xs", "sm", "lg"] },
   },
-} satisfies Meta<typeof Button>
+})
 
-export default meta
-type Story = StoryObj<typeof meta>
+export const Default = meta.story()
 
-export const Default: Story = {}
+export const Outline = meta.story({ args: { variant: "outline" } })
 
-export const Outline: Story = { args: { variant: "outline" } }
+export const Secondary = meta.story({ args: { variant: "secondary" } })
 
-export const Secondary: Story = { args: { variant: "secondary" } }
+export const Ghost = meta.story({ args: { variant: "ghost" } })
 
-export const Ghost: Story = { args: { variant: "ghost" } }
-
-export const Destructive: Story = {
+export const Destructive = meta.story({
   args: { variant: "destructive", children: "Delete instance" },
-}
+})
 
-export const Link: Story = { args: { variant: "link" } }
+export const Link = meta.story({ args: { variant: "link" } })
 
-export const Disabled: Story = { args: { disabled: true } }
+export const Disabled = meta.story({ args: { disabled: true } })
 
-export const WithIcon: Story = {
+export const WithIcon = meta.story({
   args: {
     children: (
       <>
@@ -62,9 +46,9 @@ export const WithIcon: Story = {
       </>
     ),
   },
-}
+})
 
-export const Running: Story = {
+export const Running = meta.story({
   args: {
     disabled: true,
     children: (
@@ -73,4 +57,4 @@ export const Running: Story = {
       </>
     ),
   },
-}
+})

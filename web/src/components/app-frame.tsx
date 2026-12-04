@@ -107,7 +107,7 @@ function Brand() {
 
 /**
  * The frame around every page: a sidebar with the main navigation, and the page content beside
- * it. Below 768 pixels the sidebar hides; a top bar shows the logo and a menu button that slides
+ * it. Pages render inside it and never build their own navigation. Below 768 pixels the sidebar hides; a top bar shows the logo and a menu button that slides
  * the sidebar in over the page. The frame also shows the pop-up messages that pages send with
  * `toast()`. With `user`, the sidebar footer shows who is signed in and a Sign out button.
  * Sidebar links switch pages through the app's router, so the frame renders only inside one.

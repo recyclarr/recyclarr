@@ -40,6 +40,12 @@ const buttonVariants = cva(
   }
 )
 
+/**
+ * Use `default` for the main action of a screen or card; keep one per area. Use `outline` or
+ * `secondary` for other actions, `ghost` for toolbar and navigation actions, `destructive` for
+ * actions that delete data, and `link` for inline navigation. Icons go before the label. While an
+ * action runs, disable the button and show a spinning `LoaderCircle` icon.
+ */
 function Button({
   className,
   variant = "default",

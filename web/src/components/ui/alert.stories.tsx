@@ -1,32 +1,18 @@
-import type { Meta, StoryObj } from "@storybook/react-vite"
 import { CircleAlert, TriangleAlert } from "lucide-react"
 
+import preview from "../../../.storybook/preview"
 import { Alert, AlertDescription, AlertTitle } from "./alert"
 
-const meta = {
+const meta = preview.meta({
   component: Alert,
-  parameters: {
-    docs: {
-      description: {
-        component: [
-          "A message about the whole page or section, shown above its content. Use `default`",
-          "for information the user should notice, and `destructive` for errors that stop",
-          "the page from working. Errors about one field go under that field instead.",
-        ].join(" "),
-      },
-    },
-  },
   argTypes: {
     variant: { control: "select", options: ["default", "destructive"] },
     // Alert content is markup, which cannot be edited as raw data
     children: { control: false },
   },
-} satisfies Meta<typeof Alert>
+})
 
-export default meta
-type Story = StoryObj<typeof meta>
-
-export const Notice: Story = {
+export const Notice = meta.story({
   args: {
     children: (
       <>
@@ -38,9 +24,9 @@ export const Notice: Story = {
       </>
     ),
   },
-}
+})
 
-export const Blocking: Story = {
+export const Blocking = meta.story({
   args: {
     variant: "destructive",
     children: (
@@ -53,4 +39,4 @@ export const Blocking: Story = {
       </>
     ),
   },
-}
+})

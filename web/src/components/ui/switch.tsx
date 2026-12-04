@@ -4,6 +4,10 @@ import * as React from "react"
 import { cn } from "cn"
 import { Switch as SwitchPrimitive } from "radix-ui"
 
+/**
+ * Turns a yes/no setting on or off. Put the `Label` on the left and the switch on the right,
+ * linked by `htmlFor` and `id`.
+ */
 function Switch({
   className,
   size = "default",

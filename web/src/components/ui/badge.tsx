@@ -26,6 +26,11 @@ const badgeVariants = cva(
   }
 )
 
+/**
+ * A short status label. Use `default` for success (synced, healthy), `destructive` for failures,
+ * `secondary` for neutral states (skipped, unchanged), and `outline` for quiet labels. Add a status
+ * icon before the text for success and failure.
+ */
 function Badge({
   className,
   variant = "default",

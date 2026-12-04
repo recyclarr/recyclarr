@@ -1,5 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react-vite"
-
+import preview from "../../../.storybook/preview"
 import {
   Table,
   TableBody,
@@ -15,18 +14,8 @@ const SCORES = [
   ["WEB Tier 01", 1700],
 ] as const
 
-const meta = {
+const meta = preview.meta({
   component: Table,
-  parameters: {
-    docs: {
-      description: {
-        component: [
-          "Shows rows of data with the same columns. Right-align number columns and use",
-          "`tabular-nums` so digits line up. Put the table inside a `Card` on pages.",
-        ].join(" "),
-      },
-    },
-  },
   render: (args) => (
     <Table {...args}>
       <TableHeader>
@@ -45,9 +34,6 @@ const meta = {
       </TableBody>
     </Table>
   ),
-} satisfies Meta<typeof Table>
+})
 
-export default meta
-type Story = StoryObj<typeof meta>
-
-export const Default: Story = {}
+export const Default = meta.story()

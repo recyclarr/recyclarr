@@ -2,6 +2,10 @@ import * as React from "react"
 import { cn } from "cn"
 import { Tabs as TabsPrimitive } from "radix-ui"
 
+/**
+ * Switches between views of the same kind of data, such as one quality profile at a time. Do not
+ * use tabs for page navigation.
+ */
 function Tabs({
   className,
   orientation = "horizontal",

@@ -1,9 +1,12 @@
 import { useEffect, useState, type ComponentProps, type ReactNode } from "react"
-import type { Preview } from "@storybook/react-vite"
+import addonA11y from "@storybook/addon-a11y"
+import addonDocs from "@storybook/addon-docs"
 import { DocsContainer } from "@storybook/addon-docs/blocks"
-import { withThemeByClassName } from "@storybook/addon-themes"
+import addonThemes, { withThemeByClassName } from "@storybook/addon-themes"
+import { definePreview } from "@storybook/react-vite"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { mswLoader } from "msw-storybook-addon/csf3"
+import { setupWorker, type SetupWorker } from "msw/browser"
+import addonMsw from "msw-storybook-addon"
 import { GLOBALS_UPDATED } from "storybook/internal/core-events"
 import { themes } from "storybook/theming"
 
@@ -46,6 +49,24 @@ function ThemedDocsContainer(props: ComponentProps<typeof DocsContainer>) {
   return <DocsContainer {...props} theme={dark ? themes.dark : themes.light} />
 }
 
+let worker: Promise<SetupWorker> | undefined
+
+/**
+ * Starts the mock API once and shares it. msw-storybook-addon 3.0.3 starts a worker per story when
+ * a docs page renders several stories at once, and every start after the first throws
+ * (mswjs/msw-storybook-addon#204). Remove this once a release shares the start itself.
+ */
+function startMockApi() {
+  worker ??= (async () => {
+    const started = setupWorker()
+    // Requests no handler answers pass through: assets load, and an unmocked API call fails
+    // through the dev server's proxy, where test runs report it
+    await started.start({ quiet: true, onUnhandledFrame: "bypass" })
+    return started
+  })()
+  return worker
+}
+
 function StoryQueryClient(props: { children: ReactNode }) {
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -55,15 +76,9 @@ function StoryQueryClient(props: { children: ReactNode }) {
   )
 }
 
-const preview: Preview = {
+export default definePreview({
   // A docs page per component, where its usage notes appear
   tags: ["autodocs"],
-  // Pages that call the API get their responses from each story's `parameters.msw` handlers
-  loaders: [mswLoader()],
-  // The docs table otherwise expands ReactNode into its full TypeScript union
-  argTypes: {
-    children: { table: { type: { summary: "ReactNode" } } },
-  },
   parameters: {
     controls: {
       matchers: {
@@ -90,6 +105,6 @@ const preview: Preview = {
       parentSelector: "html",
     }),
   ],
-}
-
-export default preview
+  // addonMsw: a component that calls the API gets its responses from `msw.use()` in `beforeEach`
+  addons: [addonA11y(), addonDocs(), addonThemes(), addonMsw(startMockApi)],
+})

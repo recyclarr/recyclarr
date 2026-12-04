@@ -1,28 +1,14 @@
-import type { Meta, StoryObj } from "@storybook/react-vite"
 import { fn } from "storybook/test"
 
+import preview from "../../.storybook/preview"
 import { ProblemListAlert } from "./problem-list-alert"
 
-const meta = {
+const meta = preview.meta({
   component: ProblemListAlert,
-  parameters: {
-    docs: {
-      description: {
-        component: [
-          "One alert for a group of problems of the same kind, one line per item: the item,",
-          "then what is wrong with it. Pass `onDismiss` for problems the user can only read",
-          "about, such as a finished sync; leave it out for problems that stay until fixed.",
-        ].join(" "),
-      },
-    },
-  },
-} satisfies Meta<typeof ProblemListAlert>
-
-export default meta
-type Story = StoryObj<typeof meta>
+})
 
 /** Problems that stay until fixed: no Dismiss button. */
-export const Default: Story = {
+export const Default = meta.story({
   args: {
     title: "Cannot read 2 configuration files",
     problems: [
@@ -38,10 +24,10 @@ export const Default: Story = {
       },
     ],
   },
-}
+})
 
 /** Sync results the user can dismiss, with each kind of reason. */
-export const Dismissible: Story = {
+export const Dismissible = meta.story({
   args: {
     title: "Some instances did not sync",
     onDismiss: fn(),
@@ -76,4 +62,4 @@ export const Dismissible: Story = {
       },
     ],
   },
-}
+})

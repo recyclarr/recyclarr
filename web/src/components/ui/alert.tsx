@@ -18,6 +18,11 @@ const alertVariants = cva(
   }
 )
 
+/**
+ * A message about the whole page or section, shown above its content. Use `default` for
+ * information the user should notice, and `destructive` for errors that stop the page from
+ * working. Errors about one field go under that field instead.
+ */
 function Alert({
   className,
   variant,

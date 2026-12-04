@@ -1,19 +1,8 @@
-import type { Meta, StoryObj } from "@storybook/react-vite"
-
+import preview from "../../../.storybook/preview"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs"
 
-const meta = {
+const meta = preview.meta({
   component: Tabs,
-  parameters: {
-    docs: {
-      description: {
-        component: [
-          "Switches between views of the same kind of data, such as one quality profile at a",
-          "time. Do not use tabs for page navigation.",
-        ].join(" "),
-      },
-    },
-  },
   args: { defaultValue: "hd" },
   render: (args) => (
     <Tabs {...args}>
@@ -29,9 +18,6 @@ const meta = {
       </TabsContent>
     </Tabs>
   ),
-} satisfies Meta<typeof Tabs>
+})
 
-export default meta
-type Story = StoryObj<typeof meta>
-
-export const Default: Story = {}
+export const Default = meta.story()

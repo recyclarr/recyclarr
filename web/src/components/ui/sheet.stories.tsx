@@ -1,5 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react-vite"
-
+import preview from "../../../.storybook/preview"
 import { Button } from "./button"
 import {
   Sheet,
@@ -10,18 +9,8 @@ import {
   SheetTrigger,
 } from "./sheet"
 
-const meta = {
+const meta = preview.meta({
   component: Sheet,
-  parameters: {
-    docs: {
-      description: {
-        component: [
-          "A panel that slides in over the page from one edge. `AppFrame` uses it for the",
-          "navigation on phones. Every sheet has a `SheetTitle` for screen readers.",
-        ].join(" "),
-      },
-    },
-  },
   render: (args) => (
     <Sheet {...args}>
       <SheetTrigger asChild>
@@ -37,15 +26,12 @@ const meta = {
       </SheetContent>
     </Sheet>
   ),
-} satisfies Meta<typeof Sheet>
+})
 
-export default meta
-type Story = StoryObj<typeof meta>
+export const Closed = meta.story()
 
-export const Closed: Story = {}
-
-export const Open: Story = {
+export const Open = meta.story({
   args: { defaultOpen: true },
   // An open sheet covers the page, so the docs page shows it in its own frame
   parameters: { docs: { story: { inline: false, height: "320px" } } },
-}
+})

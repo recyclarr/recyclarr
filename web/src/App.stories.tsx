@@ -1,8 +1,9 @@
-import type { Meta, StoryObj } from "@storybook/react-vite"
+import type { StoryContext } from "@storybook/react-vite"
 import { createMemoryHistory } from "@tanstack/react-router"
 import { delay, http, HttpResponse } from "msw"
 import { expect, userEvent, waitFor } from "storybook/test"
 
+import preview from "../.storybook/preview"
 import { App, createAppRouter, type AppRouter } from "./App"
 
 const OPTIONS = "/api/v1/auth/sign-in-options"
@@ -37,23 +38,25 @@ const instancesPage = [
 // Each story's router starts at its `parameters.path`; play functions read its address from here
 let router: AppRouter
 
-const meta = {
-  title: "App",
+const meta = preview.meta({
   parameters: {
     layout: "fullscreen",
     path: "/instances",
-    msw: [signInOptions, signedIn, signOutSucceeds, ...instancesPage],
+    docs: {
+      // On one docs page, stories would share `router` and each other's API handlers, so
+      // conflicting session states redirect in a loop and the page hangs. A frame each keeps
+      // them apart.
+      story: { inline: false, height: "720px" },
+    },
   },
-  beforeEach: ({ parameters }) => {
+  beforeEach: ({ parameters, msw }) => {
+    msw.use(signInOptions, signedIn, signOutSucceeds, ...instancesPage)
     router = createAppRouter(
       createMemoryHistory({ initialEntries: [parameters.path as string] })
     )
   },
   render: () => <App router={router} />,
-} satisfies Meta
-
-export default meta
-type Story = StoryObj<typeof meta>
+})
 
 /** The address the app shows, once it settles on the expected one. */
 async function expectAddress(href: string) {
@@ -64,7 +67,7 @@ async function expectAddress(href: string) {
  * A signed-in browser sees the Instances page at its own address, with the username in the
  * sidebar footer and the tab titled for the page.
  */
-export const Default: Story = {
+export const Default = meta.story({
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("robert")).toBeVisible()
     await expect(
@@ -72,19 +75,19 @@ export const Default: Story = {
     ).toHaveAttribute("aria-current", "page")
     await waitFor(() => expect(document.title).toBe("Instances - Recyclarr"))
   },
-}
+})
 
 /** The site root opens the Instances page. */
-export const RootAddress: Story = {
+export const RootAddress = meta.story({
   parameters: { path: "/" },
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("robert")).toBeVisible()
     await expectAddress("/instances")
   },
-}
+})
 
 /** An address that is no page shows "Page not found" inside the app. */
-export const UnknownAddress: Story = {
+export const UnknownAddress = meta.story({
   parameters: { path: "/foo" },
   play: async ({ canvas }) => {
     await expect(
@@ -92,20 +95,22 @@ export const UnknownAddress: Story = {
     ).toBeVisible()
     await expectAddress("/foo")
   },
-}
+})
 
 /** Without a session, a page address goes to the sign-in page, which names it as the return. */
-export const SignedOutRedirect: Story = {
-  parameters: { msw: [signInOptions, signedOut] },
+export const SignedOutRedirect = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(signedOut)
+  },
   play: async ({ canvas }) => {
     await expect(await canvas.findByLabelText("Username")).toBeVisible()
     await expectAddress("/sign-in?returnTo=%2Finstances")
     await waitFor(() => expect(document.title).toBe("Sign in - Recyclarr"))
   },
-}
+})
 
 /** A signed-in browser that opens the sign-in page goes on to its return address. */
-export const SignedInAtSignIn: Story = {
+export const SignedInAtSignIn = meta.story({
   parameters: { path: "/sign-in?returnTo=%2Ffoo" },
   play: async ({ canvas }) => {
     await expect(
@@ -113,11 +118,9 @@ export const SignedInAtSignIn: Story = {
     ).toBeVisible()
     await expectAddress("/foo")
   },
-}
+})
 
-type Canvas = Parameters<NonNullable<Story["play"]>>[0]["canvas"]
-
-async function signIn(canvas: Canvas) {
+async function signIn(canvas: StoryContext["canvas"]) {
   await userEvent.type(await canvas.findByLabelText("Username"), "robert")
   await userEvent.type(
     canvas.getByLabelText("Password"),
@@ -126,19 +129,14 @@ async function signIn(canvas: Canvas) {
   await userEvent.click(canvas.getByRole("button", { name: "Sign in" }))
 }
 
-/** Signing in with the given `returnTo` value leads to the Instances page. */
-function leadsHome(returnTo: string): Story {
+/** A story where signing in with the given `returnTo` value leads to the Instances page. */
+function leadsHome(returnTo: string) {
   return {
-    parameters: {
-      path: `/sign-in?returnTo=${encodeURIComponent(returnTo)}`,
-      msw: [
-        signInOptions,
-        signedOut,
-        http.post(SESSION, robert),
-        ...instancesPage,
-      ],
+    parameters: { path: `/sign-in?returnTo=${encodeURIComponent(returnTo)}` },
+    beforeEach: ({ msw }: StoryContext) => {
+      msw.use(signedOut, http.post(SESSION, robert))
     },
-    play: async ({ canvas }) => {
+    play: async ({ canvas }: StoryContext) => {
       await signIn(canvas)
       await expect(await canvas.findByText("robert")).toBeVisible()
       await expectAddress("/instances")
@@ -147,40 +145,35 @@ function leadsHome(returnTo: string): Story {
 }
 
 /** A return address on another host leads to the Instances page instead. */
-export const ReturnToOtherHost = leadsHome("//evil.example")
+export const ReturnToOtherHost = meta.story(leadsHome("//evil.example"))
 
 /** A full URL as the return address leads to the Instances page instead. */
-export const ReturnToFullUrl = leadsHome("https://evil.example/")
+export const ReturnToFullUrl = meta.story(leadsHome("https://evil.example/"))
 
 /** Browsers read a backslash as `/`, so a return address with one leads to the Instances page. */
-export const ReturnWithBackslash = leadsHome("/\\evil.example")
+export const ReturnWithBackslash = meta.story(leadsHome("/\\evil.example"))
 
 /** Placeholder shapes while the app asks the server whether the browser is signed in. */
-export const Checking: Story = {
-  parameters: {
-    msw: [
+export const Checking = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(
       http.get(SESSION, async () => {
         await delay("infinite")
-      }),
-    ],
+      })
+    )
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByLabelText("Loading sign-in")).toBeVisible()
   },
-}
+})
 
 /**
  * Signing in returns to the page the user asked for. The sign-in page leaves the history, so Back
  * does not show the form again.
  */
-export const SignInReturns: Story = {
-  parameters: {
-    msw: [
-      signInOptions,
-      signedOut,
-      http.post(SESSION, robert),
-      ...instancesPage,
-    ],
+export const SignInReturns = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(signedOut, http.post(SESSION, robert))
   },
   play: async ({ canvas }) => {
     await expect(await canvas.findByLabelText("Username")).toBeVisible()
@@ -190,7 +183,7 @@ export const SignInReturns: Story = {
     await expectAddress("/instances")
     await expect(router.history.canGoBack()).toBe(false)
   },
-}
+})
 
 let sessionChecks = 0
 
@@ -198,18 +191,14 @@ let sessionChecks = 0
  * The session ends while the user works: when the tab regains focus, the server no longer accepts
  * the session, and the sign-in page explains why it appears.
  */
-export const SessionEndsWhileUsing: Story = {
-  beforeEach: () => {
+export const SessionEndsWhileUsing = meta.story({
+  beforeEach: ({ msw }) => {
     sessionChecks = 0
-  },
-  parameters: {
-    msw: [
-      signInOptions,
+    msw.use(
       http.get(SESSION, () =>
         ++sessionChecks === 1 ? robert() : unauthorized()
-      ),
-      ...instancesPage,
-    ],
+      )
+    )
   },
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("robert")).toBeVisible()
@@ -217,29 +206,24 @@ export const SessionEndsWhileUsing: Story = {
     await expect(await canvas.findByText("Your session ended")).toBeVisible()
     await expectAddress("/sign-in?returnTo=%2Finstances")
   },
-}
+})
 
 /**
  * The session ends while the user works: a page's own API request gets 401, and the sign-in page
  * replaces the app with the session-ended notice.
  */
-export const OtherRequestEndsSession: Story = {
-  parameters: {
-    msw: [
-      signInOptions,
-      signedIn,
-      http.get(INSTANCES, unauthorized),
-      ...instancesPage,
-    ],
+export const OtherRequestEndsSession = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(http.get(INSTANCES, unauthorized))
   },
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("Your session ended")).toBeVisible()
     await expectAddress("/sign-in?returnTo=%2Finstances")
   },
-}
+})
 
 /** Sign out goes to the sign-in page, without the session-ended notice or a return address. */
-export const SignOut: Story = {
+export const SignOut = meta.story({
   play: async ({ canvas }) => {
     await userEvent.click(
       await canvas.findByRole("button", { name: "Sign out" })
@@ -248,17 +232,12 @@ export const SignOut: Story = {
     await expect(canvas.queryByText("Your session ended")).toBeNull()
     await expectAddress("/sign-in")
   },
-}
+})
 
 /** Sign out cannot reach the server: the app stays, with an alert that the user is still signed in. */
-export const SignOutFailed: Story = {
-  parameters: {
-    msw: [
-      signInOptions,
-      signedIn,
-      http.delete(SESSION, () => HttpResponse.error()),
-      ...instancesPage,
-    ],
+export const SignOutFailed = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(http.delete(SESSION, () => HttpResponse.error()))
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(
@@ -270,20 +249,15 @@ export const SignOutFailed: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Dismiss" }))
     await waitFor(() => expect(canvas.queryByRole("alert")).toBeNull())
   },
-}
+})
 
 /**
  * The session had already ended when the user signs out: the server refuses the request, and the
  * sign-in page shows with the session-ended notice.
  */
-export const SignOutAfterSessionEnded: Story = {
-  parameters: {
-    msw: [
-      signInOptions,
-      signedIn,
-      http.delete(SESSION, unauthorized),
-      ...instancesPage,
-    ],
+export const SignOutAfterSessionEnded = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(http.delete(SESSION, unauthorized))
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(
@@ -291,4 +265,4 @@ export const SignOutAfterSessionEnded: Story = {
     )
     await expect(await canvas.findByText("Your session ended")).toBeVisible()
   },
-}
+})

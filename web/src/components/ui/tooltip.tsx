@@ -17,6 +17,10 @@ function TooltipProvider({
   )
 }
 
+/**
+ * A short hint shown on hover or keyboard focus. Use it to name icon-only buttons. Never put
+ * information only in a tooltip: phones cannot hover.
+ */
 function Tooltip({
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Root>) {
