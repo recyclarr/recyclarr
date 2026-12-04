@@ -2,14 +2,14 @@
 name: commit-conventions
 description: >-
   Use when choosing a Recyclarr commit type or scope (feat, fix, perf, refactor, chore, test, ci,
-  build, docs), deciding whether a change needs a CHANGELOG entry, or committing in this repository.
+  build, docs), or committing in this repository.
 ---
 
 # Commit Conventions
 
 Use this priority order (highest to lowest) to determine commit type.
 
-## Tier 1: User-Facing (require CHANGELOG)
+## Tier 1: User-Facing
 
 Ask: "Could a user report this as broken?" This includes crashes, garbled output, wrong results,
 missing data, or any behavior that fails to meet reasonable expectations. If yes: `fix`. Otherwise,
@@ -22,9 +22,10 @@ defaults)?" If yes: `feat`. If neither: skip to Tier 2.
 - Append `!` for breaking changes regardless of type (MAJOR bump)
 
 Multi-commit features: use `refactor` for infrastructure commits, `feat` only for the commit that
-enables the user-visible capability. The `changelog` skill picks the CHANGELOG section.
+enables the user-visible capability. Commit type does not decide changelog entries; the `changelog`
+skill does.
 
-## Tier 2: Path-Based (no CHANGELOG)
+## Tier 2: Path-Based
 
 If Tier 1 doesn't apply, match file paths:
 
@@ -33,7 +34,7 @@ If Tier 1 doesn't apply, match file paths:
 - `build:` -> `*.props`, `*.csproj`, `*.slnx`, `.config/dotnet-tools.json`
 - `docs:` -> `docs/**`, `*.md` (including `CHANGELOG.md` if committed alone)
 
-## Tier 3: Catch-All (no CHANGELOG)
+## Tier 3: Catch-All
 
 If neither Tier 1 nor Tier 2 applies:
 

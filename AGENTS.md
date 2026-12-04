@@ -318,7 +318,5 @@ MUST NEVER read the entire `CHANGELOG.md`; the file is massive. MUST read only f
 limited line range (e.g. 50 lines) to capture the `[Unreleased]` section. The file follows Keep a
 Changelog, so the newest entries are always at the top.
 
-The `changelog` skill has detailed format and conventions.
-
-When planning user-facing changes (`feat`, `fix`, `perf`), MUST include `CHANGELOG.md` in scope and
-verify the implementation plan includes its update before starting work.
+When planning or making a user-visible change, decide with the `changelog` skill whether
+`CHANGELOG.md` changes.
