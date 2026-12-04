@@ -115,9 +115,8 @@ internal abstract class CliServerHttpFixture : ServerHttpFixture
     }
 
     /// <summary>
-    /// Everything the CLI wrote to the console during <see cref="RunCliAsync"/>. Tests run with
-    /// redirected output, which puts the CLI in log mode and silences markup output, so only raw
-    /// list output reaches it; use <see cref="LogOutput"/> for messages.
+    /// Everything the CLI wrote to the console during <see cref="RunCliAsync"/>. Commands run with
+    /// <c>--log</c> write nothing here.
     /// </summary>
     protected string ConsoleOutput => _cliConsole.Output;
 

@@ -12,16 +12,15 @@ internal class BaseCommandSettings : CommandSettings
     public FlagValue<CliLogLevel> LogLevel { get; init; } = null!;
 
     /// <summary>
-    /// Redirected output switches to log mode because progress animations corrupt it. Raw list
-    /// output is exempt: it exists for pipes, and log mode would discard it.
+    /// Only <c>--log</c> selects log mode. Redirected output (pipes, files, <c>docker exec</c>
+    /// without <c>-t</c>) keeps console output: Spectre.Console detects it as non-interactive and
+    /// drops colors and live displays on its own.
     /// </summary>
-    public bool IsLogMode =>
-        LogLevel.IsSet
-        || (System.Console.IsOutputRedirected && this is not ListCommandSettings { Raw: true });
+    public bool IsLogMode => LogLevel.IsSet;
 
     /// <summary>
-    /// When --log is explicit, use the user's chosen level; for auto-detected non-TTY, default to
-    /// Info.
+    /// The level <c>--log</c> selected, or Info without it; outside log mode the logger is
+    /// silenced, so the level has no visible effect there.
     /// </summary>
     public CliLogLevel EffectiveLogLevel => LogLevel.IsSet ? LogLevel.Value : CliLogLevel.Info;
 }

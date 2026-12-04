@@ -223,4 +223,19 @@ internal sealed class ConfigCommandsHttpTest : CliServerHttpFixture
             .Contain(expectedLine);
         ConsoleOutput.Should().NotContain(unexpected);
     }
+
+    /// <summary>
+    /// Tests run with redirected output, as <c>docker exec</c> without <c>-t</c> does. Redirection
+    /// must not hide the formatted output; only <c>--log</c> replaces it with log messages.
+    /// </summary>
+    [Test]
+    public async Task List_templates_shows_the_table_when_output_is_redirected()
+    {
+        AddGuide();
+
+        var exitCode = await RunCliAsync("config", "list", "templates");
+
+        exitCode.Should().Be(0);
+        ConsoleOutput.Should().Contain("hd-bluray-web").And.Contain("web-1080p");
+    }
 }

@@ -17,6 +17,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   errors in their own words
 - API: The API reference lists every error, sync result, and server diagnostic code with its meaning
 
+### Changed
+
+- CLI: Commands show their normal output when it is piped, redirected, or run through `docker exec`
+  without `-t`, instead of log messages. Add `--log` to get log messages (#1073)
+
 ### Deprecated
 
 - API: The `errors` field in error responses; use `problems` instead. It will be removed in the next

@@ -196,7 +196,7 @@ internal sealed class SyncCommandHandlerHttpTest : CliServerHttpFixture
     }
 
     /// <summary>
-    /// Log mode (explicit or from redirected output) discards console output, but live-display
+    /// Log mode discards console output, but live-display
     /// cursor operations bypass that writer, so the console must stop claiming to be interactive.
     /// </summary>
     [Test]
