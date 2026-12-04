@@ -27,6 +27,12 @@ const succeeded = (serviceVersion: string): LastSyncResponse => ({
   serviceVersion,
 })
 
+/** A sync five minutes ago that finished, but did not apply some changes. */
+export const partial = (serviceVersion: string): LastSyncResponse => ({
+  ...succeeded(serviceVersion),
+  status: "partial",
+})
+
 export const failed = (
   failure: LastSyncResponse["failure"]
 ): LastSyncResponse => ({

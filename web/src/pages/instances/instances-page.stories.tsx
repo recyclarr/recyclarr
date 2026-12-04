@@ -24,6 +24,7 @@ import {
   INSTANCE,
   INSTANCES,
   never,
+  partial,
   problem,
   RADARR_4K,
   RADARR_4K_INVALID,
@@ -346,7 +347,12 @@ export const Default = meta.story({
     await expect(sonarr.getByText("recyclarr.yml")).toBeVisible()
     await expect(sonarr.getByText("Last sync 5 minutes ago")).toBeVisible()
     const radarr4k = await card(context, "radarr-4k")
-    await expect(radarr4k.getByText("Unreachable")).toBeVisible()
+    await expect(radarr4k.getByText("Error")).toBeVisible()
+    await expect(
+      radarr4k.getByText(
+        "Last sync failed 2 days ago. The server could not be reached."
+      )
+    ).toBeVisible()
     await expect(radarr4k.queryByText("YAML")).toBeNull()
   },
 })
@@ -394,11 +400,11 @@ export const InvalidYaml = meta.story({
   beforeEach: seed([SONARR_MAIN, SONARR_ANIME_INVALID]),
   play: async (context) => {
     const anime = await card(context, "sonarr-anime")
-    await expect(anime.getByText("Has errors")).toBeVisible()
-    await expect(anime.getByText("Not syncing until fixed.")).toBeVisible()
+    await expect(anime.getByText("Error")).toBeVisible()
     await expect(
-      anime.getByText("2 errors: open View to see them.")
+      anime.getByText("2 configuration errors. Not syncing until fixed.")
     ).toBeVisible()
+    await expect(anime.getByText("Open View to see them.")).toBeVisible()
     await expect(anime.getByRole("button", { name: "Sync now" })).toBeDisabled()
     const panel = await openPanel(context, "View", "sonarr-anime")
     await expect(
@@ -417,9 +423,7 @@ export const InvalidApi = meta.story({
   beforeEach: invalidApi,
   play: async (context) => {
     const radarr4k = await card(context, "radarr-4k")
-    await expect(
-      radarr4k.getByText("1 error: open Edit to see it.")
-    ).toBeVisible()
+    await expect(radarr4k.getByText("Open Edit to see it.")).toBeVisible()
     const panel = await openEdit(context, "radarr-4k")
     await expect(
       panel.getByRole("heading", { name: "Edit radarr-4k" })
@@ -440,7 +444,9 @@ export const InvalidApiFixed = meta.story({
     await expectToast(context, "radarr-4k: saved")
     await closed(context, "dialog")
     const radarr4k = await card(context, "radarr-4k")
-    await waitFor(() => expect(radarr4k.queryByText("Has errors")).toBeNull())
+    await waitFor(() =>
+      expect(radarr4k.queryByText(/configuration error/)).toBeNull()
+    )
   },
 })
 
@@ -449,9 +455,11 @@ export const ChangeRejected = meta.story({
   beforeEach: seed([SONARR_MAIN_REJECTED, RADARR_MAIN]),
   play: async (context) => {
     const sonarr = await card(context, "sonarr-main")
-    await expect(sonarr.getByText("Has errors")).toBeVisible()
+    await expect(sonarr.getByText("Error")).toBeVisible()
     await expect(
-      sonarr.getByText("Syncing the last working settings until fixed.")
+      sonarr.getByText(
+        "1 configuration error. Syncing the last working configuration until fixed."
+      )
     ).toBeVisible()
     await expect(sonarr.getByRole("button", { name: "Sync now" })).toBeEnabled()
   },
@@ -501,34 +509,44 @@ export const FilesUnreadable = meta.story({
   },
 })
 
-/** A new instance: no version, no health badge, and "Never synced". */
+/** A new instance: no version, no status badge, and "Never synced". */
 export const NeverSynced = meta.story({
   beforeEach: seed([{ ...RADARR_4K, lastSync: null }]),
   play: async (context) => {
     const radarr4k = await card(context, "radarr-4k")
     await expect(radarr4k.getByText("Never synced")).toBeVisible()
     await expect(radarr4k.getByText("Radarr")).toBeVisible()
-    await expect(radarr4k.queryByText("Unreachable")).toBeNull()
+    await expect(radarr4k.queryByText("Error")).toBeNull()
   },
 })
 
-/** The last sync failed because the service refused the API key. */
-export const KeyRejectedBadge = meta.story({
+/** The last sync failed because the service refused the API key: Error, with the cause. */
+export const KeyRejected = meta.story({
   beforeEach: seed([
     { ...RADARR_4K, lastSync: failed("serviceUnauthenticated") },
   ]),
   play: async (context) => {
     const radarr4k = await card(context, "radarr-4k")
-    await expect(radarr4k.getByText("Key rejected")).toBeVisible()
+    await expect(radarr4k.getByText("Error")).toBeVisible()
+    await expect(
+      radarr4k.getByText(
+        "Last sync failed 2 days ago. The server rejected the API key."
+      )
+    ).toBeVisible()
   },
 })
 
-/** The last sync failed for another reason, such as an unsupported version. */
-export const SyncFailedBadge = meta.story({
-  beforeEach: seed([{ ...RADARR_4K, lastSync: failed("serviceIncompatible") }]),
+/** The last sync finished, but some changes were not applied. */
+export const PartialSync = meta.story({
+  beforeEach: seed([{ ...RADARR_MAIN, lastSync: partial("5.14.0") }]),
   play: async (context) => {
-    const radarr4k = await card(context, "radarr-4k")
-    await expect(radarr4k.getByText("Sync failed")).toBeVisible()
+    const radarr = await card(context, "radarr-main")
+    await expect(radarr.getByText("Partial")).toBeVisible()
+    await expect(
+      radarr.getByText(
+        "Last sync 5 minutes ago. Some changes were not applied."
+      )
+    ).toBeVisible()
   },
 })
 
@@ -598,13 +616,16 @@ async function syncEnded(context: PlayContext, name: string, wait = SYNC_WAIT) {
   return instance
 }
 
-/** After Sync now, the card shows the sync until it ends. */
+/** After Sync now, the card shows the sync until it ends: a Syncing badge and a busy button. */
 export const SyncRunning = meta.story({
   beforeEach: syncing({}, { running: true }),
   play: async (context) => {
     const radarr = await syncNow(context, "radarr-main")
     const button = await radarr.findByRole("button", { name: "Syncing" })
     await expect(button).toBeDisabled()
+    await expect(
+      radarr.getByText("Syncing", { selector: "[data-slot=badge]" })
+    ).toBeVisible()
   },
 })
 
@@ -691,7 +712,7 @@ export const SyncFailed = meta.story({
       alert.getByText("The server rejected the API key.", { exact: false })
     ).toBeVisible()
     const radarr4k = await syncEnded(context, "radarr-4k")
-    await expect(radarr4k.getByText("Key rejected")).toBeVisible()
+    await expect(radarr4k.getByText("Error")).toBeVisible()
   },
 })
 
@@ -826,7 +847,7 @@ export const SyncRejected = meta.story({
     const alert = await syncProblems(context, "radarr-main did not sync")
     await expect(
       alert.getByText(
-        "Fix its settings first: The base URL is not a valid URL.",
+        "Fix its configuration first: The base URL is not a valid URL.",
         {
           exact: false,
         }
@@ -917,7 +938,7 @@ export const EditSaved = meta.story({
     await save(panel)
     await expectToast(context, "radarr-uhd: saved")
     const renamed = await card(context, "radarr-uhd")
-    await expect(renamed.getByText("Unreachable")).toBeVisible()
+    await expect(renamed.getByText("Error")).toBeVisible()
   },
 })
 

@@ -41,7 +41,11 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 
-import { errorMessage, problemEffect, SERVICE_NAMES } from "./instance-display"
+import {
+  errorMessage,
+  problemEffect,
+  SERVICE_NAMES,
+} from "@/lib/instance-display"
 
 /**
  * What the panel shows: a form for a new instance, a form for an API instance, or the read-only
@@ -518,7 +522,7 @@ function InstanceDetails({ instance }: { instance: InstanceResponse }) {
 
 const SHEET_DESCRIPTIONS: Record<FormTarget["mode"], string> = {
   add: "Connect a Sonarr or Radarr server.",
-  edit: "Connection settings for this instance.",
+  edit: "How Recyclarr connects to this instance.",
   view: "Edit the file on the server to change this instance.",
 }
 

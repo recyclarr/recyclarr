@@ -27,9 +27,10 @@ up.
 
 - Every page renders inside `AppFrame`. Pages never build their own navigation or outer frame. The
   sign-in page is the only exception: there is no navigation before sign-in.
-- A page starts with a header: the page title (`h1`) and a one-line description. When the page has a
-  main action for the whole page, such as "Add instance", it sits on the right of the header. On
-  narrow screens the action wraps below the title.
+- A page starts with `PageHeader`: the page title (`h1`) and a line that separates it from the
+  content. Add a one-line description only when the title alone does not say what the page covers;
+  never repeat the title in it. When the page has a main action for the whole page, such as "Add
+  instance", it sits on the right of the header. On narrow screens the action wraps below the title.
 - Form buttons (Save, Cancel) sit at the end of their form, whether the form is on a page, in a
   panel, or in a dialog. They never go in the page header.
 - Group related content in a `Card`. Arrange cards in a grid that starts at one column and adds
@@ -65,6 +66,15 @@ Every interactive component follows the same state model:
 - Check fields when the user saves, then again as each invalid field changes. An invalid field has
   `aria-invalid` and its error text directly below it.
 - Error text says what to change, for example "Start the URL with http:// or https://".
+
+## Status
+
+- Status badges use colored text and an icon on a soft tint of the same color, so color is never the
+  only signal: sea green for healthy, amber for a state that needs a look but still works, red for
+  errors, and gray for running or neutral states. The light theme darkens the text so it stays
+  readable.
+- An instance's sync status always shows as `InstanceStatusBadge` with its status line beside it, on
+  every page. Pages never derive or word instance status themselves.
 
 ## Result messages
 

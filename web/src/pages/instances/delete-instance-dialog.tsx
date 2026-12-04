@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 
-import { errorMessage } from "./instance-display"
+import { errorMessage } from "@/lib/instance-display"
 
 /**
  * Asks the user to confirm deleting an instance. The dialog stays open while the delete runs and
