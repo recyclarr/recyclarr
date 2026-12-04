@@ -9,8 +9,11 @@ import {
 } from "lucide-react"
 
 /**
- * Shows the pop-up messages sent with `toast()` from "sonner". Render it once per app. Colors come
- * from the theme tokens, so it follows light and dark mode without its own theme setting.
+ * Shows the pop-up messages sent with `toast()` from "sonner": short messages for a success, such
+ * as a finished save or sync, that fade out on their own. Call `toast.success()`; `AppFrame`
+ * already renders the `Toaster`, once per app. Name the item and the outcome. Failures use an
+ * `Alert` on the page instead. Colors come from the theme tokens, so it follows light and dark
+ * mode without its own theme setting.
  */
 const Toaster = ({ ...props }: ToasterProps) => {
   return (

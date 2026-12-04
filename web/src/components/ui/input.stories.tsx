@@ -1,21 +1,9 @@
-import type { Meta, StoryObj } from "@storybook/react-vite"
-
+import preview from "../../../.storybook/preview"
 import { Input } from "./input"
 import { Label } from "./label"
 
-const meta = {
+const meta = preview.meta({
   component: Input,
-  parameters: {
-    docs: {
-      description: {
-        component: [
-          "A one-line text field. Always pair it with a `Label` linked by `htmlFor` and `id`.",
-          "For an invalid value, set `aria-invalid` and show the error text under the field",
-          "with `text-destructive`.",
-        ].join(" "),
-      },
-    },
-  },
   decorators: [
     (Story) => (
       <div className="flex max-w-sm flex-col gap-2">
@@ -23,12 +11,9 @@ const meta = {
       </div>
     ),
   ],
-} satisfies Meta<typeof Input>
+})
 
-export default meta
-type Story = StoryObj<typeof meta>
-
-export const WithLabel: Story = {
+export const WithLabel = meta.story({
   render: (args) => (
     <>
       <Label htmlFor="name">Name</Label>
@@ -36,14 +21,14 @@ export const WithLabel: Story = {
     </>
   ),
   args: { defaultValue: "sonarr-anime" },
-}
+})
 
-export const Placeholder: Story = {
-  ...WithLabel,
+export const Placeholder = meta.story({
+  ...WithLabel.input,
   args: { placeholder: "sonarr-main" },
-}
+})
 
-export const Invalid: Story = {
+export const Invalid = meta.story({
   render: (args) => (
     <>
       <Label htmlFor="url">Base URL</Label>
@@ -54,19 +39,19 @@ export const Invalid: Story = {
     </>
   ),
   args: { defaultValue: "sonarr:8989" },
-}
+})
 
-export const Disabled: Story = {
-  ...WithLabel,
+export const Disabled = meta.story({
+  ...WithLabel.input,
   args: { defaultValue: "sonarr-main", disabled: true },
-}
+})
 
 /**
  * A value the user can read, select, and copy but not change, such as a setting that comes from
  * a YAML file. It shows a faded lock at its right end. Unlike `disabled`, it is not dimmed and
  * stays focusable.
  */
-export const ReadOnly: Story = {
-  ...WithLabel,
+export const ReadOnly = meta.story({
+  ...WithLabel.input,
   args: { defaultValue: "sonarr-main", readOnly: true },
-}
+})

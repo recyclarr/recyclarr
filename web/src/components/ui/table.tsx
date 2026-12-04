@@ -1,6 +1,10 @@
 import * as React from "react"
 import { cn } from "cn"
 
+/**
+ * Shows rows of data with the same columns. Right-align number columns and use `tabular-nums` so
+ * digits line up. Put the table inside a `Card` on pages.
+ */
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div

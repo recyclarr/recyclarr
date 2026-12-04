@@ -1,33 +1,19 @@
-import type { Meta, StoryObj } from "@storybook/react-vite"
-
+import preview from "../../../.storybook/preview"
 import { Label } from "./label"
 import { Switch } from "./switch"
 
-const meta = {
+const meta = preview.meta({
   component: Switch,
-  parameters: {
-    docs: {
-      description: {
-        component: [
-          "Turns a yes/no setting on or off. Put the `Label` on the left and the switch on",
-          "the right, linked by `htmlFor` and `id`.",
-        ].join(" "),
-      },
-    },
-  },
   render: (args) => (
     <div className="flex max-w-sm items-center justify-between gap-4">
       <Label htmlFor="delete">Delete custom formats not in config</Label>
       <Switch id="delete" {...args} />
     </div>
   ),
-} satisfies Meta<typeof Switch>
+})
 
-export default meta
-type Story = StoryObj<typeof meta>
+export const On = meta.story({ args: { defaultChecked: true } })
 
-export const On: Story = { args: { defaultChecked: true } }
+export const Off = meta.story()
 
-export const Off: Story = {}
-
-export const Disabled: Story = { args: { disabled: true } }
+export const Disabled = meta.story({ args: { disabled: true } })

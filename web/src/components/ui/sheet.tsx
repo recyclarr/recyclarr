@@ -5,6 +5,10 @@ import { Dialog as SheetPrimitive } from "radix-ui"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
+/**
+ * A panel that slides in over the page from one edge. `AppFrame` uses it for the navigation on
+ * phones. Every sheet has a `SheetTitle` for screen readers.
+ */
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
 }

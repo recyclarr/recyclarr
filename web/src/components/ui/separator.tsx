@@ -2,6 +2,10 @@ import * as React from "react"
 import { cn } from "cn"
 import { Separator as SeparatorPrimitive } from "radix-ui"
 
+/**
+ * A thin line between groups of content. Prefer spacing; add a line only when groups would
+ * otherwise run together.
+ */
 function Separator({
   className,
   orientation = "horizontal",

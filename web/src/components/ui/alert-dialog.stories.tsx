@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite"
 import { Trash2 } from "lucide-react"
 
+import preview from "../../../.storybook/preview"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,21 +14,8 @@ import {
 } from "./alert-dialog"
 import { Button } from "./button"
 
-const meta = {
+const meta = preview.meta({
   component: AlertDialog,
-  parameters: {
-    docs: {
-      description: {
-        component: [
-          "Asks the user to confirm an action that removes data or cannot be undone. The title",
-          "names the item and the action; the description says what happens. The confirm button",
-          "uses the `destructive` variant and repeats the action. Cancel changes nothing.",
-          "When the action can fail, use a plain `Button` in place of `AlertDialogAction` so the",
-          "dialog stays open to show the failure.",
-        ].join(" "),
-      },
-    },
-  },
   render: (args) => (
     <AlertDialog {...args}>
       <AlertDialogTrigger asChild>
@@ -50,15 +37,12 @@ const meta = {
       </AlertDialogContent>
     </AlertDialog>
   ),
-} satisfies Meta<typeof AlertDialog>
+})
 
-export default meta
-type Story = StoryObj<typeof meta>
+export const Closed = meta.story()
 
-export const Closed: Story = {}
-
-export const Open: Story = {
+export const Open = meta.story({
   args: { defaultOpen: true },
   // An open dialog covers the page, so the docs page shows it in its own frame
   parameters: { docs: { story: { inline: false, height: "320px" } } },
-}
+})

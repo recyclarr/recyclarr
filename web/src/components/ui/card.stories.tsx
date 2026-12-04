@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react-vite"
 import { RefreshCw } from "lucide-react"
 
+import preview from "../../../.storybook/preview"
 import { Badge } from "./badge"
 import { Button } from "./button"
 import {
@@ -13,19 +13,8 @@ import {
   CardTitle,
 } from "./card"
 
-const meta = {
+const meta = preview.meta({
   component: Card,
-  parameters: {
-    docs: {
-      description: {
-        component: [
-          "Groups related content on a page. The header holds a title, an optional",
-          "description, and an optional `CardAction` (top right, for a status or a small",
-          "action). Actions for the whole card go in `CardFooter`.",
-        ].join(" "),
-      },
-    },
-  },
   // Card content is markup, which cannot be edited as raw data
   argTypes: { children: { control: false } },
   decorators: [
@@ -35,12 +24,9 @@ const meta = {
       </div>
     ),
   ],
-} satisfies Meta<typeof Card>
+})
 
-export default meta
-type Story = StoryObj<typeof meta>
-
-export const Complete: Story = {
+export const Complete = meta.story({
   args: {
     children: (
       <>
@@ -60,9 +46,9 @@ export const Complete: Story = {
       </>
     ),
   },
-}
+})
 
-export const ContentOnly: Story = {
+export const ContentOnly = meta.story({
   args: {
     children: (
       <>
@@ -74,4 +60,4 @@ export const ContentOnly: Story = {
       </>
     ),
   },
-}
+})

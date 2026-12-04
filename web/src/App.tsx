@@ -16,7 +16,7 @@ import { useAuthDeleteSession } from "@/api/generated/recyclarr"
 import { isUnauthorized, useBrowserSession } from "@/api/session"
 import { AppFrame } from "@/components/app-frame"
 import { NAV } from "@/navigation"
-import { InstancesPage } from "@/pages/instances-page"
+import { InstancesPage } from "@/pages/instances/instances-page"
 import { NotFoundPage } from "@/pages/not-found-page"
 import { CheckingSignIn, SignInPage } from "@/pages/sign-in-page"
 

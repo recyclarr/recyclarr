@@ -50,15 +50,23 @@ Build what each state looks like before its behavior, and get the user's review 
      When a page already has it, move it into the catalog and use it in both places.
    - Catalog components take data, not markup or styling, so every use looks the same. When
      merging variants, keep the look the user already reviewed; ask when it is unclear which.
-2. Give each state in the spec its own story. Implement only the behavior needed to reach the
-   state. A page that calls the API gets its data from MSW handlers in each story's
-   `parameters.msw`, never from a running server. For pages and components outside
+   - Describe what each component with stories is for and when to use it in a JSDoc comment on
+     the component, shadcn files included; re-add it when the shadcn CLI overwrites a file. The
+     Storybook MCP tools read neither `parameters.docs.description` nor a comment above a CSF 4
+     `meta` (storybookjs/storybook#36315).
+2. Give each state in the spec its own story. Write stories in CSF 4 (`preview.meta`,
+   `meta.story`) like the existing files, even where Storybook MCP instructions show CSF 3.
+   Implement only the behavior needed to reach the state. A component that calls the API gets
+   its data from MSW handlers added with `msw.use()` in `beforeEach` (`parameters.msw` does not
+   work in CSF 4), never from a running server. For pages and components outside
    `components/ui/`, the first story is `Default`, the normal state with typical data; the rest
    follow the spec's state order. In `components/ui/`, name each story for the state or variant it
    shows (`Open`, `Hidden`); use `Default` only for the default variant or a single-state
-   component, and put the most common state first. A story shows a state of its own component;
-   show a combination of components in the stories of the component that combines them. After a
-   refactor, remove stories that repeat another story's state.
+   component, and put the most common state first. A story belongs to the component whose
+   behavior produces the state it shows: a part's own states (validation, running, failure) go in
+   the part's stories; its parent's stories cover what the parent does with it, such as opening
+   it and the parent after its result. After a refactor, remove stories that repeat another
+   story's state.
 3. Run the visual check below.
 4. Stop for the user's review. List every story added, changed, or removed, each with its
    Storybook URL and what to look at. Apply feedback, repeat the visual check for affected

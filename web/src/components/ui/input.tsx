@@ -3,7 +3,9 @@ import { cn } from "cn"
 import { Lock } from "lucide-react"
 
 /**
- * A one-line text field. A `readOnly` field shows a faded lock at its right end; screen readers
+ * A one-line text field. Always pair it with a `Label` linked by `htmlFor` and `id`. For an
+ * invalid value, set `aria-invalid` and show the error text under the field with
+ * `text-destructive`. A `readOnly` field shows a faded lock at its right end; screen readers
  * announce read-only from the attribute itself, so the lock is hidden from them.
  */
 function Input({

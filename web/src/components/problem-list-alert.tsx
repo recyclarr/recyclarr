@@ -14,7 +14,9 @@ export type Problem = { id: string; subject: string; message: string }
 /**
  * One destructive alert for a group of problems of the same kind, one line per item, so more
  * items add lines, not alerts. With `onDismiss` it shows a Dismiss button; without it, the alert
- * stays until the problems are gone. Renders nothing when there are no problems.
+ * stays until the problems are gone. Pass `onDismiss` for problems the user can only read about,
+ * such as a finished sync; leave it out for problems that stay until fixed. Renders nothing when
+ * there are no problems.
  */
 export function ProblemListAlert(props: {
   title: string

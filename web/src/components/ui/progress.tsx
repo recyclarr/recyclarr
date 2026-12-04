@@ -2,6 +2,10 @@ import * as React from "react"
 import { cn } from "cn"
 import { Progress as ProgressPrimitive } from "radix-ui"
 
+/**
+ * Shows how far a running task has got, from 0 to 100. Put a text label next to it, and name the
+ * bar with `aria-label` or `aria-labelledby`.
+ */
 function Progress({
   className,
   value,

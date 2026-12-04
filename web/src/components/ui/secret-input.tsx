@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input"
 
 /**
  * A text field for a secret such as an API key. The value shows as dots until the user presses
- * the eye button. `secretName` names the secret in the button label ("Show API key").
+ * the eye button. `secretName` names the secret in the button label ("Show API key"). Pair it
+ * with a `Label` like `Input`.
  */
 function SecretInput({
   className,

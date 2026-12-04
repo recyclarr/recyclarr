@@ -1,5 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react-vite"
-
+import preview from "../../../.storybook/preview"
 import { Label } from "./label"
 import {
   Select,
@@ -9,18 +8,8 @@ import {
   SelectValue,
 } from "./select"
 
-const meta = {
+const meta = preview.meta({
   component: Select,
-  parameters: {
-    docs: {
-      description: {
-        component: [
-          "Picks one value from a short, fixed list. Pair it with a `Label` linked to the",
-          "trigger's `id`. For yes/no settings use `Switch` instead.",
-        ].join(" "),
-      },
-    },
-  },
   decorators: [
     (Story) => (
       <div className="flex max-w-sm flex-col gap-2">
@@ -42,15 +31,12 @@ const meta = {
       </Select>
     </>
   ),
-} satisfies Meta<typeof Select>
+})
 
-export default meta
-type Story = StoryObj<typeof meta>
+export const Selected = meta.story({ args: { defaultValue: "sonarr" } })
 
-export const Selected: Story = { args: { defaultValue: "sonarr" } }
+export const Empty = meta.story()
 
-export const Empty: Story = {}
-
-export const Disabled: Story = {
+export const Disabled = meta.story({
   args: { defaultValue: "radarr", disabled: true },
-}
+})
