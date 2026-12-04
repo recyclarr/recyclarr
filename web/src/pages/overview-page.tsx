@@ -1,92 +1,264 @@
-import { CircleAlert, CircleCheck } from "lucide-react"
+import { Link } from "@tanstack/react-router"
+import { ChevronRight, Clock, Server } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
+import {
+  useDiagnosticsList,
+  useInstancesList,
+  useSyncGetSchedule,
+  type DiagnosticResponse,
+  type InstanceResponse,
+  type SyncScheduleResponse,
+} from "@/api/generated/recyclarr"
+import { InstanceStatusBadge } from "@/components/instance-status-badge"
+import { LoadFailedAlert } from "@/components/load-failed-alert"
+import { PageHeader } from "@/components/page-header"
+import { PageStats, type PageStat } from "@/components/page-stats"
+import { ProblemListAlert } from "@/components/problem-list-alert"
+import { Button } from "@/components/ui/button"
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+  errorMessage,
+  instanceStatus,
+  needsAttention,
+  SERVICE_NAMES,
+  timeAgo,
+  type InstanceStatus,
+  type StatusKind,
+} from "@/lib/instance-display"
 
-// Sample data until the page reads sync results from the server API.
-const LAST_SYNC = [
-  ["sonarr-main", "Custom formats", "Synced", "12 updated"],
-  ["sonarr-main", "Quality profiles", "Synced", "2 updated"],
-  ["radarr-4k", "Custom formats", "Failed", "Connection refused"],
-  ["radarr-4k", "Quality profiles", "Skipped", "Custom formats failed"],
-  ["radarr-main", "Media naming", "Synced", "No changes"],
-] as const
-
-function ResultBadge({ result }: { result: string }) {
-  if (result === "Synced") {
-    return (
-      <Badge>
-        <CircleCheck /> Synced
-      </Badge>
-    )
-  }
-  if (result === "Failed") {
-    return (
-      <Badge variant="destructive">
-        <CircleAlert /> Failed
-      </Badge>
-    )
-  }
-  return <Badge variant="secondary">{result}</Badge>
+// Problems first, then running syncs, then the rest
+const KIND_ORDER: Record<StatusKind | "none", number> = {
+  error: 0,
+  partial: 1,
+  syncing: 2,
+  healthy: 3,
+  none: 4,
 }
 
-/** Sample page: the result of the last sync for each instance. Not yet reachable in the app. */
+type Row = { instance: InstanceResponse; status: InstanceStatus }
+
+function sortedRows(instances: InstanceResponse[]): Row[] {
+  return instances
+    .map((instance) => ({ instance, status: instanceStatus(instance) }))
+    .sort(
+      (a, b) =>
+        KIND_ORDER[a.status.kind ?? "none"] -
+          KIND_ORDER[b.status.kind ?? "none"] ||
+        a.instance.name.localeCompare(b.instance.name)
+    )
+}
+
+/** Names joined as "a", "a and b", or "a, b, and c". */
+const listed = (names: string[]) =>
+  new Intl.ListFormat("en", { type: "conjunction" }).format(names)
+
+/** A time as "18:00" today, or with its weekday, such as "Tue 18:00", on another day. */
+function clockTime(iso: string, now = new Date()) {
+  const date = new Date(iso)
+  const sameDay = date.toDateString() === now.toDateString()
+  return date.toLocaleString(undefined, {
+    weekday: sameDay ? undefined : "short",
+    hour: "numeric",
+    minute: "2-digit",
+  })
+}
+
+/** The next scheduled sync and the last one, or that the schedule is off. */
+function nextSyncStat(
+  schedule: SyncScheduleResponse | undefined,
+  failed: boolean
+): PageStat {
+  const stat: PageStat = { label: "Next sync", icon: Clock }
+  if (failed) return { ...stat, value: "Unknown" }
+  if (!schedule) return stat
+  if (!schedule.enabled || !schedule.nextOccurrence) {
+    return { ...stat, value: "Off", note: "scheduled syncs are turned off" }
+  }
+  return {
+    ...stat,
+    value: clockTime(schedule.nextOccurrence),
+    note: schedule.previousOccurrence
+      ? `last ${timeAgo(schedule.previousOccurrence)}`
+      : "none yet",
+  }
+}
+
+/** How many instances there are and need attention; unknown when the list cannot load. */
+function instanceStats(rows: Row[] | undefined, failed: boolean): PageStat[] {
+  if (failed || !rows) {
+    const value = failed ? "Unknown" : undefined
+    return [
+      { label: "Instances", value, icon: Server },
+      { label: "Need attention", value },
+    ]
+  }
+  const attention = rows.filter((r) => needsAttention(r.status)).length
+  return [
+    { label: "Instances", value: rows.length, icon: Server },
+    {
+      label: "Need attention",
+      value: attention,
+      tone: attention > 0 ? "attention" : "good",
+    },
+  ]
+}
+
+function InstanceRow({ instance, status }: Row) {
+  return (
+    <li className="flex flex-col gap-1 py-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 font-medium wrap-anywhere">
+          {instance.name}
+        </span>
+        <InstanceStatusBadge kind={status.kind} />
+      </div>
+      <span className="text-muted-foreground">
+        {SERVICE_NAMES[instance.service]} · {status.line}
+      </span>
+    </li>
+  )
+}
+
+function InstanceList(props: { rows: Row[] }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Instances</CardTitle>
+        <CardAction>
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/instances">
+              Manage instances <ChevronRight />
+            </Link>
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        <ul className="divide-y" aria-label="Instances">
+          {props.rows.map((row) => (
+            <InstanceRow key={row.instance.name} {...row} />
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  )
+}
+
+function Loading() {
+  return (
+    <Card aria-busy>
+      <CardHeader aria-hidden>
+        <Skeleton className="h-5 w-24" />
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4" aria-hidden>
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex flex-col gap-2">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-4 w-56" />
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  )
+}
+
+function NoInstances() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>No instances yet</CardTitle>
+        <CardDescription>
+          Add a Sonarr or Radarr server on the Instances page to start syncing.
+        </CardDescription>
+      </CardHeader>
+      <CardFooter>
+        <Button asChild>
+          <Link to="/instances">Go to Instances</Link>
+        </Button>
+      </CardFooter>
+    </Card>
+  )
+}
+
+/** The server's current problems: one alert for errors, one for warnings and notes. */
+function ServerProblems(props: { diagnostics?: DiagnosticResponse[] }) {
+  const all = props.diagnostics ?? []
+  const lines = (list: DiagnosticResponse[]) =>
+    list.map((d) => ({ id: d.id, message: d.message }))
+  const errors = all.filter((d) => d.severity === "error")
+  const warnings = all.filter((d) => d.severity !== "error")
+  return (
+    <>
+      <ProblemListAlert
+        title={
+          errors.length === 1
+            ? "1 server problem"
+            : `${errors.length} server problems`
+        }
+        problems={lines(errors)}
+      />
+      <ProblemListAlert
+        severity="warning"
+        title={
+          warnings.length === 1
+            ? "1 server warning"
+            : `${warnings.length} server warnings`
+        }
+        problems={lines(warnings)}
+      />
+    </>
+  )
+}
+
+/**
+ * Whether syncs work and what needs attention, read-only: counts of instances and of those that
+ * need attention and the next scheduled sync under the title, then the server's current problems,
+ * then each instance's status with problems first. The counts always show; a value that cannot
+ * load reads "Unknown", and an alert at the top says why and offers Try again. The Instances page
+ * is where the user changes things.
+ */
 export function OverviewPage() {
+  const list = useInstancesList()
+  const schedule = useSyncGetSchedule()
+  const diagnostics = useDiagnosticsList()
+  const rows = list.data && sortedRows(list.data.instances)
+  const failed = [
+    { name: "instances", query: list },
+    { name: "the schedule", query: schedule },
+    { name: "server problems", query: diagnostics },
+  ].filter((f) => f.query.isError)
+
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-heading text-2xl font-semibold">Overview</h1>
-        <p className="text-muted-foreground">
-          How the last sync went for each instance.
-        </p>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Last sync</CardTitle>
-          <CardDescription>Today at 14:02</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Instance</TableHead>
-                <TableHead>Step</TableHead>
-                <TableHead>Result</TableHead>
-                <TableHead>Details</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {LAST_SYNC.map(([instance, step, result, details]) => (
-                <TableRow key={instance + step}>
-                  <TableCell className="font-medium">{instance}</TableCell>
-                  <TableCell>{step}</TableCell>
-                  <TableCell>
-                    <ResultBadge result={result} />
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {details}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <PageHeader title="Overview">
+        <PageStats
+          stats={[
+            ...instanceStats(rows, list.isError),
+            nextSyncStat(schedule.data, schedule.isError),
+          ]}
+        />
+      </PageHeader>
+      {failed.length > 0 && (
+        // One alert for every request that failed: they usually fail for the same reason
+        <LoadFailedAlert
+          title={`Cannot load ${listed(failed.map((f) => f.name))}`}
+          reason={errorMessage(failed[0].query.error)}
+          retrying={failed.some((f) => f.query.isFetching)}
+          onRetry={() => failed.forEach((f) => void f.query.refetch())}
+        />
+      )}
+      <ServerProblems diagnostics={diagnostics.data?.diagnostics} />
+      {list.isPending && <Loading />}
+      {rows?.length === 0 && <NoInstances />}
+      {rows && rows.length > 0 && <InstanceList rows={rows} />}
     </div>
   )
 }
