@@ -18,15 +18,16 @@ import { AppFrame } from "@/components/app-frame"
 import { NAV } from "@/navigation"
 import { InstancesPage } from "@/pages/instances/instances-page"
 import { NotFoundPage } from "@/pages/not-found-page"
+import { OverviewPage } from "@/pages/overview-page"
 import { CheckingSignIn, SignInPage } from "@/pages/sign-in-page"
 
-/** Where sign-in leads when the sign-in URL names no usable return address. */
-const HOME = "/instances"
+/** Where `/` and sign-in lead when the sign-in URL names no usable return address. */
+const HOME = "/overview"
 
 /**
  * The return address after sign-in, if `returnTo` is a path on this site. Anything that could
  * leave the site (`//host`, a full URL, a backslash, which browsers read as `/`, or a control
- * character, which browsers drop) falls back to the Instances page.
+ * character, which browsers drop) falls back to the Overview page.
  */
 export function safeReturnTo(returnTo: string | undefined) {
   const usable =
@@ -160,6 +161,17 @@ function SignedInLayout() {
   )
 }
 
+const overviewRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "overview",
+  component: () => (
+    <>
+      <title>Overview - Recyclarr</title>
+      <OverviewPage />
+    </>
+  ),
+})
+
 const instancesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "instances",
@@ -185,7 +197,7 @@ const notFoundRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   signInRoute,
-  appRoute.addChildren([instancesRoute, notFoundRoute]),
+  appRoute.addChildren([overviewRoute, instancesRoute, notFoundRoute]),
 ])
 
 /**

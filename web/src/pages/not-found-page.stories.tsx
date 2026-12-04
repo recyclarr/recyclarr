@@ -20,14 +20,14 @@ const meta = preview.meta({
   ],
 })
 
-/** An address that is no page: the frame stays, and a link leads to Instances. */
+/** An address that is no page: the frame stays, and a link leads to Overview. */
 export const Default = meta.story({
   play: async ({ canvas }) => {
     await expect(
       canvas.getByRole("heading", { name: "Page not found" })
     ).toBeVisible()
     await expect(
-      canvas.getByRole("link", { name: "Go to Instances" })
-    ).toHaveAttribute("href", "/instances")
+      canvas.getByRole("link", { name: "Go to Overview" })
+    ).toHaveAttribute("href", "/overview")
   },
 })

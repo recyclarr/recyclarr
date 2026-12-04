@@ -1,4 +1,3 @@
-import { LayoutDashboard } from "lucide-react"
 import { http, HttpResponse } from "msw"
 import { expect, userEvent, within } from "storybook/test"
 
@@ -7,7 +6,7 @@ import type {
   InstanceResponse,
   SyncScheduleResponse,
 } from "@/api/generated/recyclarr"
-import { AppFrame, type NavItem } from "@/components/app-frame"
+import { AppFrame } from "@/components/app-frame"
 import { withStoryRouter } from "@/lib/story-router"
 import { NAV } from "@/navigation"
 
@@ -28,12 +27,6 @@ import {
 
 const SCHEDULE = "/api/v1/sync/schedule"
 const DIAGNOSTICS = "/api/v1/diagnostics"
-
-// The app's sidebar lists only working pages; this page shows where it will sit
-const NAV_WITH_OVERVIEW: NavItem[] = [
-  { title: "Overview", href: "/overview", icon: LayoutDashboard },
-  ...NAV,
-]
 
 const hoursFromNow = (hours: number) =>
   new Date(Date.now() + hours * 3_600_000).toISOString()
@@ -62,6 +55,8 @@ const RADARR_NEW: InstanceResponse = {
 
 const MIXED = [SONARR_MAIN, RADARR_MAIN_PARTIAL, RADARR_4K, RADARR_NEW]
 
+const SYNC_JOB_ID = "0b6f3c1e-2a4d-4e8b-9c7f-5d1a2b3c4d5e"
+
 /** A `beforeEach` that answers the page's three requests. */
 const serving = (
   instances: InstanceResponse[],
@@ -80,7 +75,7 @@ const meta = preview.meta({
   beforeEach: serving(MIXED),
   decorators: [
     (Story) => (
-      <AppFrame nav={NAV_WITH_OVERVIEW} currentHref="/overview">
+      <AppFrame nav={NAV} currentHref="/overview">
         <Story />
       </AppFrame>
     ),
@@ -295,12 +290,46 @@ export const Syncing = meta.story({
     SONARR_MAIN,
     {
       ...RADARR_MAIN,
-      activeSync: { jobId: "0b6f3c1e-2a4d-4e8b-9c7f-5d1a2b3c4d5e" },
+      activeSync: { jobId: SYNC_JOB_ID },
     },
   ]),
   play: async (context) => {
     const list = await instanceList(context)
     await expect(list.getByText("Syncing")).toBeVisible()
+  },
+})
+
+let syncListRequests = 0
+
+/**
+ * A sync started elsewhere ends while the page is open: the row turns from Syncing to its result
+ * without a reload.
+ */
+export const SyncEnds = meta.story({
+  beforeEach: [
+    () => {
+      syncListRequests = 0
+    },
+    answering(
+      http.get(INSTANCES, () =>
+        HttpResponse.json({
+          instances: [
+            SONARR_MAIN,
+            ++syncListRequests < 3
+              ? { ...RADARR_MAIN, activeSync: { jobId: SYNC_JOB_ID } }
+              : RADARR_MAIN_PARTIAL,
+          ],
+        })
+      )
+    ),
+  ],
+  play: async (context) => {
+    const list = await instanceList(context)
+    await expect(list.getByText("Syncing")).toBeVisible()
+    await expect(
+      await list.findByText("Partial", {}, { timeout: 5000 })
+    ).toBeVisible()
+    await expect(list.queryByText("Syncing")).toBeNull()
   },
 })
 

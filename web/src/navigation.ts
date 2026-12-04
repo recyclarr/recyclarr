@@ -1,4 +1,4 @@
-import { Server } from "lucide-react"
+import { LayoutDashboard, Server } from "lucide-react"
 
 import type { NavItem } from "@/components/app-frame"
 
@@ -7,5 +7,6 @@ import type { NavItem } from "@/components/app-frame"
  * the server; until then it exists only in Storybook.
  */
 export const NAV: NavItem[] = [
+  { title: "Overview", href: "/overview", icon: LayoutDashboard },
   { title: "Instances", href: "/instances", icon: Server },
 ]

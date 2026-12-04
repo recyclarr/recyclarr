@@ -10,6 +10,7 @@ const OPTIONS = "/api/v1/auth/sign-in-options"
 const SESSION = "/api/v1/auth/session"
 const INSTANCES = "/api/v1/instances"
 const DIAGNOSTICS = "/api/v1/diagnostics"
+const SCHEDULE = "/api/v1/sync/schedule"
 
 const unauthorized = () =>
   HttpResponse.json(
@@ -29,10 +30,13 @@ const signOutSucceeds = http.delete(
   () => new HttpResponse(null, { status: 204 })
 )
 
-// The Instances page's own requests, for stories that reach it
-const instancesPage = [
+// The Overview and Instances pages' own requests, for stories that reach them
+const pageRequests = [
   http.get(INSTANCES, () => HttpResponse.json({ instances: [] })),
   http.get(DIAGNOSTICS, () => HttpResponse.json({ diagnostics: [] })),
+  http.get(SCHEDULE, () =>
+    HttpResponse.json({ enabled: false, cron: "@daily", timeZone: "UTC" })
+  ),
 ]
 
 // Each story's router starts at its `parameters.path`; play functions read its address from here
@@ -50,7 +54,7 @@ const meta = preview.meta({
     },
   },
   beforeEach: ({ parameters, msw }) => {
-    msw.use(signInOptions, signedIn, signOutSucceeds, ...instancesPage)
+    msw.use(signInOptions, signedIn, signOutSucceeds, ...pageRequests)
     router = createAppRouter(
       createMemoryHistory({ initialEntries: [parameters.path as string] })
     )
@@ -77,12 +81,16 @@ export const Default = meta.story({
   },
 })
 
-/** The site root opens the Instances page. */
+/** The site root opens the Overview page, marked first in the sidebar. */
 export const RootAddress = meta.story({
   parameters: { path: "/" },
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("robert")).toBeVisible()
-    await expectAddress("/instances")
+    await expectAddress("/overview")
+    await expect(
+      canvas.getByRole("link", { name: "Overview" })
+    ).toHaveAttribute("aria-current", "page")
+    await waitFor(() => expect(document.title).toBe("Overview - Recyclarr"))
   },
 })
 
@@ -129,7 +137,7 @@ async function signIn(canvas: StoryContext["canvas"]) {
   await userEvent.click(canvas.getByRole("button", { name: "Sign in" }))
 }
 
-/** A story where signing in with the given `returnTo` value leads to the Instances page. */
+/** A story where signing in with the given `returnTo` value leads to the Overview page. */
 function leadsHome(returnTo: string) {
   return {
     parameters: { path: `/sign-in?returnTo=${encodeURIComponent(returnTo)}` },
@@ -139,18 +147,31 @@ function leadsHome(returnTo: string) {
     play: async ({ canvas }: StoryContext) => {
       await signIn(canvas)
       await expect(await canvas.findByText("robert")).toBeVisible()
-      await expectAddress("/instances")
+      await expectAddress("/overview")
     },
   }
 }
 
-/** A return address on another host leads to the Instances page instead. */
+/** Signing in without a return address leads to the Overview page. */
+export const SignInWithoutReturn = meta.story({
+  parameters: { path: "/sign-in" },
+  beforeEach: ({ msw }) => {
+    msw.use(signedOut, http.post(SESSION, robert))
+  },
+  play: async ({ canvas }) => {
+    await signIn(canvas)
+    await expect(await canvas.findByText("robert")).toBeVisible()
+    await expectAddress("/overview")
+  },
+})
+
+/** A return address on another host leads to the Overview page instead. */
 export const ReturnToOtherHost = meta.story(leadsHome("//evil.example"))
 
-/** A full URL as the return address leads to the Instances page instead. */
+/** A full URL as the return address leads to the Overview page instead. */
 export const ReturnToFullUrl = meta.story(leadsHome("https://evil.example/"))
 
-/** Browsers read a backslash as `/`, so a return address with one leads to the Instances page. */
+/** Browsers read a backslash as `/`, so a return address with one leads to the Overview page. */
 export const ReturnWithBackslash = meta.story(leadsHome("/\\evil.example"))
 
 /** Placeholder shapes while the app asks the server whether the browser is signed in. */

@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from "react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQueryClient } from "@tanstack/react-query"
 
 import {
-  getInstancesListQueryKey,
   getSyncGetJobQueryOptions,
   getSyncGetResultsQueryOptions,
-  instancesList,
   useSyncCreateJob,
   type InstanceResponse,
   type ListInstancesResponse,
 } from "@/api/generated/recyclarr"
-
+import { useInstanceList } from "@/api/use-instance-list"
 import { isNotSyncing, isSyncing } from "@/lib/instance-display"
 
 import {
@@ -20,8 +18,6 @@ import {
   type SyncOutcome,
 } from "./sync-outcome"
 
-const POLL_IDLE_MS = 5000
-const POLL_SYNCING_MS = 1000
 const ACTIVE_JOB_STATUSES = new Set(["Pending", "Running"])
 
 /**
@@ -38,9 +34,9 @@ type WatchedJob = {
 }
 
 /**
- * Follows every sync job the server runs, whatever started it, through the instance list: it
- * reloads the list every 5 seconds, every second while a sync is active, and not while the browser
- * tab is hidden or after the page unmounts. Each ended job's results are read once and passed to
+ * Follows every sync job the server runs, whatever started it, through the instance list, which
+ * reloads as `useInstanceList` describes and stops after the page unmounts; while the page follows
+ * a job, it reloads every second. Each ended job's results are read once and passed to
  * `report` as one outcome per instance. A job has ended when an instance's last sync names it, or
  * when its own status says so after it left every instance's active sync (an instance lists only
  * its oldest active job, so a waiting job can hide behind an older one). A job that starts and
@@ -48,8 +44,6 @@ type WatchedJob = {
  * skipped never shows in the list, so it reports nothing. `start` begins a sync of `names`, or of
  * every instance when absent; the instances show busy at once, and a refused start reports the
  * reason.
- *
- * Replacing the poll with server push only changes when the list reloads; the job tracking stays.
  */
 export function useSyncTracking(report: (outcomes: SyncOutcome[]) => void) {
   const queryClient = useQueryClient()
@@ -141,18 +135,9 @@ export function useSyncTracking(report: (outcomes: SyncOutcome[]) => void) {
     knownLastSyncs.current = new Set([...(known ?? []), ...lastSyncs.keys()])
   }
 
-  const list = useQuery({
-    queryKey: getInstancesListQueryKey(),
-    queryFn: async ({ signal }) => {
-      const requestedAt = Date.now()
-      const data = await instancesList({ signal })
-      observe(data, requestedAt)
-      return data
-    },
-    refetchInterval: (query) =>
-      watched.current.size > 0 || query.state.data?.instances.some(isSyncing)
-        ? POLL_SYNCING_MS
-        : POLL_IDLE_MS,
+  const list = useInstanceList({
+    onList: observe,
+    watching: () => watched.current.size > 0,
   })
 
   async function start(names?: string[]) {
