@@ -318,5 +318,5 @@ MUST NEVER read the entire `CHANGELOG.md`; the file is massive. MUST read only f
 limited line range (e.g. 50 lines) to capture the `[Unreleased]` section. The file follows Keep a
 Changelog, so the newest entries are always at the top.
 
-When planning or making a user-visible change, decide with the `changelog` skill whether
-`CHANGELOG.md` changes.
+Leave `CHANGELOG.md` out of plans and workstreams. After the last workstream and before the
+acceptance audit, load the `changelog` skill and update `[Unreleased]` for the work as a whole.
