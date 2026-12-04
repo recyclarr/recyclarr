@@ -39,6 +39,7 @@ internal class ListQualitiesCommand(
             qualitySizes.Count,
             settings.Service
         );
+        log.Information("Quality definition types: {@Types}", qualitySizes.Select(q => q.Type));
 
         if (settings.Raw)
         {

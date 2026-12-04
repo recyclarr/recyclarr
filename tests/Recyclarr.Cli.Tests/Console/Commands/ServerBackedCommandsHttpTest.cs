@@ -8,6 +8,7 @@ using Recyclarr.ResourceProviders.Domain;
 using Recyclarr.Servarr.CustomFormat;
 using Recyclarr.Server.TestLibrary;
 using Refit;
+using Serilog.Events;
 
 namespace Recyclarr.Cli.Tests.Console.Commands;
 
@@ -35,8 +36,8 @@ internal sealed class ServerBackedCommandsHttpTest : CliServerHttpFixture
                 {
                   "json_paths": {
                     "radarr": {
-                      "custom_formats": ["cf"], "qualities": [], "naming": ["naming"],
-                      "quality_profiles": [], "custom_format_groups": []
+                      "custom_formats": ["cf"], "qualities": ["quality-size"],
+                      "naming": ["naming"], "quality_profiles": ["qp"], "custom_format_groups": []
                     },
                     "sonarr": {
                       "custom_formats": [], "qualities": [], "naming": [],
@@ -54,6 +55,16 @@ internal sealed class ServerBackedCommandsHttpTest : CliServerHttpFixture
         Fs.AddFile(
             root.SubDirectory("naming").File("radarr-naming.json"),
             new MockFileData("""{ "folder": { "plex:4": "{Movie Title}" }, "file": {} }""")
+        );
+        Fs.AddFile(
+            root.SubDirectory("quality-size").File("movie.json"),
+            new MockFileData("""{ "type": "movie", "qualities": [] }""")
+        );
+        Fs.AddFile(
+            root.SubDirectory("qp").File("hd-bluray-web.json"),
+            new MockFileData(
+                """{ "trash_id": "qp-hd", "name": "HD Bluray + WEB", "items": [], "formatItems": {} }"""
+            )
         );
         Fs.AddFile(
             Paths.ConfigDirectory.File("settings.yml"),
@@ -99,6 +110,30 @@ internal sealed class ServerBackedCommandsHttpTest : CliServerHttpFixture
 
         exitCode.Should().Be(0);
         ConsoleOutput.Should().Contain("movie_folder\tplex\tv4\t{Movie Title}");
+    }
+
+    /// <summary>
+    /// With <c>--log</c> the console is hidden, so the log must name what a list command found.
+    /// </summary>
+    [Test]
+    [Arguments("cf-hdr", "list", "custom-formats", "radarr")]
+    [Arguments("qp-hd", "list", "quality-profiles", "radarr")]
+    [Arguments("movie", "list", "qualities", "radarr")]
+    [Arguments("plex", "list", "naming", "radarr")]
+    [Arguments("hd-bluray-web", "config", "list", "templates")]
+    public async Task List_commands_log_the_items_they_found(
+        string expectedItem,
+        params string[] command
+    )
+    {
+        AddGuide();
+
+        var exitCode = await RunCliAsync([.. command, "--log"]);
+
+        exitCode.Should().Be(0);
+        LogEntries
+            .Should()
+            .Contain(e => e.Level == LogEventLevel.Information && e.Message.Contains(expectedItem));
     }
 
     [Test]

@@ -51,6 +51,7 @@ internal class ListQualityProfilesCommand(
         }
 
         log.Debug("Found {Count} quality profiles for {Service}", profiles.Count, settings.Service);
+        log.Information("Quality profiles: {@QualityProfiles}", profiles.Select(p => p.TrashId));
 
         if (settings.Raw)
         {

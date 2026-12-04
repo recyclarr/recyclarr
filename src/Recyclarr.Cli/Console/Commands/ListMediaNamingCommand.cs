@@ -60,6 +60,11 @@ internal class ListMediaNamingCommand(
             lists.Select(x => $"{x.Type}={x.Item3.Count}")
         );
 
+        foreach (var (type, _, formats) in lists)
+        {
+            log.Information("Naming {Type} keys: {@Keys}", type, formats.Select(f => f.Key));
+        }
+
         if (settings.Raw)
         {
             foreach (var (type, _, formats) in lists)

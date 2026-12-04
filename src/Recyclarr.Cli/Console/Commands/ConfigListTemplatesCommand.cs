@@ -52,12 +52,18 @@ internal class ConfigListTemplatesCommand(
                     .Items.Select(t => new Entry(t.Service, t.Id, t.ProfileName)),
             ];
 
+        var kind = settings.Includes ? "includes" : "templates";
         log.Information(
             "Found {SonarrCount} Sonarr and {RadarrCount} Radarr {Kind}",
             entries.Count(e => e.Service == SupportedServices.Sonarr),
             entries.Count(e => e.Service == SupportedServices.Radarr),
-            settings.Includes ? "includes" : "templates"
+            kind
         );
+
+        foreach (var group in entries.GroupBy(e => e.Service))
+        {
+            log.Information("{Service} {Kind}: {@Ids}", group.Key, kind, group.Select(e => e.Id));
+        }
 
         if (settings.Raw)
         {
