@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck } from "lucide-react"
+import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react"
 
 import preview from "../../../.storybook/preview"
 import { Badge } from "./badge"
@@ -11,6 +11,8 @@ const meta = preview.meta({
       control: "select",
       options: [
         "default",
+        "success",
+        "warning",
         "secondary",
         "destructive",
         "outline",
@@ -23,9 +25,21 @@ const meta = preview.meta({
 
 export const Success = meta.story({
   args: {
+    variant: "success",
     children: (
       <>
         <CircleCheck /> Synced
+      </>
+    ),
+  },
+})
+
+export const Warning = meta.story({
+  args: {
+    variant: "warning",
+    children: (
+      <>
+        <TriangleAlert /> Partial
       </>
     ),
   },
@@ -47,3 +61,5 @@ export const Neutral = meta.story({
 })
 
 export const Quiet = meta.story({ args: { variant: "outline" } })
+
+export const Solid = meta.story({ args: { children: "New" } })

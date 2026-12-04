@@ -1,7 +1,6 @@
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import {
-  CircleAlert,
   Eye,
   LoaderCircle,
   Lock,
@@ -21,8 +20,10 @@ import {
   type DiagnosticResponse,
   type InstanceResponse,
 } from "@/api/generated/recyclarr"
+import { InstanceStatusBadge } from "@/components/instance-status-badge"
+import { LoadFailedAlert } from "@/components/load-failed-alert"
+import { PageHeader } from "@/components/page-header"
 import { ProblemListAlert } from "@/components/problem-list-alert"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -45,28 +46,13 @@ import { DeleteInstanceDialog } from "./delete-instance-dialog"
 import { InstanceFormSheet, type FormTarget } from "./instance-form-sheet"
 import {
   errorMessage,
-  healthOf,
+  instanceStatus,
   isNotSyncing,
-  problemEffect,
   SERVICE_NAMES,
-  timeAgo,
-} from "./instance-display"
+} from "@/lib/instance-display"
+
 import { ALL_INSTANCES, type SyncOutcome } from "./sync-outcome"
 import { useSyncTracking } from "./use-sync-tracking"
-
-/** "Has errors" while the latest settings have errors, otherwise health from the last sync. */
-function StatusBadge({ instance }: { instance: InstanceResponse }) {
-  if (problemEffect(instance)) {
-    return <Badge variant="destructive">Has errors</Badge>
-  }
-  const health = healthOf(instance.lastSync)
-  if (!health) return null
-  return (
-    <Badge variant={health.failed ? "destructive" : "outline"}>
-      {health.label}
-    </Badge>
-  )
-}
 
 /** A sync button's icon and label: a spinner and "Syncing" while busy. */
 function SyncLabel(props: { syncing: boolean; idle: string }) {
@@ -81,23 +67,21 @@ function SyncLabel(props: { syncing: boolean; idle: string }) {
   )
 }
 
-/** The effect and error count of a problem, or when the instance last synced. */
-function StatusLines(props: { instance: InstanceResponse; action: string }) {
-  const { instance } = props
-  const effect = problemEffect(instance)
-  if (!effect) {
-    return instance.lastSync
-      ? `Last sync ${timeAgo(instance.lastSync.finishedAt)}`
-      : "Never synced"
-  }
-  const count = instance.errors.length
+/** The status line, and for settings errors, where to see them. */
+function StatusLines(props: {
+  instance: InstanceResponse
+  line: string
+  action: string
+}) {
+  const count = props.instance.errors.length
   return (
     <>
-      <span>{effect}</span>
-      <span className="text-destructive">
-        {count === 1 ? "1 error" : `${count} errors`}: open {props.action} to
-        see {count === 1 ? "it" : "them"}.
-      </span>
+      <span>{props.line}</span>
+      {count > 0 && (
+        <span className="text-destructive">
+          Open {props.action} to see {count === 1 ? "it" : "them"}.
+        </span>
+      )}
     </>
   )
 }
@@ -120,6 +104,7 @@ function InstanceCard(props: {
   const version = instance.lastSync?.serviceVersion
   const fromYaml = instance.source === "yaml"
   const deleteLabel = `Delete ${instance.name}`
+  const status = instanceStatus(instance, syncing)
 
   return (
     <Card>
@@ -129,7 +114,7 @@ function InstanceCard(props: {
           {version ? `${service} v${version}` : service}
         </CardDescription>
         <CardAction>
-          <StatusBadge instance={instance} />
+          <InstanceStatusBadge kind={status.kind} />
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
@@ -141,7 +126,11 @@ function InstanceCard(props: {
             <span className="wrap-anywhere">{instance.file}</span>
           </span>
         )}
-        <StatusLines instance={instance} action={fromYaml ? "View" : "Edit"} />
+        <StatusLines
+          instance={instance}
+          line={status.line}
+          action={fromYaml ? "View" : "Edit"}
+        />
       </CardContent>
       {/* mt-auto lines up the footers of cards that the grid stretches to one height */}
       <CardFooter className="mt-auto gap-2">
@@ -201,35 +190,6 @@ function LoadingCards() {
       </CardFooter>
     </Card>
   ))
-}
-
-function LoadFailed(props: {
-  reason: string
-  retrying: boolean
-  onRetry: () => void
-}) {
-  return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>Cannot load instances</AlertTitle>
-      <AlertDescription className="flex flex-col items-start gap-3">
-        {props.reason}
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={props.retrying}
-          onClick={props.onRetry}
-        >
-          {props.retrying ? (
-            <LoaderCircle className="animate-spin" />
-          ) : (
-            <RefreshCw />
-          )}
-          Try again
-        </Button>
-      </AlertDescription>
-    </Alert>
-  )
 }
 
 /** The YAML files the server cannot read, from its `configFileUnreadable` diagnostics. */
@@ -378,26 +338,23 @@ export function InstancesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold">Instances</h1>
-          <p className="text-muted-foreground">
-            Sonarr and Radarr servers that Recyclarr syncs.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            disabled={anySyncing || instances.every(isNotSyncing)}
-            onClick={() => startSync()}
-          >
-            <SyncLabel syncing={anySyncing} idle="Sync all" />
-          </Button>
-          <Button onClick={() => openForm({ mode: "add" })}>
-            <Plus /> Add instance
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Instances"
+        actions={
+          <>
+            <Button
+              variant="outline"
+              disabled={anySyncing || instances.every(isNotSyncing)}
+              onClick={() => startSync()}
+            >
+              <SyncLabel syncing={anySyncing} idle="Sync all" />
+            </Button>
+            <Button onClick={() => openForm({ mode: "add" })}>
+              <Plus /> Add instance
+            </Button>
+          </>
+        }
+      />
 
       <FilesUnreadable files={unreadableFiles(diagnostics.data?.diagnostics)} />
       <SyncProblems
@@ -405,7 +362,8 @@ export function InstancesPage() {
         onDismiss={() => setSyncProblems(new Map())}
       />
       {list.isError && (
-        <LoadFailed
+        <LoadFailedAlert
+          title="Cannot load instances"
           reason={errorMessage(list.error)}
           retrying={list.isFetching}
           onRetry={() => void list.refetch()}

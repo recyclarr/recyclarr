@@ -36,6 +36,10 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
+  --color-success-text: var(--success-text);
+  --color-warning-text: var(--warning-text);
+  --color-destructive-text: var(--destructive-text);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -75,6 +79,13 @@
   --accent: oklch(0.94 0.035 165);
   --accent-foreground: oklch(0.2 0.02 250);
   --destructive: oklch(0.577 0.245 27.325);
+  /* Amber for states that need a look but still work, such as a partial sync */
+  --warning: oklch(0.55 0.13 60);
+  /* Status text on a 10% tint of its own color: darker than the base colors in this theme, so it
+     reads at WCAG AA contrast (4.5:1) */
+  --success-text: oklch(0.45 0.1 165);
+  --warning-text: oklch(0.47 0.12 60);
+  --destructive-text: oklch(0.5 0.2 27);
   --border: oklch(0.9 0.01 240);
   --input: oklch(0.9 0.01 240);
   /* Focus outline: a muted sea green, softer than primary */
@@ -113,6 +124,10 @@
   --accent: oklch(0.3 0.04 165);
   --accent-foreground: oklch(0.96 0.005 240);
   --destructive: oklch(0.704 0.191 22.216);
+  --warning: oklch(0.8 0.14 75);
+  --success-text: var(--primary);
+  --warning-text: var(--warning);
+  --destructive-text: var(--destructive);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 10%);
   --ring: oklch(0.5 0.06 165);

@@ -11,8 +11,11 @@ const badgeVariants = cva(
         default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
         secondary:
           "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
+        // Colored text on a tint of the same color; the *-text tokens keep it readable per theme
+        success: "bg-primary/10 text-success-text [a]:hover:bg-primary/20",
+        warning: "bg-warning/10 text-warning-text [a]:hover:bg-warning/20",
         destructive:
-          "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
+          "bg-destructive/10 text-destructive-text focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
         outline:
           "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
         ghost:
@@ -27,9 +30,12 @@ const badgeVariants = cva(
 )
 
 /**
- * A short status label. Use `default` for success (synced, healthy), `destructive` for failures,
- * `secondary` for neutral states (skipped, unchanged), and `outline` for quiet labels. Add a status
- * icon before the text for success and failure.
+ * A short status label. Status badges use soft tints so a list of healthy items stays calm and
+ * problems stand out: `success` for success (synced, healthy), `warning` for states that need a
+ * look but still work (partial), `destructive` for failures, and `secondary` for neutral or
+ * running states (skipped, syncing). Add a status icon before the text, so color is never the
+ * only signal. `default` is a solid sea green label; `outline` is a quiet label. For an
+ * instance's sync status, use `InstanceStatusBadge`.
  */
 function Badge({
   className,

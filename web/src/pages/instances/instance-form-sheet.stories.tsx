@@ -297,7 +297,7 @@ export const ChangeRejected = meta.story({
   play: async (context) => {
     const panel = await panelOf(context)
     await expect(
-      panel.getByText("Syncing the last working settings until fixed.")
+      panel.getByText("Syncing the last working configuration until fixed.")
     ).toBeVisible()
     await expect(panel.getByText(BASE_URL_CLASH.detail)).toBeVisible()
   },

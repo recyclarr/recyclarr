@@ -11,7 +11,7 @@ const meta = preview.meta({
     <>
       <Button
         variant="outline"
-        onClick={() => toast.success("sonarr-main: settings saved")}
+        onClick={() => toast.success("sonarr-main: saved")}
       >
         Show message
       </Button>
@@ -24,7 +24,7 @@ export const Success = meta.story({
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Show message" }))
     // The pop-up fades in, so it is in the page before it is visible
-    const message = await canvas.findByText("sonarr-main: settings saved")
+    const message = await canvas.findByText("sonarr-main: saved")
     await waitFor(() => expect(message).toBeVisible())
   },
 })

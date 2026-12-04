@@ -8,7 +8,7 @@ import type {
   SyncJobResultsResponse,
 } from "@/api/generated/recyclarr"
 
-import { errorMessage, FAILURE_REASONS } from "./instance-display"
+import { errorMessage, FAILURE_REASONS } from "@/lib/instance-display"
 
 /** The subject of a line about a Sync all request rather than one instance. */
 export const ALL_INSTANCES = "All instances"
@@ -136,7 +136,7 @@ export function rejectedOutcomes(
       ...invalid.map((i) => ({
         name: i.name,
         synced: false as const,
-        reason: `Fix its settings first: ${i.errors.map((e) => e.detail).join(" ")}`,
+        reason: `Fix its configuration first: ${i.errors.map((e) => e.detail).join(" ")}`,
       })),
       ...unknown.map((name) => ({
         name,

@@ -11,7 +11,8 @@ import {
   type ListInstancesResponse,
 } from "@/api/generated/recyclarr"
 
-import { isNotSyncing, isSyncing } from "./instance-display"
+import { isNotSyncing, isSyncing } from "@/lib/instance-display"
+
 import {
   finishedOutcomes,
   rejectedOutcomes,

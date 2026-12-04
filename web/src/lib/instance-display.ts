@@ -44,18 +44,18 @@ export function errorMessage(error: unknown) {
 }
 
 /**
- * What syncs do while the instance's latest settings have errors, or nothing when they have none.
+ * What syncs do while the instance's latest configuration has errors, or nothing when it has none.
  * The server's two problem statuses differ only in this effect, so the page shows one problem
  * state and this sentence.
  */
 export function problemEffect(instance: InstanceResponse) {
   if (instance.status === "valid") return undefined
   return instance.status === "changeRejected"
-    ? "Syncing the last working settings until fixed."
+    ? "Syncing the last working configuration until fixed."
     : "Not syncing until fixed."
 }
 
-/** Whether syncs skip the instance: it has errors and no earlier settings that passed. */
+/** Whether syncs skip the instance: it has errors and no earlier configuration that passed. */
 export const isNotSyncing = (instance: InstanceResponse) =>
   instance.status !== "valid" && instance.status !== "changeRejected"
 
@@ -63,28 +63,63 @@ export const isNotSyncing = (instance: InstanceResponse) =>
 export const isSyncing = (instance: InstanceResponse) =>
   instance.activeSync != null
 
-export type Health = { label: string; failed: boolean }
+/** How bad an instance's state is; each kind has one badge on every page. */
+export type StatusKind = "syncing" | "error" | "partial" | "healthy"
 
-const UNREACHABLE: ReadonlySet<InstanceFailureCategory> = new Set([
-  "serviceUnavailable",
-  "serviceRedirected",
-  "serviceHostRejected",
-])
+/**
+ * An instance's status as every page shows it: a badge for how bad it is (none before the first
+ * sync), and a line that says why.
+ */
+export type InstanceStatus = { kind?: StatusKind; line: string }
 
-/** The health badge from the last sync; absent before the first sync. */
-export function healthOf(
-  lastSync?: LastSyncResponse | null
-): Health | undefined {
-  if (!lastSync) return undefined
-  if (lastSync.status !== "failed") return { label: "Healthy", failed: false }
-  if (lastSync.failure && UNREACHABLE.has(lastSync.failure)) {
-    return { label: "Unreachable", failed: true }
-  }
-  if (lastSync.failure === "serviceUnauthenticated") {
-    return { label: "Key rejected", failed: true }
-  }
-  return { label: "Sync failed", failed: true }
+/**
+ * The status of `instance`. `busy` is whether a sync that includes it waits or runs, which shows
+ * as Syncing over every other kind; a page that starts syncs knows this before the server does.
+ * Otherwise configuration errors show as Error, then the last sync decides. The line keeps describing
+ * the state under Syncing.
+ */
+export function instanceStatus(
+  instance: InstanceResponse,
+  busy = isSyncing(instance)
+): InstanceStatus {
+  const status = settledStatus(instance)
+  return busy ? { ...status, kind: "syncing" } : status
 }
+
+function settledStatus(instance: InstanceResponse): InstanceStatus {
+  const effect = problemEffect(instance)
+  if (effect) {
+    const count = instance.errors.length
+    const errors =
+      count === 1 ? "1 configuration error" : `${count} configuration errors`
+    return { kind: "error", line: `${errors}. ${effect}` }
+  }
+  return lastSyncStatus(instance.lastSync)
+}
+
+function lastSyncStatus(lastSync?: LastSyncResponse | null): InstanceStatus {
+  if (!lastSync) return { line: "Never synced" }
+  const when = timeAgo(lastSync.finishedAt)
+  switch (lastSync.status) {
+    case "failed": {
+      const reason = lastSync.failure
+        ? ` ${FAILURE_REASONS[lastSync.failure]}`
+        : ""
+      return { kind: "error", line: `Last sync failed ${when}.${reason}` }
+    }
+    case "partial":
+      return {
+        kind: "partial",
+        line: `Last sync ${when}. Some changes were not applied.`,
+      }
+    default:
+      return { kind: "healthy", line: `Last sync ${when}` }
+  }
+}
+
+/** Whether the user should look at the instance: its status is Error or Partial. */
+export const needsAttention = (status: InstanceStatus) =>
+  status.kind === "error" || status.kind === "partial"
 
 const TIME_STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["second", 60],

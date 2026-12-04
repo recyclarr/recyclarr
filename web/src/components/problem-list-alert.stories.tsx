@@ -63,3 +63,23 @@ export const Dismissible = meta.story({
     ],
   },
 })
+
+/** Problems that need a look but break nothing, each a whole sentence with no item to name. */
+export const Warning = meta.story({
+  args: {
+    title: "2 server warnings",
+    severity: "warning",
+    problems: [
+      {
+        id: "setting",
+        message:
+          "settings.yml uses the deprecated setting `repositories`. Use `resource_providers` instead.",
+      },
+      {
+        id: "env",
+        message:
+          "CRON_SCHEDULE is no longer used; set `server.schedule.cron` in settings.yml instead. See https://recyclarr.dev/guide/upgrade-guide/v9.0/#cron-schedule",
+      },
+    ],
+  },
+})
