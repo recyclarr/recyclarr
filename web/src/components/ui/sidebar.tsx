@@ -148,6 +148,11 @@ function SidebarProvider({
   )
 }
 
+/**
+ * The app's main navigation, fixed to the left edge beside the page. Wrap the sidebar and the
+ * page in `SidebarProvider`, and put the page in `SidebarInset`. Below 768 pixels the sidebar
+ * hides and `SidebarTrigger` slides it in over the page. Pages use it through `AppFrame`.
+ */
 function Sidebar({
   side = "left",
   variant = "sidebar",

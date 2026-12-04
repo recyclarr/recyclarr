@@ -234,7 +234,10 @@ export const SignOut = meta.story({
   },
 })
 
-/** Sign out cannot reach the server: the app stays, with an alert that the user is still signed in. */
+/**
+ * Sign out cannot reach the server: the app stays, with an alert that the user is still signed
+ * in.
+ */
 export const SignOutFailed = meta.story({
   beforeEach: ({ msw }) => {
     msw.use(http.delete(SESSION, () => HttpResponse.error()))

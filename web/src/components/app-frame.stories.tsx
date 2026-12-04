@@ -65,7 +65,9 @@ export const SigningOut = meta.story({
   },
 })
 
-/** Sign-out could not reach the server: an alert above the page says the user is still signed in. */
+/**
+ * Sign-out could not reach the server: an alert above the page says the user is still signed in.
+ */
 export const SignOutFailed = meta.story({
   args: {
     user: { ...signedIn, signOutFailed: true, onDismissSignOutFailure: fn() },
