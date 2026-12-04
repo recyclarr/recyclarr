@@ -19,6 +19,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - CLI: Commands show their normal output when it is piped, redirected, or run through `docker exec`
   without `-t`, instead of log messages. Add `--log` to get log messages (#1073)
+- API: The `/scalar` reference page is titled Recyclarr API, remembers the API key you enter, and no
+  longer sends usage data to Scalar or loads fonts from its servers
 
 ### Deprecated
 

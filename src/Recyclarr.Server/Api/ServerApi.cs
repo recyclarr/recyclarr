@@ -85,6 +85,14 @@ internal static class ServerApi
             app.MapOpenApi();
             app.MapScalarApiReference(o =>
             {
+                o.WithTitle("Recyclarr API")
+                    .DisableTelemetry()
+                    .DisableDefaultFonts()
+                    .DisableAgent()
+                    .DisableMcp()
+                    .HideDeveloperTools()
+                    .EnablePersistentAuthentication();
+
                 foreach (var version in ApiVersions.All)
                 {
                     o.AddDocument(ApiVersions.DocumentName(version));
