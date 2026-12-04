@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
 import "./index.css"
 import App, { createAppRouter } from "./App.tsx"
-import { ThemeProvider } from "@/components/theme-provider.tsx"
+import { ThemeProvider } from "@/lib/theme-provider.tsx"
 import { trackInputModality } from "@/lib/input-modality"
 
 trackInputModality()
