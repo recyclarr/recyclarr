@@ -3,12 +3,12 @@ import { ChevronRight, Clock, Server } from "lucide-react"
 
 import {
   useDiagnosticsList,
-  useInstancesList,
   useSyncGetSchedule,
   type DiagnosticResponse,
   type InstanceResponse,
   type SyncScheduleResponse,
 } from "@/api/generated/recyclarr"
+import { useInstanceList } from "@/api/use-instance-list"
 import { InstanceStatusBadge } from "@/components/instance-status-badge"
 import { LoadFailedAlert } from "@/components/load-failed-alert"
 import { PageHeader } from "@/components/page-header"
@@ -222,11 +222,12 @@ function ServerProblems(props: { diagnostics?: DiagnosticResponse[] }) {
  * Whether syncs work and what needs attention, read-only: counts of instances and of those that
  * need attention and the next scheduled sync under the title, then the server's current problems,
  * then each instance's status with problems first. The counts always show; a value that cannot
- * load reads "Unknown", and an alert at the top says why and offers Try again. The Instances page
- * is where the user changes things.
+ * load reads "Unknown", and an alert at the top says why and offers Try again. Rows follow every
+ * sync the server runs, whatever started it, without a reload. The Instances page is where the
+ * user changes things.
  */
 export function OverviewPage() {
-  const list = useInstancesList()
+  const list = useInstanceList()
   const schedule = useSyncGetSchedule()
   const diagnostics = useDiagnosticsList()
   const rows = list.data && sortedRows(list.data.instances)

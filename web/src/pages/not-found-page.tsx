@@ -11,7 +11,7 @@ export function NotFoundPage() {
       <div className="flex flex-col items-start gap-4">
         <p>There is no page at this address.</p>
         <Button asChild>
-          <Link to="/instances">Go to Instances</Link>
+          <Link to="/overview">Go to Overview</Link>
         </Button>
       </div>
     </div>
