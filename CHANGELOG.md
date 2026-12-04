@@ -12,15 +12,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Server: `--help` and `--version` options
 - Kubernetes: Helm chart alert rules, a Grafana dashboard, StatefulSet support, and restoring new
   storage from a volume snapshot or backup
-- API: Error responses give each problem a stable code, and the API reference lists the meaning of
-  every error, sync result, and server diagnostic code, so clients can word messages themselves
+- API: Error responses give each problem a stable code, so clients can word messages themselves
 
 ### Changed
 
 - CLI: Commands show their normal output when it is piped, redirected, or run through `docker exec`
   without `-t`, instead of log messages. Add `--log` to get log messages (#1073)
-- API: The `/scalar` reference page is titled Recyclarr API, remembers the API key you enter, and no
-  longer sends usage data to Scalar or loads fonts from its servers
+- API: The `/scalar` reference page remembers the API key you enter and no longer calls Scalar's
+  online services
 
 ### Deprecated
 
