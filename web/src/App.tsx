@@ -20,6 +20,7 @@ import { InstancesPage } from "@/pages/instances/instances-page"
 import { NotFoundPage } from "@/pages/not-found-page"
 import { OverviewPage } from "@/pages/overview-page"
 import { CheckingSignIn, SignInPage } from "@/pages/sign-in-page"
+import { SyncResultsPage } from "@/pages/sync-results/sync-results-page"
 
 /** Where `/` and sign-in lead when the sign-in URL names no usable return address. */
 const HOME = "/overview"
@@ -183,6 +184,27 @@ const instancesRoute = createRoute({
   ),
 })
 
+const syncResultsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "syncs/$jobId",
+  validateSearch: (search: Record<string, unknown>): { instance?: string } =>
+    typeof search.instance === "string" ? { instance: search.instance } : {},
+  component: SyncResultsRoute,
+})
+
+/** One sync's results; `?instance=` names the instance to show first and open. */
+function SyncResultsRoute() {
+  const { jobId } = syncResultsRoute.useParams()
+  const { instance } = syncResultsRoute.useSearch()
+  return (
+    <>
+      <title>Sync results - Recyclarr</title>
+      {/* A new sync starts with fresh open sections */}
+      <SyncResultsPage key={jobId} jobId={jobId} focus={instance} />
+    </>
+  )
+}
+
 const notFoundRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "$",
@@ -197,7 +219,12 @@ const notFoundRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   signInRoute,
-  appRoute.addChildren([overviewRoute, instancesRoute, notFoundRoute]),
+  appRoute.addChildren([
+    overviewRoute,
+    instancesRoute,
+    syncResultsRoute,
+    notFoundRoute,
+  ]),
 ])
 
 /**

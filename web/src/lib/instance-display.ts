@@ -5,6 +5,7 @@ import type {
   LastSyncResponse,
   ServiceFailureProblemDetails,
   SupportedServices,
+  SyncFaultResponse,
 } from "@/api/generated/recyclarr"
 
 export const SERVICE_NAMES: Record<SupportedServices, string> = {
@@ -25,6 +26,10 @@ export const FAILURE_REASONS: Record<InstanceFailureCategory, string> = {
   serviceIncompatible: "Recyclarr does not support this server's version.",
   syncStateUnavailable: "Recyclarr could not read its stored sync state.",
 }
+
+/** The sentence for an unexpected error that stopped a sync, with its server log reference. */
+export const faultReason = (fault: SyncFaultResponse) =>
+  `An unexpected error stopped the sync. The server log has the details under reference ${fault.reference}.`
 
 /**
  * A plain sentence for a failed API call: the Sonarr or Radarr failure for a 502, the server's

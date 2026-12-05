@@ -1,4 +1,6 @@
-import { fn } from "storybook/test"
+import { expect, fn } from "storybook/test"
+
+import { withStoryRouter } from "@/lib/story-router"
 
 import preview from "../../.storybook/preview"
 import { ProblemListAlert } from "./problem-list-alert"
@@ -36,12 +38,12 @@ export const Dismissible = meta.story({
         id: "sonarr-main",
         subject: "sonarr-main",
         message:
-          "Custom formats failed; quality profiles did not run because custom formats did not sync.",
+          "Custom Formats failed; Quality Profiles did not run because Custom Formats did not sync.",
       },
       {
         id: "radarr-main",
         subject: "radarr-main",
-        message: "Quality sizes partly synced.",
+        message: "Quality Sizes partly synced.",
       },
       {
         id: "radarr-4k",
@@ -61,6 +63,40 @@ export const Dismissible = meta.story({
           "Cannot reach the Recyclarr server. Check that it runs, then try again.",
       },
     ],
+  },
+})
+
+/** Lines that end with a link to more detail; a line without one has nothing more to show. */
+export const WithLinks = meta.story({
+  decorators: [withStoryRouter],
+  args: {
+    title: "Some instances did not sync",
+    onDismiss: fn(),
+    problems: [
+      {
+        id: "sonarr-main",
+        subject: "sonarr-main",
+        message: "Custom Formats failed.",
+        link: { label: "Details", to: "/instances" },
+      },
+      {
+        id: "radarr-main",
+        subject: "radarr-main",
+        message: "Quality Sizes partly synced.",
+        link: { label: "Details", to: "/instances" },
+      },
+      {
+        id: "all",
+        subject: "All instances",
+        message: "Another sync is already running. Try again when it ends.",
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("link", { name: "Details for sonarr-main" })
+    ).toHaveAttribute("href", "/instances")
+    await expect(canvas.getAllByRole("link")).toHaveLength(2)
   },
 })
 

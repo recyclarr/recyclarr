@@ -37,6 +37,10 @@ and deltas.
 
 **Persistence**: The application of calculated deltas to service and sync state.
 
+**Resource type**: A kind of resource a sync manages for an instance: Custom Formats, Quality
+Profiles, Quality Sizes, Media Naming, or Media Management. Each has its own **Sync result**.
+User-facing text capitalizes these names, also mid-sentence. _Avoid_: Pipeline (in user-facing text)
+
 **Status**: A summary classification of how a sync result concluded.
 
 **Succeeded**: Every intended resource completed its required stage. A no-op success is succeeded.

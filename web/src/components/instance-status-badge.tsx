@@ -1,26 +1,11 @@
-import {
-  CircleAlert,
-  CircleCheck,
-  LoaderCircle,
-  TriangleAlert,
-  type LucideIcon,
-} from "lucide-react"
-
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge, type StatusTone } from "@/components/status-badge"
 import type { StatusKind } from "@/lib/instance-display"
 
-const BADGES: Record<
-  StatusKind,
-  {
-    label: string
-    variant: "secondary" | "destructive" | "warning" | "success"
-    icon: LucideIcon
-  }
-> = {
-  syncing: { label: "Syncing", variant: "secondary", icon: LoaderCircle },
-  error: { label: "Error", variant: "destructive", icon: CircleAlert },
-  partial: { label: "Partial", variant: "warning", icon: TriangleAlert },
-  healthy: { label: "Healthy", variant: "success", icon: CircleCheck },
+const BADGES: Record<StatusKind, { label: string; tone: StatusTone }> = {
+  syncing: { label: "Syncing", tone: "running" },
+  error: { label: "Error", tone: "bad" },
+  partial: { label: "Partial", tone: "attention" },
+  healthy: { label: "Healthy", tone: "good" },
 }
 
 /**
@@ -31,11 +16,5 @@ const BADGES: Record<
  */
 export function InstanceStatusBadge(props: { kind?: StatusKind }) {
   if (!props.kind) return null
-  const { label, variant, icon: Icon } = BADGES[props.kind]
-  return (
-    <Badge variant={variant}>
-      <Icon className={props.kind === "syncing" ? "animate-spin" : undefined} />
-      {label}
-    </Badge>
-  )
+  return <StatusBadge {...BADGES[props.kind]} />
 }

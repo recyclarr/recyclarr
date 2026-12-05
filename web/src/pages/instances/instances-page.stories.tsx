@@ -744,7 +744,7 @@ export const SyncPartial = meta.story({
     const alert = await syncProblems(context, "sonarr-main did not sync")
     await expect(
       alert.getByText(
-        "Custom formats failed; quality profiles did not run because custom formats did not sync.",
+        "Custom Formats failed; Quality Profiles did not run because Custom Formats did not sync.",
         { exact: false }
       )
     ).toBeVisible()

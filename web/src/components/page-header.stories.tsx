@@ -1,4 +1,4 @@
-import { Clock, Plus, RefreshCw, Server } from "lucide-react"
+import { Clock, Eye, Plus, RefreshCw, Server } from "lucide-react"
 import { expect } from "storybook/test"
 
 import preview from "../../.storybook/preview"
@@ -29,7 +29,7 @@ export const WithStats = meta.story({
       <PageStats
         stats={[
           { label: "Instances", value: 4, icon: Server },
-          { label: "Need attention", value: 2, tone: "attention" },
+          { label: "Need attention", value: 2, tone: "bad" },
           {
             label: "Next sync",
             value: "6:00 PM",
@@ -64,6 +64,15 @@ export const WithActions = meta.story({
     await expect(
       canvas.getByRole("button", { name: "Add instance" })
     ).toBeVisible()
+  },
+})
+
+/** A quiet tag beside the title marks a mode that changes how to read the whole page. */
+export const WithLabel = meta.story({
+  args: { title: "Sync results", label: { text: "Preview", icon: Eye } },
+  argTypes: { label: { control: false } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("Preview")).toBeVisible()
   },
 })
 

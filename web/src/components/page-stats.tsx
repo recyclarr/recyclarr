@@ -1,48 +1,47 @@
-import { CircleAlert, CircleCheck, type LucideIcon } from "lucide-react"
+import type { LucideIcon } from "lucide-react"
 
 import { cn } from "cn"
 
+import { STATUS_TONES, type StatusTone } from "@/components/status-badge"
 import { Skeleton } from "@/components/ui/skeleton"
 
 /**
  * One number or fact about the page, such as how many instances need attention. `value` is
- * absent while it loads. `tone` colors it: `good` when all is well, `attention` when the user
- * should look. `note` is a short line of context, such as when something last happened.
+ * absent while it loads. `tone` gives it the icon and color of that status (`StatusTone`), the
+ * same as its status badge; only `attention` and `bad` color the value itself, so a calm page
+ * stays calm. `note` is a short line of context, such as when something last happened.
  */
 export type PageStat = {
   label: string
   value?: string | number
   note?: string
-  tone?: "good" | "attention"
+  tone?: StatusTone
   icon?: LucideIcon
 }
 
 function StatIcon(props: { stat: PageStat }) {
-  const { tone, icon } = props.stat
-  const Icon =
-    tone === "attention" ? CircleAlert : tone === "good" ? CircleCheck : icon
+  const { tone } = props.stat
+  const Icon = tone ? STATUS_TONES[tone].icon : props.stat.icon
   if (!Icon) return null
   return (
     <Icon
       aria-hidden
       className={cn(
         "size-4 shrink-0",
-        tone === "attention" && "text-destructive",
-        tone === "good" && "text-primary",
-        !tone && "text-muted-foreground"
+        tone ? STATUS_TONES[tone].text : "text-muted-foreground"
       )}
     />
   )
 }
 
 function StatValue(props: { stat: PageStat }) {
-  const { value } = props.stat
+  const { value, tone } = props.stat
   if (value === undefined) return <Skeleton className="h-5 w-10" />
   return (
     <span
       className={cn(
         "text-lg font-semibold tabular-nums",
-        props.stat.tone === "attention" && "text-destructive"
+        (tone === "attention" || tone === "bad") && STATUS_TONES[tone].text
       )}
     >
       {value}

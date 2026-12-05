@@ -107,7 +107,7 @@ function instanceStats(rows: Row[] | undefined, failed: boolean): PageStat[] {
     {
       label: "Need attention",
       value: attention,
-      tone: attention > 0 ? "attention" : "good",
+      tone: attention > 0 ? "bad" : "good",
     },
   ]
 }
