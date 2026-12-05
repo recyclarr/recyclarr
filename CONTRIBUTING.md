@@ -77,6 +77,10 @@ key and web UI sign-in (`dev`, `dev-password-0123`):
 mise run dev
 ```
 
+Each push that changes the web UI publishes the branch's Storybook to
+`https://<branch>--6b142fdf3410f8e08ad4a5bc.chromatic.com` once the Web UI checks pass. Pull
+requests from forks and `renovate/` branches do not publish.
+
 ### Testing Notifications
 
 The Apprise service forwards notifications to the ntfy service. Add this to `settings.yml`, run a
