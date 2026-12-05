@@ -95,14 +95,19 @@ jobs:
           path: web/storybook-static
 
       - name: Publish to Chromatic
-        id: chromatic
         uses: chromaui/action@2bf39c5491a49e013e1be4f110a28999b2057601 # v18.17.0
         with:
           projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
           workingDir: web
           storybookBuildDir: storybook-static
 
+      # The action reports this build's own address; show the branch address instead, which
+      # always serves the branch's latest build. Chromatic turns each run of characters other than
+      # letters and digits into one dash and keeps at most 37 characters.
       - name: Show preview link
         env:
-          STORYBOOK_URL: ${{ steps.chromatic.outputs.storybookUrl }}
-        run: echo "Storybook preview <$STORYBOOK_URL>" >> "$GITHUB_STEP_SUMMARY"
+          BRANCH: ${{ github.ref_name }}
+          APP_ID: 6b142fdf3410f8e08ad4a5bc
+        run: |
+          host=$(printf %s "$BRANCH" | tr -cs 'A-Za-z0-9' '-' | cut -c1-37)
+          echo "Storybook preview <https://$host--$APP_ID.chromatic.com>" >> "$GITHUB_STEP_SUMMARY"
