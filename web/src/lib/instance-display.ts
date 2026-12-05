@@ -73,9 +73,14 @@ export type StatusKind = "syncing" | "error" | "partial" | "healthy"
 
 /**
  * An instance's status as every page shows it: a badge for how bad it is (none before the first
- * sync), and a line that says why.
+ * sync), and a line that says why. `lastSyncJobId` is the instance's last sync, present whenever
+ * one exists, so pages link the status to that sync's results.
  */
-export type InstanceStatus = { kind?: StatusKind; line: string }
+export type InstanceStatus = {
+  kind?: StatusKind
+  line: string
+  lastSyncJobId?: string
+}
 
 /**
  * The status of `instance`. `busy` is whether a sync that includes it waits or runs, which shows
@@ -97,13 +102,21 @@ function settledStatus(instance: InstanceResponse): InstanceStatus {
     const count = instance.errors.length
     const errors =
       count === 1 ? "1 configuration error" : `${count} configuration errors`
-    return { kind: "error", line: `${errors}. ${effect}` }
+    return {
+      kind: "error",
+      line: `${errors}. ${effect}`,
+      lastSyncJobId: instance.lastSync?.jobId,
+    }
   }
   return lastSyncStatus(instance.lastSync)
 }
 
 function lastSyncStatus(lastSync?: LastSyncResponse | null): InstanceStatus {
   if (!lastSync) return { line: "Never synced" }
+  return { ...lastSyncKind(lastSync), lastSyncJobId: lastSync.jobId }
+}
+
+function lastSyncKind(lastSync: LastSyncResponse): InstanceStatus {
   const when = timeAgo(lastSync.finishedAt)
   switch (lastSync.status) {
     case "failed": {
