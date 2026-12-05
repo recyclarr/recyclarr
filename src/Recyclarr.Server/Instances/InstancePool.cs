@@ -110,6 +110,7 @@ internal static class InstancePool
                         chosen.Service,
                         chosen.Source,
                         chosen.BaseUrl,
+                        chosen.Enabled,
                         InstanceStatus.Valid,
                         config,
                         []
@@ -252,6 +253,7 @@ internal static class InstancePool
             definition.Service,
             definition.Source,
             definition.BaseUrl,
+            definition.Enabled,
             lastGood is null ? InstanceStatus.LeftOut : InstanceStatus.ChangeRejected,
             lastGood,
             errors

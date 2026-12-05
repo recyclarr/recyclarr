@@ -57,12 +57,21 @@ internal sealed class ApiInstanceCandidates(
                 instance.Service,
                 source,
                 instance.BaseUrl,
+                config.Enabled,
                 config,
                 []
             )
             : Invalid(result.Errors.Select(InstanceError.From));
 
         InstanceCandidate Invalid(IEnumerable<InstanceError> errors) =>
-            new(instance.Name, instance.Service, source, instance.BaseUrl, null, [.. errors]);
+            new(
+                instance.Name,
+                instance.Service,
+                source,
+                instance.BaseUrl,
+                Enabled: true,
+                null,
+                [.. errors]
+            );
     }
 }

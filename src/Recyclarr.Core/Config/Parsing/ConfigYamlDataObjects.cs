@@ -104,6 +104,8 @@ public record ServiceConfigYaml
     [SuppressMessage("Design", "CA1056:URI-like properties should not be strings")]
     public string? BaseUrl { get; init; }
 
+    public bool? Enabled { get; init; }
+
     public bool? DeleteOldCustomFormats { get; init; }
 
     public IReadOnlyCollection<CustomFormatConfigYaml>? CustomFormats { get; init; }

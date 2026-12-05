@@ -200,7 +200,8 @@ internal static class ProblemCodes
 
     public static readonly ProblemCode NoInstancesSelected = new(
         "noInstancesSelected",
-        "The request's service and instance filters match no configured instance."
+        "The request's service and instance filters match no configured instance, or no enabled "
+            + "instance when the request names none."
     );
 
     public static readonly ProblemCode<InstanceProblemData> UnknownInstance = new(

@@ -211,6 +211,7 @@ public static class ConfigYamlExtensions
             Source = source,
             BaseUrl = ParseUri(yaml.BaseUrl),
             ApiKey = yaml.ApiKey ?? "",
+            Enabled = yaml.Enabled ?? true,
             DeleteOldCustomFormats = yaml.DeleteOldCustomFormats ?? false,
             CustomFormats = yaml.CustomFormats?.Select(x => x.ToCustomFormatConfig()).ToList()
                 ?? [],
@@ -235,6 +236,7 @@ public static class ConfigYamlExtensions
             Source = source,
             BaseUrl = ParseUri(yaml.BaseUrl),
             ApiKey = yaml.ApiKey ?? "",
+            Enabled = yaml.Enabled ?? true,
             DeleteOldCustomFormats = yaml.DeleteOldCustomFormats ?? false,
             CustomFormats = yaml.CustomFormats?.Select(x => x.ToCustomFormatConfig()).ToList()
                 ?? [],

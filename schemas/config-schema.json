@@ -25,6 +25,11 @@
       "type": "string",
       "description": "The base URL of your instance. Basically this is the URL you bookmark to get to the front page."
     },
+    "enabled": {
+      "type": "boolean",
+      "description": "Set to false to skip this instance in scheduled syncs and in syncs that name no instances. A sync that names the instance still runs it. Not allowed in include files.",
+      "default": true
+    },
     "delete_old_custom_formats": {
       "type": "boolean",
       "description": "If enabled, custom formats that you remove from your YAML configuration OR that are removed from the guide will be deleted from your Radarr instance.",
@@ -46,6 +51,9 @@
           "type": "string",
           "minLength": 1,
           "description": "The API key from Radarr"
+        },
+        "enabled": {
+          "$ref": "#/$defs/enabled"
         },
         "quality_definition": {
           "$ref": "config/quality-definition.json"
@@ -89,6 +97,9 @@
           "type": "string",
           "minLength": 1,
           "description": "The API key from Sonarr."
+        },
+        "enabled": {
+          "$ref": "#/$defs/enabled"
         },
         "quality_definition": {
           "$ref": "config/quality-definition.json"

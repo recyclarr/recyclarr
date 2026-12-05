@@ -29,7 +29,10 @@ internal sealed record ServerConfiguration(IReadOnlyList<InstanceState> States)
     public IReadOnlyList<InstanceState> FindLeftOut(IReadOnlyCollection<string> names) =>
         [.. names.Select(Find).OfType<InstanceState>().Where(x => x.Active is null)];
 
-    // An empty name list selects every instance of the requested service.
+    /// <summary>
+    /// The instances a sync runs. An empty name list selects every enabled instance of the
+    /// requested service; named instances run whether they are enabled or not.
+    /// </summary>
     public IReadOnlyList<IServiceConfiguration> Select(
         SupportedServices? service,
         IReadOnlyCollection<string> names
@@ -39,7 +42,8 @@ internal sealed record ServerConfiguration(IReadOnlyList<InstanceState> States)
                 (service is null || x.ServiceType == service)
                 && (
                     names.Count == 0
-                    || names.Contains(x.InstanceName, StringComparer.OrdinalIgnoreCase)
+                        ? x.Enabled
+                        : names.Contains(x.InstanceName, StringComparer.OrdinalIgnoreCase)
                 )
             ),
         ];

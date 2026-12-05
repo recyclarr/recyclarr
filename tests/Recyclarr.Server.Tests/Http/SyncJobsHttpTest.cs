@@ -312,6 +312,97 @@ internal sealed class SyncJobsHttpTest : ServerHttpFixture
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
+    private void AddEnabledAndDisabledInstances() =>
+        Fs.AddFile(
+            Paths.ConfigDirectory.File("recyclarr.yml"),
+            new MockFileData(
+                """
+                radarr:
+                  enabled-instance:
+                    base_url: http://localhost:7878
+                    api_key: asdf
+                  disabled-instance:
+                    base_url: http://localhost:7879
+                    api_key: asdf
+                    enabled: false
+                """
+            )
+        );
+
+    [Test]
+    public async Task Sync_without_instance_names_skips_disabled_instances()
+    {
+        AddEnabledAndDisabledInstances();
+        using var client = CreateClient();
+
+        var (response, created) = await client.POSTAsync<
+            CreateJobEndpoint,
+            CreateSyncJobRequest,
+            CreateSyncJobResponse
+        >(new CreateSyncJobRequest());
+
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var job = (await RestService.For<ISyncApi>(client).JobsGet(created.Id)).Content;
+        job.Should().NotBeNull();
+        job.Progress.Select(x => x.Name).Should().Equal("enabled-instance");
+    }
+
+    [Test]
+    public async Task Sync_that_names_a_disabled_instance_runs_it()
+    {
+        AddEnabledAndDisabledInstances();
+        using var client = CreateClient();
+
+        var (response, created) = await client.POSTAsync<
+            CreateJobEndpoint,
+            CreateSyncJobRequest,
+            CreateSyncJobResponse
+        >(new CreateSyncJobRequest { Instances = ["disabled-instance"] });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var job = (await RestService.For<ISyncApi>(client).JobsGet(created.Id)).Content;
+        job.Should().NotBeNull();
+        job.Progress.Select(x => x.Name).Should().Equal("disabled-instance");
+    }
+
+    [Test]
+    public async Task Sync_without_instance_names_is_rejected_when_every_instance_is_disabled()
+    {
+        Fs.AddFile(
+            Paths.ConfigDirectory.File("recyclarr.yml"),
+            new MockFileData(
+                """
+                radarr:
+                  disabled-instance:
+                    base_url: http://localhost:7878
+                    api_key: asdf
+                    enabled: false
+                """
+            )
+        );
+        using var client = CreateClient();
+
+        var (response, problem) = await client.POSTAsync<
+            CreateJobEndpoint,
+            CreateSyncJobRequest,
+            CreateSyncJobProblemDetails
+        >(new CreateSyncJobRequest());
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        problem
+            .Problems.Should()
+            .ContainSingle()
+            .Which.Should()
+            .BeEquivalentTo(
+                new
+                {
+                    Code = "noInstancesSelected",
+                    Detail = "The sync request did not match any enabled instance.",
+                }
+            );
+        Services.GetRequiredService<ISyncJobStore>().GetAll(null, null).Should().BeEmpty();
+    }
+
     [Test]
     public async Task Server_without_instances_rejects_sync_with_conflict()
     {

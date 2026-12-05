@@ -75,6 +75,10 @@ change through the Recyclarr API. _Avoid_: Managed instance, UI-owned instance, 
 **YAML instance**: A Sonarr or Radarr instance whose configuration the user maintains in YAML files.
 _Avoid_: Unmanaged instance, user-managed instance
 
+**Disabled instance**: An **API instance** or **YAML instance** that syncs skip unless a
+**Sync request** names it. It is still checked like every other instance. _Avoid_: Paused instance,
+inactive instance
+
 **Fault**: An unexpected operational or software failure during a sync. A fault is not an outcome.
 
 **Progress**: A transient observation of ongoing sync execution. Progress is not part of a terminal

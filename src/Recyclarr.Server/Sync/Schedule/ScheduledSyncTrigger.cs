@@ -3,7 +3,7 @@ using Recyclarr.Server.Resources;
 namespace Recyclarr.Server.Sync.Schedule;
 
 /// <summary>
-/// Handles one schedule occurrence: queues a sync of every configured instance, or records the
+/// Handles one schedule occurrence: queues a sync of every enabled instance, or records the
 /// occurrence as skipped when another job is pending or running. A skipped occurrence never runs.
 /// </summary>
 internal sealed class ScheduledSyncTrigger(
@@ -15,8 +15,8 @@ internal sealed class ScheduledSyncTrigger(
 {
     public async Task TriggerAsync(DateTimeOffset occurrence)
     {
-        var instances = resources.Current.Configuration.InstanceNames;
-        if (instances.Count == 0)
+        var configuration = resources.Current.Configuration;
+        if (configuration.Instances.Count == 0)
         {
             log.Warning(
                 "Scheduled sync at {Occurrence} not run: no instances are configured",
@@ -25,9 +25,20 @@ internal sealed class ScheduledSyncTrigger(
             return;
         }
 
+        var settings = new ServerSyncSettings(Service: null, Instances: [], Preview: false);
+        var instances = configuration.Select(settings.Service, settings.Instances);
+        if (instances.Count == 0)
+        {
+            log.Warning(
+                "Scheduled sync at {Occurrence} not run: no instances are enabled",
+                occurrence
+            );
+            return;
+        }
+
         var job = store.CreateScheduled(
-            new ServerSyncSettings(Service: null, Instances: [], Preview: false),
-            instances,
+            settings,
+            [.. instances.Select(x => x.InstanceName)],
             occurrence
         );
 

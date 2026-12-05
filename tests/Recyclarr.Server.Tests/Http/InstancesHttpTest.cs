@@ -221,6 +221,32 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
     }
 
     [Test]
+    public async Task Disabled_instances_count_in_clash_checks()
+    {
+        AddYaml(
+            """
+            radarr:
+              enabled-one:
+                base_url: http://same:7878
+                api_key: key
+              disabled-one:
+                base_url: http://same:7878
+                api_key: key
+                enabled: false
+            """
+        );
+        using var client = CreateClient();
+
+        var instances = await List(client);
+
+        instances
+            .Should()
+            .AllSatisfy(x =>
+                x.Errors.Should().ContainSingle().Which.Code.Should().Be("baseUrlShared")
+            );
+    }
+
+    [Test]
     public async Task Get_returns_one_instance_or_not_found()
     {
         AddYaml(YamlInstances);

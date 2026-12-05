@@ -13,6 +13,7 @@ public abstract record ServiceConfiguration : IServiceConfiguration
 
     public Uri BaseUrl { get; set; } = UnsetBaseUrl;
     public string ApiKey { get; init; } = "";
+    public bool Enabled { get; init; } = true;
 
     public ICollection<CustomFormatConfig> CustomFormats { get; init; } = [];
     public CustomFormatGroupsConfig CustomFormatGroups { get; init; } = new();

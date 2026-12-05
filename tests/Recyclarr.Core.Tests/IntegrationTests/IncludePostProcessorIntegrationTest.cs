@@ -1,4 +1,5 @@
 using System.IO.Abstractions;
+using Autofac;
 using Recyclarr.Config.Parsing;
 using Recyclarr.Config.Parsing.PostProcessing;
 using Recyclarr.Config.Parsing.PostProcessing.ConfigMerging;
@@ -7,6 +8,14 @@ namespace Recyclarr.Core.Tests.IntegrationTests;
 
 internal sealed class IncludePostProcessorIntegrationTest : CoreIntegrationTestFixture
 {
+    private readonly ILogger _log = Substitute.For<ILogger>();
+
+    protected override void RegisterStubsAndMocks(ContainerBuilder builder)
+    {
+        base.RegisterStubsAndMocks(builder);
+        builder.RegisterInstance(_log).As<ILogger>();
+    }
+
     [Test]
     public void No_change_when_no_includes()
     {
@@ -197,6 +206,33 @@ internal sealed class IncludePostProcessorIntegrationTest : CoreIntegrationTestF
                     },
                 }
             );
+    }
+
+    [Test]
+    public void Enabled_in_an_include_is_ignored_with_a_warning()
+    {
+        var sut = Resolve<IncludePostProcessor>();
+
+        var includePath = Fs.CurrentDirectory().File("include.yml");
+        Fs.AddFile(includePath, new MockFileData("enabled: false"));
+
+        var config = new RootConfigYaml
+        {
+            Radarr = new Dictionary<string, RadarrConfigYaml?>
+            {
+                ["service1"] = new()
+                {
+                    BaseUrl = "http://localhost",
+                    ApiKey = "key",
+                    Include = [new ConfigYamlInclude { Config = includePath.FullName }],
+                },
+            },
+        };
+
+        var result = sut.Process(config);
+
+        result.Radarr.Should().ContainKey("service1").WhoseValue!.Enabled.Should().BeNull();
+        _log.Received().Warning("`enabled` is not allowed in YAML includes");
     }
 
     [Test]

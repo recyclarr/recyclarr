@@ -128,6 +128,7 @@ internal sealed class ServerConfigLoader(
                 loaded.ServiceType,
                 source,
                 loaded.Yaml.BaseUrl,
+                config.Enabled,
                 config,
                 []
             )
@@ -139,6 +140,7 @@ internal sealed class ServerConfigLoader(
                 loaded.ServiceType,
                 source,
                 loaded.Yaml.BaseUrl,
+                loaded.Yaml.Enabled ?? true,
                 null,
                 [.. errors]
             );

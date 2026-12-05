@@ -7,7 +7,8 @@ namespace Recyclarr.Server.Instances;
 /// <summary>
 /// One instance definition a resolve found: its configuration when every check passed, or the
 /// reasons it failed. <see cref="BaseUrl"/> is the base URL as written, shown to clients even when
-/// the definition is invalid. Whether it replaces the published version is decided by
+/// the definition is invalid. <see cref="Enabled"/> is the definition's own value, also known when
+/// it is invalid. Whether it replaces the published version is decided by
 /// <see cref="InstancePool"/>.
 /// </summary>
 internal sealed record InstanceCandidate(
@@ -15,6 +16,7 @@ internal sealed record InstanceCandidate(
     SupportedServices Service,
     InstanceSource Source,
     string? BaseUrl,
+    bool Enabled,
     IServiceConfiguration? Configuration,
     IReadOnlyList<InstanceError> Errors
 );
