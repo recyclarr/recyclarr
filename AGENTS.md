@@ -314,19 +314,19 @@ Test conventions live in the `testing` skill.
 
 ### Local Processes
 
-The user's `mise run dev` (server, web dev server, Storybook) owns the default ports and the dev
-config's state. MUST NOT stop, restart, or send requests to those processes. Their full output,
-overwritten on each start, is in `/tmp/recyclarr-dev/{server,web,storybook}.log`; read it to
-diagnose them.
+The user's `mise run dev` (server, web dev server) owns the default ports and the dev config's
+state. MUST NOT stop, restart, or send requests to those processes. Their full output, overwritten
+on each start, is in `/tmp/recyclarr-dev/{server,web}.log`; read it to diagnose them.
 
 - Server or web dev server needed: run `mise run sandbox` (`--web` adds the web dev server). It
   prints `RECYCLARR_SERVER_URL` and the management URL. Set that variable for CLI runs; pass both
   URLs to httpyac as `--var baseUrl=<url> --var managementUrl=<url>`.
-- Storybook: follow `web/AGENTS.md`.
+- Storybook: runs apart from `mise run dev`; start, restart, and leave it running per
+  `web/AGENTS.md`.
 
-Run long-lived processes (server, `dotnet watch`) as background shell tasks; read their output there
-and stop them through the same tool when done. NEVER use `pkill -f`; it can match and kill your own
-shell.
+Run other long-lived processes (server, `dotnet watch`) as background shell tasks; read their output
+there and stop them through the same tool when done. NEVER use `pkill -f`; it can match and kill
+your own shell.
 
 ### Smoke Test
 

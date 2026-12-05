@@ -14,9 +14,7 @@ the UX rules in screenshots. A passing build does not prove the UI is correct.
 
 ## Start
 
-1. The Storybook MCP tools (`docs-list`, `docs-show`) are required. If they are unavailable, stop
-   and tell the user before any other step.
-2. Read `web/AGENTS.md`, then read the UX rules file it names in full.
+Read `web/AGENTS.md`, then read the UX rules file it names in full.
 
 ## Spec
 
@@ -48,18 +46,18 @@ reviews each page built from its final parts, on sample data in the API's real r
 so later work adds behavior without changing what the user saw.
 
 1. Update the catalog first: add or change each component the spec needs, with its stories,
-   before any page uses it. Choose components with `docs-show`. Never defer a spec state because
-   the catalog lacks a component.
+   before any page uses it. Choose components with Storybook's `docs show`. Never defer a spec
+   state because the catalog lacks a component.
    - Before adding a UI piece, search the catalog and the existing pages for the same pattern.
      When a page already has it, move it into the catalog and use it in both places.
    - Catalog components take data, not markup or styling, so every use looks the same. When
      merging variants, keep the look the user already reviewed; ask when it is unclear which.
    - Describe what each component with stories is for and when to use it in a JSDoc comment on
      the component, shadcn files included; re-add it when the shadcn CLI overwrites a file. The
-     Storybook MCP tools read neither `parameters.docs.description` nor a comment above a CSF 4
+     Storybook docs tools read neither `parameters.docs.description` nor a comment above a CSF 4
      `meta` (storybookjs/storybook#36315).
 2. Give each state in the spec its own story. Write stories in CSF 4 (`preview.meta`,
-   `meta.story`) like the existing files, even where Storybook MCP instructions show CSF 3.
+   `meta.story`) like the existing files, even where Storybook's own docs show CSF 3.
    Implement only the behavior needed to reach the state. A component that calls the API gets
    its data from MSW handlers added with `msw.use()` in `beforeEach` (`parameters.msw` does not
    work in CSF 4), never from a running server. When a file's stories set mocks in `beforeEach`
@@ -98,7 +96,8 @@ so later work adds behavior without changing what the user saw.
 Use the Playwright CLI from `web/`; run `bunx playwright-cli --help` once for commands. Save
 screenshots under the session temp directory with `--filename`, never in the repository.
 
-1. Get story IDs from the MCP tool `stories-find-by-component` or `docs-list`.
+1. Get story IDs from Storybook's `stories changed`, `stories find-by-component`, or
+   `docs list --withStoryIds true`.
 
 2. Open the first story, then use `goto <url>` for the rest. Without local Chrome, see
    `bunx playwright-cli --help install-browser`.

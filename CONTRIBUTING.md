@@ -69,12 +69,18 @@ Run a CLI command. Without a configured server, the CLI starts a temporary serve
 dotnet run --project src/Recyclarr.Cli -- sync --preview
 ```
 
-To work on the server or web UI, run the server with hot reload, the web UI dev server, and
-Storybook together. This also starts the `compose.yaml` services. mise sets a fixed development API
-key and web UI sign-in (`dev`, `dev-password-0123`):
+To work on the server or web UI, run the server with hot reload and the web UI dev server together.
+This also starts the `compose.yaml` services. mise sets a fixed development API key and web UI
+sign-in (`dev`, `dev-password-0123`):
 
 ```bash
 mise run dev
+```
+
+Storybook, the web UI's component catalog, runs separately on <http://localhost:6006>:
+
+```bash
+mise run web:storybook
 ```
 
 Each push that changes the web UI publishes the branch's Storybook to

@@ -26,31 +26,30 @@ uv = "latest"
 vhs = "latest"
 
 [vars]
-# The user's dev services (fixed ports, one stack at a time) write their whole output here,
-# overwritten on each start. Agent-started processes never write here.
+# The dev services and Storybook (fixed ports, one copy each) write their whole output here,
+# overwritten on each start. Other agent-started processes never write here.
 dev_logs = "/tmp/recyclarr-dev"
 
 [tasks.dev]
-description = "Start compose.yaml services; run the server (dotnet watch), web UI dev server, Storybook"
-depends = ["services", "server:watch", "web:dev", "web:storybook", "dev:urls"]
+description = "Start compose.yaml services; run the server (dotnet watch) and web UI dev server"
+depends = ["services", "server:watch", "web:dev", "dev:urls"]
 
 [tasks.services]
 description = "Start the Sonarr, Radarr, and notification services in compose.yaml"
 run = "docker compose up -d --quiet-pull"
 
-# The dev services log only to files; this prints where, then their URLs once all three respond.
+# The dev services log only to files; this prints where, then their URLs once both respond.
 # Fixed ports (strict in web/package.json) keep these URLs valid.
 [tasks."dev:urls"]
 hide = true
 run = '''
-printf 'Logs: %s/{server,web,storybook}.log\n' "{{vars.dev_logs}}"
-for url in http://localhost:7982 http://localhost:5173 http://localhost:6006; do
+printf 'Logs: %s/{server,web}.log\n' "{{vars.dev_logs}}"
+for url in http://localhost:7982 http://localhost:5173; do
     until curl -so /dev/null "$url"; do sleep 1; done
 done
 printf '\nReady:\n'
 printf '  Web UI:        http://localhost:5173 (sign in as %s / %s)\n' \
     "$RECYCLARR_AUTH_USERNAME" "$RECYCLARR_AUTH_PASSWORD"
-printf '  Storybook:     http://localhost:6006\n'
 printf '  API reference: http://localhost:7982/scalar/\n\n'
 '''
 
@@ -102,7 +101,7 @@ bun run dev > "{{vars.dev_logs}}/web.log" 2>&1
 '''
 
 [tasks."web:storybook"]
-description = "Run the web UI component catalog (Storybook) and its agent MCP server"
+description = "Run the web UI component catalog (Storybook) on port 6006, apart from mise run dev"
 depends = ["web:install"]
 dir = "web"
 run = '''

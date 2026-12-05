@@ -64,7 +64,6 @@ export default defineMain({
   addons: [
     "@storybook/addon-a11y",
     "@storybook/addon-docs",
-    "@storybook/addon-mcp",
     "@storybook/addon-themes",
     "@storybook/addon-vitest",
   ],
