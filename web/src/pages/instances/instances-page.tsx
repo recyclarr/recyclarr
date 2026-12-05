@@ -1,6 +1,8 @@
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
 import {
+  ChevronRight,
   Eye,
   LoaderCircle,
   Lock,
@@ -49,6 +51,7 @@ import {
   instanceStatus,
   isNotSyncing,
   SERVICE_NAMES,
+  type InstanceStatus,
 } from "@/lib/instance-display"
 
 import { ALL_INSTANCES, type SyncOutcome } from "./sync-outcome"
@@ -67,16 +70,34 @@ function SyncLabel(props: { syncing: boolean; idle: string }) {
   )
 }
 
-/** The status line, and for settings errors, where to see them. */
+/**
+ * The status line, with a link to the results of the last sync it describes, and for settings
+ * errors, where to see them.
+ */
 function StatusLines(props: {
   instance: InstanceResponse
-  line: string
+  status: InstanceStatus
   action: string
 }) {
-  const count = props.instance.errors.length
+  const { instance, status } = props
+  const count = instance.errors.length
   return (
     <>
-      <span>{props.line}</span>
+      <span className="flex flex-wrap items-baseline gap-x-2">
+        <span>{status.line}</span>
+        {status.lastSyncJobId && (
+          <Button variant="link" size="sm" className="h-auto p-0" asChild>
+            <Link
+              to="/syncs/$jobId"
+              params={{ jobId: status.lastSyncJobId }}
+              search={{ instance: instance.name }}
+              aria-label={`Details for ${instance.name}`}
+            >
+              Details <ChevronRight />
+            </Link>
+          </Button>
+        )}
+      </span>
       {count > 0 && (
         <span className="text-destructive">
           Open {props.action} to see {count === 1 ? "it" : "them"}.
@@ -128,7 +149,7 @@ function InstanceCard(props: {
         )}
         <StatusLines
           instance={instance}
-          line={status.line}
+          status={status}
           action={fromYaml ? "View" : "Edit"}
         />
       </CardContent>
@@ -236,15 +257,29 @@ function NoInstances(props: { onAdd: () => void }) {
   )
 }
 
-/** One alert line for each instance whose latest sync, or refused start, did not sync. */
+/** Why an instance did not sync, and the sync whose results tell more, if it ran. */
+type SyncProblem = { reason: string; jobId?: string }
+
+/**
+ * One alert line for each instance whose latest sync, or refused start, did not sync. A line for
+ * a sync that ran links to its results, with that instance first.
+ */
 function SyncProblems(props: {
-  problems: ReadonlyMap<string, string>
+  problems: ReadonlyMap<string, SyncProblem>
   onDismiss: () => void
 }) {
-  const problems = [...props.problems].map(([name, reason]) => ({
+  const problems = [...props.problems].map(([name, { reason, jobId }]) => ({
     id: name,
     subject: name,
     message: reason,
+    link: jobId
+      ? {
+          label: "Details",
+          to: "/syncs/$jobId" as const,
+          params: { jobId },
+          search: { instance: name },
+        }
+      : undefined,
   }))
   return (
     <ProblemListAlert
@@ -268,9 +303,9 @@ function SyncProblems(props: {
  */
 export function InstancesPage() {
   const queryClient = useQueryClient()
-  const [syncProblems, setSyncProblems] = useState<ReadonlyMap<string, string>>(
-    new Map()
-  )
+  const [syncProblems, setSyncProblems] = useState<
+    ReadonlyMap<string, SyncProblem>
+  >(new Map())
   const { list, start, isBusy } = useSyncTracking(showOutcomes)
   const diagnostics = useDiagnosticsList()
   const [formTarget, setFormTarget] = useState<FormTarget>({ mode: "add" })
@@ -290,7 +325,7 @@ export function InstancesPage() {
       const next = new Map(current)
       for (const o of outcomes) {
         if (o.synced) next.delete(o.name)
-        else next.set(o.name, o.reason)
+        else next.set(o.name, { reason: o.reason, jobId: o.jobId })
       }
       return next
     })

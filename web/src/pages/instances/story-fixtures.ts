@@ -18,7 +18,8 @@ export const TEST_SAVED = "/api/v1/instances/:name/test"
 const minutesAgo = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString()
 
-const LAST_JOB_ID = "5e2d8a41-7c3b-4f60-9e1d-2a8b6c4f0d73"
+/** The sync job of every sample instance's last sync. */
+export const LAST_JOB_ID = "5e2d8a41-7c3b-4f60-9e1d-2a8b6c4f0d73"
 
 const succeeded = (serviceVersion: string): LastSyncResponse => ({
   jobId: LAST_JOB_ID,

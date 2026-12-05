@@ -15,6 +15,7 @@ import { OverviewPage } from "./overview-page"
 import {
   answering,
   INSTANCES,
+  LAST_JOB_ID,
   never,
   partial,
   RADARR_4K,
@@ -99,7 +100,10 @@ async function stat(context: PlayContext, label: string) {
   return within(group)
 }
 
-/** Each instance's status, problems first; the counts and the next scheduled sync above them. */
+/**
+ * Each instance's status, problems first; the counts and the next scheduled sync above them. A
+ * row with a last sync links to its results.
+ */
 export const Default = meta.story({
   play: async (context) => {
     await expect(
@@ -124,6 +128,18 @@ export const Default = meta.story({
     await expect(
       within(rows[3]).getByText("Radarr · Never synced")
     ).toBeVisible()
+    // Rows with a last sync open its results with that instance first
+    for (const [index, name] of [
+      "radarr-4k",
+      "radarr-main",
+      "sonarr-main",
+    ].entries()) {
+      await expect(within(rows[index]).getByRole("link")).toHaveAttribute(
+        "href",
+        `/syncs/${LAST_JOB_ID}?instance=${name}`
+      )
+    }
+    await expect(within(rows[3]).queryByRole("link")).toBeNull()
     await expect(
       page(context).getByRole("link", { name: "Manage instances" })
     ).toHaveAttribute("href", "/instances")
@@ -333,7 +349,10 @@ export const SyncEnds = meta.story({
   },
 })
 
-/** Configuration errors show as Error, with what syncs do until they are fixed. */
+/**
+ * Configuration errors show as Error, with what syncs do until they are fixed. A row with a last
+ * sync still links to it; one that never synced does not.
+ */
 export const ConfigurationErrors = meta.story({
   beforeEach: serving([
     SONARR_MAIN_REJECTED,
@@ -342,15 +361,17 @@ export const ConfigurationErrors = meta.story({
   ]),
   play: async (context) => {
     const list = await instanceList(context)
+    const invalid = list.getByText(
+      "Sonarr · 2 configuration errors. Not syncing until fixed."
+    )
+    await expect(invalid).toBeVisible()
+    await expect(invalid.closest("a")).toBeNull()
     await expect(
-      list.getByText(
-        "Sonarr · 2 configuration errors. Not syncing until fixed."
-      )
-    ).toBeVisible()
-    await expect(
-      list.getByText(
-        "Sonarr · 1 configuration error. Syncing the last working configuration until fixed."
-      )
-    ).toBeVisible()
+      list
+        .getByText(
+          "Sonarr · 1 configuration error. Syncing the last working configuration until fixed."
+        )
+        .closest("a")
+    ).toHaveAttribute("href", `/syncs/${LAST_JOB_ID}?instance=sonarr-main`)
   },
 })

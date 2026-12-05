@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router"
 import { ChevronRight, Clock, Server } from "lucide-react"
 
+import { cn } from "cn"
+
 import {
   useDiagnosticsList,
   useSyncGetSchedule,
@@ -112,18 +114,56 @@ function instanceStats(rows: Row[] | undefined, failed: boolean): PageStat[] {
   ]
 }
 
-function InstanceRow({ instance, status }: Row) {
+function RowContent({ instance, status }: Row) {
   return (
-    <li className="flex flex-col gap-1 py-3">
-      <div className="flex items-center justify-between gap-2">
+    <span className="flex min-w-0 flex-1 flex-col gap-1">
+      <span className="flex items-center justify-between gap-2">
         <span className="min-w-0 font-medium wrap-anywhere">
           {instance.name}
         </span>
         <InstanceStatusBadge kind={status.kind} />
-      </div>
+      </span>
       <span className="text-muted-foreground">
         {SERVICE_NAMES[instance.service]} · {status.line}
       </span>
+    </span>
+  )
+}
+
+const ROW = "-mx-2 flex items-center gap-2 rounded-md px-2 py-3"
+
+/**
+ * One instance and its status. When the line describes the last sync, the whole row links to
+ * that sync's results with the instance first; an instance that never synced is a plain row.
+ */
+function InstanceRow(row: Row) {
+  const jobId = row.status.lastSyncJobId
+  if (!jobId) {
+    return (
+      <li className={ROW}>
+        <RowContent {...row} />
+        {/* Keeps the badge in line with the badges of linked rows */}
+        <span aria-hidden className="size-4 shrink-0" />
+      </li>
+    )
+  }
+  return (
+    <li>
+      <Link
+        to="/syncs/$jobId"
+        params={{ jobId }}
+        search={{ instance: row.instance.name }}
+        className={cn(
+          ROW,
+          "hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+        )}
+      >
+        <RowContent {...row} />
+        <ChevronRight
+          aria-hidden
+          className="size-4 shrink-0 text-muted-foreground"
+        />
+      </Link>
     </li>
   )
 }

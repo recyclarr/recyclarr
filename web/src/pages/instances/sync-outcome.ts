@@ -21,10 +21,13 @@ import {
 /** The subject of a line about a Sync all request rather than one instance. */
 export const ALL_INSTANCES = "All instances"
 
-/** How one sync ended for one instance, or for a Sync all request the server refused. */
+/**
+ * How one sync ended for one instance, or for a Sync all request the server refused. `jobId` is
+ * the sync whose results tell more; a sync the server refused to start has none.
+ */
 export type SyncOutcome =
   | { name: string; synced: true }
-  | { name: string; synced: false; reason: string }
+  | { name: string; synced: false; reason: string; jobId?: string }
 
 type Pipeline = { status: PipelineStatus; blockedBy?: BlockingPipeline | null }
 
@@ -77,15 +80,17 @@ export function finishedOutcomes(
     results.instances.map((r) => [r.name.toLowerCase(), r] as const)
   )
   const missing = [...names].filter((n) => !byName.has(n.toLowerCase()))
+  const jobId = results.id
   return [
     ...results.instances.map((r): SyncOutcome =>
       r.status === "succeeded"
         ? { name: r.name, synced: true }
-        : { name: r.name, synced: false, reason: reasonOf(r) }
+        : { name: r.name, synced: false, reason: reasonOf(r), jobId }
     ),
     ...missing.map((name): SyncOutcome => ({
       name,
       synced: false,
+      jobId,
       reason: results.fault
         ? faultReason(results.fault)
         : `The sync stopped before ${name} finished.`,
@@ -93,8 +98,12 @@ export function finishedOutcomes(
   ]
 }
 
-/** One line per instance when the results of a finished sync cannot be read. */
+/**
+ * One line per instance when the results of the finished sync `jobId` cannot be read; its page
+ * may still read them later.
+ */
 export const unreadableOutcomes = (
+  jobId: string,
   names: Iterable<string>,
   error: unknown
 ): SyncOutcome[] =>
@@ -102,6 +111,7 @@ export const unreadableOutcomes = (
     name,
     synced: false,
     reason: `Cannot read the sync results. ${errorMessage(error)}`,
+    jobId,
   }))
 
 /**

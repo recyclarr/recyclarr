@@ -77,7 +77,7 @@ export function useSyncTracking(report: (outcomes: SyncOutcome[]) => void) {
       )
       reportRef.current(finishedOutcomes(names, results))
     } catch (error) {
-      reportRef.current(unreadableOutcomes(names, error))
+      reportRef.current(unreadableOutcomes(jobId, names, error))
     }
   }
 

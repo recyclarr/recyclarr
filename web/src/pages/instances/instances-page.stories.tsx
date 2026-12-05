@@ -23,6 +23,7 @@ import {
   fillNewInstance,
   INSTANCE,
   INSTANCES,
+  LAST_JOB_ID,
   never,
   partial,
   problem,
@@ -450,7 +451,10 @@ export const InvalidApiFixed = meta.story({
   },
 })
 
-/** A YAML edit that failed its checks: syncs keep the last settings that passed. */
+/**
+ * A YAML edit that failed its checks: syncs keep the last settings that passed, and Details still
+ * opens the last sync.
+ */
 export const ChangeRejected = meta.story({
   beforeEach: seed([SONARR_MAIN_REJECTED, RADARR_MAIN]),
   play: async (context) => {
@@ -462,6 +466,9 @@ export const ChangeRejected = meta.story({
       )
     ).toBeVisible()
     await expect(sonarr.getByRole("button", { name: "Sync now" })).toBeEnabled()
+    await expect(
+      sonarr.getByRole("link", { name: "Details for sonarr-main" })
+    ).toHaveAttribute("href", `/syncs/${LAST_JOB_ID}?instance=sonarr-main`)
   },
 })
 
@@ -509,7 +516,7 @@ export const FilesUnreadable = meta.story({
   },
 })
 
-/** A new instance: no version, no status badge, and "Never synced". */
+/** A new instance: no version, no status badge, "Never synced", and no sync to link to. */
 export const NeverSynced = meta.story({
   beforeEach: seed([{ ...RADARR_4K, lastSync: null }]),
   play: async (context) => {
@@ -517,6 +524,9 @@ export const NeverSynced = meta.story({
     await expect(radarr4k.getByText("Never synced")).toBeVisible()
     await expect(radarr4k.getByText("Radarr")).toBeVisible()
     await expect(radarr4k.queryByText("Error")).toBeNull()
+    await expect(
+      radarr4k.queryByRole("link", { name: "Details for radarr-4k" })
+    ).toBeNull()
   },
 })
 
@@ -536,7 +546,10 @@ export const KeyRejected = meta.story({
   },
 })
 
-/** The last sync finished, but some changes were not applied. */
+/**
+ * The last sync finished, but some changes were not applied. Details opens that sync's results
+ * with this instance first.
+ */
 export const PartialSync = meta.story({
   beforeEach: seed([{ ...RADARR_MAIN, lastSync: partial("5.14.0") }]),
   play: async (context) => {
@@ -547,6 +560,9 @@ export const PartialSync = meta.story({
         "Last sync 5 minutes ago. Some changes were not applied."
       )
     ).toBeVisible()
+    await expect(
+      radarr.getByRole("link", { name: "Details for radarr-main" })
+    ).toHaveAttribute("href", `/syncs/${LAST_JOB_ID}?instance=radarr-main`)
   },
 })
 
@@ -702,7 +718,19 @@ export const SyncSucceeded = meta.story({
   },
 })
 
-/** A failed sync gets an alert line with the reason, and the card's badge follows it. */
+/** The alert line's Details link opens the results of the sync that ran `name`, with it first. */
+async function expectDetailsLink(alert: Queries, name: string) {
+  const job = [...finishedJobs.values()].findLast((j) => j.names.includes(name))
+  await expect(job).toBeDefined()
+  await expect(
+    alert.getByRole("link", { name: `Details for ${name}` })
+  ).toHaveAttribute("href", `/syncs/${job?.id}?instance=${name}`)
+}
+
+/**
+ * A failed sync gets an alert line with the reason and a link to the sync's results, and the
+ * card's badge follows it.
+ */
 export const SyncFailed = meta.story({
   beforeEach: syncing({ "radarr-4k": [KEY_REJECTED] }),
   play: async (context) => {
@@ -711,12 +739,13 @@ export const SyncFailed = meta.story({
     await expect(
       alert.getByText("The server rejected the API key.", { exact: false })
     ).toBeVisible()
+    await expectDetailsLink(alert, "radarr-4k")
     const radarr4k = await syncEnded(context, "radarr-4k")
     await expect(radarr4k.getByText("Error")).toBeVisible()
   },
 })
 
-/** A partial sync lists the parts that did not sync. */
+/** A partial sync lists the parts that did not sync, and links to the sync's results. */
 export const SyncPartial = meta.story({
   beforeEach: syncing({
     "sonarr-main": [
@@ -748,6 +777,7 @@ export const SyncPartial = meta.story({
         { exact: false }
       )
     ).toBeVisible()
+    await expectDetailsLink(alert, "sonarr-main")
   },
 })
 
@@ -812,7 +842,10 @@ export const SyncStartedElsewhere = meta.story({
   },
 })
 
-/** The server refuses a sync of an instance whose settings broke since the page loaded. */
+/**
+ * The server refuses a sync of an instance whose settings broke since the page loaded. The sync
+ * never ran, so its line has no Details link.
+ */
 export const SyncRejected = meta.story({
   beforeEach: answering(
     http.post(SYNC_JOBS, () =>
@@ -853,6 +886,7 @@ export const SyncRejected = meta.story({
         }
       )
     ).toBeVisible()
+    await expect(alert.queryByRole("link")).toBeNull()
     const radarr = await card(context, "radarr-main")
     await expect(radarr.getByRole("button", { name: "Sync now" })).toBeEnabled()
   },
