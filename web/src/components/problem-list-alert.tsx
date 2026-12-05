@@ -1,3 +1,4 @@
+import { Link, type LinkOptions } from "@tanstack/react-router"
 import { CircleAlert, TriangleAlert, X } from "lucide-react"
 
 import {
@@ -11,9 +12,16 @@ import { InlineCode, InlineMarkdown } from "@/components/ui/inline-markdown"
 
 /**
  * One line of the alert: what is wrong, and the item it is about when the message does not name
- * one. The message may use inline Markdown, as server messages do for setting names.
+ * one. The message may use inline Markdown, as server messages do for setting names. `link` ends
+ * the line with a link to a page that tells more, such as a sync's results; its accessible name
+ * adds the subject, so several lines with the same label stay distinct.
  */
-export type Problem = { id: string; subject?: string; message: string }
+export type Problem = {
+  id: string
+  subject?: string
+  message: string
+  link?: { label: string } & LinkOptions
+}
 
 /**
  * One alert for a group of problems of the same kind, one line per item, so more items add
@@ -48,6 +56,7 @@ export function ProblemListAlert(props: {
                 </>
               )}
               <InlineMarkdown text={p.message} />
+              {p.link && <ProblemLink subject={p.subject} {...p.link} />}
             </li>
           ))}
         </ul>
@@ -65,5 +74,20 @@ export function ProblemListAlert(props: {
         </AlertAction>
       )}
     </Alert>
+  )
+}
+
+function ProblemLink({
+  subject,
+  label,
+  ...options
+}: { subject?: string; label: string } & LinkOptions) {
+  return (
+    <>
+      {" "}
+      <Link {...options} aria-label={subject && `${label} for ${subject}`}>
+        {label}
+      </Link>
+    </>
   )
 }

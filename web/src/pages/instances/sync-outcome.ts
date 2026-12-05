@@ -3,12 +3,20 @@ import type {
   BlockingPipeline,
   CreateSyncJobProblemDetails,
   PipelineStatus,
-  SyncFaultResponse,
   SyncInstanceResultsResponse,
   SyncJobResultsResponse,
 } from "@/api/generated/recyclarr"
 
-import { errorMessage, FAILURE_REASONS } from "@/lib/instance-display"
+import {
+  errorMessage,
+  FAILURE_REASONS,
+  faultReason,
+} from "@/lib/instance-display"
+import {
+  BLOCKING_RESOURCE_TYPES,
+  RESOURCE_TYPES,
+  type ResourceTypeKey,
+} from "@/lib/resource-types"
 
 /** The subject of a line about a Sync all request rather than one instance. */
 export const ALL_INSTANCES = "All instances"
@@ -18,51 +26,30 @@ export type SyncOutcome =
   | { name: string; synced: true }
   | { name: string; synced: false; reason: string }
 
-const PARTS = {
-  customFormats: "custom formats",
-  qualityProfiles: "quality profiles",
-  qualitySizes: "quality sizes",
-  naming: "media naming",
-  mediaManagement: "media management",
-} as const
-
-const BLOCKERS: Record<BlockingPipeline, string> = {
-  customFormat: PARTS.customFormats,
-  qualityProfile: PARTS.qualityProfiles,
-  qualitySize: PARTS.qualitySizes,
-  mediaNaming: PARTS.naming,
-  mediaManagement: PARTS.mediaManagement,
-}
-
 type Pipeline = { status: PipelineStatus; blockedBy?: BlockingPipeline | null }
 
-const faultReason = (fault: SyncFaultResponse) =>
-  `An unexpected error stopped the sync. The server log has the details under reference ${fault.reference}.`
-
-const sentence = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}.`
-
-/** What happened to each part that did not fully sync, such as "Custom formats failed". */
+/** What happened to each resource type that did not fully sync, such as "Custom Formats failed". */
 function partsNotSynced(result: SyncInstanceResultsResponse) {
-  const keys = Object.keys(PARTS) as (keyof typeof PARTS)[]
+  const keys = Object.keys(RESOURCE_TYPES) as ResourceTypeKey[]
   const parts = keys.flatMap((key) => {
-    const part = PARTS[key]
+    const name = RESOURCE_TYPES[key]
     const pipeline: Pipeline | null | undefined = result.pipelines[key]
     switch (pipeline?.status) {
       case "failed":
-        return [`${part} failed`]
+        return [`${name} failed`]
       case "partial":
-        return [`${part} partly synced`]
+        return [`${name} partly synced`]
       case "blocked":
         return [
           pipeline.blockedBy
-            ? `${part} did not run because ${BLOCKERS[pipeline.blockedBy]} did not sync`
-            : `${part} did not run`,
+            ? `${name} did not run because ${RESOURCE_TYPES[BLOCKING_RESOURCE_TYPES[pipeline.blockedBy]]} did not sync`
+            : `${name} did not run`,
         ]
       default:
         return []
     }
   })
-  return parts.length > 0 ? sentence(parts.join("; ")) : undefined
+  return parts.length > 0 ? `${parts.join("; ")}.` : undefined
 }
 
 /**

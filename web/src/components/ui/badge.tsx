@@ -34,8 +34,8 @@ const badgeVariants = cva(
  * problems stand out: `success` for success (synced, healthy), `warning` for states that need a
  * look but still work (partial), `destructive` for failures, and `secondary` for neutral or
  * running states (skipped, syncing). Add a status icon before the text, so color is never the
- * only signal. `default` is a solid sea green label; `outline` is a quiet label. For an
- * instance's sync status, use `InstanceStatusBadge`.
+ * only signal. `default` is a solid sea green label; `outline` is a quiet label. For a status,
+ * use a badge built on `StatusBadge`, such as `InstanceStatusBadge` for an instance's sync status.
  */
 function Badge({
   className,

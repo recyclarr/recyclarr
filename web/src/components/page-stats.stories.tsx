@@ -6,7 +6,7 @@ import { type PageStat, PageStats } from "./page-stats"
 
 const STATS: PageStat[] = [
   { label: "Instances", value: 4, icon: Server },
-  { label: "Need attention", value: 2, tone: "attention" },
+  { label: "Need attention", value: 2, tone: "bad" },
   {
     label: "Next sync",
     value: "6:00 PM",
@@ -37,6 +37,11 @@ export const Default = meta.story({
 
 /** Nothing needs attention: a check icon instead. */
 export const AllGood = meta.story({ args: { stats: ALL_GOOD } })
+
+/** A result that needs a look but works shows in amber, like its status badge. */
+export const Attention = meta.story({
+  args: { stats: [{ label: "Result", value: "Partial", tone: "attention" }] },
+})
 
 /** While values load: placeholder shapes in their place. */
 export const Loading = meta.story({
