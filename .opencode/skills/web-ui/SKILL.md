@@ -20,8 +20,9 @@ the UX rules in screenshots. A passing build does not prove the UI is correct.
 
 ## Spec
 
-The spec is part of the plan the user reviews and approves (`planning` skill); never write markup
-before approval. The spec sets the scope. Per screen, panel, or dialog, it lists:
+The spec is part of the plan the user reviews and approves (`planning` skill). Before approval,
+write markup only for layout mockups the user asks to compare; they are throwaway, and the look
+workstream deletes them. The spec sets the scope. Per screen, panel, or dialog, it lists:
 
 - A text layout sketch (`txt` block) of each distinct layout, showing its fields, controls, and
   actions in place.
@@ -42,6 +43,9 @@ with MSW. When the look cannot come first, the plan's order of work says why.
 ## Build the look
 
 Build what each state looks like before its behavior, and get the user's review before going on.
+Catalog changes and the pages that use them are one workstream with one review stop: the user
+reviews each page built from its final parts, on sample data in the API's real response shapes,
+so later work adds behavior without changing what the user saw.
 
 1. Update the catalog first: add or change each component the spec needs, with its stories,
    before any page uses it. Choose components with `docs-show`. Never defer a spec state because
