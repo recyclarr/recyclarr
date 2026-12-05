@@ -2,6 +2,7 @@ import { http, HttpResponse, type HttpHandler } from "msw"
 import { expect, userEvent, waitFor, within } from "storybook/test"
 
 import type {
+  CreateInstanceRequest,
   CreateSyncJobRequest,
   DiagnosticResponse,
   InstanceResponse,
@@ -217,12 +218,14 @@ const server: HttpHandler[] = [
   }),
   http.get(DIAGNOSTICS, () => HttpResponse.json({ diagnostics })),
   http.post(INSTANCES, async ({ request }) => {
-    const body = (await request.json()) as InstanceResponse
+    const body = (await request.json()) as CreateInstanceRequest &
+      Pick<InstanceResponse, "service">
     const created: InstanceResponse = {
       name: body.name,
       service: body.service,
       source: "api",
       baseUrl: body.baseUrl,
+      enabled: body.enabled ?? true,
       status: "valid",
       errors: [],
     }

@@ -28,7 +28,8 @@ internal sealed class Endpoint(
             s.Summary = "Change an instance";
             s.Params["name"] = "The current instance name; matching ignores case.";
             s.Description =
-                "Changes an API instance's name, base URL, or API key. Every instance is checked "
+                "Changes an API instance's name, base URL, API key, or whether it is enabled. "
+                + "Every instance is checked "
                 + "with the change in place, and syncs use the change at once. YAML instances "
                 + "change only in their file.";
             s.Responses[200] = "The instance was changed.";
@@ -69,6 +70,7 @@ internal sealed class Endpoint(
             Name = req.NewName ?? stored.Name,
             BaseUrl = req.BaseUrl ?? stored.BaseUrl,
             ApiKey = req.ApiKey ?? stored.ApiKey,
+            Enabled = req.Enabled ?? stored.Enabled,
         };
 
         if (candidates.ToCandidate(changed).Errors is { Count: > 0 } invalid)

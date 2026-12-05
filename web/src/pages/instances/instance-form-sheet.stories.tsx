@@ -2,6 +2,7 @@ import { http, HttpResponse, type HttpHandler } from "msw"
 import { expect, fn, mocked, userEvent, waitFor, within } from "storybook/test"
 
 import type {
+  CreateInstanceRequest,
   InstanceResponse,
   TestInstanceRequest,
   TestSavedInstanceRequest,
@@ -36,12 +37,14 @@ import {
 /** A server that accepts every new instance and answers connection tests for the samples. */
 const server: HttpHandler[] = [
   http.post(INSTANCES, async ({ request }) => {
-    const { name, service, baseUrl } =
-      (await request.json()) as InstanceResponse
+    const { name, service, baseUrl, enabled } =
+      (await request.json()) as CreateInstanceRequest &
+        Pick<InstanceResponse, "service">
     const created: InstanceResponse = {
       name,
       service,
       baseUrl,
+      enabled: enabled ?? true,
       source: "api",
       status: "valid",
       errors: [],

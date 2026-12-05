@@ -21,6 +21,11 @@ internal sealed record UpdateInstanceRequest
 
     /// <summary>A new API key. Absent keeps the stored key, which no response ever contains.</summary>
     public string? ApiKey { get; init; }
+
+    /// <summary>
+    /// Whether syncs that name no instances include the instance. Absent keeps the stored value.
+    /// </summary>
+    public bool? Enabled { get; init; }
 }
 
 internal sealed class Validator : Validator<UpdateInstanceRequest>

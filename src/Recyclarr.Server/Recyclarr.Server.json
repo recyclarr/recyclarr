@@ -780,7 +780,7 @@
           "Instances"
         ],
         "summary": "Add an instance",
-        "description": "Stores a new API instance. Every instance is checked with the new one in place, and the instance joins syncs at once. Only connection settings can be set today; sections the API cannot set change nothing on the instance during a sync.",
+        "description": "Stores a new API instance. Every instance is checked with the new one in place, and the instance joins syncs at once. Only connection settings and `enabled` can be set today; sections the API cannot set change nothing on the instance during a sync.",
         "operationId": "InstancesCreate",
         "requestBody": {
           "content": {
@@ -920,7 +920,7 @@
           "Instances"
         ],
         "summary": "Change an instance",
-        "description": "Changes an API instance's name, base URL, or API key. Every instance is checked with the change in place, and syncs use the change at once. YAML instances change only in their file.",
+        "description": "Changes an API instance's name, base URL, API key, or whether it is enabled. Every instance is checked with the change in place, and syncs use the change at once. YAML instances change only in their file.",
         "operationId": "InstancesUpdate",
         "parameters": [
           {
@@ -1958,6 +1958,10 @@
             "minLength": 1,
             "type": "string",
             "description": "The API key Recyclarr sends to the instance. No response ever contains it."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether syncs that name no instances include the instance (scheduled syncs, Sync all,\n`recyclarr sync` without instance names). A sync that names it runs it either way. Defaults\nto `true`."
           }
         }
       },
@@ -2893,6 +2897,7 @@
           "name",
           "service",
           "source",
+          "enabled",
           "status",
           "errors"
         ],
@@ -2922,6 +2927,10 @@
               "string"
             ],
             "description": "The YAML file, relative to the config directory. Absent for API instances."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether syncs that name no instances include the instance (scheduled syncs, Sync all,\n`recyclarr sync` without instance names); a sync that names it runs it either way. The\nvalue of the version syncs use, or of the latest definition when the status is `leftOut`."
           },
           "status": {
             "type": "string",
@@ -5336,6 +5345,13 @@
               "string"
             ],
             "description": "A new API key. Absent keeps the stored key, which no response ever contains."
+          },
+          "enabled": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether syncs that name no instances include the instance. Absent keeps the stored value."
           }
         },
         "description": "Changes to an API instance. An absent field keeps its stored value. The service cannot change."

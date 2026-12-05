@@ -15,4 +15,5 @@ internal sealed class ApiInstanceRecord
     public SupportedServices Service { get; set; }
     public required string BaseUrl { get; set; }
     public required string ApiKey { get; set; }
+    public bool Enabled { get; set; }
 }

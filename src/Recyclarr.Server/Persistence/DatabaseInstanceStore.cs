@@ -50,7 +50,13 @@ internal sealed class DatabaseInstanceStore(IDbContextFactory<ServerDbContext> d
         using var db = dbFactory.CreateDbContext();
         return db
             .ApiInstances.OrderBy(x => x.InstanceId)
-            .Select(x => new ApiInstance(x.Instance!.Name, x.Service, x.BaseUrl, x.ApiKey))
+            .Select(x => new ApiInstance(
+                x.Instance!.Name,
+                x.Service,
+                x.BaseUrl,
+                x.ApiKey,
+                x.Enabled
+            ))
             .ToList();
     }
 
@@ -67,6 +73,7 @@ internal sealed class DatabaseInstanceStore(IDbContextFactory<ServerDbContext> d
                     Service = instance.Service,
                     BaseUrl = instance.BaseUrl,
                     ApiKey = instance.ApiKey,
+                    Enabled = instance.Enabled,
                 }
             );
             db.SaveChanges();
@@ -93,6 +100,7 @@ internal sealed class DatabaseInstanceStore(IDbContextFactory<ServerDbContext> d
             record.Service = instance.Service;
             record.BaseUrl = instance.BaseUrl;
             record.ApiKey = instance.ApiKey;
+            record.Enabled = instance.Enabled;
             db.SaveChanges();
             transaction.Commit();
         }

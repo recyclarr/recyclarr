@@ -91,6 +91,7 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
             api_key: yaml-secret-key
           broken:
             base_url: http://broken:7878
+            enabled: false
         """;
 
     private static Task<HttpResponseMessage> Create(
@@ -147,6 +148,7 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
                     File = (string?)"recyclarr.yml",
                     Status = "valid",
                     BaseUrl = "http://movies:7878",
+                    Enabled = true,
                 },
                 new
                 {
@@ -155,6 +157,7 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
                     File = (string?)"recyclarr.yml",
                     Status = "leftOut",
                     BaseUrl = "http://broken:7878",
+                    Enabled = false,
                 },
                 new
                 {
@@ -163,6 +166,7 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
                     File = (string?)null,
                     Status = "valid",
                     BaseUrl = "http://films:7878",
+                    Enabled = true,
                 },
             ]);
         instances
@@ -438,6 +442,65 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
         test.StatusCode.Should().Be(HttpStatusCode.OK);
         (await List(client)).Single().BaseUrl.Should().Be("http://films-new:7878");
         Resolve<IApiInstanceStore>().GetAll().Single().ApiKey.Should().Be(StoredKey);
+    }
+
+    [Test]
+    public async Task Instance_created_disabled_is_listed_disabled()
+    {
+        using var client = CreateClient();
+
+        var created = await client.PostAsJsonAsync(
+            Instances,
+            new CreateInstanceRequest
+            {
+                Name = "films",
+                Service = SupportedServices.Radarr,
+                BaseUrl = "http://films:7878",
+                ApiKey = StoredKey,
+                Enabled = false,
+            },
+            Json
+        );
+
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await List(client)).Single().Enabled.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task Disabling_keeps_the_settings_and_leaves_unnamed_syncs()
+    {
+        using var client = CreateClient();
+        await Create(client, "films");
+        var syncAll = new Uri("/api/v1/sync/jobs", UriKind.Relative);
+
+        var disable = await client.PatchAsJsonAsync(
+            InstanceUri("films"),
+            new UpdateInstanceRequest { Enabled = false },
+            Json
+        );
+        var syncWhileDisabled = await client.PostAsJsonAsync(syncAll, new { });
+        var disabled = (await List(client)).Single();
+        await client.PatchAsJsonAsync(
+            InstanceUri("films"),
+            new UpdateInstanceRequest { Enabled = true },
+            Json
+        );
+        var syncWhileEnabled = await client.PostAsJsonAsync(syncAll, new { });
+
+        disable.StatusCode.Should().Be(HttpStatusCode.OK);
+        disabled
+            .Should()
+            .BeEquivalentTo(
+                new
+                {
+                    Name = "films",
+                    BaseUrl = "http://films:7878",
+                    Enabled = false,
+                }
+            );
+        Resolve<IApiInstanceStore>().GetAll().Single().ApiKey.Should().Be(StoredKey);
+        syncWhileDisabled.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        syncWhileEnabled.StatusCode.Should().Be(HttpStatusCode.Accepted);
     }
 
     [Test]

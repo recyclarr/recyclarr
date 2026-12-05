@@ -39,6 +39,7 @@ internal sealed class ApiInstanceCandidates(
                 Source = source,
                 BaseUrl = baseUrl,
                 ApiKey = instance.ApiKey,
+                Enabled = instance.Enabled,
             },
             SupportedServices.Radarr => new RadarrConfiguration
             {
@@ -46,6 +47,7 @@ internal sealed class ApiInstanceCandidates(
                 Source = source,
                 BaseUrl = baseUrl,
                 ApiKey = instance.ApiKey,
+                Enabled = instance.Enabled,
             },
             _ => throw new ArgumentOutOfRangeException(nameof(instance), instance.Service, null),
         };
@@ -69,7 +71,7 @@ internal sealed class ApiInstanceCandidates(
                 instance.Service,
                 source,
                 instance.BaseUrl,
-                Enabled: true,
+                instance.Enabled,
                 null,
                 [.. errors]
             );

@@ -30,9 +30,9 @@ internal sealed class Endpoint(
             s.Summary = "Add an instance";
             s.Description =
                 "Stores a new API instance. Every instance is checked with the new one in place, "
-                + "and the instance joins syncs at once. Only connection settings can be set "
-                + "today; sections the API cannot set change nothing on the instance during a "
-                + "sync.";
+                + "and the instance joins syncs at once. Only connection settings and `enabled` "
+                + "can be set today; sections the API cannot set change nothing on the instance "
+                + "during a sync.";
             s.Responses[201] = "The instance was stored. `Location` names it.";
             s.Responses[400] = "The request is not valid, or the instance fails a check.";
             s.Responses[409] =
@@ -42,7 +42,7 @@ internal sealed class Endpoint(
 
     public override async Task HandleAsync(CreateInstanceRequest req, CancellationToken ct)
     {
-        var instance = new ApiInstance(req.Name, req.Service, req.BaseUrl, req.ApiKey);
+        var instance = new ApiInstance(req.Name, req.Service, req.BaseUrl, req.ApiKey, req.Enabled);
         if (candidates.ToCandidate(instance).Errors is { Count: > 0 } invalid)
         {
             await SendErrorsAsync(400, invalid, ct);

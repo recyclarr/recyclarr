@@ -19,6 +19,13 @@ internal sealed record CreateInstanceRequest
 
     /// <summary>The API key Recyclarr sends to the instance. No response ever contains it.</summary>
     public string ApiKey { get; init; } = "";
+
+    /// <summary>
+    /// Whether syncs that name no instances include the instance (scheduled syncs, Sync all,
+    /// `recyclarr sync` without instance names). A sync that names it runs it either way. Defaults
+    /// to `true`.
+    /// </summary>
+    public bool Enabled { get; init; } = true;
 }
 
 internal sealed class Validator : Validator<CreateInstanceRequest>

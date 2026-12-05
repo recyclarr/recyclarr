@@ -59,4 +59,33 @@ internal sealed class InstanceMigrationTest
             );
         job.Progress.Instances.Select(x => x.Name).Should().Equal("sonarr-main", "sonarr-4k");
     }
+
+    // API instances stored before they could be disabled always synced, so they stay enabled.
+    [Test]
+    public async Task Stored_api_instances_stay_enabled_across_the_upgrade()
+    {
+        using var database = ServerDatabase.InMemory();
+        var factory = DatabaseContextFactory.Server(database);
+
+        await using (var db = factory.CreateDbContext())
+        {
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync("20261130224519_AddInstances");
+            await db.Database.ExecuteSqlRawAsync(
+                "INSERT INTO Instances (Id, Name) VALUES (1, 'films')"
+            );
+            await db.Database.ExecuteSqlRawAsync(
+                "INSERT INTO ApiInstances (InstanceId, Service, BaseUrl, ApiKey) "
+                    + "VALUES (1, 'Radarr', 'http://films:7878', 'key')"
+            );
+            await migrator.MigrateAsync();
+        }
+
+        new DatabaseInstanceStore(factory)
+            .GetAll()
+            .Should()
+            .ContainSingle()
+            .Which.Enabled.Should()
+            .BeTrue();
+    }
 }

@@ -60,11 +60,13 @@ PATCH {{baseUrl}}/api/v1/instances/httpyac-temp
 Content-Type: application/json
 
 {
-  "name": "httpyac-renamed"
+  "name": "httpyac-renamed",
+  "enabled": false
 }
 
 ?? status == 200
 ?? body name == httpyac-renamed
+?? body enabled == false
 
 ###
 

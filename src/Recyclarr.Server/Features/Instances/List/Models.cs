@@ -33,6 +33,13 @@ internal sealed record InstanceResponse
     public string? File { get; init; }
 
     /// <summary>
+    /// Whether syncs that name no instances include the instance (scheduled syncs, Sync all,
+    /// `recyclarr sync` without instance names); a sync that names it runs it either way. The
+    /// value of the version syncs use, or of the latest definition when the status is `leftOut`.
+    /// </summary>
+    public required bool Enabled { get; init; }
+
+    /// <summary>
     /// How the latest definition was judged: `valid` (syncs use it), `changeRejected` (it failed
     /// a check, so syncs use the last version that passed), or `leftOut` (no version has passed,
     /// so syncs skip the instance).
@@ -67,6 +74,7 @@ internal sealed record InstanceResponse
             Source = ConfigFileNames.SourceName(state.Source),
             BaseUrl = state.BaseUrl,
             File = fileNames.FileOf(state.Source),
+            Enabled = state.Enabled,
             Status = state.Status switch
             {
                 InstanceStatus.Valid => "valid",

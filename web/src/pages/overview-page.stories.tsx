@@ -50,6 +50,7 @@ const RADARR_NEW: InstanceResponse = {
   service: "radarr",
   source: "api",
   baseUrl: "http://radarr-new:7878",
+  enabled: true,
   status: "valid",
   errors: [],
 }

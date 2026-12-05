@@ -3,14 +3,16 @@ using Recyclarr.TrashGuide;
 namespace Recyclarr.Server.Instances;
 
 /// <summary>
-/// The stored settings of one API instance (ADR-041). Only connection settings exist until the API
-/// can set other configuration sections; an unset section changes nothing during a sync.
+/// The stored settings of one API instance (ADR-041). Only connection settings and whether the
+/// instance is enabled exist until the API can set other configuration sections; an unset section
+/// changes nothing during a sync.
 /// </summary>
 internal sealed record ApiInstance(
     string Name,
     SupportedServices Service,
     string BaseUrl,
-    string ApiKey
+    string ApiKey,
+    bool Enabled
 );
 
 /// <summary>
