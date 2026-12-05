@@ -42,6 +42,9 @@ import {
 
 const TITLE = "Sync results"
 
+/** How often the page checks a waiting or running sync. */
+const FOLLOW_MS = 1000
+
 function stats(view?: SyncResultsView): PageStat[] {
   const result = view?.result && SYNC_RESULTS[view.result]
   return [
@@ -200,12 +203,23 @@ const isGone = (error: unknown) =>
  * scheduled sync, and a failed request each show their own message in place of the instances.
  */
 export function SyncResultsPage(props: { jobId: string; focus?: string }) {
-  const job = useSyncGetJob(props.jobId)
+  const job = useSyncGetJob(props.jobId, {
+    query: {
+      // Same pace as the Instances page while a sync runs; a finished job never changes
+      refetchInterval: (query) =>
+        query.state.data && isJobActive(query.state.data) ? FOLLOW_MS : false,
+      staleTime: (query) =>
+        query.state.data && !isJobActive(query.state.data) ? Infinity : 0,
+    },
+  })
   const ended =
     job.data !== undefined &&
     !isJobActive(job.data) &&
     job.data.status !== "Skipped"
-  const results = useSyncGetResults(props.jobId, { query: { enabled: ended } })
+  // Requested only once the job ended, so the server never answers 409; results never change
+  const results = useSyncGetResults(props.jobId, {
+    query: { enabled: ended, staleTime: Infinity },
+  })
 
   if (job.isError) {
     return (

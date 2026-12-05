@@ -1,3 +1,5 @@
+import { expect } from "storybook/test"
+
 import preview from "../../../.storybook/preview"
 import { ChangeGroups } from "./change-groups"
 import { resourceTypeView } from "./story-fixtures"
@@ -38,6 +40,18 @@ export const TwoColumns = meta.story({
  */
 export const LongList = meta.story({
   args: { changes: resourceTypeView("sonarr-main", "customFormats").changes },
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.getAllByRole("listitem")).toHaveLength(36)
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Show 22 more: Created" })
+    )
+    await expect(canvas.getAllByRole("listitem")).toHaveLength(58)
+    await userEvent.type(
+      canvas.getByLabelText("Filter Custom Formats by name"),
+      "repack"
+    )
+    await expect(canvas.getAllByRole("listitem")).toHaveLength(3)
+  },
 })
 
 /** A preview words each group as what the sync would do. */

@@ -719,6 +719,13 @@ export const serving = (
     )
   )
 
+/** The sync runs at the first job request and has finished with `PARTIAL_RESULTS` by the next. */
+export const runningThenFinished = answering(
+  http.get(JOB, () => HttpResponse.json(RUNNING_JOB), { once: true }),
+  http.get(JOB, () => HttpResponse.json(finishedJob(PARTIAL_RESULTS))),
+  http.get(RESULTS, () => HttpResponse.json(PARTIAL_RESULTS))
+)
+
 /** The job request never answers. */
 export const loadingJob = answering(http.get(JOB, never))
 
