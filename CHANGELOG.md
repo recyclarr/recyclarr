@@ -9,8 +9,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Web UI: See what needs attention, and manage and sync Sonarr and Radarr instances, in a browser at
-  the server's address
+- Web UI: See what needs attention, manage and sync Sonarr and Radarr instances, and see what each
+  sync changed or could not change, in a browser at the server's address
 - API: Add, change, and delete instances and test their connections
 - Server: `--help` and `--version` options
 - Kubernetes: Helm chart alert rules, a Grafana dashboard, StatefulSet support, and restoring new
