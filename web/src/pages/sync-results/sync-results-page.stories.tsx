@@ -78,7 +78,14 @@ const ATTENTION_FIRST = [
 
 const meta = preview.meta({
   component: SyncResultsPage,
-  parameters: { layout: "fullscreen" },
+  parameters: {
+    layout: "fullscreen",
+    docs: {
+      // Every story requests the same job, so each needs its own frame and mock API to show its
+      // own response
+      story: { inline: false, height: "720px" },
+    },
+  },
   args: { jobId: JOB_ID },
   beforeEach: serving(finishedJob(PARTIAL_RESULTS), PARTIAL_RESULTS),
   decorators: [
