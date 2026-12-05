@@ -24,7 +24,13 @@ function problem(status: number, title: string, headers?: HeadersInit) {
 
 const meta = preview.meta({
   component: SignInPage,
-  parameters: { layout: "fullscreen" },
+  parameters: {
+    layout: "fullscreen",
+    docs: {
+      // Stories answer the same requests differently, so each needs its own frame and mock API
+      story: { inline: false, height: "720px" },
+    },
+  },
   beforeEach: ({ msw }) => {
     msw.use(
       localSignIn,

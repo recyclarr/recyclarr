@@ -13,6 +13,11 @@ const meta = preview.meta({
   decorators: [withStoryRouter],
   parameters: {
     layout: "fullscreen",
+    docs: {
+      // The sidebar is fixed to the window edge, and the sample page calls the mock API, so each
+      // story needs its own frame
+      story: { inline: false, height: "720px" },
+    },
   },
   // The sample page's requests: no instances yet
   beforeEach: ({ msw }) => {
