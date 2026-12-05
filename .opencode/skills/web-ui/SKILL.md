@@ -62,7 +62,12 @@ so later work adds behavior without changing what the user saw.
    `meta.story`) like the existing files, even where Storybook MCP instructions show CSF 3.
    Implement only the behavior needed to reach the state. A component that calls the API gets
    its data from MSW handlers added with `msw.use()` in `beforeEach` (`parameters.msw` does not
-   work in CSF 4), never from a running server. For pages and components outside
+   work in CSF 4), never from a running server. When a file's stories set mocks in `beforeEach`
+   or show content fixed to the window (panels, dialogs, a fixed sidebar), set
+   `docs: { story: { inline: false, height } }` on its meta: inline Docs stories share one mock API
+   and one window, so they show each other's state. A frame does not grow to fit its story; set
+   `height` to fit the tallest story (`720px` for full pages). Leave other files inline, where
+   Docs controls keep updating the story. For pages and components outside
    `components/ui/`, the first story is `Default`, the normal state with typical data; the rest
    follow the spec's state order. In `components/ui/`, name each story for the state or variant it
    shows (`Open`, `Hidden`); use `Default` only for the default variant or a single-state
