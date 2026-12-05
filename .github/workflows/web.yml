@@ -58,8 +58,51 @@ jobs:
       - name: Build Storybook
         run: bun run build-storybook
 
+      - name: Upload Storybook build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: storybook-static
+          path: web/storybook-static
+          retention-days: 1
+
       - name: Install Chromium
         run: bunx playwright install --with-deps chromium
 
       - name: Story Tests
         run: bun run test
+
+  # Publishes the Storybook build that passed the checks to the branch's Chromatic preview,
+  # https://<branch>--<appid>.chromatic.com. Installs and runs no project dependencies, so no
+  # third-party package code runs beside the project token. Fork pull requests have no secrets
+  # and get no preview (REC-230).
+  publish:
+    name: Publish Storybook
+    needs: check
+    if: github.event_name == 'push' && !startsWith(github.ref_name, 'renovate/')
+    runs-on: ubuntu-latest
+    steps:
+      # The Chromatic CLI reads commit details from git and requires more than one commit
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download Storybook build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: storybook-static
+          path: web/storybook-static
+
+      - name: Publish to Chromatic
+        id: chromatic
+        uses: chromaui/action@2bf39c5491a49e013e1be4f110a28999b2057601 # v18.17.0
+        with:
+          projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
+          workingDir: web
+          storybookBuildDir: storybook-static
+
+      - name: Show preview link
+        env:
+          STORYBOOK_URL: ${{ steps.chromatic.outputs.storybookUrl }}
+        run: echo "Storybook preview <$STORYBOOK_URL>" >> "$GITHUB_STEP_SUMMARY"
