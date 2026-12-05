@@ -1,3 +1,5 @@
+import { expect } from "storybook/test"
+
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { withStoryRouter } from "@/lib/story-router"
 
@@ -66,6 +68,11 @@ export const ConfigurationBlocked = meta.story({
       { ...PARTIAL_RESULTS, instances: [BLOCKED_INSTANCE] },
       finishedJob({ ...PARTIAL_RESULTS, instances: [BLOCKED_INSTANCE] })
     ),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("1 error")).toBeVisible()
+    await expect(canvas.getByText("1 warning")).toBeVisible()
+    await expect(canvas.queryByText("Resource type")).toBeNull()
   },
 })
 

@@ -5,6 +5,12 @@ import { expect, userEvent, waitFor } from "storybook/test"
 
 import preview from "../.storybook/preview"
 import { App, createAppRouter, type AppRouter } from "./App"
+import {
+  finishedJob,
+  JOB_ID,
+  PARTIAL_RESULTS,
+  serving,
+} from "./pages/sync-results/story-fixtures"
 
 const OPTIONS = "/api/v1/auth/sign-in-options"
 const SESSION = "/api/v1/auth/session"
@@ -91,6 +97,23 @@ export const RootAddress = meta.story({
       canvas.getByRole("link", { name: "Overview" })
     ).toHaveAttribute("aria-current", "page")
     await waitFor(() => expect(document.title).toBe("Overview - Recyclarr"))
+  },
+})
+
+/**
+ * A sync's address opens its results with the named instance first, no sidebar item marked, and
+ * the tab titled for the page.
+ */
+export const SyncResultsAddress = meta.story({
+  parameters: { path: `/syncs/${JOB_ID}?instance=sonarr-main` },
+  beforeEach: serving(finishedJob(PARTIAL_RESULTS), PARTIAL_RESULTS),
+  play: async ({ canvas }) => {
+    const [first] = await canvas.findAllByRole("heading", { level: 2 })
+    await expect(first).toHaveTextContent(/^sonarr-main/)
+    await expect(
+      canvas.queryAllByRole("link", { current: "page" })
+    ).toHaveLength(0)
+    await waitFor(() => expect(document.title).toBe("Sync results - Recyclarr"))
   },
 })
 
