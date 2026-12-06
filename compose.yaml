@@ -59,7 +59,8 @@ services:
     image: binwiederhier/ntfy
     pull_policy: always
     ports: [8090:80]
-    command: serve --base-url=http://localhost:8090
+    # Apprise sends messages over its ntfy size limit as attachments, which need the cache dir
+    command: serve --base-url=http://localhost:8090 --attachment-cache-dir=/var/cache/ntfy
     environment:
       TZ: America/Chicago
 
