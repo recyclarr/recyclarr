@@ -24,8 +24,12 @@ Project lifecycle:
 
 Scope separation:
 
-- Linear tracks work items and progress; the repo tracks design and architectural knowledge
-  (`docs/architecture/`, `docs/decisions/`). MUST NOT duplicate between them.
+- Linear tracks work items and progress; the repo tracks design knowledge, each rule in the file
+  that owns its topic (`docs/architecture/`, a guideline, a doc comment, a skill). A record in
+  `docs/decisions/` holds only choices that meet the `decisions` skill's criteria. MUST NOT
+  duplicate between them.
+- Issues specify user-visible behavior and scope. MUST NOT prescribe implementation details or
+  artifacts, including ADRs; those emerge during the work.
 - Linear project descriptions SHOULD link to relevant ADRs and architecture docs.
 - MUST NOT put design rationale, decision records, or living design reference into Linear.
 - Every record in `docs/decisions/` is in force. When a task conflicts with one, MUST stop and ask
