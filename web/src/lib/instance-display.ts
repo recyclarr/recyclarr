@@ -64,21 +64,25 @@ export function problemEffect(instance: InstanceResponse) {
 export const isNotSyncing = (instance: InstanceResponse) =>
   instance.status !== "valid" && instance.status !== "changeRejected"
 
+/** Whether Sync all and scheduled syncs skip the instance: it does not sync or is disabled. */
+export const isSkippedBySyncAll = (instance: InstanceResponse) =>
+  isNotSyncing(instance) || !instance.enabled
+
 /** Whether a sync that includes the instance waits or runs now. */
 export const isSyncing = (instance: InstanceResponse) =>
   instance.activeSync != null
 
 /** How bad an instance's state is; each kind has one badge on every page. */
-export type StatusKind = "syncing" | "error" | "partial" | "healthy"
+export type StatusKind = "syncing" | "error" | "partial" | "healthy" | "never"
 
 /**
- * An instance's status as every page shows it: a badge for how bad it is (none before the first
- * sync), and a line that says why. `lastSyncJobId` is the instance's last sync, present whenever
- * one exists, so pages link the status to that sync's results.
+ * An instance's status as pages show it: a badge for how bad it is, and a line that says why
+ * (none before the first sync, when the badge says it all). `lastSyncJobId` is the instance's last
+ * sync, present whenever one exists, so pages link the status to that sync's results.
  */
 export type InstanceStatus = {
-  kind?: StatusKind
-  line: string
+  kind: StatusKind
+  line?: string
   lastSyncJobId?: string
 }
 
@@ -112,7 +116,7 @@ function settledStatus(instance: InstanceResponse): InstanceStatus {
 }
 
 function lastSyncStatus(lastSync?: LastSyncResponse | null): InstanceStatus {
-  if (!lastSync) return { line: "Never synced" }
+  if (!lastSync) return { kind: "never" }
   return { ...lastSyncKind(lastSync), lastSyncJobId: lastSync.jobId }
 }
 
@@ -135,9 +139,14 @@ function lastSyncKind(lastSync: LastSyncResponse): InstanceStatus {
   }
 }
 
-/** Whether the user should look at the instance: its status is Error or Partial. */
-export const needsAttention = (status: InstanceStatus) =>
-  status.kind === "error" || status.kind === "partial"
+/**
+ * Whether the user should look at the instance: it is enabled and its status is Error or Partial.
+ * A disabled instance waits until the user is ready, so its problems do not count yet.
+ */
+export const needsAttention = (
+  instance: InstanceResponse,
+  status: InstanceStatus
+) => instance.enabled && (status.kind === "error" || status.kind === "partial")
 
 const TIME_STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["second", 60],

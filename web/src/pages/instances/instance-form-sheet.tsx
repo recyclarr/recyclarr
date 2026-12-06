@@ -21,6 +21,7 @@ import {
   AlertTitle,
 } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { SecretInput } from "@/components/ui/secret-input"
@@ -79,6 +80,7 @@ type Fields = {
   service: SupportedServices | ""
   baseUrl: string
   apiKey: string
+  enabled: boolean
 }
 
 type CheckedField = "name" | "service" | "baseUrl" | "apiKey"
@@ -132,11 +134,11 @@ function fieldErrors(
 
 function initialFields(instance?: InstanceResponse): Fields {
   if (!instance) {
-    return { name: "", service: "", baseUrl: "", apiKey: "" }
+    return { name: "", service: "", baseUrl: "", apiKey: "", enabled: true }
   }
-  const { name, service, baseUrl } = instance
+  const { name, service, baseUrl, enabled } = instance
   // The server never returns the stored key, so editing starts with an empty key field
-  return { name, service, baseUrl: baseUrl ?? "", apiKey: "" }
+  return { name, service, baseUrl: baseUrl ?? "", apiKey: "", enabled }
 }
 
 type ServerErrors = { fields: FieldErrors; general: string[] }
@@ -237,15 +239,9 @@ function ResultAlert(props: {
   )
 }
 
-/**
- * The Test connection button and its failure alert. `prepare` returns what to test, or nothing
- * when the fields it needs are invalid; `label` names the instance in the result messages.
- */
-function ConnectionTest(props: {
-  label: string
-  prepare: () => ConnectionTarget | undefined
-}) {
-  const test = useMutation({
+/** A connection test; success shows a pop-up, and a failure stays on the mutation for an alert. */
+function useConnectionTest() {
+  return useMutation({
     mutationFn: ({ target }: { target: ConnectionTarget; label: string }) =>
       testConnection(target),
     onSuccess: ({ version }, { target, label }) =>
@@ -253,38 +249,6 @@ function ConnectionTest(props: {
         `${label}: connected to ${SERVICE_NAMES[target.service]} v${version}`
       ),
   })
-
-  function run() {
-    const target = props.prepare()
-    if (target) test.mutate({ target, label: props.label })
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      <Button
-        type="button"
-        variant="outline"
-        className="self-start"
-        disabled={test.isPending}
-        onClick={run}
-      >
-        {test.isPending ? (
-          <LoaderCircle className="animate-spin" />
-        ) : (
-          <PlugZap />
-        )}
-        {test.isPending ? "Testing connection" : "Test connection"}
-      </Button>
-      {test.isError && (
-        <ResultAlert
-          title={`Cannot connect to ${test.variables.label}`}
-          onDismiss={test.reset}
-        >
-          {errorMessage(test.error)}
-        </ResultAlert>
-      )}
-    </div>
-  )
 }
 
 type Settings = {
@@ -292,6 +256,7 @@ type Settings = {
   service: SupportedServices
   baseUrl: string
   apiKey?: string
+  enabled: boolean
 }
 
 type InstanceFormProps = {
@@ -313,14 +278,21 @@ function InstanceForm({ instance, takenNames, onSaved }: InstanceFormProps) {
   const originalName = instance?.name
   const write = useMutation({
     // A write without a key keeps the stored key
-    mutationFn: ({ name, service, baseUrl, apiKey }: Settings) =>
+    mutationFn: ({ name, service, baseUrl, apiKey, enabled }: Settings) =>
       originalName === undefined
-        ? instancesCreate({ name, service, baseUrl, apiKey: apiKey ?? "" })
-        : instancesUpdate(originalName, { name, baseUrl, apiKey }),
+        ? instancesCreate({
+            name,
+            service,
+            baseUrl,
+            apiKey: apiKey ?? "",
+            enabled,
+          })
+        : instancesUpdate(originalName, { name, baseUrl, apiKey, enabled }),
     onSuccess: onSaved,
     onError: (error) =>
       setServerErrors((s) => ({ ...s, ...saveErrors(error).fields })),
   })
+  const test = useConnectionTest()
   const generalSaveErrors = write.isError ? saveErrors(write.error).general : []
   const allErrors = fieldErrors(fields, takenNames, !instance)
   const errors: FieldErrors = Object.fromEntries(
@@ -345,16 +317,19 @@ function InstanceForm({ instance, takenNames, onSaved }: InstanceFormProps) {
     return !invalid
   }
 
-  function prepareTest(): ConnectionTarget | undefined {
-    if (!check(CONNECTION_FIELDS) || !fields.service) return undefined
+  // Tests only the connection fields, so it checks those alone
+  function runTest() {
+    if (!check(CONNECTION_FIELDS) || !fields.service) return
     const baseUrl = fields.baseUrl.trim()
-    return originalName === undefined
-      ? { service: fields.service, baseUrl, apiKey: apiKey ?? "" }
-      : {
-          service: fields.service,
-          savedName: originalName,
-          overrides: { baseUrl, apiKey },
-        }
+    const target: ConnectionTarget =
+      originalName === undefined
+        ? { service: fields.service, baseUrl, apiKey: apiKey ?? "" }
+        : {
+            service: fields.service,
+            savedName: originalName,
+            overrides: { baseUrl, apiKey },
+          }
+    test.mutate({ target, label: displayName })
   }
 
   function save(event: FormEvent) {
@@ -365,6 +340,7 @@ function InstanceForm({ instance, takenNames, onSaved }: InstanceFormProps) {
       service: fields.service,
       baseUrl: fields.baseUrl.trim(),
       apiKey,
+      enabled: fields.enabled,
     })
   }
 
@@ -446,10 +422,34 @@ function InstanceForm({ instance, takenNames, onSaved }: InstanceFormProps) {
           <FieldError field="apiKey" error={errors.apiKey} />
         </div>
 
-        <ConnectionTest label={displayName} prepare={prepareTest} />
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="instance-enabled"
+              checked={fields.enabled}
+              onCheckedChange={(checked) => update("enabled", checked === true)}
+              aria-describedby="instance-enabled-hint"
+            />
+            <Label htmlFor="instance-enabled">Enabled</Label>
+          </div>
+          <p
+            id="instance-enabled-hint"
+            className="text-sm text-muted-foreground"
+          >
+            When off, scheduled syncs and Sync all skip this instance.
+          </p>
+        </div>
       </div>
 
       <SheetFooter className="flex-col gap-3">
+        {test.isError && (
+          <ResultAlert
+            title={`Cannot connect to ${test.variables.label}`}
+            onDismiss={test.reset}
+          >
+            {errorMessage(test.error)}
+          </ResultAlert>
+        )}
         {write.isError && generalSaveErrors.length > 0 && (
           <ResultAlert
             title={`${originalName ?? write.variables.name}: save failed`}
@@ -458,16 +458,35 @@ function InstanceForm({ instance, takenNames, onSaved }: InstanceFormProps) {
             {generalSaveErrors.join(" ")}
           </ResultAlert>
         )}
-        <div className="flex justify-end gap-2">
-          <SheetClose asChild>
-            <Button type="button" variant="outline">
-              Cancel
+        {/* One row when the panel fits all three buttons; otherwise Test connection spans the
+            top and Cancel and Save share the row below */}
+        <div className="@container">
+          <div className="flex flex-col gap-2 @xs:flex-row">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={test.isPending}
+              onClick={runTest}
+            >
+              {test.isPending ? (
+                <LoaderCircle className="animate-spin" />
+              ) : (
+                <PlugZap />
+              )}
+              {test.isPending ? "Testing connection" : "Test connection"}
             </Button>
-          </SheetClose>
-          <Button type="submit" disabled={write.isPending}>
-            {write.isPending && <LoaderCircle className="animate-spin" />}
-            {write.isPending ? "Saving" : "Save"}
-          </Button>
+            <div className="grid grid-cols-2 gap-2 @xs:ml-auto @xs:flex">
+              <SheetClose asChild>
+                <Button type="button" variant="outline">
+                  Cancel
+                </Button>
+              </SheetClose>
+              <Button type="submit" disabled={write.isPending}>
+                {write.isPending && <LoaderCircle className="animate-spin" />}
+                {write.isPending ? "Saving" : "Save"}
+              </Button>
+            </div>
+          </div>
         </div>
       </SheetFooter>
     </form>
@@ -485,6 +504,7 @@ function InstanceDetails({ instance }: { instance: InstanceResponse }) {
     ["Name", instance.name],
     ["Service", SERVICE_NAMES[instance.service]],
     ["Base URL", instance.baseUrl],
+    ["Enabled", instance.enabled ? "Yes" : "No"],
   ]
 
   return (

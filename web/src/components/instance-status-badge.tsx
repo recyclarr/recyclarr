@@ -6,15 +6,13 @@ const BADGES: Record<StatusKind, { label: string; tone: StatusTone }> = {
   error: { label: "Error", tone: "bad" },
   partial: { label: "Partial", tone: "attention" },
   healthy: { label: "Healthy", tone: "good" },
+  never: { label: "Never synced", tone: "neutral" },
 }
 
 /**
  * The badge for an instance's status, from `instanceStatus`. Every page that shows an instance's
- * status uses this badge with the status line beside it, so the same state always looks the same.
- * Renders nothing before the first sync, when the status has no kind; the status line then says
- * "Never synced".
+ * status uses this badge, so the same state always looks the same.
  */
-export function InstanceStatusBadge(props: { kind?: StatusKind }) {
-  if (!props.kind) return null
+export function InstanceStatusBadge(props: { kind: StatusKind }) {
   return <StatusBadge {...BADGES[props.kind]} />
 }

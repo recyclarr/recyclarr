@@ -77,8 +77,12 @@ Every interactive component follows the same state model:
   readable.
 - Every status badge is built on `StatusBadge`, so the same state has the same color and icon
   everywhere.
-- An instance's current sync status always shows as `InstanceStatusBadge` with its status line
-  beside it, on every page. Pages never derive or word instance status themselves.
+- An instance's current sync status always shows as `InstanceStatusBadge`, on every page. Lists
+  meant for checking health, such as the Overview, add its status line beside it; instance cards
+  show the badge alone and leave the details to the instance's panel and sync results. Pages never
+  derive or word instance status themselves.
+- A card or row shows each state once. A disabled instance shows the Disabled badge under its status
+  badge; the Enabled field lives in the instance's panel, not on the card.
 - The results of one sync, for an instance or a resource type, show as the sync result badge
   (Succeeded, Partial, Failed, Skipped, and Waiting or Syncing while it runs), never as
   `InstanceStatusBadge`: they describe that sync, not the instance today.

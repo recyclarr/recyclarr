@@ -10,6 +10,7 @@ import type {
   SupportedServices,
   SyncInstanceResultsResponse,
   SyncJobResultsResponse,
+  UpdateInstanceRequest,
 } from "@/api/generated/recyclarr"
 import { AppFrame } from "@/components/app-frame"
 import { withStoryRouter } from "@/lib/story-router"
@@ -20,17 +21,17 @@ import { InstancesPage } from "./instances-page"
 import {
   answering,
   body,
-  failed,
   fillNewInstance,
   INSTANCE,
   INSTANCES,
-  LAST_JOB_ID,
   never,
   partial,
   problem,
   RADARR_4K,
+  RADARR_4K_DISABLED,
   RADARR_4K_INVALID,
   RADARR_MAIN,
+  RADARR_MAIN_DISABLED,
   SAMPLE_INSTANCES,
   SAMPLE_VERSIONS,
   shown,
@@ -116,7 +117,10 @@ function createJob(names?: string[] | null) {
   const selected = names?.length
     ? names
     : stored
-        .filter((i) => i.status === "valid" || i.status === "changeRejected")
+        .filter(
+          (i) =>
+            i.enabled && (i.status === "valid" || i.status === "changeRejected")
+        )
         .map((i) => i.name)
   const job: FakeJob = {
     id: crypto.randomUUID(),
@@ -240,11 +244,12 @@ const server: HttpHandler[] = [
     if (!current) {
       return notFound("instanceNotFound", "No instance has this name.")
     }
-    const body = (await request.json()) as Partial<InstanceResponse>
+    const body = (await request.json()) as UpdateInstanceRequest
     const changed: InstanceResponse = {
       ...current,
       name: body.name ?? current.name,
       baseUrl: body.baseUrl ?? current.baseUrl,
+      enabled: body.enabled ?? current.enabled,
       status: "valid",
       errors: [],
     }
@@ -342,21 +347,20 @@ async function expectToast(context: PlayContext, text: string) {
 
 // Page
 
-/** Instances from both sources: two YAML instances and one API instance. */
+/**
+ * Instances from both sources: two YAML instances and one API instance. Cards show the status
+ * badge alone; the details stay in the panel and the sync results.
+ */
 export const Default = meta.story({
   play: async (context) => {
     const sonarr = await card(context, "sonarr-main")
     await expect(sonarr.getByText("Sonarr v4.0.10")).toBeVisible()
     await expect(sonarr.getByText("Healthy")).toBeVisible()
     await expect(sonarr.getByText("recyclarr.yml")).toBeVisible()
-    await expect(sonarr.getByText("Last sync 5 minutes ago")).toBeVisible()
+    await expect(sonarr.queryByText(/Last sync/)).toBeNull()
     const radarr4k = await card(context, "radarr-4k")
     await expect(radarr4k.getByText("Error")).toBeVisible()
-    await expect(
-      radarr4k.getByText(
-        "Last sync failed 2 days ago. The server could not be reached."
-      )
-    ).toBeVisible()
+    await expect(radarr4k.queryByText(/Last sync failed/)).toBeNull()
     await expect(radarr4k.queryByText("YAML")).toBeNull()
   },
 })
@@ -397,45 +401,47 @@ export const Empty = meta.story({
 // Instance states
 
 /**
- * A YAML instance that never passed its checks: the card shows the effect and the error count,
- * and points to View, which opens that instance's details.
+ * A YAML instance that never passed its checks: the card shows Error and cannot sync; View opens
+ * its details, which list the errors and their effect.
  */
 export const InvalidYaml = meta.story({
   beforeEach: seed([SONARR_MAIN, SONARR_ANIME_INVALID]),
   play: async (context) => {
     const anime = await card(context, "sonarr-anime")
     await expect(anime.getByText("Error")).toBeVisible()
-    await expect(
-      anime.getByText("2 configuration errors. Not syncing until fixed.")
-    ).toBeVisible()
-    await expect(anime.getByText("Open View to see them.")).toBeVisible()
+    await expect(anime.queryByText(/configuration errors/)).toBeNull()
     await expect(anime.getByRole("button", { name: "Sync now" })).toBeDisabled()
     const panel = await openPanel(context, "View", "sonarr-anime")
     await expect(
       panel.getByRole("heading", { name: "sonarr-anime" })
     ).toBeVisible()
+    await expect(panel.getByText("Not syncing until fixed.")).toBeVisible()
+    await expect(panel.getByText("base_url must be set")).toBeVisible()
   },
 })
 
 const invalidApi = seed([SONARR_MAIN, RADARR_4K_INVALID])
 
 /**
- * An API instance that fails a check added by an upgrade: the card points to Edit, which opens
- * that instance's form.
+ * An API instance that fails a check added by an upgrade: the card shows Error, and Edit opens the
+ * form with the error under its field.
  */
 export const InvalidApi = meta.story({
   beforeEach: invalidApi,
   play: async (context) => {
     const radarr4k = await card(context, "radarr-4k")
-    await expect(radarr4k.getByText("Open Edit to see it.")).toBeVisible()
+    await expect(radarr4k.getByText("Error")).toBeVisible()
     const panel = await openEdit(context, "radarr-4k")
     await expect(
       panel.getByRole("heading", { name: "Edit radarr-4k" })
     ).toBeVisible()
+    await expect(
+      panel.getByText("Shares its base URL with radarr-main")
+    ).toBeVisible()
   },
 })
 
-/** Saving a fix to an invalid API instance makes it valid again. */
+/** Saving a fix to an invalid API instance makes it valid again; it has not synced yet. */
 export const InvalidApiFixed = meta.story({
   beforeEach: invalidApi,
   play: async (context) => {
@@ -448,30 +454,27 @@ export const InvalidApiFixed = meta.story({
     await expectToast(context, "radarr-4k: saved")
     await closed(context, "dialog")
     const radarr4k = await card(context, "radarr-4k")
-    await waitFor(() =>
-      expect(radarr4k.queryByText(/configuration error/)).toBeNull()
-    )
+    await expect(
+      await radarr4k.findByText("Never synced", {}, { timeout: 3000 })
+    ).toBeVisible()
+    await expect(radarr4k.queryByText("Error")).toBeNull()
   },
 })
 
 /**
- * A YAML edit that failed its checks: syncs keep the last settings that passed, and Details still
- * opens the last sync.
+ * A YAML edit that failed its checks: the card shows Error but can still sync, because syncs keep
+ * the last settings that passed; View says so.
  */
 export const ChangeRejected = meta.story({
   beforeEach: seed([SONARR_MAIN_REJECTED, RADARR_MAIN]),
   play: async (context) => {
     const sonarr = await card(context, "sonarr-main")
     await expect(sonarr.getByText("Error")).toBeVisible()
-    await expect(
-      sonarr.getByText(
-        "1 configuration error. Syncing the last working configuration until fixed."
-      )
-    ).toBeVisible()
     await expect(sonarr.getByRole("button", { name: "Sync now" })).toBeEnabled()
+    const panel = await openPanel(context, "View", "sonarr-main")
     await expect(
-      sonarr.getByRole("link", { name: "Details for sonarr-main" })
-    ).toHaveAttribute("href", `/syncs/${LAST_JOB_ID}?instance=sonarr-main`)
+      panel.getByText("Syncing the last working configuration until fixed.")
+    ).toBeVisible()
   },
 })
 
@@ -519,7 +522,7 @@ export const FilesUnreadable = meta.story({
   },
 })
 
-/** A new instance: no version, no status badge, "Never synced", and no sync to link to. */
+/** A new instance: no version, and a "Never synced" badge. */
 export const NeverSynced = meta.story({
   beforeEach: seed([{ ...RADARR_4K, lastSync: null }]),
   play: async (context) => {
@@ -527,45 +530,91 @@ export const NeverSynced = meta.story({
     await expect(radarr4k.getByText("Never synced")).toBeVisible()
     await expect(radarr4k.getByText("Radarr")).toBeVisible()
     await expect(radarr4k.queryByText("Error")).toBeNull()
-    await expect(
-      radarr4k.queryByRole("link", { name: "Details for radarr-4k" })
-    ).toBeNull()
   },
 })
 
-/** The last sync failed because the service refused the API key: Error, with the cause. */
-export const KeyRejected = meta.story({
-  beforeEach: seed([
-    { ...RADARR_4K, lastSync: failed("serviceUnauthenticated") },
-  ]),
-  play: async (context) => {
-    const radarr4k = await card(context, "radarr-4k")
-    await expect(radarr4k.getByText("Error")).toBeVisible()
-    await expect(
-      radarr4k.getByText(
-        "Last sync failed 2 days ago. The server rejected the API key."
-      )
-    ).toBeVisible()
-  },
-})
-
-/**
- * The last sync finished, but some changes were not applied. Details opens that sync's results
- * with this instance first.
- */
+/** The last sync finished, but some changes were not applied. */
 export const PartialSync = meta.story({
   beforeEach: seed([{ ...RADARR_MAIN, lastSync: partial("5.14.0") }]),
   play: async (context) => {
     const radarr = await card(context, "radarr-main")
     await expect(radarr.getByText("Partial")).toBeVisible()
+  },
+})
+
+// Enable and disable
+
+/**
+ * A disabled API instance: a Disabled badge under its status, and Sync now still runs it. Cards
+ * of enabled instances show no badge.
+ */
+export const Disabled = meta.story({
+  beforeEach: seed([SONARR_MAIN, RADARR_4K_DISABLED]),
+  play: async (context) => {
+    const radarr4k = await card(context, "radarr-4k")
+    await expect(radarr4k.getByText("Disabled")).toBeVisible()
+    await expect(radarr4k.getByText("Error")).toBeVisible()
+    await expect(radarr4k.queryByRole("switch")).toBeNull()
     await expect(
-      radarr.getByText(
-        "Last sync 5 minutes ago. Some changes were not applied."
-      )
-    ).toBeVisible()
+      radarr4k.getByRole("button", { name: "Sync now" })
+    ).toBeEnabled()
+    const sonarr = await card(context, "sonarr-main")
+    await expect(sonarr.queryByText("Disabled")).toBeNull()
+  },
+})
+
+/** A YAML instance disabled in its file: View says so. */
+export const DisabledYaml = meta.story({
+  beforeEach: seed([RADARR_MAIN_DISABLED, RADARR_4K]),
+  play: async (context) => {
+    const radarr = await card(context, "radarr-main")
+    await expect(radarr.getByText("Disabled")).toBeVisible()
+    const panel = await openPanel(context, "View", "radarr-main")
+    const row = panel.getByText("Enabled").closest("div")
+    await expect(row).toHaveTextContent("No")
+  },
+})
+
+/** Every instance is disabled, so Sync all has nothing to sync. */
+export const AllDisabled = meta.story({
+  beforeEach: seed([RADARR_MAIN_DISABLED, RADARR_4K_DISABLED]),
+  play: async (context) => {
+    await card(context, "radarr-4k")
     await expect(
-      radarr.getByRole("link", { name: "Details for radarr-main" })
-    ).toHaveAttribute("href", `/syncs/${LAST_JOB_ID}?instance=radarr-main`)
+      page(context).getByRole("button", { name: "Sync all" })
+    ).toBeDisabled()
+  },
+})
+
+/**
+ * Turning an API instance off: clear Enabled in Edit and save. The card then shows the Disabled
+ * badge.
+ */
+export const DisableSaved = meta.story({
+  play: async (context) => {
+    const panel = await openEdit(context, "radarr-4k")
+    const enabled = panel.getByRole("checkbox", { name: "Enabled" })
+    await expect(enabled).toBeChecked()
+    await userEvent.click(enabled)
+    await save(panel)
+    await closed(context, "dialog")
+    const radarr4k = await card(context, "radarr-4k")
+    await expect(await radarr4k.findByText("Disabled")).toBeVisible()
+  },
+})
+
+/** Turning a disabled API instance back on: Edit starts with Enabled cleared. */
+export const EnableSaved = meta.story({
+  beforeEach: seed([SONARR_MAIN, RADARR_4K_DISABLED]),
+  play: async (context) => {
+    const panel = await openEdit(context, "radarr-4k")
+    const enabled = panel.getByRole("checkbox", { name: "Enabled" })
+    await expect(enabled).not.toBeChecked()
+    await userEvent.click(enabled)
+    await save(panel)
+    await closed(context, "dialog")
+    const radarr4k = await card(context, "radarr-4k")
+    await waitFor(() => expect(radarr4k.queryByText("Disabled")).toBeNull())
   },
 })
 
@@ -684,8 +733,16 @@ export const SyncQueuedBehindUnseen = meta.story({
   ],
   play: async (context) => {
     const radarr = await syncNow(context, "radarr-main")
-    // The older sync ended; the page's own sync still waits or runs
-    await radarr.findByText("Last sync now", {}, SYNC_WAIT)
+    // Once the older sync ends, the page's own sync still waits or runs
+    await waitFor(
+      () =>
+        expect(
+          [...finishedJobs.values()].some((j) =>
+            j.names.includes("radarr-main")
+          )
+        ).toBe(true),
+      SYNC_WAIT
+    )
     await expect(radarr.getByRole("button", { name: "Syncing" })).toBeDisabled()
     await expect(page(context).queryByRole("alert")).toBeNull()
     await syncEnded(context, "radarr-main", SYNC_WAIT)
@@ -710,14 +767,14 @@ export const SyncBetweenPolls = meta.story({
   },
 })
 
-/** A sync that succeeds shows a pop-up and the card's new last sync time. */
+/** A sync that succeeds shows a pop-up, and the card's badge returns to Healthy. */
 export const SyncSucceeded = meta.story({
   beforeEach: syncing({ "radarr-main": [synced("radarr-main", "radarr")] }),
   play: async (context) => {
     await syncNow(context, "radarr-main")
     await shown(page(context).findByText("radarr-main: synced", {}, SYNC_WAIT))
     const radarr = await syncEnded(context, "radarr-main")
-    await expect(radarr.getByText("Last sync now")).toBeVisible()
+    await expect(radarr.getByText("Healthy")).toBeVisible()
   },
 })
 
@@ -831,6 +888,30 @@ export const SyncAllMixed = meta.story({
     await shown(page(context).findByText("2 instances synced", {}, SYNC_WAIT))
     const alert = await syncProblems(context, "radarr-4k did not sync")
     await expect(alert.getAllByRole("listitem")).toHaveLength(1)
+  },
+})
+
+/**
+ * Sync all leaves out a disabled instance: its card never shows the sync, and the page reports
+ * nothing about it.
+ */
+export const SyncAllSkipsDisabled = meta.story({
+  beforeEach: syncing(
+    {
+      "sonarr-main": [synced("sonarr-main", "sonarr")],
+      "radarr-main": [synced("radarr-main", "radarr")],
+    },
+    { instances: [SONARR_MAIN, RADARR_MAIN, RADARR_4K_DISABLED] }
+  ),
+  play: async (context) => {
+    await syncAll(context)
+    const radarr4k = await card(context, "radarr-4k")
+    await expect(
+      radarr4k.getByRole("button", { name: "Sync now" })
+    ).toBeEnabled()
+    await shown(page(context).findByText("2 instances synced", {}, SYNC_WAIT))
+    await syncEnded(context, "radarr-main")
+    await expect(page(context).queryByRole("alert")).toBeNull()
   },
 })
 

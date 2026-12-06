@@ -132,9 +132,8 @@ export const Default = meta.story({
     await expect(within(rows[0]).getByText("Error")).toBeVisible()
     await expect(within(rows[1]).getByText("Partial")).toBeVisible()
     await expect(within(rows[2]).getByText("Healthy")).toBeVisible()
-    await expect(
-      within(rows[3]).getByText("Radarr · Never synced")
-    ).toBeVisible()
+    await expect(within(rows[3]).getByText("Never synced")).toBeVisible()
+    await expect(within(rows[3]).getByText("Radarr")).toBeVisible()
     // Rows with a last sync open its results with that instance first
     for (const [index, name] of [
       "radarr-4k",
@@ -380,5 +379,31 @@ export const ConfigurationErrors = meta.story({
         )
         .closest("a")
     ).toHaveAttribute("href", `/syncs/${LAST_JOB_ID}?instance=sonarr-main`)
+  },
+})
+
+/**
+ * Disabled instances show a Disabled badge and follow every enabled instance. Their problems do
+ * not count under Need attention until they are turned on.
+ */
+export const DisabledInstance = meta.story({
+  beforeEach: serving([
+    { ...RADARR_4K, enabled: false },
+    { ...SONARR_ANIME_INVALID, enabled: false },
+    RADARR_MAIN,
+  ]),
+  play: async (context) => {
+    await expect(
+      await (await stat(context, "Need attention")).findByText("0")
+    ).toBeVisible()
+    const rows = (await instanceList(context)).getAllByRole("listitem")
+    await expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringContaining("radarr-main"),
+      expect.stringContaining("radarr-4k"),
+      expect.stringContaining("sonarr-anime"),
+    ])
+    await expect(within(rows[0]).queryByText("Disabled")).toBeNull()
+    await expect(within(rows[1]).getByText("Disabled")).toBeVisible()
+    await expect(within(rows[2]).getByText("Disabled")).toBeVisible()
   },
 })

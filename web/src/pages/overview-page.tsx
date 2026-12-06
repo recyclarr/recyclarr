@@ -11,6 +11,7 @@ import {
   type SyncScheduleResponse,
 } from "@/api/generated/recyclarr"
 import { useInstanceList } from "@/api/use-instance-list"
+import { InstanceDisabledBadge } from "@/components/instance-disabled-badge"
 import { InstanceStatusBadge } from "@/components/instance-status-badge"
 import { LoadFailedAlert } from "@/components/load-failed-alert"
 import { PageHeader } from "@/components/page-header"
@@ -38,23 +39,24 @@ import {
 } from "@/lib/instance-display"
 
 // Problems first, then running syncs, then the rest
-const KIND_ORDER: Record<StatusKind | "none", number> = {
+const KIND_ORDER: Record<StatusKind, number> = {
   error: 0,
   partial: 1,
   syncing: 2,
   healthy: 3,
-  none: 4,
+  never: 4,
 }
 
 type Row = { instance: InstanceResponse; status: InstanceStatus }
 
+// Disabled instances wait until the user is ready, so they follow every enabled one
 function sortedRows(instances: InstanceResponse[]): Row[] {
   return instances
     .map((instance) => ({ instance, status: instanceStatus(instance) }))
     .sort(
       (a, b) =>
-        KIND_ORDER[a.status.kind ?? "none"] -
-          KIND_ORDER[b.status.kind ?? "none"] ||
+        Number(b.instance.enabled) - Number(a.instance.enabled) ||
+        KIND_ORDER[a.status.kind] - KIND_ORDER[b.status.kind] ||
         a.instance.name.localeCompare(b.instance.name)
     )
 }
@@ -103,7 +105,9 @@ function instanceStats(rows: Row[] | undefined, failed: boolean): PageStat[] {
       { label: "Need attention", value },
     ]
   }
-  const attention = rows.filter((r) => needsAttention(r.status)).length
+  const attention = rows.filter((r) =>
+    needsAttention(r.instance, r.status)
+  ).length
   return [
     { label: "Instances", value: rows.length, icon: Server },
     {
@@ -114,17 +118,20 @@ function instanceStats(rows: Row[] | undefined, failed: boolean): PageStat[] {
   ]
 }
 
+// The Disabled badge sits under the status badge, as on the instance cards
 function RowContent({ instance, status }: Row) {
+  const service = SERVICE_NAMES[instance.service]
   return (
-    <span className="flex min-w-0 flex-1 flex-col gap-1">
-      <span className="flex items-center justify-between gap-2">
-        <span className="min-w-0 font-medium wrap-anywhere">
-          {instance.name}
+    <span className="flex min-w-0 flex-1 items-start justify-between gap-2">
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="font-medium wrap-anywhere">{instance.name}</span>
+        <span className="text-muted-foreground">
+          {status.line ? `${service} · ${status.line}` : service}
         </span>
-        <InstanceStatusBadge kind={status.kind} />
       </span>
-      <span className="text-muted-foreground">
-        {SERVICE_NAMES[instance.service]} · {status.line}
+      <span className="flex shrink-0 flex-col items-end gap-1">
+        <InstanceStatusBadge kind={status.kind} />
+        <InstanceDisabledBadge enabled={instance.enabled} />
       </span>
     </span>
   )

@@ -21,6 +21,7 @@ import {
   never,
   problem,
   RADARR_4K,
+  RADARR_4K_DISABLED,
   RADARR_4K_INVALID,
   SAMPLE_INSTANCES,
   shown,
@@ -130,12 +131,25 @@ async function expectToast({ canvasElement }: PlayContext, text: string) {
 
 // Add
 
-/** The empty add form. */
+/** The empty add form; a new instance starts enabled. */
 export const Default = meta.story({
   play: async (context) => {
     const panel = await panelOf(context)
     await expect(panel.getByLabelText("Name")).toHaveValue("")
     await expect(panel.queryByText("Leave blank")).toBeNull()
+    await expect(panel.getByRole("checkbox", { name: "Enabled" })).toBeChecked()
+  },
+})
+
+/** Clearing Enabled before saving adds the instance turned off. */
+export const AddDisabled = meta.story({
+  play: async (context) => {
+    const panel = await fillNew(context)
+    await userEvent.click(panel.getByRole("checkbox", { name: "Enabled" }))
+    await save(panel)
+    await waitFor(() => expect(context.args.onSaved).toHaveBeenCalled())
+    const [saved] = mocked(context.args.onSaved).mock.calls[0]
+    await expect(saved).toMatchObject({ name: "sonarr-anime", enabled: false })
   },
 })
 
@@ -228,6 +242,18 @@ export const Edit = meta.story({
     )
     await expect(panel.getByLabelText("API key")).toHaveValue("")
     await expect(panel.getByLabelText("Service")).toBeDisabled()
+    await expect(panel.getByRole("checkbox", { name: "Enabled" })).toBeChecked()
+  },
+})
+
+/** A disabled API instance opens with Enabled cleared. */
+export const EditDisabled = meta.story({
+  args: editing(RADARR_4K_DISABLED),
+  play: async (context) => {
+    const panel = await panelOf(context)
+    await expect(
+      panel.getByRole("checkbox", { name: "Enabled" })
+    ).not.toBeChecked()
   },
 })
 
@@ -275,6 +301,9 @@ export const View = meta.story({
     const panel = await panelOf(context)
     await expect(panel.getByText("recyclarr.yml")).toBeVisible()
     await expect(panel.getByText("http://sonarr:8989")).toBeVisible()
+    await expect(panel.getByText("Enabled").closest("div")).toHaveTextContent(
+      "Yes"
+    )
     await expect(panel.queryByRole("textbox")).toBeNull()
     await expect(panel.queryByRole("button", { name: "Save" })).toBeNull()
     await expect(

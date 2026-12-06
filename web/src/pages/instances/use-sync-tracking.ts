@@ -9,7 +9,7 @@ import {
   type ListInstancesResponse,
 } from "@/api/generated/recyclarr"
 import { useInstanceList } from "@/api/use-instance-list"
-import { isNotSyncing, isSyncing } from "@/lib/instance-display"
+import { isSkippedBySyncAll, isSyncing } from "@/lib/instance-display"
 
 import {
   finishedOutcomes,
@@ -142,8 +142,10 @@ export function useSyncTracking(report: (outcomes: SyncOutcome[]) => void) {
 
   async function start(names?: string[]) {
     const instances = list.data?.instances ?? []
+    // Sync all covers what the server selects for a request without names
     const busy =
-      names ?? instances.filter((i) => !isNotSyncing(i)).map((i) => i.name)
+      names ??
+      instances.filter((i) => !isSkippedBySyncAll(i)).map((i) => i.name)
     setStarting((current) => new Set([...current, ...busy]))
     try {
       const job = await createJob.mutateAsync({ data: { instances: names } })

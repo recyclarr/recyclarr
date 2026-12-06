@@ -8,7 +8,7 @@ const meta = preview.meta({
   argTypes: {
     kind: {
       control: "select",
-      options: ["healthy", "partial", "error", "syncing"],
+      options: ["healthy", "partial", "error", "syncing", "never"],
     },
   },
 })
@@ -43,5 +43,13 @@ export const Syncing = meta.story({
   args: { kind: "syncing" },
   play: async ({ canvas }) => {
     await expect(canvas.getByText("Syncing")).toBeVisible()
+  },
+})
+
+/** The instance has not synced yet. */
+export const NeverSynced = meta.story({
+  args: { kind: "never" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("Never synced")).toBeVisible()
   },
 })

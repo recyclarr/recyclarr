@@ -5,8 +5,9 @@ import { cn } from "cn"
 import { Switch as SwitchPrimitive } from "radix-ui"
 
 /**
- * Turns a yes/no setting on or off. Put the `Label` on the left and the switch on the right,
- * linked by `htmlFor` and `id`.
+ * Turns a yes/no setting on or off at once, without a Save button. Put the `Label` on the left and
+ * the switch on the right, linked by `htmlFor` and `id`. In a form that applies on Save, use
+ * `Checkbox`.
  */
 function Switch({
   className,

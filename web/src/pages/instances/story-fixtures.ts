@@ -95,6 +95,18 @@ export const SONARR_ANIME_INVALID: InstanceResponse = {
   ],
 }
 
+/** radarr-4k turned off in the UI: scheduled syncs and Sync all skip it. */
+export const RADARR_4K_DISABLED: InstanceResponse = {
+  ...RADARR_4K,
+  enabled: false,
+}
+
+/** radarr-main with `enabled: false` in its file. */
+export const RADARR_MAIN_DISABLED: InstanceResponse = {
+  ...RADARR_MAIN,
+  enabled: false,
+}
+
 export const BASE_URL_CLASH = {
   field: "baseUrl",
   code: "baseUrlShared",

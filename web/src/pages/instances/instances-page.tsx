@@ -1,8 +1,6 @@
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
 import {
-  ChevronRight,
   Eye,
   LoaderCircle,
   Lock,
@@ -22,6 +20,7 @@ import {
   type DiagnosticResponse,
   type InstanceResponse,
 } from "@/api/generated/recyclarr"
+import { InstanceDisabledBadge } from "@/components/instance-disabled-badge"
 import { InstanceStatusBadge } from "@/components/instance-status-badge"
 import { LoadFailedAlert } from "@/components/load-failed-alert"
 import { PageHeader } from "@/components/page-header"
@@ -50,8 +49,8 @@ import {
   errorMessage,
   instanceStatus,
   isNotSyncing,
+  isSkippedBySyncAll,
   SERVICE_NAMES,
-  type InstanceStatus,
 } from "@/lib/instance-display"
 
 import { ALL_INSTANCES, type SyncOutcome } from "./sync-outcome"
@@ -71,47 +70,12 @@ function SyncLabel(props: { syncing: boolean; idle: string }) {
 }
 
 /**
- * The status line, with a link to the results of the last sync it describes, and for settings
- * errors, where to see them.
- */
-function StatusLines(props: {
-  instance: InstanceResponse
-  status: InstanceStatus
-  action: string
-}) {
-  const { instance, status } = props
-  const count = instance.errors.length
-  return (
-    <>
-      <span className="flex flex-wrap items-baseline gap-x-2">
-        <span>{status.line}</span>
-        {status.lastSyncJobId && (
-          <Button variant="link" size="sm" className="h-auto p-0" asChild>
-            <Link
-              to="/syncs/$jobId"
-              params={{ jobId: status.lastSyncJobId }}
-              search={{ instance: instance.name }}
-              aria-label={`Details for ${instance.name}`}
-            >
-              Details <ChevronRight />
-            </Link>
-          </Button>
-        )}
-      </span>
-      {count > 0 && (
-        <span className="text-destructive">
-          Open {props.action} to see {count === 1 ? "it" : "them"}.
-        </span>
-      )}
-    </>
-  )
-}
-
-/**
- * One instance. A YAML instance is read-only here: it shows a "YAML" badge with its file, opens
- * the panel in view mode, and its delete button is disabled but still explains why in its
- * tooltip. An instance that syncs skip cannot start a sync, and neither can one that a waiting or
- * running sync already includes.
+ * One instance: its name, service, status badge, and a Disabled badge under the status when it is
+ * turned off. The card carries no status details; the panel and the sync results show them. A YAML
+ * instance is read-only here: it shows a "YAML" badge with its file, opens the panel in view mode,
+ * and its delete button is locked but still explains why in its tooltip. An instance that syncs
+ * skip cannot start a sync, and neither can one that a waiting or running sync already includes.
+ * A disabled instance can: Sync now names it.
  */
 function InstanceCard(props: {
   instance: InstanceResponse
@@ -134,11 +98,14 @@ function InstanceCard(props: {
         <CardDescription>
           {version ? `${service} v${version}` : service}
         </CardDescription>
-        <CardAction>
+        {/* gap-1 keeps two badges within the name and service lines, so cards keep one height */}
+        <CardAction className="flex flex-col items-end gap-1">
           <InstanceStatusBadge kind={status.kind} />
+          <InstanceDisabledBadge enabled={instance.enabled} />
         </CardAction>
       </CardHeader>
-      <CardContent className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
+      {/* Always rendered and one badge tall, so cards with and without a file share one shape */}
+      <CardContent className="min-h-6 text-sm text-muted-foreground">
         {fromYaml && (
           <span className="flex min-w-0 flex-wrap items-center gap-2">
             <Badge variant="outline">
@@ -147,11 +114,6 @@ function InstanceCard(props: {
             <span className="wrap-anywhere">{instance.file}</span>
           </span>
         )}
-        <StatusLines
-          instance={instance}
-          status={status}
-          action={fromYaml ? "View" : "Edit"}
-        />
       </CardContent>
       {/* mt-auto lines up the footers of cards that the grid stretches to one height */}
       <CardFooter className="mt-auto gap-2">
@@ -379,7 +341,7 @@ export function InstancesPage() {
           <>
             <Button
               variant="outline"
-              disabled={anySyncing || instances.every(isNotSyncing)}
+              disabled={anySyncing || instances.every(isSkippedBySyncAll)}
               onClick={() => startSync()}
             >
               <SyncLabel syncing={anySyncing} idle="Sync all" />
