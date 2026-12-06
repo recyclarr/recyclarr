@@ -274,7 +274,10 @@ export const Interrupted = meta.story({
   },
 })
 
-/** Every instance succeeded with nothing to change, so all start closed. */
+/**
+ * Every instance succeeded with nothing to change, so all start closed. A closed bar still
+ * counts the problems inside it.
+ */
 export const NothingChanged = meta.story({
   beforeEach: serving(
     finishedJob(NOTHING_CHANGED_RESULTS),
@@ -284,6 +287,14 @@ export const NothingChanged = meta.story({
     for (const name of ["radarr-kids", "radarr-main", "sonarr-main"]) {
       await expectOpen(await instanceBar(canvas, name), false)
     }
+    const noted = within(await instanceBar(canvas, "sonarr-main"))
+    await expect(noted.getByLabelText("1 warning")).toBeVisible()
+    await expect(noted.getByLabelText("1 note")).toBeVisible()
+    await expect(
+      within(await instanceBar(canvas, "radarr-kids")).queryByLabelText(
+        /warning|note|error/
+      )
+    ).toBeNull()
     await expect(
       canvas.getByRole("button", { name: /^Collapse all instances/ })
     ).toBeDisabled()

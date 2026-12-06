@@ -650,7 +650,10 @@ export const BLOCKED_INSTANCE: SyncInstanceResultsResponse = {
   ],
 }
 
-/** Every instance succeeded and nothing needed to change. */
+/**
+ * Every instance succeeded and nothing needed to change; sonarr-main's custom formats still
+ * report a warning and a note.
+ */
 export const NOTHING_CHANGED_RESULTS: SyncJobResultsResponse = {
   id: JOB_ID,
   status: "succeeded",
@@ -667,6 +670,19 @@ export const NOTHING_CHANGED_RESULTS: SyncJobResultsResponse = {
       pipelines: {
         customFormats: cfPipeline({
           items: formats(FIRST_SYNC_FORMATS.slice(0, 30), "unchanged"),
+          outcomes: [
+            outcome(
+              "warning",
+              "Streaming Services",
+              "The group's `exclude` names **iT**, which has no effect unless `select_all` is set.",
+              "customFormatGroup"
+            ),
+            outcome(
+              "info",
+              "WEB Tier 01",
+              "A custom format that already existed in Sonarr is now managed by Recyclarr."
+            ),
+          ],
         }),
         qualitySizes: {
           status: "succeeded",

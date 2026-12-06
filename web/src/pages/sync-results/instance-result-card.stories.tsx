@@ -1,4 +1,4 @@
-import { expect } from "storybook/test"
+import { expect, within } from "storybook/test"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { withStoryRouter } from "@/lib/story-router"
@@ -60,7 +60,9 @@ export const Unreachable = meta.story({
   args: { instance: instanceView("radarr-old") },
 })
 
-/** Settings problems found before anything ran stopped every resource type. */
+/**
+ * Settings problems found before anything ran stopped every resource type; the bar counts them.
+ */
 export const ConfigurationBlocked = meta.story({
   args: {
     instance: instanceView(
@@ -70,6 +72,9 @@ export const ConfigurationBlocked = meta.story({
     ),
   },
   play: async ({ canvas }) => {
+    const bar = within(canvas.getByRole("heading", { level: 2 }))
+    await expect(bar.getByLabelText("1 error")).toBeVisible()
+    await expect(bar.getByLabelText("1 warning")).toBeVisible()
     await expect(canvas.getByText("1 error")).toBeVisible()
     await expect(canvas.getByText("1 warning")).toBeVisible()
     await expect(canvas.queryByText("Resource type")).toBeNull()
@@ -113,9 +118,13 @@ export const Interrupted = meta.story({
   },
 })
 
-/** While the sync runs, a card is a plain bar with the instance's progress. */
+/** While the sync runs, a card is a plain bar with the instance's progress and no counts. */
 export const Syncing = meta.story({
   args: {
     instance: runningView(RUNNING_JOB).instances[0],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("Syncing")).toBeVisible()
+    await expect(canvas.queryByLabelText(/warning|note|error/)).toBeNull()
   },
 })

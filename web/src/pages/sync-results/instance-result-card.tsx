@@ -16,6 +16,7 @@ import { ProblemBoxes } from "./problem-boxes"
 import {
   canOpen,
   ColumnHeadings,
+  ProblemChips,
   ResourceTypeRow,
   ROWS,
 } from "./resource-type-row"
@@ -37,11 +38,21 @@ export const errorRowKeys = (i: InstanceResultView) =>
     .filter((r) => r.problems.some((p) => p.severity === "error"))
     .map((r) => rowKey(i, r.key))
 
+/** Problems about the whole instance and every problem of its resource types. */
+const allProblems = (i: InstanceResultView) => [
+  ...i.problems,
+  ...i.resourceTypes.flatMap((r) => r.problems),
+]
+
+/**
+ * The bar's text, result, and problem counts. In a card narrower than `@2xl` (inside `ROWS`),
+ * the result and counts share a line under the text, like a row; wider, they stack on the right.
+ */
 function Heading(props: { instance: InstanceResultView }) {
   const { instance } = props
   return (
-    <>
-      <span className="flex min-w-0 flex-1 flex-col">
+    <span className="flex min-w-0 flex-1 flex-col gap-1.5 @2xl:flex-row @2xl:gap-2">
+      <span className="flex min-w-0 flex-col @2xl:flex-1">
         <span className="text-base font-medium wrap-anywhere">
           {instance.name}
         </span>
@@ -51,17 +62,21 @@ function Heading(props: { instance: InstanceResultView }) {
             : instance.line}
         </span>
       </span>
-      <SyncResultBadge kind={instance.kind} />
-    </>
+      <span className="flex flex-wrap items-center gap-1 @2xl:shrink-0 @2xl:flex-col @2xl:items-end">
+        <SyncResultBadge kind={instance.kind} />
+        <ProblemChips problems={allProblems(instance)} />
+      </span>
+    </span>
   )
 }
 
 /**
- * One instance in a sync: its name, result, and a line about it. Opened, it shows problems about
- * the whole instance, then one row per resource type. The whole bar, badge included, opens and
- * closes it; an instance with nothing to show (still waiting or syncing, or never reached) is a
- * plain bar. `openness` holds which cards and rows are open, so the page's Collapse all reaches
- * them; the card's own Collapse all closes its rows when two or more can open.
+ * One instance in a sync: its name, result, a line about it, and counts of every problem inside
+ * it, so a closed card still shows them. Opened, it shows problems about the whole instance,
+ * then one row per resource type. The whole bar, badge included, opens and closes it; an
+ * instance with nothing to show (still waiting or syncing, or never reached) is a plain bar.
+ * `openness` holds which cards and rows are open, so the page's Collapse all reaches them; the
+ * card's own Collapse all closes its rows when two or more can open.
  */
 export function InstanceResultCard(props: {
   instance: InstanceResultView
@@ -75,7 +90,7 @@ export function InstanceResultCard(props: {
   if (!content) {
     return (
       <Card>
-        <CardContent>
+        <CardContent className={ROWS}>
           <h2 className="flex items-start gap-2 text-left">
             <span aria-hidden className="size-5 shrink-0" />
             <Heading instance={instance} />
@@ -95,7 +110,7 @@ export function InstanceResultCard(props: {
       asChild
     >
       <Card>
-        <CardContent className="flex flex-col gap-3">
+        <CardContent className={cn(ROWS, "flex flex-col gap-3")}>
           <h2 className="-m-1 flex">
             <CollapsibleTrigger className="flex flex-1 items-start gap-2 rounded-md p-1 text-left hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none">
               <ChevronDown

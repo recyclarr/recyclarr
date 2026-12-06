@@ -3,8 +3,8 @@ import { ChevronRight, type LucideIcon } from "lucide-react"
 
 import { cn } from "cn"
 
-import type { OutcomeSeverity } from "@/api/generated/recyclarr"
 import { Badge } from "@/components/ui/badge"
+import { BadgeGroup } from "@/components/ui/badge-group"
 import {
   Collapsible,
   CollapsibleContent,
@@ -24,73 +24,78 @@ import {
   CHANGE_ACTIONS,
   counted,
   type ResourceTypeView,
+  type ResultProblem,
 } from "./sync-results-model"
 
 /** Whether the row has anything to list when opened. */
 export const canOpen = (r: ResourceTypeView) =>
   r.problems.length > 0 || r.changes.length > 0
 
-/**
- * A count with its symbol. The tooltip names it on hover; the opened row spells the same counts
- * out in its headings, so phones, which cannot hover, lose nothing.
- */
-function Chip(props: {
+type ChipCount = {
+  key: string
   count: number
   icon: LucideIcon
   text: string
   variant: "destructive" | "warning" | "secondary" | "outline"
-}) {
-  if (props.count === 0) return null
-  const Icon = props.icon
+}
+
+/**
+ * Counts with their symbols, joined into one group; counts of zero are left out, and so is the
+ * group when all are. The tooltip names each count on hover; the opened row spells the same
+ * counts out in its headings, so phones, which cannot hover, lose nothing.
+ */
+function Chips(props: { counts: ChipCount[] }) {
+  const shown = props.counts.filter((c) => c.count > 0)
+  if (shown.length === 0) return null
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Badge variant={props.variant} aria-label={props.text}>
-          <Icon /> {props.count}
-        </Badge>
-      </TooltipTrigger>
-      <TooltipContent>{props.text}</TooltipContent>
-    </Tooltip>
+    <BadgeGroup>
+      {shown.map(({ key, count, icon: Icon, text, variant }) => (
+        <Tooltip key={key}>
+          <TooltipTrigger asChild>
+            <Badge variant={variant} aria-label={text}>
+              <Icon /> {count}
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent>{text}</TooltipContent>
+        </Tooltip>
+      ))}
+    </BadgeGroup>
   )
 }
 
-const ofSeverity = (r: ResourceTypeView, s: OutcomeSeverity) =>
-  r.problems.filter((p) => p.severity === s).length
-
-function ProblemChips(props: { resourceType: ResourceTypeView }) {
-  return SEVERITY_ORDER.map((s) => {
+/** The counts of `problems` by severity, errors first; nothing without problems. */
+export function ProblemChips(props: { problems: ResultProblem[] }) {
+  const counts = SEVERITY_ORDER.map((s) => {
     const { icon, chip, one, many } = SEVERITIES[s]
-    const count = ofSeverity(props.resourceType, s)
-    return (
-      <Chip
-        key={s}
-        count={count}
-        icon={icon}
-        text={counted(count, one, many)}
-        variant={chip}
-      />
-    )
+    const count = props.problems.filter((p) => p.severity === s).length
+    return {
+      key: s,
+      count,
+      icon,
+      text: counted(count, one, many),
+      variant: chip,
+    }
   })
+  return <Chips counts={counts} />
 }
 
 function ChangeChips(props: {
   resourceType: ResourceTypeView
   preview: boolean
 }) {
-  return CHANGE_ACTIONS.map((a) => {
+  const counts = CHANGE_ACTIONS.map((a) => {
     const count = props.resourceType.changes.filter(
       (c) => c.action === a
     ).length
-    return (
-      <Chip
-        key={a}
-        count={count}
-        icon={ACTION_ICONS[a]}
-        text={actionCount(a, count, props.preview)}
-        variant="outline"
-      />
-    )
+    return {
+      key: a,
+      count,
+      icon: ACTION_ICONS[a],
+      text: actionCount(a, count, props.preview),
+      variant: "outline" as const,
+    }
   })
+  return <Chips counts={counts} />
 }
 
 /** The Changes text for a row with no chips; a skipped row has none, its badge says enough. */
@@ -101,37 +106,36 @@ function quietText(r: ResourceTypeView) {
 
 /**
  * Fixed column widths line up every row across all instance cards, under `ColumnHeadings`.
- * In a list narrower than `@2xl` (inside `ROWS`), a row wraps into name and result, then chips.
+ * In a list narrower than `@2xl` (inside `ROWS`), the name takes its own line, then the result
+ * and chips share one line in column order, like the instance bar.
  */
 function RowCells(props: { resourceType: ResourceTypeView; preview: boolean }) {
   const r = props.resourceType
   const quiet = quietText(r)
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-1.5 @2xl:flex-row @2xl:items-center @2xl:gap-0">
-      <span className="flex items-center justify-between gap-2 @2xl:contents">
-        <span className="font-medium @2xl:w-44 @2xl:shrink-0">{r.title}</span>
+      <span className="font-medium @2xl:w-44 @2xl:shrink-0">{r.title}</span>
+      <span className="flex flex-wrap items-center gap-1 @2xl:contents">
         <span className="@2xl:w-32 @2xl:shrink-0">
           <SyncResultBadge kind={r.kind} />
         </span>
-      </span>
-      {canOpen(r) ? (
-        <span className="flex flex-wrap items-center gap-1 @2xl:contents">
-          <span className="flex flex-wrap gap-1 @2xl:w-36 @2xl:shrink-0">
-            <ProblemChips resourceType={r} />
-          </span>
-          <span className="flex flex-wrap gap-1">
+        {canOpen(r) ? (
+          <>
+            <span className="contents @2xl:flex @2xl:w-36 @2xl:shrink-0">
+              <ProblemChips problems={r.problems} />
+            </span>
             <ChangeChips resourceType={r} preview={props.preview} />
-          </span>
-        </span>
-      ) : (
-        quiet && (
-          // An empty Problems cell keeps the text under the Changes heading
-          <span className="text-muted-foreground @2xl:flex">
-            <span className="hidden @2xl:block @2xl:w-36 @2xl:shrink-0" />
-            {quiet}
-          </span>
-        )
-      )}
+          </>
+        ) : (
+          quiet && (
+            // An empty Problems cell keeps the text under the Changes heading
+            <span className="ml-1 text-muted-foreground @2xl:ml-0 @2xl:flex">
+              <span className="hidden @2xl:block @2xl:w-36 @2xl:shrink-0" />
+              {quiet}
+            </span>
+          )
+        )}
+      </span>
     </span>
   )
 }
@@ -163,8 +167,9 @@ export function ColumnHeadings(props: { action?: ReactNode }) {
 }
 
 /**
- * The class of the element that holds the column headings and rows: the rows switch to columns
- * by its width, not the screen's, so the sidebar or a narrow card cannot clip them.
+ * The class of the element that holds the column headings and rows, and of the card around
+ * them: the rows and the instance bar switch layout together by its width, not the screen's, so
+ * the sidebar or a narrow card cannot clip them.
  */
 export const ROWS = "@container"
 
