@@ -9,6 +9,7 @@ import {
 } from "lucide-react"
 
 import logo from "@/assets/recyclarr.png"
+import { BackLink, type BackLinkProps } from "@/components/back-link"
 import {
   Alert,
   AlertAction,
@@ -106,19 +107,42 @@ function Brand() {
 }
 
 /**
+ * The sidebar item that owns the page at `href`: the item at that address, or else the item whose
+ * address is the longest start of it, ending at a `/`.
+ */
+function ownerOf(nav: NavItem[], href: string) {
+  return nav
+    .filter((item) => href === item.href || href.startsWith(`${item.href}/`))
+    .reduce<NavItem | undefined>(
+      (longest, item) =>
+        longest && longest.href.length >= item.href.length ? longest : item,
+      undefined
+    )
+}
+
+/**
  * The frame around every page: a sidebar with the main navigation, and the page content beside
  * it. Pages render inside it and never build their own navigation. Below 768 pixels the sidebar
  * hides; a top bar shows the logo and a menu button that slides the sidebar in over the page.
- * The frame also shows the pop-up messages that pages send with `toast()`. With `user`, the
- * sidebar footer shows who is signed in and a Sign out button. Sidebar links switch pages
- * through the app's router, so the frame renders only inside one.
+ * The sidebar marks the item that owns the page at `currentHref` (UX rules, Navigation). With
+ * `back`, a link back to the page the user came from sits above the page title. The frame also
+ * shows the pop-up messages that pages send with `toast()`. With `user`, the sidebar footer shows
+ * who is signed in and a Sign out button. Sidebar links switch pages through the app's router, so
+ * the frame renders only inside one.
  */
 export function AppFrame(props: {
   nav: NavItem[]
   currentHref: string
+  back?: BackLinkProps
   user?: SignedInUser
   children: ReactNode
 }) {
+  const owner = ownerOf(props.nav, props.currentHref)
+  // The page itself, or the section that owns it
+  const ariaCurrent = (item: NavItem) => {
+    if (item !== owner) return undefined
+    return item.href === props.currentHref ? "page" : "true"
+  }
   return (
     <TooltipProvider>
       <SidebarProvider>
@@ -132,16 +156,8 @@ export function AppFrame(props: {
                 <SidebarMenu>
                   {props.nav.map((item) => (
                     <SidebarMenuItem key={item.href}>
-                      <SidebarMenuButton
-                        asChild
-                        isActive={item.href === props.currentHref}
-                      >
-                        <Link
-                          to={item.href}
-                          aria-current={
-                            item.href === props.currentHref ? "page" : undefined
-                          }
-                        >
+                      <SidebarMenuButton asChild isActive={item === owner}>
+                        <Link to={item.href} aria-current={ariaCurrent(item)}>
                           <item.icon />
                           <span>{item.title}</span>
                         </Link>
@@ -164,6 +180,11 @@ export function AppFrame(props: {
           <div className="flex-1 px-4 py-6 md:px-8">
             {props.user?.signOutFailed && (
               <SignOutFailedAlert user={props.user} />
+            )}
+            {props.back && (
+              <div className="mb-2">
+                <BackLink {...props.back} />
+              </div>
             )}
             {props.children}
           </div>

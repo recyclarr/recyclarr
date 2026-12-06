@@ -4,6 +4,13 @@ import { expect, fn } from "storybook/test"
 import { withStoryRouter } from "@/lib/story-router"
 import { NAV } from "@/navigation"
 import { InstancesPage } from "@/pages/instances/instances-page"
+import { SyncResultsPage } from "@/pages/sync-results/sync-results-page"
+import {
+  finishedJob,
+  JOB_ID,
+  PARTIAL_RESULTS,
+  serving,
+} from "@/pages/sync-results/story-fixtures"
 
 import preview from "../../.storybook/preview"
 import { AppFrame } from "./app-frame"
@@ -33,6 +40,7 @@ const meta = preview.meta({
   argTypes: {
     children: { control: false },
     nav: { control: false },
+    back: { control: false },
   },
 })
 
@@ -45,6 +53,42 @@ export const Default = meta.story({
     await expect(
       canvas.getByRole("link", { name: "Instances" })
     ).toHaveAttribute("aria-current", "page")
+  },
+})
+
+/**
+ * A page outside the sidebar, reached from Overview: a link above the title leads back there, and
+ * no sidebar item is marked because no item owns the page's address.
+ */
+export const WithBackLink = meta.story({
+  beforeEach: serving(finishedJob(PARTIAL_RESULTS), PARTIAL_RESULTS),
+  args: {
+    currentHref: `/syncs/${JOB_ID}`,
+    back: { title: "Overview", href: "/overview", onBack: fn() },
+    children: <SyncResultsPage jobId={JOB_ID} />,
+  },
+  play: async ({ canvas, args, userEvent }) => {
+    await canvas.findAllByRole("heading", { level: 2 })
+    await expect(
+      canvas.queryAllByRole("link", { current: "page" })
+    ).toHaveLength(0)
+    await userEvent.click(
+      canvas.getByRole("link", { name: "Back to Overview" })
+    )
+    await expect(args.back?.onBack).toHaveBeenCalled()
+  },
+})
+
+/** A page under a sidebar item's address marks that item, its owner. */
+export const OwnerMarked = meta.story({
+  args: { currentHref: "/instances/radarr-4k" },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("link", { name: "Instances" })
+    ).toHaveAttribute("aria-current", "true")
+    await expect(
+      canvas.getByRole("link", { name: "Overview" })
+    ).not.toHaveAttribute("aria-current")
   },
 })
 
