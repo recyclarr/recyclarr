@@ -46,6 +46,9 @@ up.
   tinted background.
 - Below 768 pixels the sidebar hides. A top bar shows the logo and a menu button that slides the
   sidebar in over the page.
+- Every page with its own address inside `AppFrame` belongs to one sidebar page, its owner, however
+  many pages link to it. A page outside the sidebar has an address that starts with its owner's
+  address.
 - Use tabs only to switch between views of the same kind of data on one page, never for page
   navigation.
 

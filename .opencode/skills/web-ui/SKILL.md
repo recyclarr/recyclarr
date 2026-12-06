@@ -22,6 +22,8 @@ The spec is part of the plan the user reviews and approves (`planning` skill). B
 write markup only for layout mockups the user asks to compare; they are throwaway, and the look
 workstream deletes them. The spec sets the scope. Per screen, panel, or dialog, it lists:
 
+- For a new page: its address, the sidebar page that owns it (UX rules, Navigation), and every
+  page that links to it.
 - A text layout sketch (`txt` block) of each distinct layout, showing its fields, controls, and
   actions in place.
 - Every state in scope, including each action's own states: running, succeeded, failed, and any
