@@ -203,7 +203,7 @@ internal static class ServerHost
             app.UseManagementPort();
         }
 
-        app.UseSerilogRequestLogging();
+        app.UseSerilogRequestLogging(RequestLogging.Configure);
         // UI files are anonymous (ADR-039), so they are served before authentication runs.
         app.UseWebUi();
         app.UseAuthentication();
