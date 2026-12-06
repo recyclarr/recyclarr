@@ -8,13 +8,17 @@ import {
   redirect,
   RouterProvider,
   useLocation,
+  useMatches,
   useRouter,
+  type AnyRouter,
   type RouterHistory,
 } from "@tanstack/react-router"
 
 import { useAuthDeleteSession } from "@/api/generated/recyclarr"
 import { isUnauthorized, useBrowserSession } from "@/api/session"
 import { AppFrame } from "@/components/app-frame"
+import type { BackLinkProps } from "@/components/back-link"
+import { pathOf, withOrigins } from "@/lib/origin-history"
 import { NAV } from "@/navigation"
 import { InstancesPage } from "@/pages/instances/instances-page"
 import { NotFoundPage } from "@/pages/not-found-page"
@@ -56,13 +60,32 @@ function useSession() {
   return session
 }
 
+declare module "@tanstack/react-router" {
+  interface StaticDataRouteOption {
+    /** The page's title, for the browser tab and for back links that lead to the page. */
+    title?: string
+  }
+}
+
+/** The title of the deepest route that declares one, among the routes matching a location. */
+function titleOf(matches: { staticData: { title?: string } }[]) {
+  return matches.findLast((match) => match.staticData.title)?.staticData.title
+}
+
 function Root() {
   const state = useBrowserSession()
-  if (!state.session) return <CheckingSignIn />
+  const title = useMatches({ select: titleOf })
   return (
-    <SessionContext value={state}>
-      <Outlet />
-    </SessionContext>
+    <>
+      {title && <title>{`${title} - Recyclarr`}</title>}
+      {state.session ? (
+        <SessionContext value={state}>
+          <Outlet />
+        </SessionContext>
+      ) : (
+        <CheckingSignIn />
+      )}
+    </>
   )
 }
 
@@ -89,6 +112,7 @@ const indexRoute = createRoute({
 const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "sign-in",
+  staticData: { title: "Sign in" },
   validateSearch: (search: Record<string, unknown>): { returnTo?: string } =>
     typeof search.returnTo === "string" ? { returnTo: search.returnTo } : {},
   component: SignInRoute,
@@ -108,14 +132,32 @@ function SignInRoute() {
   }
 
   return (
-    <>
-      <title>Sign in - Recyclarr</title>
-      <SignInPage
-        sessionEnded={session?.status === "signed-out" && session.ended}
-        onSignedIn={signedIn}
-      />
-    </>
+    <SignInPage
+      sessionEnded={session?.status === "signed-out" && session.ended}
+      onSignedIn={signedIn}
+    />
   )
+}
+
+/**
+ * The link back to the entry's origin (see `withOrigins`), on pages outside the sidebar only. No
+ * link when the entry has no origin or no route at the origin declares a title.
+ */
+function backLinkFor(
+  router: AnyRouter,
+  location: { pathname: string; state: { origin?: string } }
+): BackLinkProps | undefined {
+  const { origin } = location.state
+  if (!origin || NAV.some((item) => item.href === location.pathname)) {
+    return undefined
+  }
+  const title = titleOf(router.matchRoutes(pathOf(origin)))
+  if (!title) return undefined
+  return {
+    title,
+    href: router.history.createHref(origin),
+    onBack: () => router.history.back(),
+  }
 }
 
 const appRoute = createRoute({
@@ -130,6 +172,7 @@ const appRoute = createRoute({
  */
 function SignedInLayout() {
   const { session, signedOut } = useSession()
+  const router = useRouter()
   const location = useLocation()
   const signOut = useAuthDeleteSession({
     mutation: { onSuccess: () => signedOut() },
@@ -148,6 +191,7 @@ function SignedInLayout() {
     <AppFrame
       nav={NAV}
       currentHref={location.pathname}
+      back={backLinkFor(router, location)}
       user={{
         username: session.username,
         onSignOut: () => signOut.mutate(),
@@ -165,28 +209,21 @@ function SignedInLayout() {
 const overviewRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "overview",
-  component: () => (
-    <>
-      <title>Overview - Recyclarr</title>
-      <OverviewPage />
-    </>
-  ),
+  staticData: { title: "Overview" },
+  component: OverviewPage,
 })
 
 const instancesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "instances",
-  component: () => (
-    <>
-      <title>Instances - Recyclarr</title>
-      <InstancesPage />
-    </>
-  ),
+  staticData: { title: "Instances" },
+  component: InstancesPage,
 })
 
 const syncResultsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "syncs/$jobId",
+  staticData: { title: "Sync results" },
   validateSearch: (search: Record<string, unknown>): { instance?: string } =>
     typeof search.instance === "string" ? { instance: search.instance } : {},
   component: SyncResultsRoute,
@@ -196,24 +233,15 @@ const syncResultsRoute = createRoute({
 function SyncResultsRoute() {
   const { jobId } = syncResultsRoute.useParams()
   const { instance } = syncResultsRoute.useSearch()
-  return (
-    <>
-      <title>Sync results - Recyclarr</title>
-      {/* A new sync starts with fresh open sections */}
-      <SyncResultsPage key={jobId} jobId={jobId} focus={instance} />
-    </>
-  )
+  // A new sync starts with fresh open sections
+  return <SyncResultsPage key={jobId} jobId={jobId} focus={instance} />
 }
 
 const notFoundRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "$",
-  component: () => (
-    <>
-      <title>Page not found - Recyclarr</title>
-      <NotFoundPage />
-    </>
-  ),
+  staticData: { title: "Page not found" },
+  component: NotFoundPage,
 })
 
 const routeTree = rootRoute.addChildren([
@@ -234,7 +262,7 @@ const routeTree = rootRoute.addChildren([
 export function createAppRouter(
   history: RouterHistory = createBrowserHistory()
 ) {
-  return createRouter({ routeTree, history })
+  return createRouter({ routeTree, history: withOrigins(history) })
 }
 
 export type AppRouter = ReturnType<typeof createAppRouter>

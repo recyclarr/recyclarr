@@ -6,10 +6,18 @@ import { expect, userEvent, waitFor } from "storybook/test"
 import preview from "../.storybook/preview"
 import { App, createAppRouter, type AppRouter } from "./App"
 import {
+  answering,
+  LAST_JOB_ID,
+  SONARR_MAIN,
+} from "./pages/instances/story-fixtures"
+import {
   finishedJob,
+  JOB,
   JOB_ID,
+  OTHER_JOB_ID,
   PARTIAL_RESULTS,
   serving,
+  SKIPPED_JOB,
 } from "./pages/sync-results/story-fixtures"
 
 const OPTIONS = "/api/v1/auth/sign-in-options"
@@ -73,6 +81,25 @@ async function expectAddress(href: string) {
   await waitFor(() => expect(router.state.location.href).toBe(href))
 }
 
+const backLink = (canvas: StoryContext["canvas"]) =>
+  canvas.queryByRole("link", { name: /^Back to / })
+
+/** Overview lists sonarr-main, whose row opens its last sync's results. */
+const overviewWithLastSync = [
+  answering(
+    http.get(INSTANCES, () => HttpResponse.json({ instances: [SONARR_MAIN] }))
+  ),
+  serving(finishedJob(PARTIAL_RESULTS), PARTIAL_RESULTS),
+]
+
+/** Opens sonarr-main's last sync from its Overview row, once the results show. */
+async function openSyncFromOverview(canvas: StoryContext["canvas"]) {
+  await userEvent.click(
+    await canvas.findByRole("link", { name: /sonarr-main/ })
+  )
+  await canvas.findAllByRole("heading", { level: 2 })
+}
+
 /**
  * A signed-in browser sees the Instances page at its own address, with the username in the
  * sidebar footer and the tab titled for the page.
@@ -102,7 +129,7 @@ export const RootAddress = meta.story({
 
 /**
  * A sync's address opens its results with the named instance first, no sidebar item marked, and
- * the tab titled for the page.
+ * the tab titled for the page. Opened directly, the page has no back link.
  */
 export const SyncResultsAddress = meta.story({
   parameters: { path: `/syncs/${JOB_ID}?instance=sonarr-main` },
@@ -110,14 +137,140 @@ export const SyncResultsAddress = meta.story({
   play: async ({ canvas }) => {
     const [first] = await canvas.findAllByRole("heading", { level: 2 })
     await expect(first).toHaveTextContent(/^sonarr-main/)
-    await expect(
-      canvas.queryAllByRole("link", { current: "page" })
-    ).toHaveLength(0)
+    await expect(canvas.queryAllByRole("link", { current: true })).toHaveLength(
+      0
+    )
     await waitFor(() => expect(document.title).toBe("Sync results - Recyclarr"))
+    await expect(backLink(canvas)).toBeNull()
   },
 })
 
-/** An address that is no page shows "Page not found" inside the app. */
+/** A sync opened from Overview leads back there, as browser Back does. */
+export const BackFromSyncResults = meta.story({
+  parameters: { path: "/overview" },
+  beforeEach: overviewWithLastSync,
+  play: async ({ canvas }) => {
+    await openSyncFromOverview(canvas)
+    const back = canvas.getByRole("link", { name: "Back to Overview" })
+    await expect(back).toHaveAttribute("href", "/overview")
+    await userEvent.click(back)
+    await expectAddress("/overview")
+    await expect(router.history.canGoBack()).toBe(false)
+    await expect(backLink(canvas)).toBeNull()
+  },
+})
+
+/** The link names the page the user came from, here another sync, not a fixed parent page. */
+export const BackToOtherSync = meta.story({
+  parameters: { path: `/syncs/${JOB_ID}` },
+  beforeEach: [
+    serving(finishedJob(PARTIAL_RESULTS), PARTIAL_RESULTS),
+    answering(
+      http.get(JOB, ({ params }) =>
+        params.id === JOB_ID
+          ? HttpResponse.json(SKIPPED_JOB)
+          : HttpResponse.json(
+              finishedJob(PARTIAL_RESULTS, { id: OTHER_JOB_ID })
+            )
+      )
+    ),
+  ],
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole("link", { name: "View that sync" })
+    )
+    await expectAddress(`/syncs/${OTHER_JOB_ID}`)
+    await expect(
+      await canvas.findByRole("link", { name: "Back to Sync results" })
+    ).toHaveAttribute("href", `/syncs/${JOB_ID}`)
+  },
+})
+
+/**
+ * Sidebar pages have no back link. A link to the page the user is on adds no history entry, as in
+ * a browser.
+ */
+export const SidebarPageHasNoBackLink = meta.story({
+  parameters: { path: "/overview" },
+  play: async ({ canvas }) => {
+    const instances = await canvas.findByRole("link", { name: "Instances" })
+    await userEvent.click(instances)
+    await expectAddress("/instances")
+    await expect(instances).toHaveAttribute("aria-current", "page")
+    await expect(backLink(canvas)).toBeNull()
+    const entries = router.history.length
+    await userEvent.click(instances)
+    await expect(router.history.length).toBe(entries)
+  },
+})
+
+/** A new history entry on the same page, such as another instance named first, leads nowhere. */
+export const SameAddressHasNoOrigin = meta.story({
+  parameters: { path: "/overview" },
+  beforeEach: overviewWithLastSync,
+  play: async ({ canvas }) => {
+    await openSyncFromOverview(canvas)
+    await expect(backLink(canvas)).not.toBeNull()
+    await router.navigate({
+      to: "/syncs/$jobId",
+      params: { jobId: LAST_JOB_ID },
+      search: { instance: "radarr-4k" },
+    })
+    await waitFor(() => expect(backLink(canvas)).toBeNull())
+  },
+})
+
+/** Signing in on the way to a sync leaves no link back to the sign-in page. */
+export const SignInRedirectIsNoOrigin = meta.story({
+  parameters: { path: `/syncs/${JOB_ID}` },
+  beforeEach: [
+    serving(finishedJob(PARTIAL_RESULTS), PARTIAL_RESULTS),
+    ({ msw }) => {
+      msw.use(signedOut, http.post(SESSION, robert))
+    },
+  ],
+  play: async ({ canvas }) => {
+    await signIn(canvas)
+    await canvas.findAllByRole("heading", { level: 2 })
+    await expectAddress(`/syncs/${JOB_ID}`)
+    await expect(backLink(canvas)).toBeNull()
+  },
+})
+
+let sessionChecksBeforeEnd = 0
+
+/**
+ * The session ends on a sync opened from Overview. After signing in again, the link still leads
+ * back to Overview, because the sign-in redirects replaced history entries without changing the
+ * one before.
+ */
+export const SessionEndKeepsOrigin = meta.story({
+  parameters: { path: "/overview" },
+  beforeEach: [
+    ...overviewWithLastSync,
+    ({ msw }) => {
+      sessionChecksBeforeEnd = 0
+      msw.use(
+        http.get(SESSION, () =>
+          ++sessionChecksBeforeEnd === 2 ? unauthorized() : robert()
+        ),
+        http.post(SESSION, robert)
+      )
+    },
+  ],
+  play: async ({ canvas }) => {
+    await openSyncFromOverview(canvas)
+    window.dispatchEvent(new Event("visibilitychange"))
+    await expect(await canvas.findByText("Your session ended")).toBeVisible()
+    await signIn(canvas)
+    await userEvent.click(
+      await canvas.findByRole("link", { name: "Back to Overview" })
+    )
+    await expectAddress("/overview")
+  },
+})
+
+/** An address that is no page shows "Page not found" inside the app, with no sidebar item marked. */
 export const UnknownAddress = meta.story({
   parameters: { path: "/foo" },
   play: async ({ canvas }) => {
@@ -125,6 +278,12 @@ export const UnknownAddress = meta.story({
       await canvas.findByRole("heading", { name: "Page not found" })
     ).toBeVisible()
     await expectAddress("/foo")
+    await expect(canvas.queryAllByRole("link", { current: true })).toHaveLength(
+      0
+    )
+    await waitFor(() =>
+      expect(document.title).toBe("Page not found - Recyclarr")
+    )
   },
 })
 

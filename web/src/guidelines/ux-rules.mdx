@@ -42,13 +42,21 @@ up.
 
 ## Navigation
 
-- The main navigation is the sidebar in `AppFrame`. The current page shows with sea green text on a
-  tinted background.
+- The main navigation is the sidebar in `AppFrame`. The item that owns the current page shows with
+  sea green text on a tinted background.
 - Below 768 pixels the sidebar hides. A top bar shows the logo and a menu button that slides the
   sidebar in over the page.
 - Every page with its own address inside `AppFrame` belongs to one sidebar page, its owner, however
   many pages link to it. A page outside the sidebar has an address that starts with its owner's
-  address.
+  address. The sidebar marks the item whose address is the longest start of the current address, so
+  no page declares its owner. When no item's address starts the current address, no item is marked.
+- A page outside the sidebar shows a back link above its title, such as "Back to Overview", naming
+  the page the user came from; it does what the browser's Back button does. `AppFrame` shows it from
+  the route titles, so pages never add it. There is no link when the page was opened directly (a
+  shared link, a new tab). The back link follows where the user came from; the sidebar follows the
+  owner.
+- A redirect, and a form that leads to another page after saving, replaces its history entry instead
+  of adding one, so it never becomes the page a back link names.
 - Use tabs only to switch between views of the same kind of data on one page, never for page
   navigation.
 

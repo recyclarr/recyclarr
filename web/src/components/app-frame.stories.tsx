@@ -69,9 +69,9 @@ export const WithBackLink = meta.story({
   },
   play: async ({ canvas, args, userEvent }) => {
     await canvas.findAllByRole("heading", { level: 2 })
-    await expect(
-      canvas.queryAllByRole("link", { current: "page" })
-    ).toHaveLength(0)
+    await expect(canvas.queryAllByRole("link", { current: true })).toHaveLength(
+      0
+    )
     await userEvent.click(
       canvas.getByRole("link", { name: "Back to Overview" })
     )
