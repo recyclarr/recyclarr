@@ -459,6 +459,38 @@ const automaticRedirect = [
   }),
 ]
 
+/**
+ * A signed-out visitor on a server that asks for an automatic redirect starts single sign-on as
+ * the sign-in page opens. The provider here is unreachable, so the page stays in Storybook and
+ * shows why.
+ */
+export const AutomaticRedirectOnLoad = meta.story({
+  beforeEach: ({ msw }) => {
+    singleSignOnStarts = 0
+    msw.use(
+      signedOut,
+      automaticRedirect[0],
+      http.post(START, () => {
+        singleSignOnStarts++
+        return HttpResponse.json(
+          { status: 502, title: "Bad Gateway" },
+          {
+            status: 502,
+            headers: { "Content-Type": "application/problem+json" },
+          }
+        )
+      })
+    )
+  },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "Cannot reach the identity provider"
+    )
+    await expectAddress("/sign-in?returnTo=%2Finstances")
+    await expect(singleSignOnStarts).toBe(1)
+  },
+})
+
 /** Signing out stays on the sign-in page, even when the server asks for an automatic redirect. */
 export const SignOutWithAutomaticRedirect = meta.story({
   beforeEach: ({ msw }) => {
