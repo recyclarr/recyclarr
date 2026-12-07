@@ -11,6 +11,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Web UI: See what needs attention, manage and sync Sonarr and Radarr instances, and see what each
   sync changed or could not change, in a browser at the server's address
+- Server: `RECYCLARR_AUTH_DISABLED=true` turns off web UI sign-in and the API key, for networks that
+  already limit who can reach the server
 - API: Add, change, and delete instances and test their connections
 - Config: `enabled: false` on an instance leaves it out of scheduled syncs and syncs that name no
   instances, while naming it still syncs it. Instances added in the web UI have an Enabled setting
