@@ -228,7 +228,7 @@ internal sealed class DatabaseSyncJobStoreTest : ServerIntegrationFixture
         var factory = new InterceptedFactory(database, progressRead);
         var store = new DatabaseSyncJobStore(
             factory,
-            new DatabaseInstanceStore(factory),
+            new DatabaseInstanceStore(factory, Substitute.For<ILogger>()),
             TimeProvider.System
         );
 
@@ -271,7 +271,7 @@ internal sealed class DatabaseSyncJobStoreTest : ServerIntegrationFixture
 
         var store = new DatabaseSyncJobStore(
             factory,
-            new DatabaseInstanceStore(factory),
+            new DatabaseInstanceStore(factory, Substitute.For<ILogger>()),
             TimeProvider.System
         );
         return store.CreateManualJob(["first", "second"]);

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Recyclarr.Server.Instances;
+using Recyclarr.TrashGuide;
 
 namespace Recyclarr.Server.Persistence;
 
@@ -10,10 +11,17 @@ namespace Recyclarr.Server.Persistence;
 /// Registered as a single instance: one gate serializes every check for an existing name with the
 /// change that depends on it, so parallel callers never add a name twice or rename onto a name
 /// another caller just took.
+/// <para>
+/// A stored instance whose service this version does not know is left out and logged, so it never
+/// stops startup. Ceiling: its row keeps the name, so creating an API instance with that name fails
+/// until the row is deleted or the newer version returns. Give such rows a visible state if
+/// downgrades become a supported path.
+/// </para>
 /// </remarks>
-internal sealed class DatabaseInstanceStore(IDbContextFactory<ServerDbContext> dbFactory)
-    : IInstanceRegistry,
-        IApiInstanceStore
+internal sealed class DatabaseInstanceStore(
+    IDbContextFactory<ServerDbContext> dbFactory,
+    ILogger log
+) : IInstanceRegistry, IApiInstanceStore
 {
     private readonly Lock _gate = new();
 
@@ -48,16 +56,40 @@ internal sealed class DatabaseInstanceStore(IDbContextFactory<ServerDbContext> d
     public IReadOnlyList<ApiInstance> GetAll()
     {
         using var db = dbFactory.CreateDbContext();
-        return db
+        var rows = db
             .ApiInstances.OrderBy(x => x.InstanceId)
-            .Select(x => new ApiInstance(
+            .Select(x => new
+            {
                 x.Instance!.Name,
                 x.Service,
                 x.BaseUrl,
                 x.ApiKey,
-                x.Enabled
-            ))
+                x.Enabled,
+            })
             .ToList();
+
+        var instances = new List<ApiInstance>(rows.Count);
+        foreach (var row in rows)
+        {
+            // TryParse also accepts digits that name no member
+            if (
+                !Enum.TryParse<SupportedServices>(row.Service, out var service)
+                || !Enum.IsDefined(service)
+            )
+            {
+                log.Error(
+                    "Instance {Name} is left out: its stored service {Service} is not supported "
+                        + "by this version of Recyclarr",
+                    row.Name,
+                    row.Service
+                );
+                continue;
+            }
+
+            instances.Add(new ApiInstance(row.Name, service, row.BaseUrl, row.ApiKey, row.Enabled));
+        }
+
+        return instances;
     }
 
     public void Create(ApiInstance instance)
@@ -70,7 +102,7 @@ internal sealed class DatabaseInstanceStore(IDbContextFactory<ServerDbContext> d
                 new ApiInstanceRecord
                 {
                     Instance = identity,
-                    Service = instance.Service,
+                    Service = instance.Service.ToString(),
                     BaseUrl = instance.BaseUrl,
                     ApiKey = instance.ApiKey,
                     Enabled = instance.Enabled,
@@ -97,7 +129,7 @@ internal sealed class DatabaseInstanceStore(IDbContextFactory<ServerDbContext> d
             }
 
             identity.Name = instance.Name;
-            record.Service = instance.Service;
+            record.Service = instance.Service.ToString();
             record.BaseUrl = instance.BaseUrl;
             record.ApiKey = instance.ApiKey;
             record.Enabled = instance.Enabled;

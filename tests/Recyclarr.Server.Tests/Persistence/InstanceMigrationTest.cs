@@ -42,7 +42,7 @@ internal sealed class InstanceMigrationTest
 
         var store = new DatabaseSyncJobStore(
             factory,
-            new DatabaseInstanceStore(factory),
+            new DatabaseInstanceStore(factory, Substitute.For<ILogger>()),
             TimeProvider.System
         );
         var job = store.Get(new JobId { Value = jobId });
@@ -81,7 +81,7 @@ internal sealed class InstanceMigrationTest
             await migrator.MigrateAsync();
         }
 
-        new DatabaseInstanceStore(factory)
+        new DatabaseInstanceStore(factory, Substitute.For<ILogger>())
             .GetAll()
             .Should()
             .ContainSingle()

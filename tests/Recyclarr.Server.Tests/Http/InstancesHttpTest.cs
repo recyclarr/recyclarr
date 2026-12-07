@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Autofac;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute.ExceptionExtensions;
 using Recyclarr.Compatibility;
@@ -442,6 +443,35 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
             .Should()
             .Contain(x => x.Contains("in the API was ignored", StringComparison.Ordinal))
             .And.Contain(x => x.Contains("is left out", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A newer version may store a service this version lacks; after a downgrade that row must not
+    /// stop the server, or the web UI that could fix things is unreachable.
+    /// </summary>
+    [Test]
+    public async Task Stored_instance_of_an_unknown_service_does_not_stop_startup()
+    {
+        ConfigureServer(b => b.RegisterInstance(_database).ExternallyOwned());
+        using (var client = CreateClient())
+        {
+            await Create(client, "films");
+            await Create(client, "shows", "http://shows:7878");
+        }
+
+        await using (var db = DatabaseContextFactory.Server(_database).CreateDbContext())
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                "UPDATE ApiInstances SET Service = 'Lidarr' "
+                    + "WHERE InstanceId = (SELECT Id FROM Instances WHERE Name = 'films')"
+            );
+        }
+
+        await using var restarted = new InProcessServer();
+        restarted.Configure(b => b.RegisterInstance(_database).ExternallyOwned());
+        using var restartedClient = restarted.CreateClient();
+
+        (await List(restartedClient)).Select(x => x.Name).Should().Equal("shows");
     }
 
     [Test]
