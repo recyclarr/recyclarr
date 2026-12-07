@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Net.Http.Headers;
 using Recyclarr.Server.Observability;
@@ -14,6 +16,15 @@ namespace Recyclarr.Server.WebUi;
 /// Vite names every file under <c>assets/</c> after its content hash, so browsers may keep those
 /// forever. <c>index.html</c> is revalidated on each load, so the next load after a server upgrade
 /// gets the new UI.
+/// <para>
+/// UI files are compressed (Brotli or gzip) as they are sent, because Kestrel compresses nothing
+/// and the main script is several hundred kilobytes. <c>/api</c> responses are left alone: they
+/// are small, and compressing responses that echo client input beside other data is what BREACH
+/// attacks exploit. Compressing at build time would avoid the per-request work, but
+/// <c>MapStaticAssets</c>, which serves such files, needs files on disk rather than embedded ones
+/// (ADR-039). The browser keeps hashed files for a year, so each is compressed about once per
+/// browser and release.
+/// </para>
 /// </remarks>
 internal static class WebUiHosting
 {
@@ -25,6 +36,16 @@ internal static class WebUiHosting
         {
             services.Configure<RouteOptions>(o =>
                 o.SetParameterPolicy<NotApiRouteConstraint>(NotApiConstraint)
+            );
+            services.AddResponseCompression();
+
+            // The default, Fastest, makes Brotli larger than default gzip; hashed files are
+            // compressed about once per browser and release, so the extra work is rare.
+            services.Configure<BrotliCompressionProviderOptions>(o =>
+                o.Level = CompressionLevel.Optimal
+            );
+            services.Configure<GzipCompressionProviderOptions>(o =>
+                o.Level = CompressionLevel.Optimal
             );
         }
     }
@@ -45,6 +66,14 @@ internal static class WebUiHosting
                 OnPrepareResponse = SetCacheControl,
             };
 
+            app.UseWhen(
+                context =>
+                    !context.Request.Path.StartsWithSegments(
+                        "/api",
+                        StringComparison.OrdinalIgnoreCase
+                    ),
+                branch => branch.UseResponseCompression()
+            );
             app.UseStaticFiles(options);
             app.MapFallbackToFile(
                     $"{{*path:nonfile:{NotApiConstraint}}}",

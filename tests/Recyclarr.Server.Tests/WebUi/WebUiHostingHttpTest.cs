@@ -55,6 +55,42 @@ internal sealed class WebUiHostingHttpTest : ServerHttpFixture
     }
 
     [Test]
+    [Arguments("/instances")]
+    [Arguments(AssetPath)]
+    public async Task Ui_files_are_compressed_for_browsers_that_accept_it(string path)
+    {
+        using var client = AnonymousClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.AcceptEncoding.ParseAdd("br, gzip");
+
+        using var response = await client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response
+            .Content.Headers.ContentEncoding.Should()
+            .ContainSingle()
+            .Which.Should()
+            .BeOneOf("br", "gzip");
+    }
+
+    /// <summary>
+    /// API responses mix client input with other data, the pattern BREACH exploits when a
+    /// response is compressed.
+    /// </summary>
+    [Test]
+    public async Task Api_responses_are_not_compressed()
+    {
+        using var client = CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/diagnostics");
+        request.Headers.AcceptEncoding.ParseAdd("br, gzip");
+
+        using var response = await client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentEncoding.Should().BeEmpty();
+    }
+
+    [Test]
     [Arguments("/assets/missing.js")]
     [Arguments("/api/v1/does-not-exist")]
     [Arguments("/api")]
