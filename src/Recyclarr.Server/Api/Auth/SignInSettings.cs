@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Recyclarr.Platform;
 using Recyclarr.Server.Api.Auth.Oidc;
 using Recyclarr.Server.Hosting;
@@ -12,6 +13,14 @@ internal sealed record LocalUser(string Username, string Password)
 {
     // The separator keeps "ab" + "c" and "a" + "bc" apart; a username cannot contain NUL.
     public string IdentityInput => $"{Username}\0{Password}";
+
+    // Replaces the generated member list, which would print the password wherever the user
+    // reaches a log or exception message.
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append(CultureInfo.InvariantCulture, $"Username = {Username}");
+        return true;
+    }
 }
 
 /// <summary>
