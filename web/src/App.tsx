@@ -113,12 +113,16 @@ const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "sign-in",
   staticData: { title: "Sign in" },
-  // `error` is the reason the server's single sign-on callback names when it fails
+  // `error` is the reason the server's single sign-on callback names when it fails. `signedOut`
+  // marks the page a sign-out leads to; it lives in the address, not in memory, so a reload or a
+  // session check when the tab regains focus cannot start an automatic redirect that signs the
+  // user straight back in.
   validateSearch: (
     search: Record<string, unknown>
-  ): { returnTo?: string; error?: string } => ({
+  ): { returnTo?: string; error?: string; signedOut?: boolean } => ({
     ...(typeof search.returnTo === "string" && { returnTo: search.returnTo }),
     ...(typeof search.error === "string" && { error: search.error }),
+    ...(search.signedOut === true && { signedOut: true }),
   }),
   component: SignInRoute,
 })
@@ -130,7 +134,7 @@ const signInRoute = createRoute({
  */
 function SignInRoute() {
   const { session, signedIn } = useSession()
-  const { returnTo, error } = signInRoute.useSearch()
+  const { returnTo, error, signedOut } = signInRoute.useSearch()
 
   // Also where a successful sign-in leads: it changes the session, and this page renders again
   if (session?.status === "signed-in" || session?.status === "open") {
@@ -140,7 +144,7 @@ function SignInRoute() {
   return (
     <SignInPage
       sessionEnded={session?.status === "signed-out" && session.ended}
-      signedOutByUser={session?.status === "signed-out" && session.byUser}
+      signedOutByUser={signedOut}
       returnTo={returnTo}
       callbackError={error}
       onSignedIn={signedIn}
@@ -177,7 +181,8 @@ const appRoute = createRoute({
 
 /**
  * The frame around every page that needs a session. Without one, the browser goes to the sign-in
- * page with this page as its return address; after the user signs out, it goes there without one.
+ * page with this page as its return address; after the user signs out, it goes there without one
+ * and with the sign-out marker.
  * On a server that needs no sign-in, the frame shows no user and no Sign out button.
  */
 function AppLayout() {
@@ -192,7 +197,7 @@ function AppLayout() {
     // The address changes before this layout leaves; a second redirect would wrap the first
     if (location.pathname === "/sign-in") return null
     const href = session?.byUser
-      ? "/sign-in"
+      ? "/sign-in?signedOut=true"
       : `/sign-in?returnTo=${encodeURIComponent(location.href)}`
     return <ReplaceAddress href={href} />
   }

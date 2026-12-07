@@ -442,7 +442,7 @@ export const SignOut = meta.story({
     )
     await expect(await canvas.findByLabelText("Username")).toBeVisible()
     await expect(canvas.queryByText("Your session ended")).toBeNull()
-    await expectAddress("/sign-in")
+    await expectAddress("/sign-in?signedOut=true")
   },
 })
 
@@ -504,7 +504,25 @@ export const SignOutWithAutomaticRedirect = meta.story({
     await expect(
       await canvas.findByRole("button", { name: "Sign in with single sign-on" })
     ).toBeEnabled()
-    await expectAddress("/sign-in")
+    await expectAddress("/sign-in?signedOut=true")
+    await expect(singleSignOnStarts).toBe(0)
+  },
+})
+
+/**
+ * Reloading the page a sign-out led to stays on it: the app's memory of the sign-out is gone, but
+ * the address still says the user signed out, so no automatic redirect signs them back in.
+ */
+export const ReloadAfterSignOutWithAutomaticRedirect = meta.story({
+  parameters: { path: "/sign-in?signedOut=true" },
+  beforeEach: ({ msw }) => {
+    singleSignOnStarts = 0
+    msw.use(signedOut, ...automaticRedirect)
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("button", { name: "Sign in with single sign-on" })
+    ).toBeEnabled()
     await expect(singleSignOnStarts).toBe(0)
   },
 })
