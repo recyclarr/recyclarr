@@ -120,14 +120,15 @@ const signInRoute = createRoute({
 
 /**
  * The sign-in page. A browser that is already signed in, or signs in here, goes on to the return
- * address, replacing this page in the history so Back does not show the form again.
+ * address, replacing this page in the history so Back does not show the form again. So does one
+ * on a server that needs no sign-in.
  */
 function SignInRoute() {
   const { session, signedIn } = useSession()
   const { returnTo } = signInRoute.useSearch()
 
   // Also where a successful sign-in leads: it changes the session, and this page renders again
-  if (session?.status === "signed-in") {
+  if (session?.status === "signed-in" || session?.status === "open") {
     return <ReplaceAddress href={safeReturnTo(returnTo)} />
   }
 
@@ -163,14 +164,15 @@ function backLinkFor(
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "app",
-  component: SignedInLayout,
+  component: AppLayout,
 })
 
 /**
  * The frame around every page that needs a session. Without one, the browser goes to the sign-in
  * page with this page as its return address; after the user signs out, it goes there without one.
+ * On a server that needs no sign-in, the frame shows no user and no Sign out button.
  */
-function SignedInLayout() {
+function AppLayout() {
   const { session, signedOut } = useSession()
   const router = useRouter()
   const location = useLocation()
@@ -178,7 +180,7 @@ function SignedInLayout() {
     mutation: { onSuccess: () => signedOut() },
   })
 
-  if (session?.status !== "signed-in") {
+  if (session?.status !== "signed-in" && session?.status !== "open") {
     // The address changes before this layout leaves; a second redirect would wrap the first
     if (location.pathname === "/sign-in") return null
     const href = session?.byUser
@@ -192,14 +194,18 @@ function SignedInLayout() {
       nav={NAV}
       currentHref={location.pathname}
       back={backLinkFor(router, location)}
-      user={{
-        username: session.username,
-        onSignOut: () => signOut.mutate(),
-        signingOut: signOut.isPending,
-        // A 401 means the session had already ended; that shows the sign-in page instead
-        signOutFailed: signOut.isError && !isUnauthorized(signOut.error),
-        onDismissSignOutFailure: signOut.reset,
-      }}
+      user={
+        session.status === "signed-in"
+          ? {
+              username: session.username,
+              onSignOut: () => signOut.mutate(),
+              signingOut: signOut.isPending,
+              // A 401 means the session had already ended; that shows the sign-in page instead
+              signOutFailed: signOut.isError && !isUnauthorized(signOut.error),
+              onDismissSignOutFailure: signOut.reset,
+            }
+          : undefined
+      }
     >
       <Outlet />
     </AppFrame>

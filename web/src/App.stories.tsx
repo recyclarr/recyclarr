@@ -37,6 +37,14 @@ const robert = () => HttpResponse.json({ username: "robert" })
 const signInOptions = http.get(OPTIONS, () =>
   HttpResponse.json({ methods: ["local"] })
 )
+const noAuth = http.get(OPTIONS, () => HttpResponse.json({ methods: ["none"] }))
+// A server that needs no sign-in has no session to read
+const noSession = http.get(SESSION, () =>
+  HttpResponse.json(
+    { status: 404, title: "Not Found" },
+    { status: 404, headers: { "Content-Type": "application/problem+json" } }
+  )
+)
 const signedIn = http.get(SESSION, robert)
 const signedOut = http.get(SESSION, unauthorized)
 const signOutSucceeds = http.delete(
@@ -454,6 +462,61 @@ export const SignOutFailed = meta.story({
     )
     await userEvent.click(canvas.getByRole("button", { name: "Dismiss" }))
     await waitFor(() => expect(canvas.queryByRole("alert")).toBeNull())
+  },
+})
+
+/** A server that needs no sign-in: the app opens its pages with no user and no Sign out button. */
+export const NoSignIn = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(noAuth, noSession)
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("link", { name: "Instances" })
+    ).toHaveAttribute("aria-current", "page")
+    await expectAddress("/instances")
+    await expect(canvas.queryByRole("button", { name: "Sign out" })).toBeNull()
+    await expect(canvas.queryByText("robert")).toBeNull()
+  },
+})
+
+/** On a server that needs no sign-in, the sign-in page goes on to its return address. */
+export const NoSignInAtSignIn = meta.story({
+  parameters: { path: "/sign-in?returnTo=%2Ffoo" },
+  beforeEach: ({ msw }) => {
+    msw.use(noAuth, noSession)
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("heading", { name: "Page not found" })
+    ).toBeVisible()
+    await expectAddress("/foo")
+  },
+})
+
+let optionChecks = 0
+
+/**
+ * The server starts asking for sign-in while the app is open: a page's request gets 401, and the
+ * sign-in form shows without the session-ended notice, because there was no session.
+ */
+export const SignInTurnedOn = meta.story({
+  beforeEach: ({ msw }) => {
+    optionChecks = 0
+    msw.use(
+      http.get(OPTIONS, () =>
+        HttpResponse.json({
+          methods: ++optionChecks === 1 ? ["none"] : ["local"],
+        })
+      ),
+      signedOut,
+      http.get(INSTANCES, unauthorized)
+    )
+  },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByLabelText("Username")).toBeVisible()
+    await expect(canvas.queryByText("Your session ended")).toBeNull()
+    await expectAddress("/sign-in?returnTo=%2Finstances")
   },
 })
 
