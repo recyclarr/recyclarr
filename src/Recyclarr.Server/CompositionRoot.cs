@@ -68,6 +68,20 @@ internal static class CompositionRoot
         builder.RegisterType<DataDirectoryLock>().SingleInstance();
         builder.RegisterType<ServerApiKey>().SingleInstance();
         builder.RegisterType<SignInSettings>().SingleInstance();
+        builder
+            .Register<ApiAccess>(c =>
+            {
+                if (c.Resolve<SignInSettings>().NoAuth)
+                {
+                    return new NoAuthAccess(c.Resolve<ILogger>());
+                }
+
+                // Fail closed: resolving the key validates it, so a server that checks
+                // credentials never starts without one (ADR-027).
+                c.Resolve<ServerApiKey>();
+                return new CredentialAccess();
+            })
+            .SingleInstance();
         builder.RegisterType<LocalUserCheck>();
         builder.RegisterType<FailedSignInLimit>().SingleInstance();
         builder.RegisterType<DatabaseBrowserSessionStore>().As<IBrowserSessionStore>();

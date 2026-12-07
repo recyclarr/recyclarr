@@ -28,14 +28,16 @@ environment, either directly or through a file the environment names.
   fixed keys; deterministic does not mean short.
 - If neither variable is set, both are, the key is shorter than 32 characters, or the key file
   cannot be read, the server logs a fatal error, exits with a non-zero status, and writes no READY
-  handshake (ADR-019). Both server modes follow this rule.
+  handshake (ADR-019). Both server modes follow this rule, except a persistent server in no-auth
+  mode (ADR-040), which checks no key and so needs none.
 - The server reads the file on every request, so a rotated file applies without a restart. If the
   file later becomes unreadable or invalid, requests are rejected and the cause is logged.
 - Every `/api` endpoint requires an authenticated caller: the key, or a browser session (ADR-040).
   The only exceptions are the endpoints that start authentication (signing in, and listing the
-  sign-in modes); each is marked anonymous explicitly, and no other endpoint may be. What sits
-  outside `/api` on the API port is anonymous (ADR-011). Management endpoints are anonymous and live
-  on a separate port (ADR-029).
+  sign-in modes); each is marked anonymous explicitly, and no other endpoint may be. In no-auth mode
+  the operator turns this requirement off for every endpoint at once (ADR-040). What sits outside
+  `/api` on the API port is anonymous (ADR-011). Management endpoints are anonymous and live on a
+  separate port (ADR-029).
 - A rejected request gets 401 with `WWW-Authenticate: Bearer` and a Problem Details body.
 - The CLI resolves the environment the same way, once per command, and falls back to
   `server.api_key` in `cli.yml` only when neither variable is set (ADR-021). Because the server
@@ -69,7 +71,8 @@ environment, either directly or through a file the environment names.
 - A misconfigured server fails at startup instead of serving its API to anyone.
 - One environment variable configures Docker, Compose, Kubernetes, and `serve`; Compose secrets and
   Kubernetes Secret volumes work through the file variable.
-- Every persistent deployment must set `RECYCLARR_API_KEY` or `RECYCLARR_API_KEY_FILE`.
+- Every persistent deployment must set `RECYCLARR_API_KEY` or `RECYCLARR_API_KEY_FILE`, unless it
+  runs in no-auth mode.
 - Rotating a file key needs no restart; rotating a variable key does.
 - All clients share one key; there are no per-client keys or scopes.
 
@@ -81,3 +84,4 @@ environment, either directly or through a file the environment names.
 - 2026-11-29: Limit the OAuth2 rejection to machine clients; web UI sign-in is decided separately.
 - 2026-11-29: `/api` also accepts browser sessions; only endpoints that start authentication are
   anonymous.
+- 2026-12-06: A persistent server in no-auth mode needs no key and checks none.

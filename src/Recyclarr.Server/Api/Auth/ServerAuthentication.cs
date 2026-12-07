@@ -5,13 +5,12 @@ namespace Recyclarr.Server.Api.Auth;
 
 /// <summary>
 /// Authentication for <c>/api</c>: a caller presents the server API key (ADR-027) or a browser
-/// session cookie (ADR-040). The default scheme picks one per request: a request with an
-/// <c>Authorization</c> header is judged by the key alone, a request with only a session cookie by
-/// the session. Every challenge uses the key's 401 response.
+/// session cookie (ADR-040), or nothing in no-auth mode. The default scheme lets
+/// <see cref="ApiAccess"/> pick one per request. Every challenge uses the key's 401 response.
 /// </summary>
 internal static class ServerAuthentication
 {
-    public const string SchemeName = "ApiKeyOrSession";
+    public const string SchemeName = "Api";
 
     extension(IServiceCollection services)
     {
@@ -37,18 +36,17 @@ internal static class ServerAuthentication
                 SessionAuthenticationHandler.SchemeName,
                 configureOptions: null
             );
+            builder.AddScheme<AuthenticationSchemeOptions, NoAuthAuthenticationHandler>(
+                NoAuthAuthenticationHandler.SchemeName,
+                configureOptions: null
+            );
             builder.AddPolicyScheme(SchemeName, displayName: null, o =>
             {
-                o.ForwardDefaultSelector = SelectScheme;
+                o.ForwardDefaultSelector = context =>
+                    context.RequestServices.GetRequiredService<ApiAccess>().SelectScheme(context);
                 o.ForwardChallenge = ApiKeyAuthenticationHandler.SchemeName;
             });
             services.AddAuthorization();
         }
     }
-
-    private static string SelectScheme(HttpContext context) =>
-        context.Request.Headers.Authorization.Count == 0
-        && BrowserSessionCookie.Read(context.Request) is not null
-            ? SessionAuthenticationHandler.SchemeName
-            : ApiKeyAuthenticationHandler.SchemeName;
 }

@@ -102,13 +102,13 @@ internal static class ProblemCodes
 
     public static readonly ProblemCode CrossSiteRequest = new(
         "crossSiteRequest",
-        "A request that changes data uses a browser session but does not come from the Recyclarr "
-            + "web UI."
+        "A browser sent a request that changes data from a page other than the Recyclarr web UI."
     );
 
     public static readonly ProblemCode NoBrowserSession = new(
         "noBrowserSession",
-        "The request used the server API key, so it has no browser session to read or end."
+        "The request used the server API key, or the server needs no sign-in, so it has no "
+            + "browser session to read or end."
     );
 
     public static readonly ProblemCode SignInNotConfigured = new(

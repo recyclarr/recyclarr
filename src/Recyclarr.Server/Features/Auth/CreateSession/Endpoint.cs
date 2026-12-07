@@ -46,14 +46,8 @@ internal sealed class Endpoint(
 
     public override async Task HandleAsync(CreateSessionRequest req, CancellationToken ct)
     {
-        // A page on another site must not sign the browser in as someone else. Clients that are
-        // not browsers send no such header.
-        var fetchSite = HttpContext.Request.Headers[CrossSiteRequestGuard.FetchSiteHeader];
-        if (
-            fetchSite.Count > 0
-            && !CrossSiteRequestGuard.IsSameOrigin(HttpContext.Request)
-            && fetchSite != "none"
-        )
+        // A page on another site must not sign the browser in as someone else.
+        if (CrossSiteRequestGuard.IsFromAnotherSite(HttpContext.Request))
         {
             await CrossSiteRequestGuard.Reject(HttpContext);
             return;

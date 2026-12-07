@@ -17,13 +17,16 @@ internal sealed record LocalUser(string Username, string Password);
 /// Read once, when the server starts; changing a value needs a restart. Resolving this type fails
 /// startup when a setting is invalid, so the server never runs with a half-configured sign-in. An
 /// ephemeral server offers no sign-in and ignores the variables, because no browser can reach it.
+/// No-auth mode excludes every other mode.
 /// </remarks>
 internal sealed class SignInSettings
 {
+    public const string DisabledVariable = "RECYCLARR_AUTH_DISABLED";
     public const string UsernameVariable = "RECYCLARR_AUTH_USERNAME";
     public const string PasswordVariable = "RECYCLARR_AUTH_PASSWORD";
     public const string SessionDaysVariable = "RECYCLARR_AUTH_SESSION_DAYS";
     public const string LocalMethod = "local";
+    public const string NoAuthMethod = "none";
     public const int MinimumPasswordLength = 12;
 
     // Fixed so the sign-in endpoint can refuse longer input without revealing the configured
@@ -42,6 +45,7 @@ internal sealed class SignInSettings
 
         try
         {
+            NoAuth = ResolveNoAuth(configuration);
             LocalUser = ResolveLocalUser(secrets);
             SessionLifetime = ResolveSessionLifetime(configuration);
         }
@@ -49,7 +53,20 @@ internal sealed class SignInSettings
         {
             throw new FatalException(e.Message);
         }
+
+        if (NoAuth && LocalUser is not null)
+        {
+            throw new FatalException(
+                $"{DisabledVariable} turns sign-in off, so it cannot be combined with "
+                    + $"{UsernameVariable} and {PasswordVariable}; set only one of them"
+            );
+        }
     }
+
+    /// <summary>
+    /// No-auth mode: neither the web UI nor the API asks for credentials.
+    /// </summary>
+    public bool NoAuth { get; }
 
     /// <summary>
     /// Null when local sign-in is off.
@@ -64,7 +81,28 @@ internal sealed class SignInSettings
     /// <summary>
     /// The sign-in modes that are on; empty when no browser can sign in.
     /// </summary>
-    public IReadOnlyList<string> Methods => LocalUser is null ? [] : [LocalMethod];
+    public IReadOnlyList<string> Methods =>
+        NoAuth ? [NoAuthMethod]
+        : LocalUser is null ? []
+        : [LocalMethod];
+
+    private static bool ResolveNoAuth(IConfiguration configuration)
+    {
+        var value = configuration[DisabledVariable];
+        if (string.IsNullOrEmpty(value))
+        {
+            return false;
+        }
+
+        if (!bool.TryParse(value, out var disabled))
+        {
+            throw new EnvironmentException(
+                $"{DisabledVariable} must be true or false (got '{value}')"
+            );
+        }
+
+        return disabled;
+    }
 
     private static LocalUser? ResolveLocalUser(EnvironmentSecrets secrets)
     {

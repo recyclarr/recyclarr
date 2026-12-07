@@ -26,6 +26,7 @@ internal sealed class ServerBootstrapService(
     IDbContextFactory<ServerDbContext> serverDb,
     ISyncJobStore jobs,
     LocalUserCheck localUserCheck,
+    ApiAccess access,
     SettingsBindResult settings,
     IConfiguration configuration,
     ServerDiagnostics diagnostics,
@@ -106,6 +107,7 @@ internal sealed class ServerBootstrapService(
             );
         }
 
+        access.LogStartupWarnings();
         diagnostics.Replace(DiagnosticSource, startupDiagnostics);
 
         if (logger.ActiveLogFiles.Count > 0)

@@ -17,7 +17,9 @@ The server MUST NOT own transport encryption or network reachability. It serves 
 listens where it is told; operators supply TLS and decide which clients can reach each port.
 
 - The application's own security boundary is authentication on every `/api` request (ADR-027,
-  ADR-040) and the separation of anonymous endpoints onto the management port (ADR-029).
+  ADR-040) and the separation of anonymous endpoints onto the management port (ADR-029). An operator
+  who turns on no-auth mode (ADR-040) leaves the network as the only boundary; the server does not
+  check reachability to make up for it.
 - The server offers no TLS configuration. Operators terminate TLS at a boundary they own (reverse
   proxy, tunnel, Ingress, mesh).
 - The management port binds the same host as the API endpoint; there is no separate bind address for
@@ -49,3 +51,4 @@ listens where it is told; operators supply TLS and decide which clients can reac
 
 - 2026-10-24: The operator owns transport encryption and network reachability.
 - 2026-11-29: The application's boundary is authentication on `/api`, by key or browser session.
+- 2026-12-06: In no-auth mode the network is the only boundary.

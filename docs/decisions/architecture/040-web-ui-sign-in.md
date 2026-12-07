@@ -34,7 +34,11 @@ session and decides how long it lives.
     revealing the configured lengths. A server that starts with a different username or password
     ends every session.
   - OIDC: sign-in through an identity provider.
-  - No-auth: no sign-in for the UI or the API.
+  - No-auth: no sign-in for the UI or the API, turned on by `RECYCLARR_AUTH_DISABLED=true`. The
+    server ignores any API key or session a request carries, and logs a warning at every startup. A
+    request that changes data and that a browser marks as sent from another site, including a
+    sibling subdomain, gets 403; a request without `Sec-Fetch-Site` (not a browser) passes.
+    `GET /api/v1/auth/sign-in-options` lists only `none`.
   - Local user and OIDC MAY both be on. No-auth excludes every other mode; setting both stops the
     server at startup.
   - With no mode configured, the server starts and the UI explains how to configure one.
@@ -68,6 +72,10 @@ session and decides how long it lives.
 - A per-client failure limit: behind a reverse proxy every request comes from the proxy's address.
 - A password hash in the environment variable: harder to set up, and the variable is already a
   secret.
+- A second setting that confirms no-auth mode: the variable already says what it does, so a
+  confirmation adds a step and no safeguard.
+- Checking an API key in no-auth mode when a request sends one: the mode would still reject some
+  requests, and a stale key in a CLI configuration would break its commands.
 
 ## Consequences
 
@@ -80,3 +88,4 @@ session and decides how long it lives.
 ## History
 
 - 2026-11-29: Browser sign-in with server-stored sessions; local user first.
+- 2026-12-06: No-auth mode: one variable, credentials ignored, cross-site requests refused.

@@ -25,7 +25,8 @@ internal sealed class Endpoint : EndpointWithoutRequest<SessionResponse>
                 "Returns who is signed in with the browser session that sent the request.";
             s.Responses[200] = "The signed-in user.";
             s.Responses[404] =
-                "The request authenticated with the server API key, which has no session.";
+                "The request has no browser session: it used the server API key, or the server "
+                + "needs no sign-in.";
         });
     }
 
@@ -33,11 +34,7 @@ internal sealed class Endpoint : EndpointWithoutRequest<SessionResponse>
     {
         if (User.Identity?.AuthenticationType != SessionAuthenticationHandler.SchemeName)
         {
-            AddError(
-                ProblemCodes.NoBrowserSession.Failure(
-                    "The request used the server API key, which has no browser session."
-                )
-            );
+            AddError(ProblemCodes.NoBrowserSession.Failure("The request has no browser session."));
             await Send.ErrorsAsync(404, ct);
             return;
         }

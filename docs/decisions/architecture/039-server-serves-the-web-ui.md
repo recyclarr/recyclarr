@@ -21,7 +21,8 @@ The server MUST serve the built web UI from its API port, at the same origin as 
   so client-side routes load directly. A missing file with an extension returns 404. Paths under
   `/api` never fall back to the UI.
 - The UI files contain no secrets and are anonymous, like the other non-`/api` routes on the API
-  port (ADR-027). Every API call the UI makes still requires authentication.
+  port (ADR-027). Every API call the UI makes still requires authentication, unless the operator
+  turns on no-auth mode (ADR-040).
 
 ## Rejected Options
 

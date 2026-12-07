@@ -335,6 +335,49 @@ internal sealed class ServerStartupConfigurationTest : ServerHttpFixture
             );
     }
 
+    // No-auth mode excludes every sign-in mode, and a typo must not leave the server open or locked
+    // without saying so (ADR-040).
+    [Test]
+    [Arguments("yes", null, "RECYCLARR_AUTH_DISABLED", DisplayName = "Value that is not a boolean")]
+    [Arguments("true", "robert", "RECYCLARR_AUTH_USERNAME", DisplayName = "Local user as well")]
+    public void Invalid_no_auth_setting_stops_startup(
+        string value,
+        string? username,
+        string expectedMessage
+    )
+    {
+        Env.Set("RECYCLARR_AUTH_DISABLED", value);
+        Env.Set("RECYCLARR_AUTH_USERNAME", username);
+        Env.Set("RECYCLARR_AUTH_PASSWORD", username is null ? null : "long enough password");
+
+        var start = () => CreateClient();
+
+        start.Should().Throw<Exception>();
+        _log.Events.Should()
+            .Contain(evt =>
+                evt.Level == LogEventLevel.Fatal
+                && evt.RenderMessage(CultureInfo.InvariantCulture)
+                    .Contains(expectedMessage, StringComparison.Ordinal)
+            );
+    }
+
+    [Test]
+    public void No_auth_turned_off_still_needs_the_api_key()
+    {
+        Env.Set("RECYCLARR_AUTH_DISABLED", "false");
+        Env.Set("RECYCLARR_API_KEY", null);
+
+        var start = () => CreateClient();
+
+        start.Should().Throw<Exception>();
+        _log.Events.Should()
+            .Contain(evt =>
+                evt.Level == LogEventLevel.Fatal
+                && evt.RenderMessage(CultureInfo.InvariantCulture)
+                    .Contains("RECYCLARR_API_KEY", StringComparison.Ordinal)
+            );
+    }
+
     private void SetKeyFile(string content)
     {
         var file = Fs.CurrentDirectory().File("api-key");

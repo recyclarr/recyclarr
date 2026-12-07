@@ -19,6 +19,10 @@ that command ends and never runs scheduled syncs.
 
 **Instance API key**: The secret Recyclarr presents to a Sonarr or Radarr instance. _Avoid_: API key
 
+**No-auth mode**: A persistent server setting under which the web UI needs no sign-in and the API
+needs no server API key. The operator relies on the network to limit who reaches the server.
+_Avoid_: anonymous mode, auth disabled
+
 **Sync request**: A request to create a sync job. It selects instances from the server's loaded
 configuration; selectors that match no loaded instance are client errors.
 

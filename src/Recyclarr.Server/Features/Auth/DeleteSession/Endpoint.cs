@@ -19,7 +19,8 @@ internal sealed class Endpoint(IBrowserSessionStore sessions, ILogger log) : End
             s.Description = "Ends the browser session that sent the request and clears its cookie.";
             s.Responses[204] = "Signed out.";
             s.Responses[404] =
-                "The request authenticated with the server API key, which has no session.";
+                "The request has no browser session: it used the server API key, or the server "
+                + "needs no sign-in.";
         });
     }
 
@@ -28,11 +29,7 @@ internal sealed class Endpoint(IBrowserSessionStore sessions, ILogger log) : End
         var sessionId = User.FindFirst(SessionAuthenticationHandler.SessionIdClaim)?.Value;
         if (sessionId is null)
         {
-            AddError(
-                ProblemCodes.NoBrowserSession.Failure(
-                    "The request used the server API key, which has no browser session."
-                )
-            );
+            AddError(ProblemCodes.NoBrowserSession.Failure("The request has no browser session."));
             await Send.ErrorsAsync(404, ct);
             return;
         }

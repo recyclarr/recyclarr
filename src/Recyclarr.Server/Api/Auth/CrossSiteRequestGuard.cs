@@ -1,15 +1,18 @@
 namespace Recyclarr.Server.Api.Auth;
 
 /// <summary>
-/// Rejects a request that a browser session authenticates and that changes state unless the
-/// browser reports it came from a Recyclarr page (ADR-040).
+/// Rejects a request that changes state and that a browser on another site could have sent without
+/// the user's intent (ADR-040). A request with a browser session must report that it came from a
+/// Recyclarr page. In no-auth mode, where any page can call the API without credentials, a request
+/// that a browser marks as coming from another site is rejected.
 /// </summary>
 /// <remarks>
 /// <c>SameSite=Lax</c> keeps the cookie off cross-site requests that change state, but it treats
 /// every subdomain of one site as the same site, and homelabs often host other apps on sibling
 /// subdomains. Browsers set <c>Sec-Fetch-Site</c> themselves and pages cannot forge it, so it
 /// distinguishes the same origin from a sibling. API key requests are not affected: a browser
-/// never adds the key on its own.
+/// never adds the key on its own. Clients that are not browsers send no such header, so in no-auth
+/// mode an unmarked request passes.
 /// </remarks>
 internal sealed class CrossSiteRequestGuard(RequestDelegate next)
 {
@@ -17,13 +20,7 @@ internal sealed class CrossSiteRequestGuard(RequestDelegate next)
 
     public async Task InvokeAsync(HttpContext context)
     {
-        if (
-            context.User.Identity?.AuthenticationType == SessionAuthenticationHandler.SchemeName
-            && !HttpMethods.IsGet(context.Request.Method)
-            && !HttpMethods.IsHead(context.Request.Method)
-            && !HttpMethods.IsOptions(context.Request.Method)
-            && !IsSameOrigin(context.Request)
-        )
+        if (!IsReadOnly(context.Request) && IsUnintended(context))
         {
             await Reject(context);
             return;
@@ -32,6 +29,19 @@ internal sealed class CrossSiteRequestGuard(RequestDelegate next)
         await next(context);
     }
 
+    private static bool IsUnintended(HttpContext context) =>
+        context.User.Identity?.AuthenticationType switch
+        {
+            SessionAuthenticationHandler.SchemeName => !IsSameOrigin(context.Request),
+            NoAuthAuthenticationHandler.SchemeName => IsFromAnotherSite(context.Request),
+            _ => false,
+        };
+
+    private static bool IsReadOnly(HttpRequest request) =>
+        HttpMethods.IsGet(request.Method)
+        || HttpMethods.IsHead(request.Method)
+        || HttpMethods.IsOptions(request.Method);
+
     public static bool IsSameOrigin(HttpRequest request) =>
         string.Equals(
             request.Headers[FetchSiteHeader],
@@ -39,11 +49,23 @@ internal sealed class CrossSiteRequestGuard(RequestDelegate next)
             StringComparison.OrdinalIgnoreCase
         );
 
+    /// <summary>
+    /// The browser reports that a page on another site, including a sibling subdomain, sent the
+    /// request. False when the header is absent (not a browser) or <c>none</c> (the user typed the
+    /// address or used a bookmark).
+    /// </summary>
+    public static bool IsFromAnotherSite(HttpRequest request)
+    {
+        var fetchSite = request.Headers[FetchSiteHeader];
+        return fetchSite.Count > 0
+            && !IsSameOrigin(request)
+            && !string.Equals(fetchSite, "none", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static Task Reject(HttpContext context)
     {
         const string detail =
-            "Requests that change data with a browser session must come from the Recyclarr web "
-            + "UI.";
+            "Browser requests that change data must come from the Recyclarr web UI.";
         var problem = ErrorResponses.Apply(
             new ApiProblemDetails
             {
