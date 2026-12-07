@@ -19,10 +19,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Config: `enabled: false` on an instance leaves it out of scheduled syncs and syncs that name no
   instances, while naming it still syncs it. Instances added in the web UI have an Enabled setting
 - Server: `--help` and `--version` options
-- Kubernetes: Helm chart alert rules, a Grafana dashboard, StatefulSet support, and restoring new
-  storage from a volume snapshot or backup
-- Kubernetes: Helm chart settings for web UI sign-in (username and password, OIDC, or no-auth mode)
-  and an optional Ingress or HTTPRoute that opens the web UI
+- Helm: Alert rules, a Grafana dashboard, StatefulSet support, and restoring new storage from a
+  volume snapshot or backup
+- Helm: Settings for web UI sign-in (username and password, OIDC, or no-auth mode) and an optional
+  Ingress or HTTPRoute that opens the web UI
 - API: Error responses give each problem a stable code, so clients can word messages themselves
 
 ### Changed

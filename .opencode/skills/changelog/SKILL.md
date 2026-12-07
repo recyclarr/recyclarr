@@ -46,13 +46,31 @@ File: `CHANGELOG.md`
 
 Section order: Added, Changed, Deprecated, Removed, Fixed, Security
 
-Entry format: `- Scope: Description (#NNN)`
+Entry format: `- Area: Description (#NNN)`
 
 ```markdown
 ### Fixed
 
 - Sync: Crash while processing quality profiles (#720)
 ```
+
+## Choosing an Area
+
+The area names where the user notices the change, not the code that changed. Use the narrowest area
+that covers everyone who notices: a client's area when only its users notice, the shared area when
+every client would describe the change the same way. Use only these areas:
+
+- **Sync**: what a sync changes in Sonarr or Radarr and the problems it reports, however it was
+  started
+- **Config**: instance configuration, whether written in YAML or entered in the web UI
+- **Settings**: `settings.yml`
+- **Server**: startup, command-line options, environment variables, access control for every client,
+  scheduled syncs, guide updates, and server diagnostics
+- **API**: what callers of the HTTP API notice: endpoints, request and response shapes, error codes,
+  and the API reference page
+- **Web UI**: browser screens, interactions, and sign-in
+- **CLI**: `recyclarr` commands, their options, and their output
+- **Notifications**, **Logs**, **Docker**, **Helm**: those outputs and deployment artifacts
 
 ## Rules
 
