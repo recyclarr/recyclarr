@@ -69,6 +69,8 @@ server:
     port: $management_port
 EOF
 
+# The dev OIDC settings redirect to mise run dev's web port; http/auth.checks.http expects none.
+unset "${!RECYCLARR_AUTH_OIDC_@}"
 export RECYCLARR_CONFIG_DIR="$config_dir"
 export RECYCLARR_SERVER_URL="http://localhost:$api_port"
 

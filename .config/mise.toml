@@ -6,6 +6,12 @@ DOTNET_WATCH_RESTART_ON_RUDE_EDIT = "true"
 RECYCLARR_API_KEY = "dev-server-api-key-0123456789abcdef"
 RECYCLARR_AUTH_USERNAME = "dev"
 RECYCLARR_AUTH_PASSWORD = "dev-password-0123"
+# Single sign-on through the mock-oauth2 service in compose.yaml, which accepts any client ID and
+# secret. The callback goes through the Vite dev server so the attempt cookie stays on its origin.
+RECYCLARR_AUTH_OIDC_ISSUER = "http://localhost:8092/recyclarr"
+RECYCLARR_AUTH_OIDC_CLIENT_ID = "recyclarr"
+RECYCLARR_AUTH_OIDC_CLIENT_SECRET = "dev-oidc-secret"
+RECYCLARR_AUTH_OIDC_REDIRECT_URL = "http://localhost:5173/api/v1/auth/oidc/callback"
 
 [tools]
 # The Helm chart's values.schema.json is generated, so a helm-schema update can change it
