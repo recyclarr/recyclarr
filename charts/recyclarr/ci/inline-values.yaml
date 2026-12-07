@@ -1,5 +1,11 @@
 apiKey:
   value: ci-api-key-0123456789abcdef0123456789
+auth:
+  sessionDays: 7
+  local:
+    username: admin
+    password:
+      value: ci-password-0123
 configs:
   files:
     recyclarr.yml: |

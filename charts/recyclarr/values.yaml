@@ -25,10 +25,11 @@ nameOverride: ~
 fullnameOverride: ~
 
 # API key clients send to the server. The chart mounts it as a file and points
-# RECYCLARR_API_KEY_FILE at it. Set exactly one of existingSecret or value. The server refuses to
-# start when RECYCLARR_API_KEY is also set, so the chart sets RECYCLARR_API_KEY to an empty value
-# (which the server treats as unset). That overrides a RECYCLARR_API_KEY entry in a Secret or
-# ConfigMap loaded through envFrom. Setting either variable in env fails rendering.
+# RECYCLARR_API_KEY_FILE at it. Set exactly one of existingSecret or value; with auth.disabled the
+# key is optional, because the server then ignores it. The server refuses to start when
+# RECYCLARR_API_KEY is also set, so the chart sets RECYCLARR_API_KEY to an empty value (which the
+# server treats as unset). That overrides a RECYCLARR_API_KEY entry in a Secret or ConfigMap loaded
+# through envFrom. Setting either variable in env fails rendering.
 apiKey:
   # @schema
   # type: [string, "null"]
@@ -44,6 +45,47 @@ apiKey:
   # minLength: 32
   # @schema
   value: ~
+
+# Sign-in to the web UI. The chart sets the server's RECYCLARR_AUTH_ variables from these values,
+# so setting one of them in env fails rendering. The local user and OIDC may both be on; disabled
+# excludes both. With none of them, the web UI explains how to set up sign-in. The server reads
+# these settings only when it starts. Secrets work like apiKey: set exactly one of existingSecret or
+# value, and the chart mounts the secret as a file.
+auth:
+  # No-auth mode: neither the web UI nor the API asks for credentials, so anyone who can reach the
+  # API port has full access. Use it only on a network that already limits who can reach it.
+  disabled: false
+  # Days a browser session may go unused before it ends; null uses the server default of 30.
+  # @schema
+  # type: [integer, "null"]
+  # minimum: 1
+  # @schema
+  sessionDays: ~
+  # One user that signs in with a username and password. Set both username and password to turn
+  # it on, or neither to leave it off.
+  local:
+    # @schema
+    # type: [string, "null"]
+    # minLength: 1
+    # maxLength: 64
+    # @schema
+    username: ~
+    password:
+      # @schema
+      # type: [string, "null"]
+      # @schema
+      existingSecret: ~
+      # @schema
+      # type: string
+      # minLength: 1
+      # @schema
+      existingSecretKey: password
+      # @schema
+      # type: [string, "null"]
+      # minLength: 12
+      # maxLength: 128
+      # @schema
+      value: ~
 
 # Files loaded from the configs/ directory; each key is a file name ending in .yml or .yaml.
 # Content is a string, so YAML tags such as !env_var pass through unchanged.

@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-action.json
+name: Helm Render Checks
+description: >-
+  Render the chart for the paths an install test cannot reach (existing objects, claim data
+  sources, CRD-backed resources) and fail if any values the chart must reject render.
+author: Recyclarr
+
+inputs:
+  chart-dir:
+    description: Path to the chart
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Render checks
+      shell: bash
+      env:
+        CHART_DIR: ${{ inputs.chart-dir }}
+      run: $GITHUB_ACTION_PATH/render-checks.sh
