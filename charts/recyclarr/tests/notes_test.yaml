@@ -18,3 +18,67 @@ tests:
     asserts:
       - matchRegexRaw:
           pattern: exec statefulset/t-recyclarr -- recyclarr sync --preview
+
+  - it: opens the web UI through a port-forward without a route
+    asserts:
+      - matchRegexRaw:
+          pattern: port-forward svc/t-recyclarr 7982:7982
+
+  - it: opens the web UI at each route host
+    set:
+      ingress.enabled: true
+      ingress.hosts: [secure.example.com, plain.example.com]
+      ingress.tls:
+        - hosts: [secure.example.com]
+      httpRoute.enabled: true
+      httpRoute.parentRefs: [{ name: gw }]
+      httpRoute.hostnames: [gateway.example.com]
+    asserts:
+      - matchRegexRaw:
+          pattern: https://secure\.example\.com/
+      - matchRegexRaw:
+          pattern: http://plain\.example\.com/
+      - matchRegexRaw:
+          pattern: gateway\.example\.com \(through the HTTPRoute\)
+      - notMatchRegexRaw:
+          pattern: port-forward
+
+  - it: explains how to set up sign-in when none is configured
+    asserts:
+      - matchRegexRaw:
+          pattern: No web UI sign-in is set up
+      - matchRegexRaw:
+          pattern: uses the in-pod server and API key
+
+  - it: names the configured sign-in modes
+    set:
+      auth.local.username: admin
+      auth.local.password.existingSecret: login
+      auth.oidc.issuer: https://id.example.com
+    asserts:
+      - matchRegexRaw:
+          pattern: "Local user: admin"
+      - matchRegexRaw:
+          pattern: "OIDC: https://id.example.com"
+
+  - it: warns that no-auth mode leaves the API open and mentions no API key without one
+    set:
+      apiKey.value: null
+      auth.disabled: true
+    asserts:
+      - matchRegexRaw:
+          pattern: Sign-in is off
+      - matchRegexRaw:
+          pattern: "uses the in-pod server:"
+
+  - it: warns that a state emptyDir loses sessions and web UI instances
+    set:
+      persistence.state.enabled: false
+    asserts:
+      - matchRegexRaw:
+          pattern: signs everyone out of the web UI, and deletes instances added in the web UI
+
+  - it: does not warn about state on a claim
+    asserts:
+      - notMatchRegexRaw:
+          pattern: signs everyone out

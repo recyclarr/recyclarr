@@ -165,6 +165,26 @@ server applies its defaults.
 {{- end }}
 
 {{/*
+The sign-in modes the values turn on, as a YAML list in the order the server's sign-in options
+list them.
+*/}}
+{{- define "recyclarr.signInMethods" -}}
+{{- $auth := .Values.auth }}
+{{- $methods := list }}
+{{- if $auth.disabled }}
+{{- $methods = list "none" }}
+{{- else }}
+{{- if $auth.local.username }}
+{{- $methods = append $methods "local" }}
+{{- end }}
+{{- if $auth.oidc.issuer }}
+{{- $methods = append $methods "oidc" }}
+{{- end }}
+{{- end }}
+{{- toYaml $methods }}
+{{- end }}
+
+{{/*
 The user's env entries as YAML, or empty when there are none. Fails when an entry sets an API key
 or sign-in variable: the chart sets those from apiKey and auth, and checks them while rendering.
 */}}

@@ -216,9 +216,11 @@ extraVolumeMounts: []
 # so its storageClass, accessMode, size, labels, annotations, and dataSourceRef are fixed after
 # install.
 persistence:
-  # Durable state: sync state and the server database (RECYCLARR_STATE_DIR). Losing it loses
-  # the mapping between Sonarr/Radarr IDs and TRaSH IDs. Uninstalling the chart keeps the claim
-  # it created.
+  # Durable state: sync state and the server database (RECYCLARR_STATE_DIR), which holds web UI
+  # sessions and the instances added in the web UI or API. Losing it loses the mapping between
+  # Sonarr/Radarr IDs and TRaSH IDs, signs everyone out, and deletes those instances. Instances
+  # from configs show in the web UI but cannot be changed there. Uninstalling the chart keeps the
+  # claim it created.
   state:
     enabled: true
     # @schema

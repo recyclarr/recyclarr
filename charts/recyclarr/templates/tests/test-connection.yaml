@@ -28,5 +28,20 @@ spec:
       securityContext:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      command: [wget, -q, -O, -, 'http://{{ include "recyclarr.fullname" . }}:7983/readyz']
+      # Checks the server is ready, serves the web UI, and offers the sign-in modes the values
+      # configure.
+      command:
+        - sh
+        - -ec
+        - |
+          wget -q -O /dev/null "http://$SERVER:7983/readyz"
+          wget -q -O /dev/null "http://$SERVER:$PORT/"
+          wget -q -O - "http://$SERVER:$PORT/api/v1/auth/sign-in-options" | grep -F "$METHODS"
+      env:
+        - name: SERVER
+          value: {{ include "recyclarr.fullname" . }}
+        - name: PORT
+          value: {{ .Values.service.port | quote }}
+        - name: METHODS
+          value: {{ printf "\"methods\":%s" (include "recyclarr.signInMethods" . | fromYamlArray | toJson) | quote }}
   restartPolicy: Never

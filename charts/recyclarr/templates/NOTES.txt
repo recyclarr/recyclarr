@@ -1,8 +1,53 @@
-Recyclarr server API: http://{{ include "recyclarr.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.port }}
+{{- $fullname := include "recyclarr.fullname" . }}
+{{- $auth := .Values.auth }}
+{{- $hasKey := or .Values.apiKey.existingSecret .Values.apiKey.value -}}
+Recyclarr server API: http://{{ $fullname }}.{{ .Release.Namespace }}.svc:{{ .Values.service.port }}
 
-Run the CLI inside the pod; it uses the in-pod server and API key:
+Web UI:
+{{- $tlsHosts := list }}
+{{- range .Values.ingress.tls }}
+{{- $tlsHosts = concat $tlsHosts (.hosts | default list) }}
+{{- end }}
+{{- $routed := false }}
+{{- if .Values.ingress.enabled }}
+{{- range .Values.ingress.hosts }}
+{{- $routed = true }}
+  {{ ternary "https" "http" (has . $tlsHosts) }}://{{ . }}/
+{{- end }}
+{{- end }}
+{{- if .Values.httpRoute.enabled }}
+{{- range .Values.httpRoute.hostnames }}
+{{- $routed = true }}
+  {{ . }} (through the HTTPRoute)
+{{- end }}
+{{- end }}
+{{- if not $routed }}
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ $fullname }} 7982:{{ .Values.service.port }}
+  Then open http://localhost:7982/
+{{- end }}
 
-  kubectl --namespace {{ .Release.Namespace }} exec {{ ternary "statefulset" "deploy" (eq .Values.controller.kind "StatefulSet") }}/{{ include "recyclarr.fullname" . }} -- recyclarr sync --preview
+{{ if $auth.disabled -}}
+Sign-in is off (auth.disabled): anyone who can reach the API port has full access.
+{{- else if or $auth.local.username $auth.oidc.issuer -}}
+Web UI sign-in:
+{{- with $auth.local.username }}
+  Local user: {{ . }}
+{{- end }}
+{{- with $auth.oidc.issuer }}
+  OIDC: {{ . }}
+{{- end }}
+{{- else -}}
+No web UI sign-in is set up. Set auth.local or auth.oidc to sign in from a browser.
+{{- end }}
+{{- if not .Values.persistence.state.enabled }}
+
+persistence.state.enabled is false, so the state volume lives only as long as the pod. A new pod
+loses sync state, signs everyone out of the web UI, and deletes instances added in the web UI.
+{{- end }}
+
+Run the CLI inside the pod; it uses the in-pod server{{ if $hasKey }} and API key{{ end }}:
+
+  kubectl --namespace {{ .Release.Namespace }} exec {{ ternary "statefulset" "deploy" (eq .Values.controller.kind "StatefulSet") }}/{{ $fullname }} -- recyclarr sync --preview
 {{- if not (include "recyclarr.configMapName" (dict "root" . "source" "configs")) }}
 
 No configs are set, so sync has nothing to do. Set configs.files or configs.existingConfigMap.
