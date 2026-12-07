@@ -229,6 +229,33 @@ internal sealed class BrowserSignInHttpTest : ServerHttpFixture
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    // Each sign-in mode owns its sessions, so turning another mode on leaves local ones alone.
+    [Test]
+    public async Task Restart_that_turns_on_oidc_keeps_local_sessions()
+    {
+        using var first = Anonymous(CreateClient());
+        var cookie = await SignIn(first);
+
+        using var restarted = WithCookie(
+            Anonymous(
+                Restart(env =>
+                {
+                    env.Set("RECYCLARR_AUTH_OIDC_ISSUER", "https://id.example.com");
+                    env.Set("RECYCLARR_AUTH_OIDC_CLIENT_ID", "recyclarr");
+                    env.Set("RECYCLARR_AUTH_OIDC_CLIENT_SECRET", "oidc-client-secret");
+                    env.Set(
+                        "RECYCLARR_AUTH_OIDC_REDIRECT_URL",
+                        "https://recyclarr.example.com/api/v1/auth/oidc/callback"
+                    );
+                })
+            ),
+            cookie
+        );
+        var response = await restarted.GetAsync(ReadRoute);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     [Test]
     [Arguments("RECYCLARR_AUTH_PASSWORD", "another long password", DisplayName = "New password")]
     [Arguments("RECYCLARR_AUTH_USERNAME", "someone", DisplayName = "New username")]

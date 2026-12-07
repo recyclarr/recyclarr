@@ -9,6 +9,7 @@ GET {{baseUrl}}/api/v1/auth/sign-in-options
 
 ?? status == 200
 ?? body methods isArray
+?? body autoRedirect isBoolean
 
 ###
 

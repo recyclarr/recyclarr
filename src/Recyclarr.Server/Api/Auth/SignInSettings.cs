@@ -1,5 +1,6 @@
 using System.Globalization;
 using Recyclarr.Platform;
+using Recyclarr.Server.Api.Auth.Oidc;
 using Recyclarr.Server.Hosting;
 
 namespace Recyclarr.Server.Api.Auth;
@@ -30,6 +31,7 @@ internal sealed class SignInSettings
     public const string PasswordVariable = "RECYCLARR_AUTH_PASSWORD";
     public const string SessionDaysVariable = "RECYCLARR_AUTH_SESSION_DAYS";
     public const string LocalMethod = "local";
+    public const string OidcMethod = "oidc";
     public const string NoAuthMethod = "none";
     public const int MinimumPasswordLength = 12;
 
@@ -51,6 +53,7 @@ internal sealed class SignInSettings
         {
             NoAuth = ResolveNoAuth(configuration);
             LocalUser = ResolveLocalUser(secrets);
+            Oidc = OidcSettings.Resolve(secrets, configuration);
             SessionLifetime = ResolveSessionLifetime(configuration);
         }
         catch (EnvironmentException e)
@@ -63,6 +66,22 @@ internal sealed class SignInSettings
             throw new FatalException(
                 $"{DisabledVariable} turns sign-in off, so it cannot be combined with "
                     + $"{UsernameVariable} and {PasswordVariable}; set only one of them"
+            );
+        }
+
+        if (NoAuth && Oidc is not null)
+        {
+            throw new FatalException(
+                $"{DisabledVariable} turns sign-in off, so it cannot be combined with the "
+                    + $"{OidcSettings.VariablePrefix} variables; set only one of them"
+            );
+        }
+
+        if (LocalUser is not null && Oidc is { AutoRedirect: true })
+        {
+            throw new FatalException(
+                $"{OidcSettings.AutoRedirectVariable} skips the sign-in page, so it cannot be "
+                    + $"combined with {UsernameVariable} and {PasswordVariable}; remove one of them"
             );
         }
     }
@@ -78,6 +97,11 @@ internal sealed class SignInSettings
     public LocalUser? LocalUser { get; }
 
     /// <summary>
+    /// Null when OIDC sign-in is off.
+    /// </summary>
+    public OidcSettings? Oidc { get; }
+
+    /// <summary>
     /// How long a session may go unused before it ends.
     /// </summary>
     public TimeSpan SessionLifetime { get; }
@@ -86,15 +110,28 @@ internal sealed class SignInSettings
     /// The sign-in modes that are on; empty when no browser can sign in.
     /// </summary>
     public IReadOnlyList<string> Methods =>
-        NoAuth ? [NoAuthMethod]
-        : LocalUser is null ? []
-        : [LocalMethod];
+        NoAuth
+            ? [NoAuthMethod]
+            :
+            [
+                .. LocalUser is null ? [] : new[] { LocalMethod },
+                .. Oidc is null ? [] : new[] { OidcMethod },
+            ];
+
+    /// <summary>
+    /// Whether the sign-in page goes straight to the identity provider. Startup allows it only when
+    /// OIDC is the only sign-in mode.
+    /// </summary>
+    public bool AutoRedirect => Oidc is { AutoRedirect: true };
 
     /// <summary>
     /// Each session-creating sign-in mode with the identity it currently signs users in as.
     /// </summary>
     public IReadOnlyList<SignInIdentity> Identities =>
-        [new(SignInMode.Local, LocalUser?.IdentityInput)];
+        [
+            new(SignInMode.Local, LocalUser?.IdentityInput),
+            new(SignInMode.Oidc, Oidc?.IdentityInput),
+        ];
 
     private static bool ResolveNoAuth(IConfiguration configuration)
     {

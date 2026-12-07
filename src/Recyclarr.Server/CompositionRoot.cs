@@ -71,7 +71,8 @@ internal static class CompositionRoot
         builder
             .Register<ApiAccess>(c =>
             {
-                if (c.Resolve<SignInSettings>().NoAuth)
+                var settings = c.Resolve<SignInSettings>();
+                if (settings.NoAuth)
                 {
                     return new NoAuthAccess(c.Resolve<ILogger>());
                 }
@@ -79,7 +80,7 @@ internal static class CompositionRoot
                 // Fail closed: resolving the key validates it, so a server that checks
                 // credentials never starts without one (ADR-027).
                 c.Resolve<ServerApiKey>();
-                return new CredentialAccess();
+                return new CredentialAccess(settings, c.Resolve<ILogger>());
             })
             .SingleInstance();
         builder.RegisterType<SignInIdentityCheck>();

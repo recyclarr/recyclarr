@@ -29,7 +29,11 @@ internal sealed class Endpoint(
     public override async Task HandleAsync(CancellationToken ct)
     {
         await Send.ResponseAsync(
-            new SignInOptionsResponse { Methods = settings.Value.Methods },
+            new SignInOptionsResponse
+            {
+                Methods = settings.Value.Methods,
+                AutoRedirect = settings.Value.AutoRedirect,
+            },
             200,
             ct
         );
