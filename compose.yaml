@@ -84,7 +84,8 @@ services:
   # OIDC provider for single sign-on: issuer http://localhost:8092/recyclarr, any client ID and
   # secret. The login page signs in whatever username you type; "robert" has a verified email.
   mock-oauth2:
-    image: ghcr.io/navikt/mock-oauth2-server:7.0.2
+    image: ghcr.io/navikt/mock-oauth2-server
+    pull_policy: always
     ports: [8092:8080]
     volumes:
       - ./docker/mock-oauth2/config.json:/config/config.json:ro
