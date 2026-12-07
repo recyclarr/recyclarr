@@ -121,6 +121,36 @@ internal sealed class WebUiHostingHttpTest : ServerHttpFixture
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
+    /// <summary>
+    /// Another page must not frame the signed-in UI to trick clicks on it (clickjacking). Errors
+    /// and API responses are covered too, so no response escapes through a path that clears or
+    /// skips headers.
+    /// </summary>
+    [Test]
+    [Arguments("/instances")]
+    [Arguments(AssetPath)]
+    [Arguments("/assets/missing.js")]
+    [Arguments("/api/v1/diagnostics")]
+    public async Task No_response_may_be_shown_in_a_frame(string path)
+    {
+        using var client = AnonymousClient();
+
+        using var response = await client.GetAsync(new Uri(path, UriKind.Relative));
+
+        response
+            .Headers.GetValues("Content-Security-Policy")
+            .Should()
+            .ContainSingle()
+            .Which.Should()
+            .Be("frame-ancestors 'none'");
+        response
+            .Headers.GetValues("X-Frame-Options")
+            .Should()
+            .ContainSingle()
+            .Which.Should()
+            .Be("DENY");
+    }
+
     [Test]
     public async Task A_server_built_without_the_ui_serves_only_the_api()
     {
