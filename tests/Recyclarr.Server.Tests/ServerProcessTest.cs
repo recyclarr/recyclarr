@@ -590,14 +590,25 @@ internal sealed class ServerProcessTest
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            Environment =
-            {
-                ["RECYCLARR_CONFIG_DIR"] = ConfigDirectory.FullName,
-                ["RECYCLARR_API_KEY"] = launch.ApiKey,
-                ["RECYCLARR_DATA_DIR"] = launch.DataDirectory,
-                ["RECYCLARR_APP_DATA"] = launch.RetiredAppData,
-            },
         };
+
+        // The developer's shell may export the dev stack's settings (sign-in modes, URLs); each
+        // test sets only the ones it means to, so none of them leak into the server.
+        var inherited = startInfo
+            .Environment.Keys.Where(x =>
+                x.StartsWith("RECYCLARR_", StringComparison.OrdinalIgnoreCase)
+                || x.StartsWith("ASPNETCORE_", StringComparison.OrdinalIgnoreCase)
+            )
+            .ToList();
+        foreach (var name in inherited)
+        {
+            startInfo.Environment.Remove(name);
+        }
+
+        startInfo.Environment["RECYCLARR_CONFIG_DIR"] = ConfigDirectory.FullName;
+        startInfo.Environment["RECYCLARR_API_KEY"] = launch.ApiKey;
+        startInfo.Environment["RECYCLARR_DATA_DIR"] = launch.DataDirectory;
+        startInfo.Environment["RECYCLARR_APP_DATA"] = launch.RetiredAppData;
 
         if (launch.ManagementPortFromEnvironment)
         {
