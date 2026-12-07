@@ -31,9 +31,14 @@ internal sealed record OidcSettings(
     public const string AutoRedirectVariable = "RECYCLARR_AUTH_OIDC_AUTO_REDIRECT";
 
     /// <summary>
+    /// The callback's route within API version 1.
+    /// </summary>
+    public const string CallbackRoute = "/auth/oidc/callback";
+
+    /// <summary>
     /// The callback's path on the API port; <see cref="RedirectUrl"/> must end with it.
     /// </summary>
-    public const string CallbackPath = "/api/v1/auth/oidc/callback";
+    public const string CallbackPath = "/api/v1" + CallbackRoute;
 
     /// <summary>
     /// What OIDC sessions are issued for: the provider, the client, and who may sign in. The client
@@ -178,6 +183,8 @@ internal closed record OidcAllowedUser
     /// a subject and an email with the same text apart.
     /// </summary>
     public abstract string IdentityInput { get; }
+
+    public abstract bool Allows(OidcUser user);
 }
 
 /// <summary>
@@ -186,12 +193,20 @@ internal closed record OidcAllowedUser
 internal sealed record AllowedSubject(string Subject) : OidcAllowedUser
 {
     public override string IdentityInput => $"subject:{Subject}";
+
+    public override bool Allows(OidcUser user) =>
+        string.Equals(user.Subject, Subject, StringComparison.Ordinal);
 }
 
 /// <summary>
-/// An email address, compared ignoring letter case, so changing only its case keeps sessions.
+/// An email address, compared ignoring letter case, so changing only its case keeps sessions. It
+/// matches only an address the provider marks as verified, so an account that claims an address
+/// it does not own cannot sign in; a provider that omits <c>email_verified</c> never matches.
 /// </summary>
 internal sealed record AllowedEmail(string Email) : OidcAllowedUser
 {
     public override string IdentityInput => $"email:{Email.ToUpperInvariant()}";
+
+    public override bool Allows(OidcUser user) =>
+        user.EmailVerified && string.Equals(user.Email, Email, StringComparison.OrdinalIgnoreCase);
 }

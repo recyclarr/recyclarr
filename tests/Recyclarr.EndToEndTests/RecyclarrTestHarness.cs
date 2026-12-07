@@ -1,9 +1,7 @@
 using System.IO.Abstractions;
 using System.Net.Http.Headers;
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using CliWrap;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Recyclarr.Client.V1;
@@ -117,13 +115,11 @@ internal sealed class RecyclarrTestHarness : IAsyncDisposable
         CancellationToken ct
     )
     {
-        var guid = Guid.NewGuid();
-        var publishPath = FileSystem.DirectoryInfo.New(
-            FileSystem.Path.Combine(FileSystem.Path.GetTempPath(), $"recyclarr-e2e-publish-{guid}")
-        );
-        var serverBinaryPath = publishPath.File("recyclarr-server").FullName;
         var appDataDir = FileSystem.DirectoryInfo.New(
-            FileSystem.Path.Combine(FileSystem.Path.GetTempPath(), $"recyclarr-e2e-appdata-{guid}")
+            FileSystem.Path.Combine(
+                FileSystem.Path.GetTempPath(),
+                $"recyclarr-e2e-appdata-{Guid.NewGuid()}"
+            )
         );
         appDataDir.Create();
 
@@ -131,9 +127,6 @@ internal sealed class RecyclarrTestHarness : IAsyncDisposable
             FileSystem.Path.Combine(AppContext.BaseDirectory, "Fixtures")
         );
         await SetUpFixtures(appDataDir, fixturesDir, ct);
-
-        var repositoryRoot = GetRepositoryRoot();
-        var serverProjectPath = Path.Combine(repositoryRoot, "src", "Recyclarr.Server");
 
         var sonarrContainer = new ContainerBuilder($"lscr.io/linuxserver/sonarr:{sonarrImageTag}")
             .WithPortBinding(8989, true)
@@ -159,18 +152,10 @@ internal sealed class RecyclarrTestHarness : IAsyncDisposable
 
         var sonarrStartTask = sonarrContainer.StartAsync(ct);
         var radarrStartTask = radarrContainer?.StartAsync(ct) ?? Task.CompletedTask;
-        var publishTask = Cli.Wrap("dotnet")
-            .WithArguments([
-                "publish",
-                serverProjectPath,
-                "-c",
-                "Release",
-                "-o",
-                publishPath.FullName,
-            ])
-            .ExecuteAsync(ct);
+        var publishTask = ServerBuild.PublishAsync(ct);
 
         await Task.WhenAll(sonarrStartTask, radarrStartTask, publishTask);
+        var serverBinaryPath = await publishTask;
 
         var sonarrUrl = $"http://localhost:{sonarrContainer.GetMappedPublicPort(8989)}";
 
@@ -327,23 +312,6 @@ internal sealed class RecyclarrTestHarness : IAsyncDisposable
             var settingsDest = appDataDir.File("settings.yml");
             await FileSystem.File.WriteAllTextAsync(settingsDest.FullName, settingsContent, ct);
         }
-    }
-
-    private static string GetRepositoryRoot()
-    {
-        var assembly = typeof(RecyclarrTestHarness).Assembly;
-        var attribute = assembly
-            .GetCustomAttributes<AssemblyMetadataAttribute>()
-            .FirstOrDefault(a => a.Key == "RecyclarrRepositoryRoot");
-
-        if (attribute?.Value is null)
-        {
-            throw new InvalidOperationException(
-                "RecyclarrRepositoryRoot assembly metadata not found."
-            );
-        }
-
-        return Path.GetFullPath(attribute.Value);
     }
 
     private static void CopyDirectory(IDirectoryInfo sourceDir, IDirectoryInfo destDir)

@@ -81,7 +81,7 @@ internal sealed class Endpoint(
         limit.EndAttempt(failed: !matches);
         if (!matches)
         {
-            log.Warning("Failed sign-in for username {Username}", ForLog(req.Username));
+            log.Warning("Failed sign-in for username {Username}", ClientInput.ForLog(req.Username));
             AddError(ProblemCodes.WrongCredentials.Failure("The username or password is wrong."));
             await Send.ErrorsAsync(401, ct);
             return;
@@ -101,27 +101,6 @@ internal sealed class Endpoint(
         var username = Equal(user.Username, req.Username);
         var password = Equal(user.Password, req.Password);
         return username & password;
-    }
-
-    // Anyone can send any username. Control characters are escaped so a value cannot start a fake
-    // log line, and the length is capped so failures cannot fill the disk.
-    private static string ForLog(string username)
-    {
-        const int maxLength = 100;
-        var value = new StringBuilder();
-        foreach (var c in username.Take(maxLength))
-        {
-            if (char.IsControl(c))
-            {
-                value.Append(CultureInfo.InvariantCulture, $"\\u{(int)c:x4}");
-            }
-            else
-            {
-                value.Append(c);
-            }
-        }
-
-        return username.Length > maxLength ? value.Append("...").ToString() : value.ToString();
     }
 
     private static bool Equal(string expected, string actual) =>

@@ -71,3 +71,28 @@ GET {{baseUrl}}/api/v1/auth/session
 DELETE {{baseUrl}}/api/v1/auth/session
 
 ?? status == 404
+
+###
+
+# Single sign-on on a server without OIDC settings (the sandbox has none)
+{{@request
+  delete request.headers.Authorization;
+}}
+POST {{baseUrl}}/api/v1/auth/oidc/sign-in
+Content-Type: application/json
+
+{}
+
+?? status == 403
+
+###
+
+# Provider callback without a sign-in attempt: back to the sign-in page with a reason
+# @no-redirect
+{{@request
+  delete request.headers.Authorization;
+}}
+GET {{baseUrl}}/api/v1/auth/oidc/callback?state=unknown&code=unknown
+
+?? status == 302
+?? header location == /sign-in?error=failed

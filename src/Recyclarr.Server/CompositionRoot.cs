@@ -10,6 +10,7 @@ using Recyclarr.Pipelines;
 using Recyclarr.Platform;
 using Recyclarr.ResourceProviders;
 using Recyclarr.Server.Api.Auth;
+using Recyclarr.Server.Api.Auth.Oidc;
 using Recyclarr.Server.Diagnostics;
 using Recyclarr.Server.Features.Instances;
 using Recyclarr.Server.Hosting;
@@ -85,6 +86,16 @@ internal static class CompositionRoot
             .SingleInstance();
         builder.RegisterType<SignInIdentityCheck>();
         builder.RegisterType<FailedSignInLimit>().SingleInstance();
+        builder.RegisterType<PendingOidcSignIns>().SingleInstance();
+        builder
+            .Register<IOidcProvider>(c => new OidcProvider(
+                c.Resolve<SignInSettings>().Oidc
+                    ?? throw new InvalidOperationException(
+                        "The OIDC provider is resolved only when OIDC sign-in is on"
+                    ),
+                c.Resolve<IHttpClientFactory>()
+            ))
+            .SingleInstance();
         builder.RegisterType<DatabaseBrowserSessionStore>().As<IBrowserSessionStore>();
         builder.RegisterType<ConsoleReadySignal>().As<IReadySignal>().SingleInstance();
         builder.RegisterType<ListenUrls>();

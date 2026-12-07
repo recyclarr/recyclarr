@@ -6,6 +6,128 @@
     "version": "v1"
   },
   "paths": {
+    "/api/v1/auth/oidc/callback": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Finish single sign-on",
+        "description": "The address the identity provider sends the browser back to. It always redirects to the web UI's `/sign-in` page with the `returnTo` the sign-in started with. On success it sets the `recyclarr_session` cookie; on failure the redirect adds `error`: `denied` (the provider did not sign the user in), `expired` (the attempt is unknown, expired, or started in another browser), `notAllowed` (the user is not the one the server allows), or `failed` (any other failure; the server log says why). Clients must treat other `error` values as `failed`. Not for API clients.",
+        "operationId": "AuthOidcCallback",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "description": "The attempt the provider is returning from.",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "description": "The authorization code to exchange.",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "description": "The provider's error code, when it did not sign the user in.",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to the web UI's sign-in page."
+          }
+        }
+      }
+    },
+    "/api/v1/auth/oidc/sign-in": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Start single sign-on",
+        "description": "Starts an OIDC sign-in with the server's identity provider and returns the provider address for the browser to open. The response sets the short-lived `recyclarr_oidc` cookie, which the provider's return to the callback must carry. Needs no authentication.",
+        "operationId": "AuthStartOidcSignIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartOidcSignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The provider address to open; the response sets the attempt cookie.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartOidcSignInResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The return address is too long.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Single sign-on is not configured, or the request came from another site.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many single sign-ons are in progress. `Retry-After` says how many seconds to wait.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The server cannot reach the identity provider.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/session": {
       "get": {
         "tags": [
@@ -3788,7 +3910,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Identifies the problem, for example `syncJobNotFound`.\n\nKnown codes:\n\n- `invalidRequest`: The request is not valid in a way that no other code describes.\n- `malformedBody`: The request body is not valid JSON.\n- `invalidValue`: A request value is not valid in a way that no other code describes.\n- `valueNotAllowed`: A request value is not one of the values the input accepts.\n- `valueRequired`: A required request value is missing or empty.\n- `valueTooLong`: A request value is longer than the input allows.\n- `invalidUrl`: A base URL is not an absolute http or https URL.\n- `apiKeyRequired`: The request has no valid server API key.\n- `crossSiteRequest`: A browser sent a request that changes data from a page other than the Recyclarr web UI.\n- `noBrowserSession`: The request used the server API key, or the server needs no sign-in, so it has no browser session to read or end.\n- `signInNotConfigured`: The server has no local user, so sign-in is not possible.\n- `tooManySignIns`: Too many sign-ins failed; the `Retry-After` header says when to try again.\n- `wrongCredentials`: The username or password is wrong.\n- `configTemplateNotFound`: No config template has the requested ID.\n- `instanceNotFound`: No instance has the requested name.\n- `customFormatNotFound`: The instance has no custom format with the requested ID.\n- `invalidInstanceName`: An instance name contains /, \\, ?, #, or control characters.\n- `instanceNameTaken`: Another instance already has this name.\n- `instanceFromYaml`: The instance comes from a YAML file, so the API cannot change or delete it.\n- `invalidInstanceConfig`: An instance's configuration is not valid in a way that no other code describes.\n- `configFileUnreadable`: The YAML file that defines the instance could not be read.\n- `duplicateInstanceName`: More than one place defines an instance with this name, and none of them is the definition in use.\n- `instanceRemoved`: A valid instance is no longer defined anywhere.\n- `baseUrlShared`: The instance has the same base URL as other instances.\n- `instanceWouldBreak`: The change would make another valid instance fail its checks, so it was not applied.\n- `serviceRequestFailed`: A call to the Sonarr or Radarr instance failed.\n- `noInstancesConfigured`: The server configuration has no instances.\n- `noInstancesSelected`: The request's service and instance filters match no configured instance, or no enabled instance when the request names none.\n- `unknownInstance`: The request names an instance that the configuration does not have.\n- `instanceLeftOut`: The sync names an instance that is left out of syncs until its errors are fixed.\n- `syncJobNotFound`: No sync job has the requested ID.\n- `syncJobNotFinished`: The sync job has not finished, so it has no results yet.\n- `syncJobSkipped`: The sync job was skipped, so it has no results.\n- `syncResultsUnavailable`: The server could not read the sync job's results."
+            "description": "Identifies the problem, for example `syncJobNotFound`.\n\nKnown codes:\n\n- `invalidRequest`: The request is not valid in a way that no other code describes.\n- `malformedBody`: The request body is not valid JSON.\n- `invalidValue`: A request value is not valid in a way that no other code describes.\n- `valueNotAllowed`: A request value is not one of the values the input accepts.\n- `valueRequired`: A required request value is missing or empty.\n- `valueTooLong`: A request value is longer than the input allows.\n- `invalidUrl`: A base URL is not an absolute http or https URL.\n- `apiKeyRequired`: The request has no valid server API key.\n- `crossSiteRequest`: A browser sent a request that changes data from a page other than the Recyclarr web UI.\n- `noBrowserSession`: The request used the server API key, or the server needs no sign-in, so it has no browser session to read or end.\n- `signInNotConfigured`: The sign-in method the request uses is not configured on the server.\n- `tooManySignIns`: Too many sign-ins failed, or too many single sign-ons are in progress; the `Retry-After` header says when to try again.\n- `identityProviderUnavailable`: The server cannot reach the identity provider, or the provider's discovery document is not valid.\n- `wrongCredentials`: The username or password is wrong.\n- `configTemplateNotFound`: No config template has the requested ID.\n- `instanceNotFound`: No instance has the requested name.\n- `customFormatNotFound`: The instance has no custom format with the requested ID.\n- `invalidInstanceName`: An instance name contains /, \\, ?, #, or control characters.\n- `instanceNameTaken`: Another instance already has this name.\n- `instanceFromYaml`: The instance comes from a YAML file, so the API cannot change or delete it.\n- `invalidInstanceConfig`: An instance's configuration is not valid in a way that no other code describes.\n- `configFileUnreadable`: The YAML file that defines the instance could not be read.\n- `duplicateInstanceName`: More than one place defines an instance with this name, and none of them is the definition in use.\n- `instanceRemoved`: A valid instance is no longer defined anywhere.\n- `baseUrlShared`: The instance has the same base URL as other instances.\n- `instanceWouldBreak`: The change would make another valid instance fail its checks, so it was not applied.\n- `serviceRequestFailed`: A call to the Sonarr or Radarr instance failed.\n- `noInstancesConfigured`: The server configuration has no instances.\n- `noInstancesSelected`: The request's service and instance filters match no configured instance, or no enabled instance when the request names none.\n- `unknownInstance`: The request names an instance that the configuration does not have.\n- `instanceLeftOut`: The sync names an instance that is left out of syncs until its errors are fixed.\n- `syncJobNotFound`: No sync job has the requested ID.\n- `syncJobNotFinished`: The sync job has not finished, so it has no results yet.\n- `syncJobSkipped`: The sync job was skipped, so it has no results.\n- `syncResultsUnavailable`: The server could not read the sync job's results."
           },
           "detail": {
             "type": "string",
@@ -5003,6 +5125,30 @@
                 "$ref": "#/components/schemas/BlockingPipeline"
               }
             ]
+          }
+        }
+      },
+      "StartOidcSignInRequest": {
+        "type": "object",
+        "properties": {
+          "returnTo": {
+            "maxLength": 2048,
+            "minLength": 0,
+            "type": "string",
+            "description": "The web UI address to return to after sign-in; empty or left out for none. The server hands\nit back unchanged on the sign-in page's address; the web UI decides whether it is safe to\nfollow."
+          }
+        }
+      },
+      "StartOidcSignInResponse": {
+        "required": [
+          "authorizationUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "authorizationUrl": {
+            "type": "string",
+            "description": "The identity provider address the browser opens to sign in.",
+            "format": "uri"
           }
         }
       },

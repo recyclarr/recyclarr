@@ -33,11 +33,11 @@ environment, either directly or through a file the environment names.
 - The server reads the file on every request, so a rotated file applies without a restart. If the
   file later becomes unreadable or invalid, requests are rejected and the cause is logged.
 - Every `/api` endpoint requires an authenticated caller: the key, or a browser session (ADR-040).
-  The only exceptions are the endpoints that start authentication (signing in, and listing the
-  sign-in modes); each is marked anonymous explicitly, and no other endpoint may be. In no-auth mode
-  the operator turns this requirement off for every endpoint at once (ADR-040). What sits outside
-  `/api` on the API port is anonymous (ADR-011). Management endpoints are anonymous and live on a
-  separate port (ADR-029).
+  The only exceptions are the endpoints that start or complete authentication (for example, signing
+  in, or the identity provider's return to the server); each is marked anonymous explicitly, and no
+  other endpoint may be. In no-auth mode the operator turns this requirement off for every endpoint
+  at once (ADR-040). What sits outside `/api` on the API port is anonymous (ADR-011). Management
+  endpoints are anonymous and live on a separate port (ADR-029).
 - A rejected request gets 401 with `WWW-Authenticate: Bearer` and a Problem Details body.
 - The CLI resolves the environment the same way, once per command, and falls back to
   `server.api_key` in `cli.yml` only when neither variable is set (ADR-021). Because the server
@@ -85,3 +85,4 @@ environment, either directly or through a file the environment names.
 - 2026-11-29: `/api` also accepts browser sessions; only endpoints that start authentication are
   anonymous.
 - 2026-12-06: A persistent server in no-auth mode needs no key and checks none.
+- 2026-12-06: Endpoints that complete authentication, such as the OIDC callback, are anonymous too.

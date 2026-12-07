@@ -113,12 +113,19 @@ internal static class ProblemCodes
 
     public static readonly ProblemCode SignInNotConfigured = new(
         "signInNotConfigured",
-        "The server has no local user, so sign-in is not possible."
+        "The sign-in method the request uses is not configured on the server."
     );
 
     public static readonly ProblemCode TooManySignIns = new(
         "tooManySignIns",
-        "Too many sign-ins failed; the `Retry-After` header says when to try again."
+        "Too many sign-ins failed, or too many single sign-ons are in progress; the `Retry-After` "
+            + "header says when to try again."
+    );
+
+    public static readonly ProblemCode IdentityProviderUnavailable = new(
+        "identityProviderUnavailable",
+        "The server cannot reach the identity provider, or the provider's discovery document is "
+            + "not valid."
     );
 
     public static readonly ProblemCode WrongCredentials = new(

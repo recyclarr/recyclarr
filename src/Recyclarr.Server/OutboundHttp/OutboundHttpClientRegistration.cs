@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Options;
+using Recyclarr.Server.Api.Auth.Oidc;
 using Recyclarr.Settings.Models;
 
 namespace Recyclarr.Server.OutboundHttp;
@@ -51,6 +52,19 @@ internal static class OutboundHttpClientRegistration
                 .AddHttpClient("apprise")
                 .RemoveAllLoggers()
                 .AddHttpMessageHandler<HttpLoggingHandler>();
+
+            // No HttpLoggingHandler: token and user info bodies carry tokens. The provider holds
+            // one client for the server's lifetime, so the primary handler recycles connections
+            // itself to follow DNS changes. A provider that hangs fails the sign-in, not the page.
+            services
+                .AddHttpClient(OidcProvider.HttpClientName, client =>
+                    client.Timeout = TimeSpan.FromSeconds(15)
+                )
+                .RemoveAllLoggers()
+                .SetHandlerLifetime(Timeout.InfiniteTimeSpan)
+                .ConfigurePrimaryHttpMessageHandler(() =>
+                    new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }
+                );
         }
     }
 }

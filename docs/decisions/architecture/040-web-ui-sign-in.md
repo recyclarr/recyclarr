@@ -28,12 +28,39 @@ session and decides how long it lives.
 - `/api` accepts a session wherever it accepts the API key (ADR-027). A request that uses a session
   and does anything other than read MUST carry `Sec-Fetch-Site: same-origin`; otherwise it gets
   403. `SameSite=Lax` alone still lets sibling subdomains send the cookie.
+- Each session records the sign-in mode that created it, and each mode keeps a salted hash of the
+  identity it signs users in as. A server that starts with a different identity for a mode, or with
+  the mode off, ends that mode's sessions only.
 - Sign-in modes:
   - Local user: one username and password, read at startup. The password has 12 to 128 characters
     and the username at most 64; the fixed maximums let sign-in refuse longer input without
-    revealing the configured lengths. A server that starts with a different username or password
-    ends every session.
-  - OIDC: sign-in through an identity provider.
+    revealing the configured lengths. Its identity is the username and password.
+  - OIDC: the authorization code flow with PKCE against one identity provider, as a confidential
+    client.
+    - Setting any `RECYCLARR_AUTH_OIDC_` variable turns it on and requires the issuer, client ID,
+      client secret, and redirect address. The redirect address is the callback's public address,
+      because behind a reverse proxy the server cannot know it; it must end in the callback path. A
+      plain `http` issuer is allowed.
+    - At most one allowed user, by subject or by email; an email matches only when the provider
+      marks it verified. With neither set, any user the provider accepts signs in, and the server
+      logs a warning at every startup. The identity is the issuer, client ID, and allowed user, so
+      rotating the client secret keeps sessions.
+    - Starting sign-in records the attempt in memory for 10 minutes, at most 100 at once, and ties
+      it to the browser with a short-lived `HttpOnly` cookie scoped to the OIDC endpoints. An
+      attempt works once. A restart drops attempts in progress.
+    - The callback is a `GET`, because the provider controls that redirect: the one exception to
+      reads never changing data. The attempt cookie protects it instead of `Sec-Fetch-Site`. It
+      always redirects to the web UI's sign-in page, never to an address from the request, and names
+      the failure reason there.
+    - The server checks the ID token (signature, issuer, audience, lifetime, nonce) and requires
+      user info, when the provider has it, to describe the same subject. The session takes the
+      user's display name from the provider; no provider token reaches the browser or the database.
+    - A session does not follow the provider after sign-in: disabling the user there does not end
+      it, and signing out does not sign out at the provider.
+    - The server starts when the provider is unreachable; only sign-in fails.
+    - An optional automatic redirect sends the sign-in page straight to the provider. It is allowed
+      only when OIDC is the only mode, and the page does not follow it after a failed sign-in or a
+      sign-out.
   - No-auth: no sign-in for the UI or the API, turned on by `RECYCLARR_AUTH_DISABLED=true`. The
     server ignores any API key or session a request carries, and logs a warning at every startup. A
     request that changes data and that a browser marks as sent from another site, including a
@@ -76,6 +103,15 @@ session and decides how long it lives.
   confirmation adds a step and no safeguard.
 - Checking an API key in no-auth mode when a request sends one: the mode would still reject some
   requests, and a stale key in a CLI configuration would break its commands.
+- ASP.NET's OIDC handler: it signs in through cookie authentication and data protection, rejected
+  above.
+- An OIDC server library such as OpenIddict for the client side: it keeps its own state in its own
+  tables, and the server needs only one flow. Microsoft's IdentityModel libraries read discovery,
+  cache and rotate signing keys, and check tokens; the server adds only the flow around them.
+- A setting that hides the local sign-in form: the form's API would still accept the credentials. To
+  offer only OIDC, leave the local user unset.
+- Storing OIDC attempts in the database: an attempt lives minutes, and losing it at a restart costs
+  one more click.
 
 ## Consequences
 
@@ -84,8 +120,13 @@ session and decides how long it lives.
   continuously.
 - Changing the password or the session lifetime needs a restart.
 - Each new mode adds its variables under `RECYCLARR_AUTH_` and a value in the sign-in options.
+- With OIDC on, anyone who can reach the server can fill the attempt store and delay others' single
+  sign-on for up to 10 minutes.
+- A user removed at the identity provider keeps a Recyclarr session until it goes unused for the
+  session lifetime or the operator changes the allowed user.
 
 ## History
 
 - 2026-11-29: Browser sign-in with server-stored sessions; local user first.
 - 2026-12-06: No-auth mode: one variable, credentials ignored, cross-site requests refused.
+- 2026-12-06: OIDC sign-in; sessions belong to the sign-in mode that created them.

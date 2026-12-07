@@ -96,7 +96,12 @@ internal sealed class OpenApiDocumentHttpTest : ServerHttpFixture
             .Where(x => x.Schemes.Count == 0)
             .Select(x => x.Name)
             .Should()
-            .BeEquivalentTo("GET /api/v1/auth/sign-in-options", "POST /api/v1/auth/session");
+            .BeEquivalentTo(
+                "GET /api/v1/auth/sign-in-options",
+                "POST /api/v1/auth/session",
+                "POST /api/v1/auth/oidc/sign-in",
+                "GET /api/v1/auth/oidc/callback"
+            );
         operations
             .Where(x => x.Schemes.Count > 0)
             .Should()
