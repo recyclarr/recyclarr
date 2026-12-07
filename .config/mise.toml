@@ -90,7 +90,6 @@ timeout --foreground 120 httpyac send "http/${usage_file?}.http" --all --bail -o
     ${usage_service:+--var "service=$usage_service"}
 '''
 
-# CI runs the same command with --check (reusable-helm.yml)
 # web/package.json defines the web UI's commands; these tasks only call them
 [tasks."web:install"]
 description = "Install the web UI's packages"
@@ -133,6 +132,7 @@ depends = ["web:install"]
 dir = "web"
 run = "bun run test"
 
+# CI runs the same command with --check (reusable-helm.yml)
 [tasks.helm-schema]
 description = "Regenerate the Helm chart's values.schema.json from the @schema annotations in values.yaml"
 run = "helm-schema --chart-search-root charts/recyclarr --no-dependencies --skip-auto-generation title,description,required,default --append-newline"
