@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Recyclarr.Server.Api.Auth;
 
 namespace Recyclarr.Server.Persistence;
 
@@ -12,20 +13,20 @@ internal sealed class BrowserSessionRecord
     public Guid Id { get; set; }
     public required byte[] TokenHash { get; set; }
     public required string Username { get; set; }
+    public SignInMode Mode { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset LastUsedAt { get; set; }
 }
 
 /// <summary>
-/// The single stored row that identifies the local user the existing sessions were issued for: a
-/// salted PBKDF2 hash of the configured username and password. Startup compares it with the
-/// current settings to decide whether the credentials changed, without storing the password.
+/// Identifies the configured identity that one sign-in mode's sessions were issued for: a salted
+/// PBKDF2 hash of that identity, never the identity itself. Startup compares it with the current
+/// settings to decide whether the mode's sessions must end.
 /// </summary>
-internal sealed class LocalUserFingerprintRecord
+[PrimaryKey(nameof(Mode))]
+internal sealed class SignInFingerprintRecord
 {
-    public const int SingletonId = 1;
-
-    public int Id { get; set; } = SingletonId;
+    public SignInMode Mode { get; set; }
     public required byte[] Salt { get; set; }
     public required byte[] Hash { get; set; }
 }

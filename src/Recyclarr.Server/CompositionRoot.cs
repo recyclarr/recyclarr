@@ -82,7 +82,7 @@ internal static class CompositionRoot
                 return new CredentialAccess();
             })
             .SingleInstance();
-        builder.RegisterType<LocalUserCheck>();
+        builder.RegisterType<SignInIdentityCheck>();
         builder.RegisterType<FailedSignInLimit>().SingleInstance();
         builder.RegisterType<DatabaseBrowserSessionStore>().As<IBrowserSessionStore>();
         builder.RegisterType<ConsoleReadySignal>().As<IReadySignal>().SingleInstance();

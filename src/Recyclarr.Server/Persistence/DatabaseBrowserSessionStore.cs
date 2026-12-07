@@ -12,7 +12,7 @@ internal sealed class DatabaseBrowserSessionStore(
     // turn reads into writes. A lifetime is at least one day, so a minute of drift is harmless.
     private static readonly TimeSpan LastUseResolution = TimeSpan.FromMinutes(1);
 
-    public void Create(byte[] tokenHash, string username)
+    public void Create(byte[] tokenHash, string username, SignInMode mode)
     {
         using var db = dbFactory.CreateDbContext();
         var now = time.GetUtcNow();
@@ -22,6 +22,7 @@ internal sealed class DatabaseBrowserSessionStore(
                 Id = Guid.CreateVersion7(now),
                 TokenHash = tokenHash,
                 Username = username,
+                Mode = mode,
                 CreatedAt = now,
                 LastUsedAt = now,
             }
@@ -79,26 +80,31 @@ internal sealed class DatabaseBrowserSessionStore(
         db.SaveChanges();
     }
 
-    public LocalUserFingerprint? ReadLocalUserFingerprint()
+    public SignInFingerprint? ReadFingerprint(SignInMode mode)
     {
         using var db = dbFactory.CreateDbContext();
         return db
-            .LocalUserFingerprints.AsNoTracking()
-            .Where(x => x.Id == LocalUserFingerprintRecord.SingletonId)
-            .Select(x => new LocalUserFingerprint(x.Salt, x.Hash))
+            .SignInFingerprints.AsNoTracking()
+            .Where(x => x.Mode == mode)
+            .Select(x => new SignInFingerprint(x.Salt, x.Hash))
             .SingleOrDefault();
     }
 
-    public void ResetSessions(LocalUserFingerprint? fingerprint)
+    public void ResetSessions(SignInMode mode, SignInFingerprint? fingerprint)
     {
         using var db = dbFactory.CreateDbContext();
         using var transaction = db.Database.BeginTransaction();
-        db.BrowserSessions.ExecuteDelete();
-        db.LocalUserFingerprints.ExecuteDelete();
+        db.BrowserSessions.Where(x => x.Mode == mode).ExecuteDelete();
+        db.SignInFingerprints.Where(x => x.Mode == mode).ExecuteDelete();
         if (fingerprint is not null)
         {
-            db.LocalUserFingerprints.Add(
-                new LocalUserFingerprintRecord { Salt = fingerprint.Salt, Hash = fingerprint.Hash }
+            db.SignInFingerprints.Add(
+                new SignInFingerprintRecord
+                {
+                    Mode = mode,
+                    Salt = fingerprint.Salt,
+                    Hash = fingerprint.Hash,
+                }
             );
             db.SaveChanges();
         }

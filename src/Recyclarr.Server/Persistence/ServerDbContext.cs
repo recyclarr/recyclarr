@@ -42,8 +42,7 @@ internal sealed class ServerDbContext(DbContextOptions<ServerDbContext> options)
         Set<SyncJobRequestedInstanceRecord>();
     public DbSet<BrowserSessionRecord> BrowserSessions => Set<BrowserSessionRecord>();
 
-    public DbSet<LocalUserFingerprintRecord> LocalUserFingerprints =>
-        Set<LocalUserFingerprintRecord>();
+    public DbSet<SignInFingerprintRecord> SignInFingerprints => Set<SignInFingerprintRecord>();
 
     // Escalates warnings that indicate a query bug: nondeterministic row limits.
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)

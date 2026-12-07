@@ -23,6 +23,14 @@ that command ends and never runs scheduled syncs.
 needs no server API key. The operator relies on the network to limit who reaches the server.
 _Avoid_: anonymous mode, auth disabled
 
+**Sign-in mode**: A way a browser signs in to the web UI: the local user, OIDC through an
+**Identity provider**, or **No-auth mode**. A browser session belongs to the mode that created it.
+_Avoid_: auth method, login type
+
+**Identity provider**: The external OpenID Connect service (such as pocket-id or Authelia) that
+confirms who the user is for OIDC sign-in. It never decides how long a Recyclarr session lives.
+_Avoid_: IdP, SSO provider, auth server
+
 **Sync request**: A request to create a sync job. It selects instances from the server's loaded
 configuration; selectors that match no loaded instance are client errors.
 

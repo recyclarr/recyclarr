@@ -88,7 +88,7 @@ internal sealed class Endpoint(
         }
 
         var token = BrowserSessionCookie.NewToken();
-        sessions.Create(BrowserSessionCookie.Hash(token), user.Username);
+        sessions.Create(BrowserSessionCookie.Hash(token), user.Username, SignInMode.Local);
         BrowserSessionCookie.Write(HttpContext.Response, token);
         log.Information("{Username} signed in", user.Username);
         await Send.ResponseAsync(new SessionResponse { Username = user.Username }, 200, ct);

@@ -25,7 +25,7 @@ internal sealed class ServerBootstrapService(
     ServerLogger logger,
     IDbContextFactory<ServerDbContext> serverDb,
     ISyncJobStore jobs,
-    LocalUserCheck localUserCheck,
+    SignInIdentityCheck signInIdentityCheck,
     ApiAccess access,
     SettingsBindResult settings,
     IConfiguration configuration,
@@ -128,7 +128,7 @@ internal sealed class ServerBootstrapService(
         // The host runs every StartingAsync before any StartAsync, so the job queue has not started
         // and any active job was cut off by the previous shutdown.
         jobs.InterruptActive();
-        localUserCheck.Run();
+        signInIdentityCheck.Run();
     }
 
     public Task StartAsync(CancellationToken ct) => Task.CompletedTask;

@@ -7,7 +7,11 @@ namespace Recyclarr.Server.Api.Auth;
 /// <summary>
 /// The single user that signs in to the web UI with a username and password (ADR-040).
 /// </summary>
-internal sealed record LocalUser(string Username, string Password);
+internal sealed record LocalUser(string Username, string Password)
+{
+    // The separator keeps "ab" + "c" and "a" + "bc" apart; a username cannot contain NUL.
+    public string IdentityInput => $"{Username}\0{Password}";
+}
 
 /// <summary>
 /// Browser sign-in settings from the <c>RECYCLARR_AUTH_</c> environment variables (ADR-040): which
@@ -85,6 +89,12 @@ internal sealed class SignInSettings
         NoAuth ? [NoAuthMethod]
         : LocalUser is null ? []
         : [LocalMethod];
+
+    /// <summary>
+    /// Each session-creating sign-in mode with the identity it currently signs users in as.
+    /// </summary>
+    public IReadOnlyList<SignInIdentity> Identities =>
+        [new(SignInMode.Local, LocalUser?.IdentityInput)];
 
     private static bool ResolveNoAuth(IConfiguration configuration)
     {

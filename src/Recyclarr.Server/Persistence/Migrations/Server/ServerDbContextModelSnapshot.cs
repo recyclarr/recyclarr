@@ -15,7 +15,7 @@ partial class ServerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205223216_AddApiInstanceEnabled";
+    public override string LastMigrationId => "20261207032059_AddSignInModes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -59,6 +59,10 @@ partial class ServerDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("LastUsedAt")
                     .HasColumnType("INTEGER");
 
+                b.Property<string>("Mode")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
                 b.Property<byte[]>("TokenHash")
                     .IsRequired()
                     .HasColumnType("BLOB");
@@ -94,11 +98,10 @@ partial class ServerDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Instances");
             });
 
-        modelBuilder.Entity("Recyclarr.Server.Persistence.LocalUserFingerprintRecord", b =>
+        modelBuilder.Entity("Recyclarr.Server.Persistence.SignInFingerprintRecord", b =>
             {
-                b.Property<int>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("INTEGER");
+                b.Property<string>("Mode")
+                    .HasColumnType("TEXT");
 
                 b.Property<byte[]>("Hash")
                     .IsRequired()
@@ -108,9 +111,9 @@ partial class ServerDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("BLOB");
 
-                b.HasKey("Id");
+                b.HasKey("Mode");
 
-                b.ToTable("LocalUserFingerprints");
+                b.ToTable("SignInFingerprints");
             });
 
         modelBuilder.Entity("Recyclarr.Server.Persistence.SyncJobInstanceRecord", b =>
