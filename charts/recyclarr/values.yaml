@@ -370,6 +370,51 @@ service:
   # @schema
   annotations: {}
 
+# Routes browsers outside the cluster to the web UI and the API on the Service's http port. The web
+# UI works only at the root of its host, so each route sends the host's whole path to Recyclarr.
+# The server serves plain HTTP; terminate TLS in the Ingress or Gateway.
+ingress:
+  enabled: false
+  # IngressClass; null uses the cluster default.
+  # @schema
+  # type: [string, "null"]
+  # @schema
+  className: ~
+  # @schema
+  # type: object
+  # additionalProperties: { type: string }
+  # @schema
+  annotations: {}
+  # Host names to route; empty routes every host.
+  # @schema
+  # type: array
+  # items: { type: string, minLength: 1 }
+  # @schema
+  hosts: []
+  # Ingress TLS entries, for example:
+  # - secretName: recyclarr-tls
+  #   hosts: [recyclarr.example.com]
+  tls: []
+
+# Gateway API HTTPRoute, in place of or beside the Ingress. Requires the Gateway API CRDs.
+httpRoute:
+  enabled: false
+  # @schema
+  # type: object
+  # additionalProperties: { type: string }
+  # @schema
+  annotations: {}
+  # Gateways that serve the route. Required when enabled, for example:
+  # - name: main
+  #   namespace: gateway
+  parentRefs: []
+  # Host names to route; empty routes every host the Gateway listener accepts.
+  # @schema
+  # type: array
+  # items: { type: string, minLength: 1 }
+  # @schema
+  hostnames: []
+
 # Prometheus Operator ServiceMonitor for /metrics on the management port.
 serviceMonitor:
   enabled: false

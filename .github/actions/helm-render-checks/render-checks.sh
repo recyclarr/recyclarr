@@ -32,7 +32,8 @@ render --set=apiKey.existingSecret=s \
   --set=serviceMonitor.enabled=true --set=prometheusRule.enabled=true \
   --set=grafanaDashboard.enabled=true --set=grafanaDashboard.grafanaOperator.enabled=true \
   --set=grafanaDashboard.grafanaOperator.matchLabels.dashboards=grafana \
-  --set=priorityClassName=p --set=imagePullSecrets[0].name=reg
+  --set=priorityClassName=p --set=imagePullSecrets[0].name=reg \
+  --set=httpRoute.enabled=true --set=httpRoute.parentRefs[0].name=gw
 render "$key" "${local_user[@]}"
 
 reject

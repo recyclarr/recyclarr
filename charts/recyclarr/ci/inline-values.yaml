@@ -51,6 +51,10 @@ deploymentLabels:
 service:
   annotations:
     example.com/owner: ci
+# The API server accepts an Ingress without an ingress controller.
+ingress:
+  enabled: true
+  hosts: [recyclarr.example.com]
 # The init container writes a file to an extra volume, and the server container mounts it.
 extraVolumes:
   - name: extra
