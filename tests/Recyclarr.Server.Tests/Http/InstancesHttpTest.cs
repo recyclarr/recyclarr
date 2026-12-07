@@ -11,6 +11,7 @@ using NSubstitute.ExceptionExtensions;
 using Recyclarr.Compatibility;
 using Recyclarr.Compatibility.Radarr;
 using Recyclarr.Server.Api;
+using Recyclarr.Server.Features.Diagnostics.List;
 using Recyclarr.Server.Features.Instances;
 using Recyclarr.Server.Features.Instances.Create;
 using Recyclarr.Server.Features.Instances.List;
@@ -400,6 +401,47 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
         log.Events.Select(Text)
             .Should()
             .AllSatisfy(x => x.Should().NotContain(StoredKey).And.NotContain(replacedKey));
+    }
+
+    /// <summary>
+    /// A YAML instance added under an API instance's name clashes at the next start, where neither
+    /// is the incumbent. The list holds one instance per name, so the API copy must still be
+    /// reported, or it disappears from every view the user has.
+    /// </summary>
+    [Test]
+    public async Task Api_instance_clashing_with_yaml_at_startup_is_reported()
+    {
+        ConfigureServer(b => b.RegisterInstance(_database).ExternallyOwned());
+        using (var client = CreateClient())
+        {
+            await Create(client, "films");
+        }
+
+        await using var restarted = new InProcessServer();
+        restarted.Configure(b => b.RegisterInstance(_database).ExternallyOwned());
+        restarted.Fs.AddFile(
+            restarted.Paths.ConfigDirectory.File("recyclarr.yml"),
+            new MockFileData(
+                """
+                radarr:
+                  films:
+                    base_url: http://other-films:7878
+                    api_key: yaml-secret-key
+                """
+            )
+        );
+        using var restartedClient = restarted.CreateClient();
+        var diagnostics = await restartedClient.GetFromJsonAsync<ListDiagnosticsResponse>(
+            new Uri("/api/v1/diagnostics", UriKind.Relative),
+            Json
+        );
+
+        diagnostics!
+            .Diagnostics.Where(x => x.Message.Contains("films", StringComparison.Ordinal))
+            .Select(x => x.Message)
+            .Should()
+            .Contain(x => x.Contains("in the API was ignored", StringComparison.Ordinal))
+            .And.Contain(x => x.Contains("is left out", StringComparison.Ordinal));
     }
 
     [Test]

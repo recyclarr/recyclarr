@@ -73,18 +73,16 @@ internal static class InstancePool
                 var incumbent = definitions.Find(x => x.Source == lastGood?.Source);
                 if (incumbent is null)
                 {
-                    Set(
-                        Reject(
-                            chosen,
-                            lastGood,
-                            [
-                                InstanceError.Of(
-                                    ProblemCodes.DuplicateInstanceName,
-                                    $"{chosen.Name} is defined more than once",
-                                    InstanceField.Name
-                                ),
-                            ]
-                        )
+                    // A name has one state, so the first definition carries the clash and the
+                    // others are reported as ignored; otherwise they would vanish without a trace.
+                    var duplicate = InstanceError.Of(
+                        ProblemCodes.DuplicateInstanceName,
+                        $"{chosen.Name} is defined more than once",
+                        InstanceField.Name
+                    );
+                    Set(Reject(chosen, lastGood, [duplicate]));
+                    ignored.AddRange(
+                        definitions.Skip(1).Select(x => new IgnoredDefinition(x, duplicate))
                     );
                     continue;
                 }
