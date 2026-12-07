@@ -26,6 +26,8 @@ each unit reaches `master` complete.
 - Design the API contract from what every planned client needs, not only the first client. List
   those needs in the plan.
 - Name each unit in the plan, its client, and the unit it depends on.
+- When a unit's client is the web UI, load the `web-ui` skill before planning that unit; its UI
+  spec and look-first workstream belong in the plan.
 
 ## Client work ahead of its API
 
