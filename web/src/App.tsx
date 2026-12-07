@@ -113,19 +113,24 @@ const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "sign-in",
   staticData: { title: "Sign in" },
-  validateSearch: (search: Record<string, unknown>): { returnTo?: string } =>
-    typeof search.returnTo === "string" ? { returnTo: search.returnTo } : {},
+  // `error` is the reason the server's single sign-on callback names when it fails
+  validateSearch: (
+    search: Record<string, unknown>
+  ): { returnTo?: string; error?: string } => ({
+    ...(typeof search.returnTo === "string" && { returnTo: search.returnTo }),
+    ...(typeof search.error === "string" && { error: search.error }),
+  }),
   component: SignInRoute,
 })
 
 /**
  * The sign-in page. A browser that is already signed in, or signs in here, goes on to the return
  * address, replacing this page in the history so Back does not show the form again. So does one
- * on a server that needs no sign-in.
+ * on a server that needs no sign-in, and one the single sign-on callback just signed in.
  */
 function SignInRoute() {
   const { session, signedIn } = useSession()
-  const { returnTo } = signInRoute.useSearch()
+  const { returnTo, error } = signInRoute.useSearch()
 
   // Also where a successful sign-in leads: it changes the session, and this page renders again
   if (session?.status === "signed-in" || session?.status === "open") {
@@ -135,6 +140,9 @@ function SignInRoute() {
   return (
     <SignInPage
       sessionEnded={session?.status === "signed-out" && session.ended}
+      signedOutByUser={session?.status === "signed-out" && session.byUser}
+      returnTo={returnTo}
+      callbackError={error}
       onSignedIn={signedIn}
     />
   )

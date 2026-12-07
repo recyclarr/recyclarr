@@ -25,6 +25,7 @@ const SESSION = "/api/v1/auth/session"
 const INSTANCES = "/api/v1/instances"
 const DIAGNOSTICS = "/api/v1/diagnostics"
 const SCHEDULE = "/api/v1/sync/schedule"
+const START = "/api/v1/auth/oidc/sign-in"
 
 const unauthorized = () =>
   HttpResponse.json(
@@ -442,6 +443,55 @@ export const SignOut = meta.story({
     await expect(await canvas.findByLabelText("Username")).toBeVisible()
     await expect(canvas.queryByText("Your session ended")).toBeNull()
     await expectAddress("/sign-in")
+  },
+})
+
+let singleSignOnStarts = 0
+
+// A server with single sign-on only that asks the sign-in page to go straight to the provider
+const automaticRedirect = [
+  http.get(OPTIONS, () =>
+    HttpResponse.json({ methods: ["oidc"], autoRedirect: true })
+  ),
+  http.post(START, () => {
+    singleSignOnStarts++
+    return HttpResponse.json({ authorizationUrl: "https://id.example.com/" })
+  }),
+]
+
+/** Signing out stays on the sign-in page, even when the server asks for an automatic redirect. */
+export const SignOutWithAutomaticRedirect = meta.story({
+  beforeEach: ({ msw }) => {
+    singleSignOnStarts = 0
+    msw.use(...automaticRedirect)
+  },
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Sign out" })
+    )
+    await expect(
+      await canvas.findByRole("button", { name: "Sign in with single sign-on" })
+    ).toBeEnabled()
+    await expectAddress("/sign-in")
+    await expect(singleSignOnStarts).toBe(0)
+  },
+})
+
+/**
+ * The single sign-on callback failed: the sign-in page names the reason from its address and
+ * does not redirect again.
+ */
+export const SingleSignOnReturnFailed = meta.story({
+  parameters: { path: "/sign-in?returnTo=%2Finstances&error=notAllowed" },
+  beforeEach: ({ msw }) => {
+    singleSignOnStarts = 0
+    msw.use(signedOut, ...automaticRedirect)
+  },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "This account cannot sign in to Recyclarr"
+    )
+    await expect(singleSignOnStarts).toBe(0)
   },
 })
 

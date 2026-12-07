@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useMutation } from "@tanstack/react-query"
 import { CircleAlert, Info, LoaderCircle, RefreshCw } from "lucide-react"
+import { useEffect, useRef } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
@@ -8,6 +8,7 @@ import { ApiError } from "@/api/fetch"
 import {
   useAuthCreateSession,
   useAuthGetSignInOptions,
+  useAuthStartOidcSignIn,
   type SessionResponse,
 } from "@/api/generated/recyclarr"
 import logo from "@/assets/recyclarr.png"
@@ -216,32 +217,45 @@ function FailureAlert(props: { message: Message }) {
 }
 
 /**
- * Stands in for the server's single sign-on start until the server offers it: it answers like a
- * slow server and goes nowhere. Replace it with the generated client's sign-in call, which returns
- * the provider address to open, once the server has the endpoint.
- */
-async function sampleStartSingleSignOn() {
-  await new Promise((resolve) => setTimeout(resolve, 1500))
-}
-
-/**
  * The sign-in form and buttons for the methods the server has on. The card shows one message at a
  * time: the failure of the last action the user took, else the reason the provider sent the
  * browser back, else the session-ended notice. Starting one action clears the other's failure.
+ * Single sign-on keeps its button busy after the server answers, while the browser leaves for the
+ * provider. `autoRedirect` starts single sign-on once, as the card opens.
  */
 function SignInCard(props: {
   methods: string[]
+  autoRedirect: boolean
   sessionEnded?: boolean
+  returnTo?: string
   callbackError?: string
-  startSingleSignOn: () => Promise<void>
+  openProvider: (url: string) => void
   onSignedIn: (session: SessionResponse) => void
 }) {
   const signIn = useAuthCreateSession({
     mutation: { onSuccess: (session) => props.onSignedIn(session) },
   })
-  const singleSignOn = useMutation({ mutationFn: props.startSingleSignOn })
+  const singleSignOn = useAuthStartOidcSignIn({
+    mutation: {
+      onSuccess: (response) => props.openProvider(response.authorizationUrl),
+    },
+  })
   const local = props.methods.includes("local")
   const oidc = props.methods.includes("oidc")
+  const startSingleSignOn = () => {
+    signIn.reset()
+    singleSignOn.mutate({ data: { returnTo: props.returnTo ?? "" } })
+  }
+
+  // A ref, not state: development mode runs effects twice, and each run would start an attempt
+  const redirected = useRef(false)
+  const { autoRedirect } = props
+  useEffect(() => {
+    if (!autoRedirect || redirected.current) return
+    redirected.current = true
+    singleSignOn.mutate({ data: { returnTo: props.returnTo ?? "" } })
+  }, [autoRedirect, singleSignOn, props.returnTo])
+  const leaving = singleSignOn.isPending || singleSignOn.isSuccess
 
   let message
   if (signIn.isError) {
@@ -287,15 +301,10 @@ function SignInCard(props: {
         {oidc && (
           <Button
             variant={local ? "outline" : "default"}
-            disabled={singleSignOn.isPending}
-            onClick={() => {
-              signIn.reset()
-              singleSignOn.mutate()
-            }}
+            disabled={leaving}
+            onClick={startSingleSignOn}
           >
-            {singleSignOn.isPending && (
-              <LoaderCircle className="animate-spin" />
-            )}
+            {leaving && <LoaderCircle className="animate-spin" />}
             Sign in with single sign-on
           </Button>
         )}
@@ -372,13 +381,23 @@ function PasswordForm(props: {
  * is the only page outside `AppFrame`, because there is no navigation before sign-in.
  * `sessionEnded` adds a notice for a user whose session ended while they used the app;
  * `callbackError` is the reason the server gave when the identity provider sent the browser back
- * without a session. The page does not record the new session; `onSignedIn` hands it to the app,
- * which does.
+ * without a session.
+ *
+ * Single sign-on sends `returnTo` to the server, which hands it back after the provider, and opens
+ * the provider address through `openProvider` (the browser's address bar by default). When the
+ * server asks for an automatic redirect, the page starts single sign-on as it opens, except after
+ * a failed return (`callbackError`) or a sign-out (`signedOutByUser`): otherwise a failure would
+ * loop, and signing out would sign the user straight back in.
+ *
+ * The page does not record a password sign-in's session; `onSignedIn` hands it to the app, which
+ * does.
  */
 export function SignInPage(props: {
   sessionEnded?: boolean
+  signedOutByUser?: boolean
+  returnTo?: string
   callbackError?: string
-  startSingleSignOn?: () => Promise<void>
+  openProvider?: (url: string) => void
   onSignedIn: (session: SessionResponse) => void
 }) {
   const options = useAuthGetSignInOptions()
@@ -400,9 +419,15 @@ export function SignInPage(props: {
     content = (
       <SignInCard
         methods={options.data.methods}
+        autoRedirect={
+          options.data.autoRedirect === true &&
+          !props.callbackError &&
+          !props.signedOutByUser
+        }
         sessionEnded={props.sessionEnded}
+        returnTo={props.returnTo}
         callbackError={props.callbackError}
-        startSingleSignOn={props.startSingleSignOn ?? sampleStartSingleSignOn}
+        openProvider={props.openProvider ?? openInBrowser}
         onSignedIn={props.onSignedIn}
       />
     )
@@ -411,6 +436,10 @@ export function SignInPage(props: {
   }
 
   return <Frame>{content}</Frame>
+}
+
+function openInBrowser(url: string) {
+  window.location.assign(url)
 }
 
 /** The sign-in page's placeholder, shown while the app checks whether the browser is signed in. */

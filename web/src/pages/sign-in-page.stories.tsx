@@ -2,13 +2,12 @@ import type { StoryContext } from "@storybook/react-vite"
 import { delay, http, HttpResponse } from "msw"
 import { expect, fn, waitFor } from "storybook/test"
 
-import { ApiError } from "@/api/fetch"
-
 import preview from "../../.storybook/preview"
 import { SignInPage } from "./sign-in-page"
 
 const OPTIONS = "/api/v1/auth/sign-in-options"
 const SESSION = "/api/v1/auth/session"
+const START = "/api/v1/auth/oidc/sign-in"
 
 const localSignIn = http.get(OPTIONS, () =>
   HttpResponse.json({ methods: ["local"] })
@@ -36,10 +35,12 @@ const meta = preview.meta({
   beforeEach: ({ msw }) => {
     msw.use(
       localSignIn,
-      http.post(SESSION, () => HttpResponse.json({ username: "robert" }))
+      http.post(SESSION, () => HttpResponse.json({ username: "robert" })),
+      startSucceeds
     )
   },
-  args: { onSignedIn: fn() },
+  // Opening the provider would leave Storybook; stories check the address instead
+  args: { onSignedIn: fn(), openProvider: fn() },
 })
 
 /** The empty form, ready for a username and password. */
@@ -212,21 +213,27 @@ const localAndSingleSignOn = http.get(OPTIONS, () =>
   HttpResponse.json({ methods: ["local", "oidc"], autoRedirect: false })
 )
 
+const PROVIDER_URL = "https://id.example.com/authorize?state=abc"
+
+// The start request's body, for the story that checks what the page sends
+let startBody: unknown
+
+const startSucceeds = http.post(START, async ({ request }) => {
+  startBody = await request.json()
+  return HttpResponse.json({ authorizationUrl: PROVIDER_URL })
+})
+
+const startFails = (status: number, title: string) =>
+  http.post(START, () => problem(status, title))
+
+const singleSignOnButton = (canvas: StoryContext["canvas"]) =>
+  canvas.findByRole("button", { name: "Sign in with single sign-on" })
+
 async function startSingleSignOn(
   canvas: StoryContext["canvas"],
   userEvent: StoryContext["userEvent"]
 ) {
-  await userEvent.click(
-    await canvas.findByRole("button", { name: "Sign in with single sign-on" })
-  )
-}
-
-function failingStart(error: Error) {
-  return () => Promise.reject(error)
-}
-
-function apiError(status: number) {
-  return new ApiError(status, undefined, new Headers())
+  await userEvent.click(await singleSignOnButton(canvas))
 }
 
 /** Only single sign-on is on: one main button, and no form. */
@@ -234,12 +241,89 @@ export const SingleSignOnOnly = meta.story({
   beforeEach: ({ msw }) => {
     msw.use(singleSignOnOnly)
   },
+  play: async ({ canvas, args }) => {
+    await expect(await singleSignOnButton(canvas)).toBeEnabled()
+    await expect(canvas.queryByLabelText("Username")).toBeNull()
+    await expect(args.openProvider).not.toHaveBeenCalled()
+  },
 })
 
 /** Both methods are on: the form keeps the main button; single sign-on follows an "or" line. */
 export const LocalAndSingleSignOn = meta.story({
   beforeEach: ({ msw }) => {
     msw.use(localAndSingleSignOn)
+  },
+  play: async ({ canvas }) => {
+    await expect(await singleSignOnButton(canvas)).toBeEnabled()
+    await expect(canvas.getByLabelText("Username")).toBeVisible()
+    await expect(canvas.getByRole("button", { name: "Sign in" })).toBeEnabled()
+    await expect(canvas.getByText("or")).toBeVisible()
+  },
+})
+
+/**
+ * Single sign-on sends the return address to the server and opens the provider address it answers
+ * with; the button stays busy while the browser leaves.
+ */
+export const OpensIdentityProvider = meta.story({
+  beforeEach: ({ msw }) => {
+    startBody = undefined
+    msw.use(singleSignOnOnly)
+  },
+  args: { returnTo: "/instances" },
+  play: async ({ canvas, args, userEvent }) => {
+    await startSingleSignOn(canvas, userEvent)
+    await waitFor(() =>
+      expect(args.openProvider).toHaveBeenCalledWith(PROVIDER_URL)
+    )
+    await expect(startBody).toEqual({ returnTo: "/instances" })
+    await expect(await singleSignOnButton(canvas)).toBeDisabled()
+  },
+})
+
+/** The server asks for an automatic redirect: the page starts single sign-on as it opens. */
+export const AutomaticRedirect = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(
+      http.get(OPTIONS, () =>
+        HttpResponse.json({ methods: ["oidc"], autoRedirect: true })
+      )
+    )
+  },
+  play: async ({ args }) => {
+    await waitFor(() => expect(args.openProvider).toHaveBeenCalledOnce())
+  },
+})
+
+/** After a failed return from the provider, the page stays put instead of redirecting again. */
+export const NoAutomaticRedirectAfterFailure = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(
+      http.get(OPTIONS, () =>
+        HttpResponse.json({ methods: ["oidc"], autoRedirect: true })
+      )
+    )
+  },
+  args: { callbackError: "failed" },
+  play: async ({ canvas, args }) => {
+    await expect(await canvas.findByRole("alert")).toBeVisible()
+    await expect(args.openProvider).not.toHaveBeenCalled()
+  },
+})
+
+/** After the user signs out, the page stays put instead of signing them straight back in. */
+export const NoAutomaticRedirectAfterSignOut = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(
+      http.get(OPTIONS, () =>
+        HttpResponse.json({ methods: ["oidc"], autoRedirect: true })
+      )
+    )
+  },
+  args: { signedOutByUser: true },
+  play: async ({ canvas, args }) => {
+    await expect(await singleSignOnButton(canvas)).toBeEnabled()
+    await expect(args.openProvider).not.toHaveBeenCalled()
   },
 })
 
@@ -249,44 +333,60 @@ export const LocalAndSingleSignOn = meta.story({
  */
 export const StartingSingleSignOn = meta.story({
   beforeEach: ({ msw }) => {
-    msw.use(localAndSingleSignOn)
+    msw.use(
+      localAndSingleSignOn,
+      http.post(START, async () => {
+        await delay("infinite")
+      })
+    )
   },
-  args: { startSingleSignOn: () => new Promise(() => {}) },
   play: async ({ canvas, userEvent }) => {
     await startSingleSignOn(canvas, userEvent)
+    await expect(await singleSignOnButton(canvas)).toBeDisabled()
+    await expect(canvas.getByLabelText("Username")).toBeEnabled()
   },
 })
 
 /** The server cannot reach the identity provider. */
 export const ProviderUnreachable = meta.story({
   beforeEach: ({ msw }) => {
-    msw.use(localAndSingleSignOn)
+    msw.use(localAndSingleSignOn, startFails(502, "Bad Gateway"))
   },
-  args: { startSingleSignOn: failingStart(apiError(502)) },
   play: async ({ canvas, userEvent }) => {
     await startSingleSignOn(canvas, userEvent)
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "Cannot reach the identity provider"
+    )
+    await expect(await singleSignOnButton(canvas)).toBeEnabled()
   },
 })
 
 /** The server holds too many unfinished single sign-ons. */
 export const TooManySignInsInProgress = meta.story({
   beforeEach: ({ msw }) => {
-    msw.use(localAndSingleSignOn)
+    msw.use(localAndSingleSignOn, startFails(429, "Too Many Requests"))
   },
-  args: { startSingleSignOn: failingStart(apiError(429)) },
   play: async ({ canvas, userEvent }) => {
     await startSingleSignOn(canvas, userEvent)
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "Too many sign-ins are in progress"
+    )
   },
 })
 
 /** The Recyclarr server stopped answering after the page loaded. */
 export const SingleSignOnServerUnreachable = meta.story({
   beforeEach: ({ msw }) => {
-    msw.use(localAndSingleSignOn)
+    msw.use(
+      localAndSingleSignOn,
+      http.post(START, () => HttpResponse.error())
+    )
   },
-  args: { startSingleSignOn: failingStart(new TypeError("Failed to fetch")) },
   play: async ({ canvas, userEvent }) => {
     await startSingleSignOn(canvas, userEvent)
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "Cannot reach the Recyclarr server"
+    )
   },
 })
 
@@ -296,6 +396,11 @@ export const ProviderRefused = meta.story({
     msw.use(singleSignOnOnly)
   },
   args: { callbackError: "denied" },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "The identity provider did not sign you in"
+    )
+  },
 })
 
 /** The sign-in took too long, or the browser that returned is not the one that started it. */
@@ -304,6 +409,11 @@ export const SignInExpired = meta.story({
     msw.use(singleSignOnOnly)
   },
   args: { callbackError: "expired" },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "The sign-in expired or started in another browser"
+    )
+  },
 })
 
 /** The provider signed in an account the server does not allow; the page never names the right one. */
@@ -312,6 +422,11 @@ export const AccountNotAllowed = meta.story({
     msw.use(singleSignOnOnly)
   },
   args: { callbackError: "notAllowed" },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "This account cannot sign in to Recyclarr"
+    )
+  },
 })
 
 /** The server could not finish the sign-in, or gave a reason the page does not know. */
@@ -319,7 +434,12 @@ export const SignInFailed = meta.story({
   beforeEach: ({ msw }) => {
     msw.use(singleSignOnOnly)
   },
-  args: { callbackError: "failed" },
+  args: { callbackError: "a-reason-from-a-newer-server" },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "Recyclarr could not complete the sign-in"
+    )
+  },
 })
 
 /** The session ended while the user worked, on a server with single sign-on only. */
@@ -328,4 +448,8 @@ export const SingleSignOnSessionEnded = meta.story({
     msw.use(singleSignOnOnly)
   },
   args: { sessionEnded: true },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("Your session ended")).toBeVisible()
+    await expect(await singleSignOnButton(canvas)).toBeEnabled()
+  },
 })
