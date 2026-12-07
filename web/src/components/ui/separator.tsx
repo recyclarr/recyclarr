@@ -4,14 +4,32 @@ import { Separator as SeparatorPrimitive } from "radix-ui"
 
 /**
  * A thin line between groups of content. Prefer spacing; add a line only when groups would
- * otherwise run together.
+ * otherwise run together. A horizontal line can carry a short `label` in its middle, such as "or"
+ * between two alternative ways to do the same thing.
  */
 function Separator({
   className,
   orientation = "horizontal",
   decorative = true,
+  label,
   ...props
-}: React.ComponentProps<typeof SeparatorPrimitive.Root>) {
+}: React.ComponentProps<typeof SeparatorPrimitive.Root> & { label?: string }) {
+  if (label) {
+    return (
+      <div
+        data-slot="separator"
+        className={cn(
+          "flex items-center gap-3 text-xs text-muted-foreground",
+          className
+        )}
+      >
+        <SeparatorPrimitive.Root className="h-px flex-1 bg-border" />
+        {label}
+        <SeparatorPrimitive.Root className="h-px flex-1 bg-border" />
+      </div>
+    )
+  }
+
   return (
     <SeparatorPrimitive.Root
       data-slot="separator"

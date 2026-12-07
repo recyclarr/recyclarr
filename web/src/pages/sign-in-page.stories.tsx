@@ -2,6 +2,8 @@ import type { StoryContext } from "@storybook/react-vite"
 import { delay, http, HttpResponse } from "msw"
 import { expect, fn, waitFor } from "storybook/test"
 
+import { ApiError } from "@/api/fetch"
+
 import preview from "../../.storybook/preview"
 import { SignInPage } from "./sign-in-page"
 
@@ -181,7 +183,7 @@ export const SubmitUnreachable = meta.story({
   },
 })
 
-/** No sign-in method is on: the page says which variables to set, and shows no form. */
+/** No sign-in method is on: the page names the variables for each method, and shows no form. */
 export const NotConfigured = meta.story({
   beforeEach: ({ msw }) => {
     msw.use(http.get(OPTIONS, () => HttpResponse.json({ methods: [] })))
@@ -200,4 +202,130 @@ export const SessionEnded = meta.story({
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("Your session ended")).toBeVisible()
   },
+})
+
+const singleSignOnOnly = http.get(OPTIONS, () =>
+  HttpResponse.json({ methods: ["oidc"], autoRedirect: false })
+)
+
+const localAndSingleSignOn = http.get(OPTIONS, () =>
+  HttpResponse.json({ methods: ["local", "oidc"], autoRedirect: false })
+)
+
+async function startSingleSignOn(
+  canvas: StoryContext["canvas"],
+  userEvent: StoryContext["userEvent"]
+) {
+  await userEvent.click(
+    await canvas.findByRole("button", { name: "Sign in with single sign-on" })
+  )
+}
+
+function failingStart(error: Error) {
+  return () => Promise.reject(error)
+}
+
+function apiError(status: number) {
+  return new ApiError(status, undefined, new Headers())
+}
+
+/** Only single sign-on is on: one main button, and no form. */
+export const SingleSignOnOnly = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(singleSignOnOnly)
+  },
+})
+
+/** Both methods are on: the form keeps the main button; single sign-on follows an "or" line. */
+export const LocalAndSingleSignOn = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(localAndSingleSignOn)
+  },
+})
+
+/**
+ * While the server prepares the provider address, the single sign-on button is disabled and shows
+ * a spinner; the form stays usable. An automatic redirect on load looks the same.
+ */
+export const StartingSingleSignOn = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(localAndSingleSignOn)
+  },
+  args: { startSingleSignOn: () => new Promise(() => {}) },
+  play: async ({ canvas, userEvent }) => {
+    await startSingleSignOn(canvas, userEvent)
+  },
+})
+
+/** The server cannot reach the identity provider. */
+export const ProviderUnreachable = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(localAndSingleSignOn)
+  },
+  args: { startSingleSignOn: failingStart(apiError(502)) },
+  play: async ({ canvas, userEvent }) => {
+    await startSingleSignOn(canvas, userEvent)
+  },
+})
+
+/** The server holds too many unfinished single sign-ons. */
+export const TooManySignInsInProgress = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(localAndSingleSignOn)
+  },
+  args: { startSingleSignOn: failingStart(apiError(429)) },
+  play: async ({ canvas, userEvent }) => {
+    await startSingleSignOn(canvas, userEvent)
+  },
+})
+
+/** The Recyclarr server stopped answering after the page loaded. */
+export const SingleSignOnServerUnreachable = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(localAndSingleSignOn)
+  },
+  args: { startSingleSignOn: failingStart(new TypeError("Failed to fetch")) },
+  play: async ({ canvas, userEvent }) => {
+    await startSingleSignOn(canvas, userEvent)
+  },
+})
+
+/** The provider sent the browser back without signing the user in. */
+export const ProviderRefused = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(singleSignOnOnly)
+  },
+  args: { callbackError: "denied" },
+})
+
+/** The sign-in took too long, or the browser that returned is not the one that started it. */
+export const SignInExpired = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(singleSignOnOnly)
+  },
+  args: { callbackError: "expired" },
+})
+
+/** The provider signed in an account the server does not allow; the page never names the right one. */
+export const AccountNotAllowed = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(singleSignOnOnly)
+  },
+  args: { callbackError: "notAllowed" },
+})
+
+/** The server could not finish the sign-in, or gave a reason the page does not know. */
+export const SignInFailed = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(singleSignOnOnly)
+  },
+  args: { callbackError: "failed" },
+})
+
+/** The session ended while the user worked, on a server with single sign-on only. */
+export const SingleSignOnSessionEnded = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(singleSignOnOnly)
+  },
+  args: { sessionEnded: true },
 })

@@ -15,6 +15,17 @@ export const Horizontal = meta.story({
   ),
 })
 
+export const Labeled = meta.story({
+  args: { label: "or" },
+  render: (args) => (
+    <div className="flex max-w-sm flex-col gap-3 text-sm">
+      Sign in with a password
+      <Separator {...args} />
+      Sign in with single sign-on
+    </div>
+  ),
+})
+
 export const Vertical = meta.story({
   args: { orientation: "vertical" },
   render: (args) => (
