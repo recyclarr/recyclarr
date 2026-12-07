@@ -6,6 +6,13 @@ auth:
     username: admin
     password:
       value: ci-password-0123
+  # The server starts without reaching the provider; only sign-in needs it.
+  oidc:
+    issuer: http://oidc.invalid
+    clientId: recyclarr
+    clientSecret:
+      value: ci-client-secret
+    redirectUrl: http://recyclarr.example.com/api/v1/auth/oidc/callback
 configs:
   files:
     recyclarr.yml: |

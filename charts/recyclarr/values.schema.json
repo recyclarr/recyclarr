@@ -82,6 +82,82 @@
           "required": [],
           "type": "object"
         },
+        "oidc": {
+          "additionalProperties": false,
+          "properties": {
+            "allowedEmail": {
+              "minLength": 1,
+              "required": [],
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "allowedSubject": {
+              "minLength": 1,
+              "required": [],
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "autoRedirect": {
+              "type": "boolean"
+            },
+            "clientId": {
+              "minLength": 1,
+              "required": [],
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "clientSecret": {
+              "additionalProperties": false,
+              "properties": {
+                "existingSecret": {
+                  "required": [],
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "existingSecretKey": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "value": {
+                  "minLength": 1,
+                  "required": [],
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "issuer": {
+              "pattern": "^https?://",
+              "required": [],
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "redirectUrl": {
+              "pattern": "^https?://[^?#]*/api/v1/auth/oidc/callback([?#].*)?$",
+              "required": [],
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
         "sessionDays": {
           "minimum": 1,
           "required": [],

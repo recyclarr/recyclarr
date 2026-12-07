@@ -101,6 +101,32 @@ rendering for sign-in settings the server would reject at startup.
 {{- end }}
 {{- $files = append $files (merge (dict "variable" "RECYCLARR_AUTH_PASSWORD_FILE" "file" "password") $password) }}
 {{- end }}
+{{- $oidc := $auth.oidc }}
+{{- $clientSecret := include "recyclarr.secretSource" (dict "values" $oidc.clientSecret
+  "path" "auth.oidc.clientSecret" "secret" (include "recyclarr.authSecretName" .)
+  "key" "oidc-client-secret") | fromYaml }}
+{{- if or $oidc.issuer $oidc.clientId $clientSecret $oidc.redirectUrl $oidc.allowedSubject $oidc.allowedEmail $oidc.autoRedirect }}
+{{- $required := dict "issuer" $oidc.issuer "clientId" $oidc.clientId "clientSecret" $clientSecret "redirectUrl" $oidc.redirectUrl }}
+{{- $missing := list }}
+{{- range $name := list "issuer" "clientId" "clientSecret" "redirectUrl" }}
+{{- if not (index $required $name) }}
+{{- $missing = append $missing (printf "auth.oidc.%s" $name) }}
+{{- end }}
+{{- end }}
+{{- with $missing }}
+{{- fail (printf "OIDC sign-in is partly configured; also set %s" (join ", " .)) }}
+{{- end }}
+{{- if $auth.disabled }}
+{{- fail "auth.disabled turns sign-in off, so it cannot be combined with auth.oidc; set only one of them" }}
+{{- end }}
+{{- if and $oidc.allowedSubject $oidc.allowedEmail }}
+{{- fail "Set only one of auth.oidc.allowedSubject and auth.oidc.allowedEmail" }}
+{{- end }}
+{{- if and $oidc.autoRedirect $password }}
+{{- fail "auth.oidc.autoRedirect skips the sign-in page, so it cannot be combined with auth.local; remove one of them" }}
+{{- end }}
+{{- $files = append $files (merge (dict "variable" "RECYCLARR_AUTH_OIDC_CLIENT_SECRET_FILE" "file" "oidc-client-secret") $clientSecret) }}
+{{- end }}
 {{- toYaml $files }}
 {{- end }}
 
@@ -120,6 +146,18 @@ server applies its defaults.
 {{- end }}
 {{- with $auth.local.username }}
 {{- $env = append $env (dict "name" "RECYCLARR_AUTH_USERNAME" "value" .) }}
+{{- end }}
+{{- $oidc := dict
+  "ISSUER" $auth.oidc.issuer
+  "CLIENT_ID" $auth.oidc.clientId
+  "REDIRECT_URL" $auth.oidc.redirectUrl
+  "ALLOWED_SUBJECT" $auth.oidc.allowedSubject
+  "ALLOWED_EMAIL" $auth.oidc.allowedEmail
+  "AUTO_REDIRECT" (ternary "true" "" $auth.oidc.autoRedirect) }}
+{{- range $name := list "ISSUER" "CLIENT_ID" "REDIRECT_URL" "ALLOWED_SUBJECT" "ALLOWED_EMAIL" "AUTO_REDIRECT" }}
+{{- with index $oidc $name }}
+{{- $env = append $env (dict "name" (printf "RECYCLARR_AUTH_OIDC_%s" $name) "value" .) }}
+{{- end }}
 {{- end }}
 {{- with $env }}
 {{- toYaml . }}

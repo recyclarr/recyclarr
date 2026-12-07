@@ -222,6 +222,149 @@ tests:
       - failedTemplate:
           errorPattern: "/auth/local/username"
 
+  - it: signs in through OIDC with a client secret from the chart's Secret
+    template: templates/workload.yaml
+    set:
+      auth.oidc: &oidc
+        issuer: https://id.example.com
+        clientId: recyclarr
+        clientSecret:
+          value: client-secret-value
+        redirectUrl: https://recyclarr.example.com/api/v1/auth/oidc/callback
+        allowedEmail: me@example.com
+        autoRedirect: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].env
+          value:
+            - name: RECYCLARR_API_KEY
+              value: ""
+            - name: RECYCLARR_API_KEY_FILE
+              value: /secrets/api-key
+            - name: RECYCLARR_AUTH_OIDC_CLIENT_SECRET_FILE
+              value: /secrets/oidc-client-secret
+            - name: RECYCLARR_DATA_DIR
+              value: /data
+            - name: RECYCLARR_STATE_DIR
+              value: /state
+            - name: RECYCLARR_AUTH_OIDC_ISSUER
+              value: https://id.example.com
+            - name: RECYCLARR_AUTH_OIDC_CLIENT_ID
+              value: recyclarr
+            - name: RECYCLARR_AUTH_OIDC_REDIRECT_URL
+              value: https://recyclarr.example.com/api/v1/auth/oidc/callback
+            - name: RECYCLARR_AUTH_OIDC_ALLOWED_EMAIL
+              value: me@example.com
+            - name: RECYCLARR_AUTH_OIDC_AUTO_REDIRECT
+              value: "true"
+      - contains:
+          path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources
+          content:
+            secret:
+              name: t-recyclarr-auth
+              items:
+                - key: oidc-client-secret
+                  path: oidc-client-secret
+
+  - it: stores an inline client secret in the chart's Secret
+    template: templates/secret.yaml
+    set:
+      auth.oidc: *oidc
+    documentSelector:
+      path: metadata.name
+      value: t-recyclarr-auth
+    asserts:
+      - equal:
+          path: stringData
+          value:
+            oidc-client-secret: client-secret-value
+
+  - it: runs the local user beside OIDC
+    template: templates/workload.yaml
+    set:
+      auth.local.username: admin
+      auth.local.password.existingSecret: login
+      auth.oidc.issuer: https://id.example.com
+      auth.oidc.clientId: recyclarr
+      auth.oidc.clientSecret.existingSecret: oidc
+      auth.oidc.redirectUrl: https://recyclarr.example.com/api/v1/auth/oidc/callback
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources
+          content:
+            secret:
+              name: oidc
+              items:
+                - key: client-secret
+                  path: oidc-client-secret
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: RECYCLARR_AUTH_USERNAME
+            value: admin
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: RECYCLARR_AUTH_OIDC_AUTO_REDIRECT
+            value: "true"
+
+  - it: names every OIDC setting missing from a partial setup
+    template: templates/workload.yaml
+    set:
+      auth.oidc.allowedSubject: someone
+    asserts:
+      - failedTemplate:
+          errorMessage: OIDC sign-in is partly configured; also set auth.oidc.issuer, auth.oidc.clientId, auth.oidc.clientSecret, auth.oidc.redirectUrl
+
+  - it: rejects no-auth mode with OIDC
+    template: templates/workload.yaml
+    set:
+      auth.disabled: true
+      auth.oidc: *oidc
+    asserts:
+      - failedTemplate:
+          errorMessage: auth.disabled turns sign-in off, so it cannot be combined with auth.oidc; set only one of them
+
+  - it: rejects both an allowed subject and an allowed email
+    template: templates/workload.yaml
+    set:
+      auth.oidc:
+        <<: *oidc
+        allowedSubject: someone
+    asserts:
+      - failedTemplate:
+          errorMessage: Set only one of auth.oidc.allowedSubject and auth.oidc.allowedEmail
+
+  - it: rejects the automatic redirect beside a local user
+    template: templates/workload.yaml
+    set:
+      auth.oidc: *oidc
+      auth.local.username: admin
+      auth.local.password.existingSecret: login
+    asserts:
+      - failedTemplate:
+          errorMessage: auth.oidc.autoRedirect skips the sign-in page, so it cannot be combined with auth.local; remove one of them
+
+  - it: rejects a redirect address outside the OIDC callback path
+    template: templates/workload.yaml
+    set:
+      auth.oidc:
+        <<: *oidc
+        redirectUrl: https://recyclarr.example.com/callback
+    asserts:
+      - failedTemplate:
+          errorPattern: "/auth/oidc/redirectUrl"
+
+  - it: rejects an issuer that is not an http address
+    template: templates/workload.yaml
+    set:
+      auth.oidc:
+        <<: *oidc
+        issuer: id.example.com
+    asserts:
+      - failedTemplate:
+          errorPattern: "/auth/oidc/issuer"
+
   - it: rejects a session lifetime under one day
     template: templates/workload.yaml
     set:

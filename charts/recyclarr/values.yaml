@@ -86,6 +86,57 @@ auth:
       # maxLength: 128
       # @schema
       value: ~
+  # Single sign-on through an OIDC identity provider, such as pocket-id or Authelia. Setting any
+  # of these turns it on and requires issuer, clientId, clientSecret, and redirectUrl.
+  oidc:
+    # @schema
+    # type: [string, "null"]
+    # pattern: ^https?://
+    # @schema
+    issuer: ~
+    # @schema
+    # type: [string, "null"]
+    # minLength: 1
+    # @schema
+    clientId: ~
+    clientSecret:
+      # @schema
+      # type: [string, "null"]
+      # @schema
+      existingSecret: ~
+      # @schema
+      # type: string
+      # minLength: 1
+      # @schema
+      existingSecretKey: client-secret
+      # @schema
+      # type: [string, "null"]
+      # minLength: 1
+      # @schema
+      value: ~
+    # Public address of Recyclarr's OIDC callback, which you register with the provider. The
+    # server cannot work it out behind a reverse proxy, so it ends in the callback path, for
+    # example https://recyclarr.example.com/api/v1/auth/oidc/callback.
+    # @schema
+    # type: [string, "null"]
+    # pattern: ^https?://[^?#]*/api/v1/auth/oidc/callback([?#].*)?$
+    # @schema
+    redirectUrl: ~
+    # The one user allowed to sign in: the provider's subject identifier, or a verified email
+    # address. Set at most one; with neither, anyone the provider accepts signs in.
+    # @schema
+    # type: [string, "null"]
+    # minLength: 1
+    # @schema
+    allowedSubject: ~
+    # @schema
+    # type: [string, "null"]
+    # minLength: 1
+    # @schema
+    allowedEmail: ~
+    # Sends the sign-in page straight to the provider. Only allowed when OIDC is the only sign-in
+    # mode, so not with auth.local.
+    autoRedirect: false
 
 # Files loaded from the configs/ directory; each key is a file name ending in .yml or .yaml.
 # Content is a string, so YAML tags such as !env_var pass through unchanged.
