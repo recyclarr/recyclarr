@@ -25,9 +25,6 @@ import { RESOURCE_TYPES, type ResourceTypeKey } from "@/lib/resource-types"
 export type SyncResultKind =
   "succeeded" | "partial" | "failed" | "skipped" | "waiting" | "syncing"
 
-export const needsAttention = (kind: SyncResultKind) =>
-  kind === "failed" || kind === "partial"
-
 /** One problem the sync reported, with the item it is about when it names one. */
 export type ResultProblem = {
   severity: OutcomeSeverity

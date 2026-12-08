@@ -35,7 +35,6 @@ import { SYNC_RESULTS } from "./sync-result-badge"
 import {
   finishedView,
   isJobActive,
-  needsAttention,
   runningView,
   type SyncResultsView,
 } from "./sync-results-model"
@@ -131,18 +130,14 @@ function DidNotRun(props: { job: GetSyncJobResponse }) {
   )
 }
 
-/** The instances of a sync, with Collapse all above them, and any banner about the whole sync. */
-function Results(props: { view: SyncResultsView; focus?: string }) {
+/**
+ * The instances of a sync, with Collapse all above them, and any banner about the whole sync.
+ * Every instance starts closed, so the page opens as a short list the user drills into; inside
+ * each, the resource types with errors start open.
+ */
+function Results(props: { view: SyncResultsView }) {
   const { view } = props
-  const openness = useOpenness(() =>
-    view.instances.flatMap((i) => [
-      ...(needsAttention(i.kind) ||
-      i.name.toLowerCase() === props.focus?.toLowerCase()
-        ? [instanceKey(i)]
-        : []),
-      ...errorRowKeys(i),
-    ])
-  )
+  const openness = useOpenness(() => view.instances.flatMap(errorRowKeys))
   const everything = view.instances.flatMap((i) => [
     instanceKey(i),
     ...rowKeys(i),
@@ -201,7 +196,7 @@ const isGone = (error: unknown) =>
 
 /**
  * One sync's results: for each instance, the result of each resource type and the items it
- * changed or could not change, and why. `focus` names an instance to show first and open. A sync
+ * changed or could not change, and why. `focus` names an instance to show first. A sync
  * that waits or runs shows each instance's progress. A sync the server no longer has, a skipped
  * scheduled sync, and a failed request each show their own message in place of the instances.
  */
@@ -253,7 +248,7 @@ export function SyncResultsPage(props: { jobId: string; focus?: string }) {
     const view = runningView(job.data, props.focus)
     return (
       <Page stats={stats(view)} preview={view.preview}>
-        <Results key="running" view={view} focus={props.focus} />
+        <Results key="running" view={view} />
       </Page>
     )
   }
@@ -282,7 +277,7 @@ export function SyncResultsPage(props: { jobId: string; focus?: string }) {
   const view = finishedView(job.data, results.data, props.focus)
   return (
     <Page stats={stats(view)} preview={view.preview}>
-      <Results key="finished" view={view} focus={props.focus} />
+      <Results key="finished" view={view} />
     </Page>
   )
 }

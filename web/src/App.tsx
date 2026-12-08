@@ -249,7 +249,7 @@ const syncResultsRoute = createRoute({
   component: SyncResultsRoute,
 })
 
-/** One sync's results; `?instance=` names the instance to show first and open. */
+/** One sync's results; `?instance=` names the instance to show first. */
 function SyncResultsRoute() {
   const { jobId } = syncResultsRoute.useParams()
   const { instance } = syncResultsRoute.useSearch()

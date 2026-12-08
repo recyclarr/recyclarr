@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test"
 
 import { AppFrame } from "@/components/app-frame"
 import { withStoryRouter } from "@/lib/story-router"
-import { NAV } from "@/navigation"
+import { HOME, NAV } from "@/navigation"
 
 import preview from "../../../.storybook/preview"
 import {
@@ -92,7 +92,7 @@ const meta = preview.meta({
   decorators: [
     (Story) => (
       // No sidebar item is marked on this page
-      <AppFrame nav={NAV} currentHref={`/syncs/${JOB_ID}`}>
+      <AppFrame nav={NAV} home={HOME} currentHref={`/syncs/${JOB_ID}`}>
         <Story />
       </AppFrame>
     ),
@@ -101,14 +101,16 @@ const meta = preview.meta({
 })
 
 /**
- * A finished scheduled sync of five instances. Instances that need a look come first and start
- * open, and so does every resource type with errors.
+ * A finished scheduled sync of five instances. Instances that need a look come first, and every
+ * instance starts closed. Opening one shows its resource types with errors already open.
  */
 export const Default = meta.story({
   play: async ({ canvas }) => {
     await expectOrder(canvas, ATTENTION_FIRST)
-    await expectOpen(await instanceBar(canvas, "radarr-old"), true)
-    await expectOpen(await instanceBar(canvas, "radarr-kids"), false)
+    for (const name of ATTENTION_FIRST) {
+      await expectOpen(await instanceBar(canvas, name), false)
+    }
+    await userEvent.click(await instanceBar(canvas, "radarr-4k"))
     const card = await instanceCard(canvas, "radarr-4k")
     await expectOpen(await rowBar(card, "Quality Profiles"), true)
     await expectOpen(await rowBar(card, "Custom Formats"), false)
@@ -233,7 +235,7 @@ export const RunningThenFinished = meta.story({
   },
 })
 
-/** Opened from one instance: that instance comes first and starts open. */
+/** Opened from one instance: that instance comes first, closed like the rest. */
 export const FocusedInstance = meta.story({
   args: { focus: "sonarr-main" },
   play: async ({ canvas }) => {
@@ -244,7 +246,7 @@ export const FocusedInstance = meta.story({
       "sonarr-anime",
       "radarr-kids",
     ])
-    await expectOpen(await instanceBar(canvas, "sonarr-main"), true)
+    await expectOpen(await instanceBar(canvas, "sonarr-main"), false)
   },
 })
 
@@ -260,6 +262,7 @@ export const Preview = meta.story({
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("Preview")).toBeVisible()
     await expect(canvas.getByText("Preview: nothing was changed")).toBeVisible()
+    await userEvent.click(await instanceBar(canvas, "radarr-4k"))
     const card = await instanceCard(canvas, "radarr-4k")
     await expect(card.getByLabelText("Would create 6")).toBeVisible()
     await expect(
@@ -293,8 +296,8 @@ export const Interrupted = meta.story({
 })
 
 /**
- * Every instance succeeded with nothing to change, so all start closed. A closed bar still
- * counts the problems inside it.
+ * Every instance succeeded with nothing to change. A closed bar still counts the problems inside
+ * it.
  */
 export const NothingChanged = meta.story({
   beforeEach: serving(
@@ -328,6 +331,8 @@ export const NothingChanged = meta.story({
  */
 export const CollapseAll = meta.story({
   play: async ({ canvas }) => {
+    await userEvent.click(await instanceBar(canvas, "radarr-old"))
+    await userEvent.click(await instanceBar(canvas, "radarr-4k"))
     const card = await instanceCard(canvas, "radarr-4k")
     const rows = card.getByRole("button", {
       name: "Collapse all radarr-4k resource types",
@@ -351,6 +356,7 @@ export const CollapseAll = meta.story({
 /** Hovering a count names it. */
 export const ChipTooltips = meta.story({
   play: async ({ canvas }) => {
+    await userEvent.click(await instanceBar(canvas, "radarr-4k"))
     const card = await instanceCard(canvas, "radarr-4k")
     await userEvent.hover(card.getByLabelText("2 warnings"))
     await expect(
