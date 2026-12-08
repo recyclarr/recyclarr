@@ -128,6 +128,7 @@ internal static class ServerApi
                 + "update, listed until they are fixed.";
             t["Guide"] = "Read-only TRaSH Guides data, scoped to one service.";
             t["Instances"] = "Direct calls to a configured Sonarr or Radarr instance.";
+            t["Server"] = "Facts about the running Recyclarr server, such as its version.";
             t["Sync"] = "Sync jobs, their progress and results, and the built-in sync schedule.";
         };
 

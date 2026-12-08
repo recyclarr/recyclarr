@@ -1,8 +1,11 @@
 import type { ReactNode } from "react"
 import { BookOpen, ExternalLink, type LucideIcon } from "lucide-react"
 
+import { useServerGet } from "@/api/generated/recyclarr"
+import logo from "@/assets/recyclarr.png"
 import { PageHeader } from "@/components/page-header"
 import { Card } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useSystemTheme, useTheme, type Theme } from "@/lib/theme-provider"
 
@@ -111,42 +114,87 @@ const LINKS: {
   },
 ]
 
+/** The server's version split at `+`: the release, and the build it came from, if any. */
+function versionParts(version: string) {
+  const [release, build] = version.split("+", 2)
+  return { release, build }
+}
+
+/**
+ * The server's version, a placeholder while it loads, or "unknown" when it cannot load, with no
+ * error alert (UX rules, Errors).
+ */
+function ServerVersion(props: {
+  version: string | undefined
+  loading: boolean
+}) {
+  const parts =
+    props.version === undefined ? undefined : versionParts(props.version)
+  return (
+    <div className="flex items-center gap-3 px-4 py-3">
+      <img src={logo} alt="" className="size-5 shrink-0" />
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">Recyclarr server</p>
+        {props.loading ? (
+          <Skeleton className="mt-1 h-4 w-40" />
+        ) : (
+          <p className="break-all text-muted-foreground">
+            {parts ? `Version ${parts.release}` : "Version unknown"}
+            {parts?.build && ` (build ${parts.build})`}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function About() {
+  const server = useServerGet()
+  return (
+    <Card className="gap-0 divide-y py-0">
+      <ServerVersion
+        version={server.data?.version}
+        loading={server.isPending}
+      />
+      <AboutLinks />
+    </Card>
+  )
+}
+
 function AboutLinks() {
   return (
-    <Card className="gap-0 py-0">
-      <ul className="divide-y">
-        {LINKS.map((link) => (
-          <li key={link.href}>
-            <a
-              href={link.href}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-3 px-4 py-3 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <link.icon className="size-5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium">{link.title}</span>
-                <span className="block text-muted-foreground">
-                  {link.description}
-                </span>
+    <ul className="divide-y">
+      {LINKS.map((link) => (
+        <li key={link.href}>
+          <a
+            href={link.href}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-3 px-4 py-3 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <link.icon className="size-5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">{link.title}</span>
+              <span className="block text-muted-foreground">
+                {link.description}
               </span>
-              <ExternalLink
-                aria-hidden
-                className="size-4 shrink-0 text-muted-foreground"
-              />
-              <span className="sr-only">(opens in a new tab)</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </Card>
+            </span>
+            <ExternalLink
+              aria-hidden
+              className="size-4 shrink-0 text-muted-foreground"
+            />
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        </li>
+      ))}
+    </ul>
   )
 }
 
 /**
  * Settings for the web UI. Appearance holds preferences kept in this browser, which apply as soon
  * as the user picks them, with no Save button (UX rules, Forms and validation). About, always
- * last, links to the documentation, GitHub, and Discord.
+ * last, shows the server's version and links to the documentation, GitHub, and Discord.
  */
 export function SettingsPage() {
   return (
@@ -160,9 +208,9 @@ export function SettingsPage() {
       </SettingsSection>
       <SettingsSection
         title="About"
-        description="Help, source code, and the Recyclarr community."
+        description="The server's version, help, source code, and the Recyclarr community."
       >
-        <AboutLinks />
+        <About />
       </SettingsSection>
     </div>
   )

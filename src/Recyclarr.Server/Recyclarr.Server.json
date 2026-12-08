@@ -1494,6 +1494,46 @@
         ]
       }
     },
+    "/api/v1/server": {
+      "get": {
+        "tags": [
+          "Server"
+        ],
+        "summary": "Get server information",
+        "description": "Returns facts about the running server, such as its version.",
+        "operationId": "ServerGet",
+        "responses": {
+          "200": {
+            "description": "The server's information.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/sync/jobs": {
       "get": {
         "tags": [
@@ -4687,6 +4727,19 @@
           "unchanged": "Every managed value already matches."
         }
       },
+      "ServerResponse": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The server's version, with build metadata after a `+` (for example\n`9.0.0-alpha.1+12.Branch.master.Sha.abc123`); `unknown` when the build stamped no version."
+          }
+        },
+        "description": "Facts about the running server."
+      },
       "ServiceFailureProblemData": {
         "required": [
           "failure"
@@ -5540,6 +5593,10 @@
     {
       "name": "Instances",
       "description": "Direct calls to a configured Sonarr or Radarr instance."
+    },
+    {
+      "name": "Server",
+      "description": "Facts about the running Recyclarr server, such as its version."
     },
     {
       "name": "Sync",

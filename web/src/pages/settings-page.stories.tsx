@@ -1,5 +1,6 @@
 import type { ComponentType } from "react"
 import type { Decorator } from "@storybook/react-vite"
+import { delay, http, HttpResponse } from "msw"
 import { expect } from "storybook/test"
 
 import { AppFrame } from "@/components/app-frame"
@@ -12,6 +13,9 @@ import { SettingsPage } from "./settings-page"
 
 // Kept apart from the app's own key, so a choice made in a story never changes another story
 const STORAGE_KEY = "story-settings-theme"
+
+const SERVER = "/api/v1/server"
+const VERSION = "9.0.0-alpha.1+12.Branch.master.Sha.abc123"
 
 // Starts in the toolbar's theme; picking another theme recolors the story as it would the app.
 // The toolbar leaves the global unset until the user picks a theme there, so unset means dark,
@@ -32,8 +36,9 @@ const meta = preview.meta({
     // The sidebar is fixed to the window edge, so each story needs its own frame
     docs: { story: { inline: false, height: "720px" } },
   },
-  beforeEach: () => {
+  beforeEach: ({ msw }) => {
     localStorage.removeItem(STORAGE_KEY)
+    msw.use(http.get(SERVER, () => HttpResponse.json({ version: VERSION })))
   },
   decorators: [
     withThemeProvider,
@@ -48,10 +53,16 @@ const meta = preview.meta({
 
 /**
  * The theme in use is selected; picking another applies it at once and keeps it in this browser,
- * with no Save button. About links each open in a new tab.
+ * with no Save button. About shows the server's version, and its links each open in a new tab.
  */
 export const Default = meta.story({
   play: async ({ canvas, globals, userEvent }) => {
+    await expect(
+      await canvas.findByText(
+        "Version 9.0.0-alpha.1 (build 12.Branch.master.Sha.abc123)"
+      )
+    ).toBeVisible()
+
     const current = globals.theme === "light" ? "Light" : "Dark"
     const other = current === "Light" ? "Dark" : "Light"
     await expect(canvas.getByRole("radio", { name: current })).toBeChecked()
@@ -88,5 +99,51 @@ export const SystemChosen = meta.story({
       canvas.getByText(`set to ${device} now`, { exact: false })
     ).toBeVisible()
     await expect(document.documentElement).toHaveClass(device)
+  },
+})
+
+/** While the server's version loads, a placeholder stands in for it. */
+export const VersionLoading = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(
+      http.get(SERVER, async () => {
+        await delay("infinite")
+        return HttpResponse.json({ version: VERSION })
+      })
+    )
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("Recyclarr server")).toBeVisible()
+    await expect(canvas.queryByText(/^Version/)).toBeNull()
+  },
+})
+
+/**
+ * The server's version cannot load: it reads unknown, with no error alert. The theme still works,
+ * since it needs no server.
+ */
+export const VersionLoadFailed = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(
+      http.get(SERVER, () =>
+        HttpResponse.json(
+          { status: 500, title: "Internal Server Error" },
+          {
+            status: 500,
+            headers: { "Content-Type": "application/problem+json" },
+          }
+        )
+      )
+    )
+  },
+  play: async ({ canvas, globals, userEvent }) => {
+    await expect(await canvas.findByText("Version unknown")).toBeVisible()
+    await expect(canvas.queryByRole("alert")).toBeNull()
+
+    const other = globals.theme === "light" ? "dark" : "light"
+    await userEvent.click(
+      canvas.getByRole("radio", { name: new RegExp(`^${other}$`, "i") })
+    )
+    await expect(document.documentElement).toHaveClass(other)
   },
 })

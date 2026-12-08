@@ -25,6 +25,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Helm: Settings for web UI sign-in (username and password, OIDC, or no-auth mode) and an optional
   Ingress or HTTPRoute that opens the web UI
 - API: Error responses give each problem a stable code, so clients can word messages themselves
+- API: Read the server's version
 
 ### Changed
 

@@ -1,8 +1,8 @@
 using System.Diagnostics;
-using System.Reflection;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
+using Recyclarr.Server.Hosting;
 
 namespace Recyclarr.Server.Observability;
 
@@ -22,12 +22,6 @@ internal static class ServerTelemetry
     private const string DefaultServiceName = "recyclarr-server";
 
     public static ActivitySource Source { get; } = new(SourceName);
-
-    public static string ServiceVersion { get; } =
-        typeof(ServerTelemetry)
-            .Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
-            ?.InformationalVersion
-        ?? "unknown";
 
     public static bool ExportsOtlp(IConfiguration configuration)
     {
@@ -57,7 +51,10 @@ internal static class ServerTelemetry
             var telemetry = services
                 .AddOpenTelemetry()
                 .ConfigureResource(r =>
-                    r.AddService(ServiceName(configuration), serviceVersion: ServiceVersion)
+                    r.AddService(
+                        ServiceName(configuration),
+                        serviceVersion: ServerVersion.Informational
+                    )
                 )
                 .WithTracing(tracing =>
                     tracing.AddSource("Microsoft.AspNetCore", "System.Net.Http", SourceName)

@@ -1,10 +1,10 @@
 # httpyac Requests
 
-- One smoke file per route namespace (`auth`, `health`, `diagnostics`, `guide`, `instances`, `sync`)
-  holding only the primary success path; every request there has a `# @name` so `-n` can run it
-  alone. Error cases and secondary queries go in `<namespace>.checks.http`. Together they cover each
-  endpoint's success case and every documented status code that a request can trigger
-  deterministically.
+- One smoke file per route namespace (`auth`, `health`, `diagnostics`, `guide`, `instances`,
+  `server`, `sync`) holding only the primary success path; every request there has a `# @name` so
+  `-n` can run it alone. Error cases and secondary queries go in `<namespace>.checks.http`. Together
+  they cover each endpoint's success case and every documented status code that a request can
+  trigger deterministically.
 - Files that need `service` or `instance` prompt with `$pick` from a global script only when the
   variable is undefined; a file-level `@var` would override `--var`. Prompts fail without a
   terminal, so non-interactive runs MUST pass `--var service=radarr` (or `sonarr`). `all` is valid

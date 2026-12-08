@@ -40,8 +40,8 @@ up.
 - Use one `default` (sea green) button per area for its main action. Other actions use `outline`,
   `secondary`, or `ghost`.
 - The Settings page is one column. Each section has a one-word heading ("Appearance") and one line
-  that says how its changes apply. About, with links to the documentation, GitHub, and Discord, is
-  always the last section.
+  that says how its changes apply. About, with the server's version and links to the documentation,
+  GitHub, and Discord, is always the last section.
 
 ## Navigation
 
@@ -129,6 +129,8 @@ component's defaults. Remove a shortcut that a shadcn component brings with it.
 
 - If a page cannot load its data, it shows a `destructive` `Alert` in place of the content, with the
   reason and a way to retry.
+- The exception: the Settings page shows no error alerts. A value it cannot load from the server,
+  such as the server's version, reads "unknown" in place of the value.
 - Never show raw error codes or stack traces alone. Add a plain sentence about what happened and
   what to do.
 
