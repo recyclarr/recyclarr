@@ -273,11 +273,11 @@ internal sealed class ServerStartupConfigurationTest : ServerHttpFixture
     // A half-configured sign-in fails startup instead of silently leaving the web UI locked or open
     // (ADR-040).
     [Test]
-    [Arguments("robert", null, null, "Set both", DisplayName = "Username without password")]
+    [Arguments("alice", null, null, "Set both", DisplayName = "Username without password")]
     [Arguments(null, "long enough password", null, "Set both", DisplayName = "Password only")]
-    [Arguments("robert", "short-pass1", null, "at least 12", DisplayName = "Short password")]
+    [Arguments("alice", "short-pass1", null, "at least 12", DisplayName = "Short password")]
     [Arguments(
-        "robert",
+        "alice",
         "a password longer than the limit allows, repeated until it is far too long to accept"
             + " as a sign-in password for the web user interface!!",
         null,
@@ -291,8 +291,8 @@ internal sealed class ServerStartupConfigurationTest : ServerHttpFixture
         "at most 64",
         DisplayName = "Long username"
     )]
-    [Arguments("robert", "long enough password", "0", "at least 1", DisplayName = "Zero days")]
-    [Arguments("robert", "long enough password", "abc", "whole number", DisplayName = "Not days")]
+    [Arguments("alice", "long enough password", "0", "at least 1", DisplayName = "Zero days")]
+    [Arguments("alice", "long enough password", "abc", "whole number", DisplayName = "Not days")]
     public void Invalid_sign_in_settings_stop_startup(
         string? username,
         string? password,
@@ -320,7 +320,7 @@ internal sealed class ServerStartupConfigurationTest : ServerHttpFixture
     {
         var file = Fs.CurrentDirectory().File("password");
         Fs.AddFile(file, new MockFileData("long enough password"));
-        Env.Set("RECYCLARR_AUTH_USERNAME", "robert");
+        Env.Set("RECYCLARR_AUTH_USERNAME", "alice");
         Env.Set("RECYCLARR_AUTH_PASSWORD", "long enough password");
         Env.Set("RECYCLARR_AUTH_PASSWORD_FILE", file.FullName);
 
@@ -339,7 +339,7 @@ internal sealed class ServerStartupConfigurationTest : ServerHttpFixture
     // without saying so (ADR-040).
     [Test]
     [Arguments("yes", null, "RECYCLARR_AUTH_DISABLED", DisplayName = "Value that is not a boolean")]
-    [Arguments("true", "robert", "RECYCLARR_AUTH_USERNAME", DisplayName = "Local user as well")]
+    [Arguments("true", "alice", "RECYCLARR_AUTH_USERNAME", DisplayName = "Local user as well")]
     public void Invalid_no_auth_setting_stops_startup(
         string value,
         string? username,

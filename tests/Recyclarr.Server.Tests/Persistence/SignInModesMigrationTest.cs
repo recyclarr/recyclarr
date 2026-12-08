@@ -19,7 +19,7 @@ namespace Recyclarr.Server.Tests.Persistence;
 internal sealed class SignInModesMigrationTest
 {
     private const string LastMigrationBeforeSignInModes = "20261205223216_AddApiInstanceEnabled";
-    private const string Username = "robert";
+    private const string Username = "alice";
     private const string Password = "correct horse battery";
 
     [Test]

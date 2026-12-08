@@ -38,7 +38,7 @@ internal sealed class OidcSignInTests(OidcSession session)
         callback.Headers.Location?.OriginalString.Should().Be("/sign-in?returnTo=%2Finstances");
         cookie.Should().NotBeNullOrEmpty();
         signedIn.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await signedIn.Content.ReadFromJsonAsync<SessionBody>(ct))?.Username.Should().Be("robert");
+        (await signedIn.Content.ReadFromJsonAsync<SessionBody>(ct))?.Username.Should().Be("alice");
         read.StatusCode.Should().Be(HttpStatusCode.OK);
         signOut.StatusCode.Should().Be(HttpStatusCode.NoContent);
         afterSignOut.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -69,7 +69,7 @@ internal sealed class OidcSignInTests(OidcSession session)
     {
         var withLocalUser = new Dictionary<string, string?>(AllowedSubject)
         {
-            ["RECYCLARR_AUTH_USERNAME"] = "robert",
+            ["RECYCLARR_AUTH_USERNAME"] = "alice",
             ["RECYCLARR_AUTH_PASSWORD"] = "first local password",
         };
         var server = await session.StartServerAsync(OidcSession.AllowedIssuer, withLocalUser, ct);
@@ -99,7 +99,7 @@ internal sealed class OidcSignInTests(OidcSession session)
         var allowedByEmail = new Dictionary<string, string?>(otherLocalUser)
         {
             ["RECYCLARR_AUTH_OIDC_ALLOWED_SUBJECT"] = null,
-            ["RECYCLARR_AUTH_OIDC_ALLOWED_EMAIL"] = "robert@example.com",
+            ["RECYCLARR_AUTH_OIDC_ALLOWED_EMAIL"] = "alice@example.com",
         };
         server = await session.StartServerAsync(OidcSession.AllowedIssuer, allowedByEmail, ct);
         HttpResponseMessage afterOidcChange;

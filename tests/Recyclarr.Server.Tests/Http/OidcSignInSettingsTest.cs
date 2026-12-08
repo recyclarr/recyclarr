@@ -73,7 +73,7 @@ internal sealed class OidcSignInSettingsTest : ServerHttpFixture
     )]
     [Arguments(
         "RECYCLARR_AUTH_OIDC_ALLOWED_EMAIL",
-        "robert@example.com",
+        "alice@example.com",
         "RECYCLARR_AUTH_OIDC_ALLOWED_SUBJECT and RECYCLARR_AUTH_OIDC_ALLOWED_EMAIL are both set",
         DisplayName = "Allowed subject and email together"
     )]
@@ -132,7 +132,7 @@ internal sealed class OidcSignInSettingsTest : ServerHttpFixture
     public void Automatic_redirect_with_a_local_user_stops_startup()
     {
         Env.Set("RECYCLARR_AUTH_OIDC_AUTO_REDIRECT", "true");
-        Env.Set("RECYCLARR_AUTH_USERNAME", "robert");
+        Env.Set("RECYCLARR_AUTH_USERNAME", "alice");
         Env.Set("RECYCLARR_AUTH_PASSWORD", "long enough password");
 
         StartupFailure()
@@ -156,7 +156,7 @@ internal sealed class OidcSignInSettingsTest : ServerHttpFixture
     [Test]
     public async Task Oidc_with_a_local_user_offers_both()
     {
-        Env.Set("RECYCLARR_AUTH_USERNAME", "robert");
+        Env.Set("RECYCLARR_AUTH_USERNAME", "alice");
         Env.Set("RECYCLARR_AUTH_PASSWORD", "long enough password");
         using var client = Anonymous(CreateClient());
 
@@ -218,7 +218,7 @@ internal sealed class OidcSignInSettingsTest : ServerHttpFixture
     [Arguments("RECYCLARR_AUTH_OIDC_ALLOWED_SUBJECT", "user-1", DisplayName = "Allowed subject")]
     [Arguments(
         "RECYCLARR_AUTH_OIDC_ALLOWED_EMAIL",
-        "robert@example.com",
+        "alice@example.com",
         DisplayName = "Allowed email"
     )]
     public async Task Oidc_with_an_allowed_user_does_not_warn(string variable, string value)

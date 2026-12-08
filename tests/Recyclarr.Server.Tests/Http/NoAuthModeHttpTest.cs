@@ -24,7 +24,7 @@ namespace Recyclarr.Server.Tests.Http;
 )]
 internal sealed class NoAuthModeHttpTest : ServerHttpFixture
 {
-    private const string Username = "robert";
+    private const string Username = "alice";
     private const string Password = "correct horse battery";
 
     private static readonly Uri SessionRoute = new("/api/v1/auth/session", UriKind.Relative);

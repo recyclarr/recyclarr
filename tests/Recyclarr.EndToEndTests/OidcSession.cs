@@ -15,7 +15,7 @@ internal sealed class OidcSession : IAsyncInitializer, IAsyncDisposable
 {
     public const string ServerApiKey = "e2e-server-api-key-0123456789abcdef";
 
-    /// <summary>Signs in <c>user-1</c>, named robert, with a verified email.</summary>
+    /// <summary>Signs in <c>user-1</c>, named alice, with a verified email.</summary>
     public const string AllowedIssuer = "allowed";
 
     /// <summary>Signs in <c>user-2</c>.</summary>
@@ -39,8 +39,8 @@ internal sealed class OidcSession : IAsyncInitializer, IAsyncDisposable
                   "match": "*",
                   "claims": {
                     "sub": "user-1",
-                    "preferred_username": "robert",
-                    "email": "robert@example.com",
+                    "preferred_username": "alice",
+                    "email": "alice@example.com",
                     "email_verified": true
                   }
                 }

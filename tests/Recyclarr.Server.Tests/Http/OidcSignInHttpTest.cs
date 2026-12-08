@@ -28,9 +28,9 @@ internal sealed class OidcSignInHttpTest : ServerHttpFixture
 
     private static readonly OidcUser AllowedUser = new(
         "user-1",
-        "robert@example.com",
+        "alice@example.com",
         EmailVerified: true,
-        "robert"
+        "alice"
     );
 
     private readonly IOidcProvider _provider = Substitute.For<IOidcProvider>();
@@ -183,7 +183,7 @@ internal sealed class OidcSignInHttpTest : ServerHttpFixture
         Location(callback).Should().Be("/sign-in?returnTo=%2Finstances%3Ftab%3Dyaml");
         sessionCookie.Should().NotBeNullOrEmpty();
         Cookie(callback, AttemptCookie).Should().BeEmpty();
-        session?.Username.Should().Be("robert");
+        session?.Username.Should().Be("alice");
         read.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
@@ -299,7 +299,7 @@ internal sealed class OidcSignInHttpTest : ServerHttpFixture
     public async Task Allowed_email_must_be_verified(bool verified)
     {
         Env.Set("RECYCLARR_AUTH_OIDC_ALLOWED_SUBJECT", null);
-        Env.Set("RECYCLARR_AUTH_OIDC_ALLOWED_EMAIL", "Robert@Example.com");
+        Env.Set("RECYCLARR_AUTH_OIDC_ALLOWED_EMAIL", "Alice@Example.com");
         _provider
             .CompleteSignInAsync(default!, default!, default)
             .ReturnsForAnyArgs(AllowedUser with { EmailVerified = verified });

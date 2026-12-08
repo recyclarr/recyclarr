@@ -25,7 +25,7 @@ namespace Recyclarr.Server.Tests.Http;
 )]
 internal sealed class BrowserSignInHttpTest : ServerHttpFixture
 {
-    private const string Username = "robert";
+    private const string Username = "alice";
     private const string Password = "correct horse battery";
     private const string SessionCookie = "recyclarr_session";
 
@@ -99,7 +99,7 @@ internal sealed class BrowserSignInHttpTest : ServerHttpFixture
     }
 
     [Test]
-    [Arguments("robert", "wrong password!", DisplayName = "Wrong password is rejected")]
+    [Arguments("alice", "wrong password!", DisplayName = "Wrong password is rejected")]
     [Arguments("someone", Password, DisplayName = "Wrong username is rejected")]
     public async Task Wrong_credentials_are_rejected_with_one_message(string user, string password)
     {

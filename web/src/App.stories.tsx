@@ -33,7 +33,7 @@ const unauthorized = () =>
     { status: 401, headers: { "Content-Type": "application/problem+json" } }
   )
 
-const robert = () => HttpResponse.json({ username: "robert" })
+const alice = () => HttpResponse.json({ username: "alice" })
 
 const signInOptions = http.get(OPTIONS, () =>
   HttpResponse.json({ methods: ["local"] })
@@ -46,7 +46,7 @@ const noSession = http.get(SESSION, () =>
     { status: 404, headers: { "Content-Type": "application/problem+json" } }
   )
 )
-const signedIn = http.get(SESSION, robert)
+const signedIn = http.get(SESSION, alice)
 const signedOut = http.get(SESSION, unauthorized)
 const signOutSucceeds = http.delete(
   SESSION,
@@ -115,7 +115,7 @@ async function openSyncFromOverview(canvas: StoryContext["canvas"]) {
  */
 export const Default = meta.story({
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText("robert")).toBeVisible()
+    await expect(await canvas.findByText("alice")).toBeVisible()
     await expect(
       canvas.getByRole("link", { name: "Instances" })
     ).toHaveAttribute("aria-current", "page")
@@ -127,7 +127,7 @@ export const Default = meta.story({
 export const RootAddress = meta.story({
   parameters: { path: "/" },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText("robert")).toBeVisible()
+    await expect(await canvas.findByText("alice")).toBeVisible()
     await expectAddress("/overview")
     await expect(
       canvas.getByRole("link", { name: "Overview" })
@@ -248,7 +248,7 @@ export const SignInRedirectIsNoOrigin = meta.story({
   beforeEach: [
     serving(finishedJob(PARTIAL_RESULTS), PARTIAL_RESULTS),
     ({ msw }) => {
-      msw.use(signedOut, http.post(SESSION, robert))
+      msw.use(signedOut, http.post(SESSION, alice))
     },
   ],
   play: async ({ canvas }) => {
@@ -274,9 +274,9 @@ export const SessionEndKeepsOrigin = meta.story({
       sessionChecksBeforeEnd = 0
       msw.use(
         http.get(SESSION, () =>
-          ++sessionChecksBeforeEnd === 2 ? unauthorized() : robert()
+          ++sessionChecksBeforeEnd === 2 ? unauthorized() : alice()
         ),
-        http.post(SESSION, robert)
+        http.post(SESSION, alice)
       )
     },
   ],
@@ -333,7 +333,7 @@ export const SignedInAtSignIn = meta.story({
 })
 
 async function signIn(canvas: StoryContext["canvas"]) {
-  await userEvent.type(await canvas.findByLabelText("Username"), "robert")
+  await userEvent.type(await canvas.findByLabelText("Username"), "alice")
   await userEvent.type(
     canvas.getByLabelText("Password"),
     "correct horse battery"
@@ -346,11 +346,11 @@ function leadsHome(returnTo: string) {
   return {
     parameters: { path: `/sign-in?returnTo=${encodeURIComponent(returnTo)}` },
     beforeEach: ({ msw }: StoryContext) => {
-      msw.use(signedOut, http.post(SESSION, robert))
+      msw.use(signedOut, http.post(SESSION, alice))
     },
     play: async ({ canvas }: StoryContext) => {
       await signIn(canvas)
-      await expect(await canvas.findByText("robert")).toBeVisible()
+      await expect(await canvas.findByText("alice")).toBeVisible()
       await expectAddress("/overview")
     },
   }
@@ -360,11 +360,11 @@ function leadsHome(returnTo: string) {
 export const SignInWithoutReturn = meta.story({
   parameters: { path: "/sign-in" },
   beforeEach: ({ msw }) => {
-    msw.use(signedOut, http.post(SESSION, robert))
+    msw.use(signedOut, http.post(SESSION, alice))
   },
   play: async ({ canvas }) => {
     await signIn(canvas)
-    await expect(await canvas.findByText("robert")).toBeVisible()
+    await expect(await canvas.findByText("alice")).toBeVisible()
     await expectAddress("/overview")
   },
 })
@@ -398,13 +398,13 @@ export const Checking = meta.story({
  */
 export const SignInReturns = meta.story({
   beforeEach: ({ msw }) => {
-    msw.use(signedOut, http.post(SESSION, robert))
+    msw.use(signedOut, http.post(SESSION, alice))
   },
   play: async ({ canvas }) => {
     await expect(await canvas.findByLabelText("Username")).toBeVisible()
     await expect(canvas.queryByText("Your session ended")).toBeNull()
     await signIn(canvas)
-    await expect(await canvas.findByText("robert")).toBeVisible()
+    await expect(await canvas.findByText("alice")).toBeVisible()
     await expectAddress("/instances")
     await expect(router.history.canGoBack()).toBe(false)
   },
@@ -421,12 +421,12 @@ export const SessionEndsWhileUsing = meta.story({
     sessionChecks = 0
     msw.use(
       http.get(SESSION, () =>
-        ++sessionChecks === 1 ? robert() : unauthorized()
+        ++sessionChecks === 1 ? alice() : unauthorized()
       )
     )
   },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText("robert")).toBeVisible()
+    await expect(await canvas.findByText("alice")).toBeVisible()
     window.dispatchEvent(new Event("visibilitychange"))
     await expect(await canvas.findByText("Your session ended")).toBeVisible()
     await expectAddress("/sign-in?returnTo=%2Finstances")
@@ -609,7 +609,7 @@ export const NoSignIn = meta.story({
     ).toHaveAttribute("aria-current", "page")
     await expectAddress("/instances")
     await expect(canvas.queryByRole("button", { name: "Sign out" })).toBeNull()
-    await expect(canvas.queryByText("robert")).toBeNull()
+    await expect(canvas.queryByText("alice")).toBeNull()
   },
 })
 

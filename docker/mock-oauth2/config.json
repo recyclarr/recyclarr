@@ -6,11 +6,11 @@
       "requestMappings": [
         {
           "requestParam": "subject",
-          "match": "robert",
+          "match": "alice",
           "claims": {
-            "sub": "robert",
-            "preferred_username": "robert",
-            "email": "robert@example.com",
+            "sub": "alice",
+            "preferred_username": "alice",
+            "email": "alice@example.com",
             "email_verified": true
           }
         },

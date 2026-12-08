@@ -127,13 +127,13 @@ export const OwnerMarked = meta.story({
   },
 })
 
-const signedIn = { username: "robert", onSignOut: fn() }
+const signedIn = { username: "alice", onSignOut: fn() }
 
 /** The sidebar footer names the signed-in user and offers Sign out. */
 export const SignedIn = meta.story({
   args: { user: signedIn },
   play: async ({ canvas, args, userEvent }) => {
-    await expect(canvas.getByText("robert")).toBeVisible()
+    await expect(canvas.getByText("alice")).toBeVisible()
     await userEvent.click(canvas.getByRole("button", { name: "Sign out" }))
     await expect(args.user?.onSignOut).toHaveBeenCalled()
   },

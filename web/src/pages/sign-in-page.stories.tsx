@@ -35,7 +35,7 @@ const meta = preview.meta({
   beforeEach: ({ msw }) => {
     msw.use(
       localSignIn,
-      http.post(SESSION, () => HttpResponse.json({ username: "robert" })),
+      http.post(SESSION, () => HttpResponse.json({ username: "alice" })),
       startSucceeds
     )
   },
@@ -129,7 +129,7 @@ async function submit(
   canvas: StoryContext["canvas"],
   userEvent: StoryContext["userEvent"]
 ) {
-  await userEvent.type(await canvas.findByLabelText("Username"), "robert")
+  await userEvent.type(await canvas.findByLabelText("Username"), "alice")
   await userEvent.type(
     canvas.getByLabelText("Password"),
     "correct horse battery"
@@ -157,7 +157,7 @@ export const SignedIn = meta.story({
   play: async ({ canvas, args, userEvent }) => {
     await submit(canvas, userEvent)
     await waitFor(() =>
-      expect(args.onSignedIn).toHaveBeenCalledWith({ username: "robert" })
+      expect(args.onSignedIn).toHaveBeenCalledWith({ username: "alice" })
     )
   },
 })
@@ -172,7 +172,7 @@ export const WrongCredentials = meta.story({
     await expect(await canvas.findByRole("alert")).toHaveTextContent(
       "The username or password is wrong"
     )
-    await expect(canvas.getByLabelText("Username")).toHaveValue("robert")
+    await expect(canvas.getByLabelText("Username")).toHaveValue("alice")
   },
 })
 
