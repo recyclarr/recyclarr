@@ -101,8 +101,9 @@ jobs:
       # Same Bun as developers get from .config/mise.toml. No cache: this output ships in
       # releases, and a cache shared with other runs could poison it.
       - name: Setup Bun
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
+          version: 2026.12.5
           install_args: bun
           cache: false
 
@@ -362,7 +363,7 @@ jobs:
       # signer refuse it.
       - name: Sign Release Manifest
         id: packslip
-        uses: jdx/packslip@85105b1b987eb6f1e7c90e8a7bb84ac204370749 # v1.11.6
+        uses: jdx/packslip@512beebdbf8d4ecd2e60b4b4376909abcb49c609 # v1.12.0
         with:
           manifest: ci/packslip.toml
           artifacts: archive/**/recyclarr-*.zip archive/**/recyclarr-*.tar.xz
@@ -382,7 +383,7 @@ jobs:
           permission-contents: write
 
       - name: Create Draft Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           token: ${{ steps.app-token.outputs.token }}
           tag_name: ${{ github.ref_name }}
@@ -395,7 +396,7 @@ jobs:
           prerelease: ${{ steps.gitversion.outputs.preReleaseLabel != '' }}
 
       - name: Publish Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           token: ${{ steps.app-token.outputs.token }}
           tag_name: ${{ github.ref_name }}

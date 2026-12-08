@@ -42,8 +42,9 @@ jobs:
 
       # Same Bun as developers get from .config/mise.toml
       - name: Setup Bun
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
+          version: 2026.12.5
           install_args: bun
 
       - name: Install
@@ -73,7 +74,9 @@ jobs:
         run: bun run test
 
   # Publishes master's Storybook build that passed the checks to Cloudflare Pages, whose custom
-  # domain serves it at https://storybook.recyclarr.dev. Other branches are not published.
+  # domain serves it at https://storybook.recyclarr.dev. Other branches are not published. A
+  # separate job so the project's dependencies, which the checks install and run, never run beside
+  # the Cloudflare token.
   publish:
     name: Publish Storybook
     needs: check
@@ -91,4 +94,5 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: 4.171.1
           command: pages deploy storybook-static --project-name=recyclarr-storybook --branch=master

@@ -36,11 +36,14 @@ jobs:
 
       - name: Setup uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.13
 
       # The web UI hooks install and run web/ packages with Bun, as in web.yml
       - name: Setup Bun
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
+          version: 2026.12.5
           install_args: bun
 
       - name: Cache pre-commit hooks
@@ -50,4 +53,9 @@ jobs:
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
 
       - name: Run pre-commit
-        run: uvx pre-commit run --show-diff-on-failure --color=always --all-files
+        env:
+          # renovate: datasource=pypi depName=pre-commit
+          PRE_COMMIT_VERSION: 4.7.0
+        run: >-
+          uvx "pre-commit@$PRE_COMMIT_VERSION" run --show-diff-on-failure --color=always
+          --all-files

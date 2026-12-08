@@ -24,6 +24,8 @@ jobs:
 
       - name: Setup uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.13
 
       - name: Build Schemas
         run: ./ci/build-schemas.py
@@ -33,4 +35,5 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: 4.171.1
           command: pages deploy schemas-dist --project-name=recyclarr-schemas --branch=master
