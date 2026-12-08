@@ -7,10 +7,14 @@ on:
       target:
         description: >-
           dev packages the chart as oci://ghcr.io/<owner>/charts-dev/recyclarr:0.0.0-<branch key>,
-          defaulting to the dev image of the same key; release pushes the validated helm-chart
-          artifact to oci://ghcr.io/<owner>/charts
+          defaulting to the dev image of the same key pinned to image-digest; release pushes the
+          validated helm-chart artifact to oci://ghcr.io/<owner>/charts
         type: string
         required: true
+      image-digest:
+        description: Digest of the dev image the dev chart runs; required for dev
+        type: string
+        default: ""
 
 jobs:
   helm:
@@ -40,9 +44,11 @@ jobs:
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
           IMAGE: ghcr.io/${{ github.repository_owner }}/recyclarr-dev
+          DIGEST: ${{ inputs.image-digest }}
         run: |
           KEY=$(ci/branch-key.sh "$BRANCH")
-          yq -i '.image.repository = strenv(IMAGE)' charts/recyclarr/values.yaml
+          TAG="$KEY@${DIGEST:?image-digest is required for dev}" yq -i \
+            '.image.repository = strenv(IMAGE) | .image.tag = strenv(TAG)' charts/recyclarr/values.yaml
           helm package charts/recyclarr --version "0.0.0-$KEY" --app-version "$KEY"
 
       - name: Login to GHCR

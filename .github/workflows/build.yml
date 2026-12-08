@@ -282,7 +282,8 @@ jobs:
     uses: $/.github/workflows/reusable-helm.yml
 
   #############################################
-  # Waits for the dev image so the dev chart never points at a missing one.
+  # Pins the digest of the dev image this run pushed, so each push changes the rendered pod spec
+  # and the pod pulls that exact build.
   helm-dev:
     name: Helm Chart (dev)
     needs: [pre-check, docker, helm-validation]
@@ -293,6 +294,7 @@ jobs:
     uses: $/.github/workflows/reusable-helm-publish.yml
     with:
       target: dev
+      image-digest: ${{ needs.docker.outputs.digest }}
 
   #############################################
   helm-release:
