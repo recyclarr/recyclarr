@@ -2,7 +2,7 @@ import { Meta } from "@storybook/addon-docs/blocks"
 
 <Meta
   title="UX rules"
-  summary="Rules every page and catalog component follows: screen sizes, layout, navigation, states, forms, messages, and errors."
+  summary="Rules every page and catalog component follows: screen sizes, layout, text, navigation, states, forms, messages, and errors."
 />
 
 # UX rules
@@ -42,6 +42,13 @@ up.
 - The Settings page is one column. Each section has a one-word heading ("Appearance") and one line
   that says how its changes apply. About, with the server's version and links to the documentation,
   GitHub, and Discord, is always the last section.
+
+## Text
+
+- Say each fact once per screen. Text never repeats what a badge, label, title, or heading on the
+  same screen already says, such as a line "Some changes were not applied" beside a Partial badge.
+- A description under a title, in a card, panel, dialog, or link, appears only when it adds what the
+  title does not say.
 
 ## Navigation
 
@@ -101,9 +108,10 @@ component's defaults. Remove a shortcut that a shadcn component brings with it.
 - Every status badge is built on `StatusBadge`, so the same state has the same color and icon
   everywhere.
 - An instance's current sync status always shows as `InstanceStatusBadge`, on every page. Lists
-  meant for checking health, such as the Overview, add its status line beside it; instance cards
-  show the badge alone and leave the details to the instance's panel and sync results. Pages never
-  derive or word instance status themselves.
+  meant for checking health, such as the Overview, add when the instance last synced; instance cards
+  show the badge alone. Pages never derive or word instance status themselves.
+- A list row shows state, never the reason for it. The row links to the page that explains it: the
+  sync results for a sync problem, the instance's panel for a configuration problem.
 - A card or row shows each state once. A disabled instance shows the Disabled badge under its status
   badge; the Enabled field lives in the instance's panel, not on the card.
 - The results of one sync, for an instance or a resource type, show as the sync result badge
