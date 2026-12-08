@@ -30,3 +30,6 @@ jobs:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_PASSWORD: ${{ secrets.DOCKERHUB_TOKEN }}
           DOCKERHUB_REPOSITORY: ${{ github.repository }}
+        with:
+          # Docker Hub cannot resolve the README's relative image and file links
+          enable-url-completion: true
