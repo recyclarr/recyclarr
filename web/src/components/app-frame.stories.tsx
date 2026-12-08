@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw"
-import { expect, fn } from "storybook/test"
+import { expect, fn, waitFor, within } from "storybook/test"
 
 import { withStoryRouter } from "@/lib/story-router"
 import { NAV } from "@/navigation"
@@ -76,6 +76,21 @@ export const WithBackLink = meta.story({
       canvas.getByRole("link", { name: "Back to Overview" })
     )
     await expect(args.back?.onBack).toHaveBeenCalled()
+  },
+})
+
+/** On a phone, picking a page in the menu closes the menu so that page shows. */
+export const PhoneMenuClosesOnNavigation = meta.story({
+  globals: { viewport: { value: "mobile1", isRotated: false } },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Toggle navigation" })
+    )
+    const menu = await within(document.body).findByRole("dialog")
+    await userEvent.click(within(menu).getByRole("link", { name: "Overview" }))
+    await waitFor(() =>
+      expect(within(document.body).queryByRole("dialog")).toBeNull()
+    )
   },
 })
 

@@ -30,6 +30,7 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -106,6 +107,29 @@ function Brand() {
   )
 }
 
+/** A sidebar item. On a phone, picking it also closes the menu so the new page shows. */
+function NavLink(props: {
+  item: NavItem
+  active: boolean
+  ariaCurrent: "page" | "true" | undefined
+}) {
+  const { setOpenMobile } = useSidebar()
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton asChild isActive={props.active}>
+        <Link
+          to={props.item.href}
+          aria-current={props.ariaCurrent}
+          onClick={() => setOpenMobile(false)}
+        >
+          <props.item.icon />
+          <span>{props.item.title}</span>
+        </Link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  )
+}
+
 /**
  * The sidebar item that owns the page at `href`: the item at that address, or else the item whose
  * address is the longest start of it, ending at a `/`.
@@ -155,14 +179,12 @@ export function AppFrame(props: {
               <SidebarGroupContent>
                 <SidebarMenu>
                   {props.nav.map((item) => (
-                    <SidebarMenuItem key={item.href}>
-                      <SidebarMenuButton asChild isActive={item === owner}>
-                        <Link to={item.href} aria-current={ariaCurrent(item)}>
-                          <item.icon />
-                          <span>{item.title}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
+                    <NavLink
+                      key={item.href}
+                      item={item}
+                      active={item === owner}
+                      ariaCurrent={ariaCurrent(item)}
+                    />
                   ))}
                 </SidebarMenu>
               </SidebarGroupContent>
