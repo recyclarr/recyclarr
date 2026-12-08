@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { ApiError } from "@/api/fetch"
+import { ApiError, UnexpectedResponseError } from "@/api/fetch"
 import {
   useAuthCreateSession,
   useAuthGetSignInOptions,
@@ -12,6 +12,7 @@ import {
   type SessionResponse,
 } from "@/api/generated/recyclarr"
 import logo from "@/assets/recyclarr.png"
+import { errorMessage } from "@/lib/instance-display"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -65,17 +66,18 @@ function LoadingCard() {
   )
 }
 
-function LoadFailedCard(props: { onRetry: () => void; retrying: boolean }) {
+function LoadFailedCard(props: {
+  reason: string
+  onRetry: () => void
+  retrying: boolean
+}) {
   return (
     <CardContent>
       <Alert variant="destructive">
         <CircleAlert />
         <AlertTitle>Cannot load sign-in</AlertTitle>
         <AlertDescription>
-          <p>
-            Cannot reach the Recyclarr server. Check that it runs, then try
-            again.
-          </p>
+          <p>{props.reason}</p>
           <Button
             variant="outline"
             size="sm"
@@ -127,6 +129,12 @@ const SERVER_UNREACHABLE: Message = {
   detail: "Check that the server runs, then try again.",
 }
 
+// A reverse proxy's refusal says nothing about the username, password, or identity provider
+const proxyAnswered = (error: UnexpectedResponseError): Message => ({
+  title: "Cannot sign in",
+  detail: errorMessage(error),
+})
+
 function refused(error: ApiError): Message {
   return {
     title: "Sign-in failed",
@@ -138,6 +146,7 @@ function refused(error: ApiError): Message {
 /** Why a username and password sign-in failed, in words the user can act on. */
 function passwordFailureMessage(error: unknown): Message {
   if (!(error instanceof ApiError)) return SERVER_UNREACHABLE
+  if (error instanceof UnexpectedResponseError) return proxyAnswered(error)
 
   switch (error.status) {
     case 401:
@@ -158,6 +167,7 @@ function passwordFailureMessage(error: unknown): Message {
 /** Why the server could not send the browser to the identity provider. */
 function singleSignOnFailureMessage(error: unknown): Message {
   if (!(error instanceof ApiError)) return SERVER_UNREACHABLE
+  if (error instanceof UnexpectedResponseError) return proxyAnswered(error)
 
   switch (error.status) {
     case 502:
@@ -408,6 +418,7 @@ export function SignInPage(props: {
   } else if (options.isError) {
     content = (
       <LoadFailedCard
+        reason={errorMessage(options.error)}
         onRetry={() => void options.refetch()}
         retrying={options.isFetching}
       />

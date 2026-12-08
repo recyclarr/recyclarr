@@ -77,6 +77,28 @@ export const LoadFailed = meta.story({
   },
 })
 
+// A reverse proxy's own HTML refusal, as Authelia sends once its session expires
+const proxyRefusal = () =>
+  HttpResponse.html("<html><body>401 Unauthorized</body></html>", {
+    status: 401,
+  })
+
+/**
+ * A reverse proxy answers instead of the server: the alert says so, with the status, and says to
+ * reload the page, so the proxy can show its own sign-in.
+ */
+export const LoadAnsweredByProxy = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(http.get(OPTIONS, proxyRefusal))
+  },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("Cannot load sign-in")).toBeVisible()
+    await expect(
+      canvas.getByText(/reverse proxy, answered instead of it \(HTTP 401\)/)
+    ).toBeVisible()
+  },
+})
+
 /** Signing in with empty fields names each missing field under it. */
 export const MissingFields = meta.story({
   play: async ({ canvas, args, userEvent }) => {
@@ -181,6 +203,22 @@ export const SubmitUnreachable = meta.story({
     await expect(await canvas.findByRole("alert")).toHaveTextContent(
       "Cannot reach the Recyclarr server"
     )
+  },
+})
+
+/**
+ * A reverse proxy refuses the sign-in with its own 401 page: the alert names the proxy instead of
+ * saying the username or password is wrong.
+ */
+export const SubmitAnsweredByProxy = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(http.post(SESSION, proxyRefusal))
+  },
+  play: async ({ canvas, userEvent }) => {
+    await submit(canvas, userEvent)
+    const alert = await canvas.findByRole("alert")
+    await expect(alert).toHaveTextContent("Cannot sign in")
+    await expect(alert).toHaveTextContent("reverse proxy")
   },
 })
 
@@ -358,6 +396,30 @@ export const ProviderUnreachable = meta.story({
       "Cannot reach the identity provider"
     )
     await expect(await singleSignOnButton(canvas)).toBeEnabled()
+  },
+})
+
+/**
+ * A reverse proxy answers the single sign-on start with its own 502 page: the alert names the
+ * proxy, not the identity provider, since the server never answered.
+ */
+export const SingleSignOnAnsweredByProxy = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(
+      localAndSingleSignOn,
+      http.post(START, () =>
+        HttpResponse.html("<html><body>502 Bad Gateway</body></html>", {
+          status: 502,
+        })
+      )
+    )
+  },
+  play: async ({ canvas, userEvent }) => {
+    await startSingleSignOn(canvas, userEvent)
+    const alert = await canvas.findByRole("alert")
+    await expect(alert).toHaveTextContent("Cannot sign in")
+    await expect(alert).toHaveTextContent("HTTP 502")
+    await expect(alert).not.toHaveTextContent("identity provider")
   },
 })
 

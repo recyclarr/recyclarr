@@ -1,4 +1,4 @@
-import { ApiError } from "@/api/fetch"
+import { ApiError, UnexpectedResponseError } from "@/api/fetch"
 import type {
   InstanceFailureCategory,
   InstanceResponse,
@@ -33,11 +33,18 @@ export const faultReason = (fault: SyncFaultResponse) =>
 
 /**
  * A plain sentence for a failed API call: the Sonarr or Radarr failure for a 502, the server's
- * error messages for a rejected request, or that the Recyclarr server cannot be reached.
+ * error messages for a rejected request, that something in front of the server answered instead,
+ * or that the Recyclarr server cannot be reached.
  */
 export function errorMessage(error: unknown) {
   if (!(error instanceof ApiError)) {
     return "Cannot reach the Recyclarr server. Check that it runs, then try again."
+  }
+  if (error instanceof UnexpectedResponseError) {
+    return (
+      "Something in front of the Recyclarr server, such as a reverse proxy, answered instead " +
+      `of it (HTTP ${error.status}). Reload the page, or check the proxy.`
+    )
   }
   const failure = (error.problem as ServiceFailureProblemDetails | undefined)
     ?.failure

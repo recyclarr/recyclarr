@@ -386,6 +386,27 @@ export const LoadFailed = meta.story({
   },
 })
 
+/**
+ * A reverse proxy answers with its own HTML error page: the alert says something in front of the
+ * server answered, with the status, instead of showing a parse error.
+ */
+export const LoadAnsweredByProxy = meta.story({
+  beforeEach: answering(
+    http.get(INSTANCES, () =>
+      HttpResponse.html("<html><body>502 Bad Gateway</body></html>", {
+        status: 502,
+      })
+    )
+  ),
+  play: async (context) => {
+    const body = page(context)
+    await expect(await body.findByText("Cannot load instances")).toBeVisible()
+    await expect(
+      body.getByText(/reverse proxy, answered instead of it \(HTTP 502\)/)
+    ).toBeVisible()
+  },
+})
+
 /** No instances yet: a sentence and the first step. */
 export const Empty = meta.story({
   beforeEach: seed([]),

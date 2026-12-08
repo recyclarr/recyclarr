@@ -11,6 +11,7 @@ import {
   INTERRUPTED_JOB,
   INTERRUPTED_RESULTS,
   JOB_ID,
+  jobAnsweredByProxy,
   jobGone,
   jobUnreachableOnce,
   loadingJob,
@@ -134,6 +135,23 @@ export const LoadFailed = meta.story({
     await expect(await canvas.findByText("Cannot load this sync")).toBeVisible()
     await userEvent.click(canvas.getByRole("button", { name: "Try again" }))
     await expectOrder(canvas, ATTENTION_FIRST)
+  },
+})
+
+/**
+ * A reverse proxy answers with its own 404 page: the page shows a failed load naming the proxy,
+ * not that the sync is gone, since the server never answered.
+ */
+export const LoadAnsweredByProxy = meta.story({
+  beforeEach: jobAnsweredByProxy,
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("Cannot load this sync")).toBeVisible()
+    await expect(
+      canvas.getByText(/reverse proxy, answered instead of it \(HTTP 404\)/)
+    ).toBeVisible()
+    await expect(
+      canvas.queryByText("This sync is no longer available")
+    ).toBeNull()
   },
 })
 

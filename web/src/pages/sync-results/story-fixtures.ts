@@ -750,6 +750,15 @@ export const jobGone = answering(
   http.get(JOB, () => problem(404, { title: "Not Found", problems: [] }))
 )
 
+/** A reverse proxy answers the job request with its own HTML 404 page. */
+export const jobAnsweredByProxy = answering(
+  http.get(JOB, () =>
+    HttpResponse.html("<html><body>404 Not Found</body></html>", {
+      status: 404,
+    })
+  )
+)
+
 /** The job request cannot reach the server once; Try again then loads the sync. */
 export const jobUnreachableOnce = answering(
   http.get(JOB, () => HttpResponse.error(), { once: true })

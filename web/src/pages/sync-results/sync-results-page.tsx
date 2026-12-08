@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 import { CircleAlert, Eye } from "lucide-react"
 
-import { ApiError } from "@/api/fetch"
+import { ApiError, UnexpectedResponseError } from "@/api/fetch"
 import {
   useSyncGetJob,
   useSyncGetResults,
@@ -193,8 +193,11 @@ function Results(props: { view: SyncResultsView; focus?: string }) {
   )
 }
 
+// A proxy's 404 page says nothing about the sync, so it shows as a failed load instead
 const isGone = (error: unknown) =>
-  error instanceof ApiError && (error.status === 404 || error.status === 400)
+  error instanceof ApiError &&
+  !(error instanceof UnexpectedResponseError) &&
+  (error.status === 404 || error.status === 400)
 
 /**
  * One sync's results: for each instance, the result of each resource type and the items it

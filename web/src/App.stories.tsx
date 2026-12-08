@@ -434,6 +434,26 @@ export const OtherRequestEndsSession = meta.story({
   },
 })
 
+/**
+ * A reverse proxy in front of the server refuses a page's request with its own HTML 401 page, as
+ * Authelia does once its session expires: the session ends as for the server's own 401.
+ */
+export const ProxyRefusalEndsSession = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(
+      http.get(INSTANCES, () =>
+        HttpResponse.html("<html><body>401 Unauthorized</body></html>", {
+          status: 401,
+        })
+      )
+    )
+  },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("Your session ended")).toBeVisible()
+    await expectAddress("/sign-in?returnTo=%2Finstances")
+  },
+})
+
 /** Sign out goes to the sign-in page, without the session-ended notice or a return address. */
 export const SignOut = meta.story({
   play: async ({ canvas }) => {
