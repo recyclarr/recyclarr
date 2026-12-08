@@ -10,6 +10,8 @@ Recyclarr is a configuration sync tool for Sonarr and Radarr. It applies the rec
 from the [TRaSH Guides](https://trash-guides.info/) to your instances and keeps them current as the
 guides change, so you don't have to copy settings by hand.
 
+![Recyclarr web UI listing four instances and their last sync results](.github/assets/web-ui-overview.webp)
+
 ![Recyclarr previewing a sync to Radarr](.github/assets/sync-preview.webp)
 
 ## Features
@@ -24,6 +26,9 @@ to these services from the TRaSH Guides. For a more detailed features list, see 
 - Quality Definitions (file sizes)
 - Media Naming Formats
 - Media Management (Propers/Repacks)
+
+The web UI shows which instances need attention and what each sync changed or could not change. You
+can also add and manage your Sonarr and Radarr instances there instead of in YAML.
 
 ## Getting Started
 
