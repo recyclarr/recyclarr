@@ -37,7 +37,10 @@ internal static class WebUiHosting
             services.Configure<RouteOptions>(o =>
                 o.SetParameterPolicy<NotApiRouteConstraint>(NotApiConstraint)
             );
-            services.AddResponseCompression();
+            // The default list omits SVG, which is text and compresses well
+            services.AddResponseCompression(o =>
+                o.MimeTypes = ResponseCompressionDefaults.MimeTypes.Append("image/svg+xml")
+            );
 
             // The default, Fastest, makes Brotli larger than default gzip; hashed files are
             // compressed about once per browser and release, so the extra work is rare.

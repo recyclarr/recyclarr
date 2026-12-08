@@ -57,6 +57,7 @@ internal sealed class WebUiHostingHttpTest : ServerHttpFixture
     [Test]
     [Arguments("/instances")]
     [Arguments(AssetPath)]
+    [Arguments("/assets/logo-abc123.svg")]
     public async Task Ui_files_are_compressed_for_browsers_that_accept_it(string path)
     {
         using var client = AnonymousClient();
