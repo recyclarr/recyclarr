@@ -70,7 +70,9 @@
   --card-foreground: oklch(0.2 0.02 250);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.2 0.02 250);
-  --primary: oklch(0.56 0.11 165);
+  /* Dark enough for WCAG AA contrast (4.5:1) as text on white, on the accent tint, and under white
+     button text */
+  --primary: oklch(0.49 0.11 165);
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.95 0.01 240);
   --secondary-foreground: oklch(0.2 0.02 250);
@@ -78,14 +80,15 @@
   --muted-foreground: oklch(0.5 0.02 250);
   --accent: oklch(0.94 0.035 165);
   --accent-foreground: oklch(0.2 0.02 250);
-  --destructive: oklch(0.577 0.245 27.325);
+  /* Dark enough for WCAG AA contrast as text on white and on its own tint */
+  --destructive: oklch(0.5 0.2 27);
   /* Amber for states that need a look but still work, such as a partial sync */
   --warning: oklch(0.55 0.13 60);
-  /* Status text on a 10% tint of its own color: darker than the base colors in this theme, so it
-     reads at WCAG AA contrast (4.5:1) */
-  --success-text: oklch(0.45 0.1 165);
+  /* Status text on a 10% tint of its own color. Amber needs a darker shade than its base color to
+     read at WCAG AA contrast; green and red already do. */
+  --success-text: var(--primary);
   --warning-text: oklch(0.47 0.12 60);
-  --destructive-text: oklch(0.5 0.2 27);
+  --destructive-text: var(--destructive);
   --border: oklch(0.9 0.01 240);
   --input: oklch(0.9 0.01 240);
   /* Focus outline: a muted sea green, softer than primary */
@@ -98,7 +101,7 @@
   --radius: 0.5rem;
   --sidebar: oklch(1 0 0);
   --sidebar-foreground: oklch(0.2 0.02 250);
-  --sidebar-primary: oklch(0.56 0.11 165);
+  --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: oklch(0.99 0 0);
   --sidebar-accent: oklch(0.94 0.035 165);
   --sidebar-accent-foreground: oklch(0.2 0.02 250);
