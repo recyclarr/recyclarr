@@ -609,16 +609,29 @@ export const INTERRUPTED_RESULTS: SyncJobResultsResponse = {
   id: JOB_ID,
   status: "partial",
   instances: [instanceResult("sonarr-anime")],
-  fault: { reference: "7f3a9c2e" },
 }
+
+const STOPPED_PROGRESS = [
+  snapshot("sonarr-anime", "partial"),
+  snapshot("radarr-4k", "interrupted"),
+  snapshot("sonarr-main", "notRun"),
+]
 
 export const INTERRUPTED_JOB = finishedJob(INTERRUPTED_RESULTS, {
   status: "Interrupted",
-  progress: [
-    snapshot("sonarr-anime", "partial"),
-    snapshot("radarr-4k", "interrupted"),
-    snapshot("sonarr-main", "notRun"),
-  ],
+  progress: STOPPED_PROGRESS,
+})
+
+/** An unexpected error stopped the sync during radarr-4k, before sonarr-main started. */
+export const FAULTED_RESULTS: SyncJobResultsResponse = {
+  ...INTERRUPTED_RESULTS,
+  status: "failed",
+  fault: { reference: "7f3a9c2e" },
+}
+
+export const FAULTED_JOB = finishedJob(FAULTED_RESULTS, {
+  status: "Failed",
+  progress: STOPPED_PROGRESS,
 })
 
 /** An instance whose settings stopped every resource type before any ran. */

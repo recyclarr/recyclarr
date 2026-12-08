@@ -794,7 +794,7 @@ export const SyncBetweenPolls = meta.story({
     ),
   ],
   play: async (context) => {
-    await syncProblems(context, "radarr-4k did not sync", { timeout: 10000 })
+    await syncProblems(context, "1 instance did not sync", { timeout: 10000 })
   },
 })
 
@@ -819,23 +819,27 @@ async function expectDetailsLink(alert: Queries, name: string) {
 }
 
 /**
- * A failed sync gets an alert line with its outcome and a link to the sync's results, which say
- * why, and the card's badge follows it.
+ * A failed sync gets an alert, titled with how many instances did not sync, and a line with the
+ * reason and a link to the sync's results; the card's badge follows it.
  */
 export const SyncFailed = meta.story({
   beforeEach: syncing({ "radarr-4k": [KEY_REJECTED] }),
   play: async (context) => {
     await syncNow(context, "radarr-4k")
-    const alert = await syncProblems(context, "radarr-4k did not sync")
-    await expect(alert.getByText("Failed", { exact: false })).toBeVisible()
-    await expect(alert.queryByText(/API key/)).toBeNull()
+    const alert = await syncProblems(context, "1 instance did not sync")
+    await expect(
+      alert.getByText("The server rejected the API key.", { exact: false })
+    ).toBeVisible()
     await expectDetailsLink(alert, "radarr-4k")
     const radarr4k = await syncEnded(context, "radarr-4k")
     await expect(radarr4k.getByText("Error")).toBeVisible()
   },
 })
 
-/** A partial sync says so and links to the sync's results, which list the parts that did not sync. */
+/**
+ * A partial sync's line names the resource types that failed, leaving out the ones they stopped,
+ * and links to the sync's results.
+ */
 export const SyncPartial = meta.story({
   beforeEach: syncing({
     "sonarr-main": [
@@ -860,10 +864,11 @@ export const SyncPartial = meta.story({
   }),
   play: async (context) => {
     await syncNow(context, "sonarr-main")
-    const alert = await syncProblems(context, "sonarr-main did not sync")
+    const alert = await syncProblems(context, "1 instance did not sync")
     await expect(
-      alert.getByText("Partly synced", { exact: false })
+      alert.getByText("Custom Formats failed.", { exact: false })
     ).toBeVisible()
+    await expect(alert.queryByText(/Quality Profiles/)).toBeNull()
     await expectDetailsLink(alert, "sonarr-main")
   },
 })
@@ -873,9 +878,9 @@ export const SyncInterrupted = meta.story({
   beforeEach: syncing({}),
   play: async (context) => {
     await syncNow(context, "radarr-main")
-    const alert = await syncProblems(context, "radarr-main did not sync")
+    const alert = await syncProblems(context, "1 instance did not sync")
     await expect(
-      alert.getByText("Did not finish", { exact: false })
+      alert.getByText("Did not finish.", { exact: false })
     ).toBeVisible()
     await expectDetailsLink(alert, "radarr-main")
   },
@@ -902,18 +907,25 @@ export const SyncAllRunning = meta.story({
   },
 })
 
-/** Sync all with one failure: one pop-up for the instances that synced, one alert line. */
+/**
+ * Sync all with two failures: a pop-up for the instance that synced, and one alert, titled with
+ * the count, with a line for each failure.
+ */
 export const SyncAllMixed = meta.story({
   beforeEach: syncing({
     "sonarr-main": [synced("sonarr-main", "sonarr")],
-    "radarr-main": [synced("radarr-main", "radarr")],
+    "radarr-main": [
+      syncFailed("radarr-main", "radarr", { failure: "serviceUnavailable" }),
+    ],
     "radarr-4k": [KEY_REJECTED],
   }),
   play: async (context) => {
     await syncAll(context)
-    await shown(page(context).findByText("2 instances synced", {}, SYNC_WAIT))
-    const alert = await syncProblems(context, "radarr-4k did not sync")
-    await expect(alert.getAllByRole("listitem")).toHaveLength(1)
+    await shown(page(context).findByText("sonarr-main: synced", {}, SYNC_WAIT))
+    const alert = await syncProblems(context, "2 instances did not sync")
+    await expect(alert.getAllByRole("listitem")).toHaveLength(2)
+    await expectDetailsLink(alert, "radarr-main")
+    await expectDetailsLink(alert, "radarr-4k")
   },
 })
 
@@ -987,7 +999,7 @@ export const SyncRejected = meta.story({
   ),
   play: async (context) => {
     await syncNow(context, "radarr-main")
-    const alert = await syncProblems(context, "radarr-main did not sync")
+    const alert = await syncProblems(context, "1 instance did not sync")
     await expect(
       alert.getByText(
         "Fix its configuration first: The base URL is not a valid URL.",
@@ -1007,7 +1019,7 @@ export const SyncUnreachable = meta.story({
   beforeEach: answering(http.post(SYNC_JOBS, () => HttpResponse.error())),
   play: async (context) => {
     await syncAll(context)
-    const alert = await syncProblems(context, "All instances did not sync")
+    const alert = await syncProblems(context, "No instances synced")
     await expect(
       alert.getByText("Cannot reach the Recyclarr server", { exact: false })
     ).toBeVisible()
@@ -1019,12 +1031,12 @@ export const SyncAlertDismissed = meta.story({
   beforeEach: syncing({ "radarr-4k": [KEY_REJECTED] }),
   play: async (context) => {
     await syncNow(context, "radarr-4k")
-    const alert = await syncProblems(context, "radarr-4k did not sync")
+    const alert = await syncProblems(context, "1 instance did not sync")
     await userEvent.click(alert.getByRole("button", { name: "Dismiss" }))
     await expect(page(context).queryByRole("alert")).toBeNull()
     await syncEnded(context, "radarr-4k")
     await syncNow(context, "radarr-4k")
-    await syncProblems(context, "radarr-4k did not sync")
+    await syncProblems(context, "1 instance did not sync")
   },
 })
 
@@ -1035,7 +1047,7 @@ export const SyncFixed = meta.story({
   }),
   play: async (context) => {
     await syncNow(context, "radarr-4k")
-    await syncProblems(context, "radarr-4k did not sync")
+    await syncProblems(context, "1 instance did not sync")
     await syncEnded(context, "radarr-4k")
     await syncNow(context, "radarr-4k")
     await shown(page(context).findByText("radarr-4k: synced", {}, SYNC_WAIT))
@@ -1074,16 +1086,13 @@ export const EditCanceled = meta.story({
 
 /**
  * The page's address names an instance, as other pages link to it: its panel opens once the list
- * loads, in edit mode for an API instance. Closing it leaves the page.
+ * loads, in edit mode for an API instance.
  */
 export const OpenedFromAddress = meta.story({
   args: { openInstance: "radarr-4k" },
   play: async (context) => {
     const panel = within(await shown(page(context).findByRole("dialog")))
     await expect(panel.getByLabelText("Name")).toHaveValue("radarr-4k")
-    await userEvent.click(panel.getByRole("button", { name: "Cancel" }))
-    await closed(context, "dialog")
-    await card(context, "radarr-4k")
   },
 })
 
@@ -1099,12 +1108,31 @@ export const YamlOpenedFromAddress = meta.story({
   },
 })
 
-/** An address naming an instance the server does not have shows the page with no panel. */
+/**
+ * An address naming an instance the server does not have, such as an old link to a renamed or
+ * deleted one, opens no panel and says so in an alert the user can dismiss.
+ */
 export const UnknownInstanceInAddress = meta.story({
   args: { openInstance: "radarr-gone" },
   play: async (context) => {
     await card(context, "radarr-4k")
     await expect(page(context).queryByRole("dialog")).toBeNull()
+    const alert = within(await page(context).findByRole("alert"))
+    await expect(alert.getByText("Instance not found")).toBeVisible()
+    await expect(alert.getByText("radarr-gone")).toBeVisible()
+    await expect(
+      alert.getByText("It may have been renamed or deleted.", { exact: false })
+    ).toBeVisible()
+  },
+})
+
+/** Dismissing the alert about an unknown name removes it. */
+export const UnknownInstanceDismissed = meta.story({
+  args: { openInstance: "radarr-gone" },
+  play: async (context) => {
+    const alert = within(await page(context).findByRole("alert"))
+    await userEvent.click(alert.getByRole("button", { name: "Dismiss" }))
+    await expect(page(context).queryByRole("alert")).toBeNull()
   },
 })
 

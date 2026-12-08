@@ -50,7 +50,6 @@ function stats(view?: SyncResultsView): PageStat[] {
     {
       label: "Result",
       value: view && (result ? result.label : "Running"),
-      note: view?.resultNote,
       tone: result?.tone,
     },
     {
@@ -130,6 +129,21 @@ function DidNotRun(props: { job: GetSyncJobResponse }) {
   )
 }
 
+/** The one place the page says the sync stopped early, and why when the server logged it. */
+function StoppedEarly(props: { reference?: string }) {
+  return (
+    <Alert variant="destructive">
+      <CircleAlert />
+      <AlertTitle>The sync did not finish</AlertTitle>
+      <AlertDescription>
+        {props.reference
+          ? `Unexpected error. Server log reference: ${props.reference}.`
+          : "The server stopped during the sync."}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 /**
  * The instances of a sync, with Collapse all above them, and any banner about the whole sync.
  * Every instance starts closed, so the page opens as a short list the user drills into; inside
@@ -144,15 +158,7 @@ function Results(props: { view: SyncResultsView }) {
   ])
   return (
     <>
-      {view.fault && (
-        <Alert variant="destructive">
-          <CircleAlert />
-          <AlertTitle>The sync did not finish</AlertTitle>
-          <AlertDescription>
-            Unexpected error. Server log reference: {view.fault}.
-          </AlertDescription>
-        </Alert>
-      )}
+      {view.stoppedEarly && <StoppedEarly {...view.stoppedEarly} />}
       <div className="flex flex-col gap-3">
         {!view.running && (
           <div className="flex justify-end">

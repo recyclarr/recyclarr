@@ -31,23 +31,23 @@ export const Default = meta.story({
 /** Sync results the user can dismiss, with each kind of reason. */
 export const Dismissible = meta.story({
   args: {
-    title: "Some instances did not sync",
+    title: "4 instances did not sync",
     onDismiss: fn(),
     problems: [
       {
         id: "sonarr-main",
         subject: "sonarr-main",
-        message: "Failed",
+        message: "The server rejected the API key.",
       },
       {
         id: "radarr-main",
         subject: "radarr-main",
-        message: "Partly synced",
+        message: "Custom Formats failed; Quality Sizes partly synced.",
       },
       {
         id: "radarr-4k",
         subject: "radarr-4k",
-        message: "Did not finish",
+        message: "Did not finish.",
       },
       {
         id: "sonarr-anime",
@@ -69,19 +69,19 @@ export const Dismissible = meta.story({
 export const WithLinks = meta.story({
   decorators: [withStoryRouter],
   args: {
-    title: "Some instances did not sync",
+    title: "2 instances did not sync",
     onDismiss: fn(),
     problems: [
       {
         id: "sonarr-main",
         subject: "sonarr-main",
-        message: "Failed",
+        message: "The server rejected the API key.",
         link: { label: "Details", to: "/instances" },
       },
       {
         id: "radarr-main",
         subject: "radarr-main",
-        message: "Partly synced",
+        message: "Custom Formats failed.",
         link: { label: "Details", to: "/instances" },
       },
       {

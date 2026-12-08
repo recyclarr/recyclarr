@@ -223,8 +223,9 @@ function NoInstances(props: { onAdd: () => void }) {
 type SyncProblem = { reason: string; jobId?: string }
 
 /**
- * One alert line for each instance whose latest sync, or refused start, did not sync. A line for
- * a sync that ran links to its results, with that instance first.
+ * One alert for every instance whose latest sync, or refused start, did not sync, titled with
+ * their count so no name repeats. Each line gives the one-line reason, which the card's badge
+ * cannot say; a line for a sync that ran links to its results, with that instance first.
  */
 function SyncProblems(props: {
   problems: ReadonlyMap<string, SyncProblem>
@@ -243,12 +244,13 @@ function SyncProblems(props: {
         }
       : undefined,
   }))
+  const instances = problems.filter((p) => p.subject !== ALL_INSTANCES).length
   return (
     <ProblemListAlert
       title={
-        problems.length === 1
-          ? `${problems[0].subject} did not sync`
-          : "Some instances did not sync"
+        instances === 0
+          ? "No instances synced"
+          : `${instances} ${instances === 1 ? "instance" : "instances"} did not sync`
       }
       problems={problems}
       onDismiss={props.onDismiss}
@@ -275,7 +277,8 @@ const panelOf = (instance: InstanceResponse): FormTarget => ({
  *
  * `openInstance` names the instance whose panel is open, so other pages can link to it; the page
  * reports opening and closing that panel through `onOpenInstanceChange`. A name the server does
- * not have opens nothing. The Add panel has no name and stays inside the page.
+ * not have opens an alert instead, and dismissing it clears the name. The Add panel has no name
+ * and stays inside the page.
  */
 export function InstancesPage(props: {
   openInstance?: string
@@ -297,6 +300,7 @@ export function InstancesPage(props: {
 
   const named = props.openInstance?.toLowerCase()
   const linked = instances.find((i) => i.name.toLowerCase() === named)
+  const unknownName = list.isSuccess && !linked ? props.openInstance : undefined
   const openTarget: FormTarget | undefined = adding
     ? { mode: "add" }
     : linked && panelOf(linked)
@@ -381,6 +385,20 @@ export function InstancesPage(props: {
       />
 
       <FilesUnreadable files={unreadableFiles(diagnostics.data?.diagnostics)} />
+      {unknownName && (
+        <ProblemListAlert
+          title="Instance not found"
+          severity="warning"
+          problems={[
+            {
+              id: unknownName,
+              subject: unknownName,
+              message: "It may have been renamed or deleted.",
+            },
+          ]}
+          onDismiss={() => props.onOpenInstanceChange(undefined)}
+        />
+      )}
       <SyncProblems
         problems={syncProblems}
         onDismiss={() => setSyncProblems(new Map())}

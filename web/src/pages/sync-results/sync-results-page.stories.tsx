@@ -7,6 +7,8 @@ import { HOME, NAV } from "@/navigation"
 
 import preview from "../../../.storybook/preview"
 import {
+  FAULTED_JOB,
+  FAULTED_RESULTS,
   finishedJob,
   INTERRUPTED_JOB,
   INTERRUPTED_RESULTS,
@@ -271,25 +273,44 @@ export const Preview = meta.story({
   },
 })
 
+/** Expects the instance the sync stopped during as Failed and the one it never reached as Skipped. */
+async function expectStoppedInstances(canvas: Canvas) {
+  const failed = await headingStarting(canvas, 2, "radarr-4k")
+  await expect(failed).toHaveTextContent("Failed")
+  await expect(failed).not.toHaveTextContent("stopped")
+  const skipped = await headingStarting(canvas, 2, "sonarr-main")
+  await expect(skipped).toHaveTextContent("Skipped")
+  await expect(skipped).not.toHaveTextContent("stopped")
+}
+
 /**
- * The server stopped during the sync: the header says it stopped early and an alert gives the
- * error reference. The instance it was syncing failed and the one it never reached is skipped,
- * each shown by its badge alone.
+ * The server stopped during the sync: one alert says so, and nothing else on the page repeats
+ * it. The instance it was syncing failed and the one it never reached is skipped, each shown by
+ * its badge alone.
  */
 export const Interrupted = meta.story({
   beforeEach: serving(INTERRUPTED_JOB, INTERRUPTED_RESULTS),
   play: async ({ canvas }) => {
+    const alert = within(await canvas.findByRole("alert"))
+    await expect(alert.getByText("The sync did not finish")).toBeVisible()
     await expect(
-      await canvas.findByText("The sync did not finish")
+      alert.getByText("The server stopped during the sync.")
     ).toBeVisible()
-    await expect(canvas.getByText(/reference: 7f3a9c2e/)).toBeVisible()
-    await expect(canvas.getByText("the sync stopped early")).toBeVisible()
-    const failed = await headingStarting(canvas, 2, "radarr-4k")
-    await expect(failed).toHaveTextContent("Failed")
-    await expect(failed).not.toHaveTextContent("stopped")
-    const skipped = await headingStarting(canvas, 2, "sonarr-main")
-    await expect(skipped).toHaveTextContent("Skipped")
-    await expect(skipped).not.toHaveTextContent("stopped")
+    await expect(canvas.queryByText(/stopped early/)).toBeNull()
+    await expectStoppedInstances(canvas)
+  },
+})
+
+/** An unexpected error stopped the sync: the same alert gives its server log reference. */
+export const Faulted = meta.story({
+  beforeEach: serving(FAULTED_JOB, FAULTED_RESULTS),
+  play: async ({ canvas }) => {
+    const alert = within(await canvas.findByRole("alert"))
+    await expect(alert.getByText("The sync did not finish")).toBeVisible()
+    await expect(
+      alert.getByText("Unexpected error. Server log reference: 7f3a9c2e.")
+    ).toBeVisible()
+    await expectStoppedInstances(canvas)
   },
 })
 

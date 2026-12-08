@@ -57,8 +57,6 @@ export type ResourceTypeView = {
   changes: Change[]
   /** Items that already matched. */
   unchanged: number
-  /** For a skipped resource type, the one whose failure stopped it, such as "Custom Formats". */
-  skippedBecause?: string
 }
 
 export type InstanceResultView = {
@@ -81,12 +79,14 @@ export type SyncResultsView = {
   running: boolean
   /** How the whole sync went; absent while it waits or runs. */
   result?: SyncJobResultsResponse["status"]
-  resultNote?: string
   when: { label: "Started" | "Finished"; at?: string }
   startedBy: string
   preview: boolean
-  /** The reference of an unexpected error that stopped the whole sync. */
-  fault?: string
+  /**
+   * Set when the sync stopped before it finished: an unexpected error, whose server log
+   * `reference` it carries, or a server stop, which has none.
+   */
+  stoppedEarly?: { reference?: string }
   instances: InstanceResultView[]
 }
 
@@ -270,21 +270,31 @@ function resourceTypeViews(
   return keys.flatMap((key) => {
     const pipeline: AnyPipeline | null | undefined = result.pipelines[key]
     if (!pipeline) return []
-    const blocker = pipeline.blockedBy
     return [
       {
         key,
         title: RESOURCE_TYPES[key],
         kind: pipeline.status === "blocked" ? "skipped" : pipeline.status,
-        problems: (pipeline.outcomes ?? []).map(fromOutcome),
+        problems: [
+          ...(pipeline.outcomes ?? []).map(fromOutcome),
+          ...blockedNote(pipeline.blockedBy),
+        ],
         ...resourceTypeChanges(key, result.pipelines),
-        skippedBecause: blocker
-          ? RESOURCE_TYPES[BLOCKING_RESOURCE_TYPES[blocker]]
-          : undefined,
       },
     ]
   })
 }
+
+/** A note on a resource type skipped because `blocker` failed, which its badge cannot say. */
+const blockedNote = (blocker?: BlockingPipeline | null): ResultProblem[] =>
+  blocker
+    ? [
+        {
+          severity: "info",
+          message: `Skipped because ${RESOURCE_TYPES[BLOCKING_RESOURCE_TYPES[blocker]]} did not sync.`,
+        },
+      ]
+    : []
 
 /** How many items the sync changed for the instance; its badge says how the sync went. */
 function instanceLine(resourceTypes: ResourceTypeView[]) {
@@ -326,7 +336,7 @@ function finishedInstance(
 
 /**
  * An instance's result from the job record alone. Its badge is all it shows: the server has no
- * results for it until the whole sync ends, and the page header says when a sync stopped early.
+ * results for it until the whole sync ends, and the page's alert says when a sync stopped early.
  */
 const PROGRESS: Record<InstanceSnapshotResponse["status"], SyncResultKind> = {
   pending: "waiting",
@@ -407,12 +417,13 @@ export function finishedView(
   return {
     running: false,
     result: results.status,
-    resultNote:
-      job.status === "Interrupted" ? "the sync stopped early" : undefined,
     when: { label: "Finished", at: job.finishedAt ?? undefined },
     startedBy: STARTED_BY[job.trigger] ?? job.trigger,
     preview: job.preview,
-    fault: results.fault?.reference,
+    stoppedEarly:
+      results.fault || job.status === "Interrupted"
+        ? { reference: results.fault?.reference }
+        : undefined,
     instances: ordered([...finished, ...unfinished], focus),
   }
 }

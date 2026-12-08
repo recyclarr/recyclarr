@@ -64,16 +64,6 @@ export const Default = meta.story({
   },
 })
 
-/** A resource type skipped because another failed names the one that failed. */
-export const SkippedByFailure = meta.story({
-  args: { instance: instanceView("sonarr-anime") },
-  play: async ({ canvas }) => {
-    const row = canvas.getByText("Quality Profiles").closest("li")
-    await expect(row).toHaveTextContent("Skipped")
-    await expect(row).toHaveTextContent("Custom Formats did not sync")
-  },
-})
-
 /** Sonarr or Radarr could not be reached, so no resource type ran. */
 export const Unreachable = meta.story({
   args: { instance: instanceView("radarr-old") },

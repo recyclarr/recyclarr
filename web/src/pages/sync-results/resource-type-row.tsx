@@ -98,14 +98,9 @@ function ChangeChips(props: {
   return <Chips counts={counts} />
 }
 
-/**
- * The Changes text for a row with no chips. A skipped row names the resource type whose failure
- * stopped it, the one thing its badge cannot say.
- */
+/** The Changes text for a row with no chips; a skipped row has none, its badge says enough. */
 function quietText(r: ResourceTypeView) {
-  if (r.kind === "skipped") {
-    return r.skippedBecause && `${r.skippedBecause} did not sync`
-  }
+  if (r.kind === "skipped") return undefined
   return r.kind === "failed" ? "Nothing synced" : "No changes"
 }
 

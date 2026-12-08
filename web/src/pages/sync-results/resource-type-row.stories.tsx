@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { expect, userEvent, within } from "storybook/test"
 
 import { cn } from "cn"
 
@@ -74,7 +75,19 @@ export const NoChanges = meta.story({
   args: { resourceType: resourceTypeView("radarr-kids", "customFormats") },
 })
 
-/** Did not run because a resource type it depends on did not sync; its badge says so. */
+/**
+ * Did not run because a resource type it depends on did not sync: its badge says Skipped, and a
+ * note it opens to names the one that failed.
+ */
 export const Skipped = meta.story({
   args: { resourceType: resourceTypeView("sonarr-anime", "qualityProfiles") },
+  play: async ({ canvas }) => {
+    const row = canvas.getByRole("button", { name: /^Quality Profiles/ })
+    await expect(row).toHaveTextContent("Skipped")
+    await expect(within(row).getByLabelText("1 note")).toBeVisible()
+    await userEvent.click(row)
+    await expect(
+      await canvas.findByText("Skipped because Custom Formats did not sync.")
+    ).toBeVisible()
+  },
 })

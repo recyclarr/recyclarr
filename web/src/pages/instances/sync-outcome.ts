@@ -1,11 +1,17 @@
 import { ApiError } from "@/api/fetch"
 import type {
   CreateSyncJobProblemDetails,
+  PipelineStatus,
   SyncInstanceResultsResponse,
   SyncJobResultsResponse,
 } from "@/api/generated/recyclarr"
 
-import { errorMessage } from "@/lib/instance-display"
+import {
+  errorMessage,
+  FAILURE_REASONS,
+  faultReason,
+} from "@/lib/instance-display"
+import { RESOURCE_TYPES, type ResourceTypeKey } from "@/lib/resource-types"
 
 /** The subject of a line about a Sync all request rather than one instance. */
 export const ALL_INSTANCES = "All instances"
@@ -18,15 +24,49 @@ export type SyncOutcome =
   | { name: string; synced: true }
   | { name: string; synced: false; reason: string; jobId?: string }
 
-/**
- * How an instance's sync ended, in a word or two; the sync results the line links to say why.
- */
+/** The words for a result with no more specific reason. */
 const OUTCOMES: Record<
   Exclude<SyncInstanceResultsResponse["status"], "succeeded">,
   string
 > = {
-  failed: "Failed",
-  partial: "Partly synced",
+  failed: "Failed.",
+  partial: "Partly synced.",
+}
+
+const PART_RESULTS: Partial<Record<PipelineStatus, string>> = {
+  failed: "failed",
+  partial: "partly synced",
+}
+
+/**
+ * The resource types that failed or partly synced, such as "Custom Formats failed". Skipped
+ * ones are left out: the failure that stopped them is already listed, and the sync results say
+ * which it stopped.
+ */
+function partsNotSynced(result: SyncInstanceResultsResponse) {
+  const keys = Object.keys(RESOURCE_TYPES) as ResourceTypeKey[]
+  const parts = keys.flatMap((key) => {
+    const status: PipelineStatus | undefined = result.pipelines[key]?.status
+    const word = status && PART_RESULTS[status]
+    return word ? [`${RESOURCE_TYPES[key]} ${word}`] : []
+  })
+  return parts.length > 0 ? `${parts.join("; ")}.` : undefined
+}
+
+/**
+ * Why an instance did not fully sync, in one line, first match wins: Sonarr or Radarr could not
+ * be used, an unexpected error, a settings problem that stopped every part, or the parts that
+ * did not sync. The sync results the line links to tell the rest.
+ */
+function reasonOf(
+  result: SyncInstanceResultsResponse,
+  status: keyof typeof OUTCOMES
+) {
+  if (result.failure) return FAILURE_REASONS[result.failure]
+  if (result.fault) return faultReason(result.fault)
+  const blocking = result.planningOutcomes?.find((o) => o.blocking)
+  if (blocking) return blocking.message
+  return partsNotSynced(result) ?? OUTCOMES[status]
 }
 
 /**
@@ -46,13 +86,13 @@ export function finishedOutcomes(
     ...results.instances.map((r): SyncOutcome =>
       r.status === "succeeded"
         ? { name: r.name, synced: true }
-        : { name: r.name, synced: false, reason: OUTCOMES[r.status], jobId }
+        : { name: r.name, synced: false, reason: reasonOf(r, r.status), jobId }
     ),
     ...missing.map((name): SyncOutcome => ({
       name,
       synced: false,
       jobId,
-      reason: "Did not finish",
+      reason: "Did not finish.",
     })),
   ]
 }
