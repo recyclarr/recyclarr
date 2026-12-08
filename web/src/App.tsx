@@ -235,8 +235,30 @@ const instancesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "instances",
   staticData: { title: "Instances" },
-  component: InstancesPage,
+  validateSearch: (search: Record<string, unknown>): { instance?: string } =>
+    typeof search.instance === "string" ? { instance: search.instance } : {},
+  component: InstancesRoute,
 })
+
+/**
+ * The Instances page; `?instance=` names the instance whose panel is open. Opening and closing a
+ * panel replaces the history entry, so Back leaves the page instead of reopening a closed panel.
+ */
+function InstancesRoute() {
+  const { instance } = instancesRoute.useSearch()
+  const navigate = instancesRoute.useNavigate()
+  return (
+    <InstancesPage
+      openInstance={instance}
+      onOpenInstanceChange={(name) =>
+        void navigate({
+          search: name === undefined ? {} : { instance: name },
+          replace: true,
+        })
+      }
+    />
+  )
+}
 
 const syncResultsRoute = createRoute({
   getParentRoute: () => appRoute,

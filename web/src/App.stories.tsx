@@ -1,7 +1,7 @@
 import type { StoryContext } from "@storybook/react-vite"
 import { createMemoryHistory } from "@tanstack/react-router"
 import { delay, http, HttpResponse } from "msw"
-import { expect, userEvent, waitFor } from "storybook/test"
+import { expect, userEvent, waitFor, within } from "storybook/test"
 
 import preview from "../.storybook/preview"
 import { App, createAppRouter, type AppRouter } from "./App"
@@ -9,6 +9,7 @@ import {
   answering,
   LAST_JOB_ID,
   SONARR_MAIN,
+  SONARR_MAIN_REJECTED,
 } from "./pages/instances/story-fixtures"
 import {
   finishedJob,
@@ -205,6 +206,32 @@ export const BackToOtherSync = meta.story({
     await expect(
       await canvas.findByRole("link", { name: "Back to Sync results" })
     ).toHaveAttribute("href", `/syncs/${JOB_ID}`)
+  },
+})
+
+/**
+ * An Overview row with configuration errors opens the instance's panel at the Instances page's
+ * address for it. Closing the panel returns the address to `/instances` without a history entry,
+ * so Back leads to Overview.
+ */
+export const InstancePanelAddress = meta.story({
+  parameters: { path: "/overview" },
+  beforeEach: answering(
+    http.get(INSTANCES, () =>
+      HttpResponse.json({ instances: [SONARR_MAIN_REJECTED] })
+    )
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(
+      await canvas.findByRole("link", { name: /sonarr-main/ })
+    )
+    await expectAddress("/instances?instance=sonarr-main")
+    const body = within(canvasElement.ownerDocument.body)
+    await body.findByRole("dialog")
+    await userEvent.keyboard("{Escape}")
+    await expectAddress("/instances")
+    router.history.back()
+    await expectAddress("/overview")
   },
 })
 

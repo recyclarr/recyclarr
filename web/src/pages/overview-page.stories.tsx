@@ -356,8 +356,8 @@ export const SyncEnds = meta.story({
 })
 
 /**
- * Configuration errors show as Error, with what syncs do until they are fixed. A row with a last
- * sync still links to it; one that never synced does not.
+ * Configuration errors show as Error, with what syncs do until they are fixed. Each row links to
+ * the instance's panel, which lists the errors, whether or not it synced before.
  */
 export const ConfigurationErrors = meta.story({
   beforeEach: serving([
@@ -371,14 +371,17 @@ export const ConfigurationErrors = meta.story({
       "Sonarr · 2 configuration errors. Not syncing until fixed."
     )
     await expect(invalid).toBeVisible()
-    await expect(invalid.closest("a")).toBeNull()
+    await expect(invalid.closest("a")).toHaveAttribute(
+      "href",
+      "/instances?instance=sonarr-anime"
+    )
     await expect(
       list
         .getByText(
           "Sonarr · 1 configuration error. Syncing the last working configuration until fixed."
         )
         .closest("a")
-    ).toHaveAttribute("href", `/syncs/${LAST_JOB_ID}?instance=sonarr-main`)
+    ).toHaveAttribute("href", "/instances?instance=sonarr-main")
   },
 })
 

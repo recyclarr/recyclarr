@@ -83,14 +83,21 @@ export const isSyncing = (instance: InstanceResponse) =>
 export type StatusKind = "syncing" | "error" | "partial" | "healthy" | "never"
 
 /**
+ * The page that explains an instance's status: its last sync's results, or the instance's own
+ * panel when the problem is its configuration, which no sync result shows.
+ */
+export type StatusDetails =
+  { page: "syncResults"; jobId: string } | { page: "instance" }
+
+/**
  * An instance's status as pages show it: a badge for how bad it is, and a line that says why
- * (none before the first sync, when the badge says it all). `lastSyncJobId` is the instance's last
- * sync, present whenever one exists, so pages link the status to that sync's results.
+ * (none before the first sync, when the badge says it all). `details` is where pages link the
+ * status; an instance that never synced and has no configuration errors has none.
  */
 export type InstanceStatus = {
   kind: StatusKind
   line?: string
-  lastSyncJobId?: string
+  details?: StatusDetails
 }
 
 /**
@@ -116,7 +123,7 @@ function settledStatus(instance: InstanceResponse): InstanceStatus {
     return {
       kind: "error",
       line: `${errors}. ${effect}`,
-      lastSyncJobId: instance.lastSync?.jobId,
+      details: { page: "instance" },
     }
   }
   return lastSyncStatus(instance.lastSync)
@@ -124,7 +131,10 @@ function settledStatus(instance: InstanceResponse): InstanceStatus {
 
 function lastSyncStatus(lastSync?: LastSyncResponse | null): InstanceStatus {
   if (!lastSync) return { kind: "never" }
-  return { ...lastSyncKind(lastSync), lastSyncJobId: lastSync.jobId }
+  return {
+    ...lastSyncKind(lastSync),
+    details: { page: "syncResults", jobId: lastSync.jobId },
+  }
 }
 
 function lastSyncKind(lastSync: LastSyncResponse): InstanceStatus {

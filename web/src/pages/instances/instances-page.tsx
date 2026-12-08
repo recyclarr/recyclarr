@@ -256,28 +256,55 @@ function SyncProblems(props: {
   )
 }
 
+const sameTarget = (a: FormTarget, b: FormTarget) =>
+  a.mode === b.mode &&
+  (a.mode === "add" || (b.mode !== "add" && a.instance === b.instance))
+
+/** The panel for an existing instance: view for a YAML instance, edit for an API instance. */
+const panelOf = (instance: InstanceResponse): FormTarget => ({
+  mode: instance.source === "yaml" ? "view" : "edit",
+  instance,
+})
+
 /**
  * Lists every Sonarr and Radarr instance the server knows, from YAML files and from the API, with
  * add, edit, and delete for API instances, and starts syncs. Unreadable YAML files show as alerts
  * above the list. Every sync the server runs, whatever started it, shows on its cards, and its
  * result shows when it ends: a pop-up for instances that synced, and an alert line for each that
  * did not, kept until a later sync of that instance succeeds or the user dismisses the alert.
+ *
+ * `openInstance` names the instance whose panel is open, so other pages can link to it; the page
+ * reports opening and closing that panel through `onOpenInstanceChange`. A name the server does
+ * not have opens nothing. The Add panel has no name and stays inside the page.
  */
-export function InstancesPage() {
+export function InstancesPage(props: {
+  openInstance?: string
+  onOpenInstanceChange: (name?: string) => void
+}) {
   const queryClient = useQueryClient()
   const [syncProblems, setSyncProblems] = useState<
     ReadonlyMap<string, SyncProblem>
   >(new Map())
   const { list, start, isBusy } = useSyncTracking(showOutcomes)
   const diagnostics = useDiagnosticsList()
-  const [formTarget, setFormTarget] = useState<FormTarget>({ mode: "add" })
-  const [formOpen, setFormOpen] = useState(false)
+  const [adding, setAdding] = useState(false)
   const [deleteName, setDeleteName] = useState("")
   const [deleteOpen, setDeleteOpen] = useState(false)
 
   const instances = list.data?.instances ?? []
   const loading = list.isPending
   const anySyncing = instances.some(isBusy)
+
+  const named = props.openInstance?.toLowerCase()
+  const linked = instances.find((i) => i.name.toLowerCase() === named)
+  const openTarget: FormTarget | undefined = adding
+    ? { mode: "add" }
+    : linked && panelOf(linked)
+  // The last panel shown, so a closing panel keeps its content while it slides out
+  const [formTarget, setFormTarget] = useState<FormTarget>({ mode: "add" })
+  if (openTarget && !sameTarget(openTarget, formTarget)) {
+    setFormTarget(openTarget)
+  }
 
   function showOutcomes(outcomes: SyncOutcome[]) {
     const synced = outcomes.filter((o) => o.synced).map((o) => o.name)
@@ -313,14 +340,14 @@ export function InstancesPage() {
     })
   }
 
-  function openForm(target: FormTarget) {
-    setFormTarget(target)
-    setFormOpen(true)
+  function closePanel() {
+    if (adding) setAdding(false)
+    else props.onOpenInstanceChange(undefined)
   }
 
   function saved(instance: InstanceResponse) {
     refresh()
-    setFormOpen(false)
+    closePanel()
     toast.success(`${instance.name}: saved`)
   }
 
@@ -346,7 +373,7 @@ export function InstancesPage() {
             >
               <SyncLabel syncing={anySyncing} idle="Sync all" />
             </Button>
-            <Button onClick={() => openForm({ mode: "add" })}>
+            <Button onClick={() => setAdding(true)}>
               <Plus /> Add instance
             </Button>
           </>
@@ -367,7 +394,7 @@ export function InstancesPage() {
         />
       )}
       {list.isSuccess && instances.length === 0 && (
-        <NoInstances onAdd={() => openForm({ mode: "add" })} />
+        <NoInstances onAdd={() => setAdding(true)} />
       )}
       {(loading || instances.length > 0) && (
         // Columns follow the width beside the sidebar, not the screen: a column appears only when
@@ -386,12 +413,7 @@ export function InstancesPage() {
                   instance={i}
                   syncing={isBusy(i)}
                   onSync={() => startSync([i.name])}
-                  onOpen={() =>
-                    openForm({
-                      mode: i.source === "yaml" ? "view" : "edit",
-                      instance: i,
-                    })
-                  }
+                  onOpen={() => props.onOpenInstanceChange(i.name)}
                   onDelete={() => {
                     setDeleteName(i.name)
                     setDeleteOpen(true)
@@ -404,8 +426,8 @@ export function InstancesPage() {
       )}
 
       <InstanceFormSheet
-        open={formOpen}
-        onOpenChange={setFormOpen}
+        open={openTarget !== undefined}
+        onOpenChange={(open) => !open && closePanel()}
         target={formTarget}
         takenNames={instances
           .map((i) => i.name)

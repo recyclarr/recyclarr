@@ -161,7 +161,7 @@ export function InstanceResultCard(props: {
               className="h-auto self-start p-0"
               asChild
             >
-              <Link to="/instances">
+              <Link to="/instances" search={{ instance: instance.name }}>
                 Go to instance <ChevronRight />
               </Link>
             </Button>

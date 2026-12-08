@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { http, HttpResponse, type HttpHandler } from "msw"
 import { expect, userEvent, waitFor, within } from "storybook/test"
 
@@ -262,8 +263,17 @@ const server: HttpHandler[] = [
   }),
 ]
 
+/**
+ * The page with its panel address held in state, as the route holds it in `?instance=`.
+ * `openInstance` is the address the story opens with.
+ */
+function PageWithAddress(props: { openInstance?: string }) {
+  const [open, setOpen] = useState(props.openInstance)
+  return <InstancesPage openInstance={open} onOpenInstanceChange={setOpen} />
+}
+
 const meta = preview.meta({
-  component: InstancesPage,
+  component: PageWithAddress,
   parameters: {
     layout: "fullscreen",
     docs: {
@@ -1064,6 +1074,42 @@ export const EditCanceled = meta.story({
     await closed(context, "dialog")
     const again = await openEdit(context, "radarr-4k")
     await expect(again.getByLabelText("Name")).toHaveValue("radarr-4k")
+  },
+})
+
+/**
+ * The page's address names an instance, as other pages link to it: its panel opens once the list
+ * loads, in edit mode for an API instance. Closing it leaves the page.
+ */
+export const OpenedFromAddress = meta.story({
+  args: { openInstance: "radarr-4k" },
+  play: async (context) => {
+    const panel = within(await shown(page(context).findByRole("dialog")))
+    await expect(panel.getByLabelText("Name")).toHaveValue("radarr-4k")
+    await userEvent.click(panel.getByRole("button", { name: "Cancel" }))
+    await closed(context, "dialog")
+    await card(context, "radarr-4k")
+  },
+})
+
+/** A YAML instance named in the address opens in view mode. */
+export const YamlOpenedFromAddress = meta.story({
+  args: { openInstance: "sonarr-main" },
+  play: async (context) => {
+    const panel = within(await shown(page(context).findByRole("dialog")))
+    await expect(
+      panel.getByRole("heading", { name: "sonarr-main" })
+    ).toBeVisible()
+    await expect(panel.queryByRole("button", { name: "Save" })).toBeNull()
+  },
+})
+
+/** An address naming an instance the server does not have shows the page with no panel. */
+export const UnknownInstanceInAddress = meta.story({
+  args: { openInstance: "radarr-gone" },
+  play: async (context) => {
+    await card(context, "radarr-4k")
+    await expect(page(context).queryByRole("dialog")).toBeNull()
   },
 })
 

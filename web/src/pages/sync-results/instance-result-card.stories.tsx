@@ -52,8 +52,17 @@ const meta = preview.meta({
   ],
 })
 
-/** An instance that partly synced: its row with errors starts open. */
-export const Default = meta.story()
+/**
+ * An instance that partly synced: its row with errors starts open. "Go to instance" opens the
+ * instance's panel on the Instances page.
+ */
+export const Default = meta.story({
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("link", { name: "Go to instance" })
+    ).toHaveAttribute("href", "/instances?instance=radarr-4k")
+  },
+})
 
 /** Sonarr or Radarr could not be reached, so no resource type ran. */
 export const Unreachable = meta.story({

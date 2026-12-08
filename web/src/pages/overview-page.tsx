@@ -139,13 +139,29 @@ function RowContent({ instance, status }: Row) {
 
 const ROW = "-mx-2 flex items-center gap-2 rounded-md px-2 py-3"
 
+const LINKED_ROW = cn(
+  ROW,
+  "hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+)
+
+function RowChevron() {
+  return (
+    <ChevronRight
+      aria-hidden
+      className="size-4 shrink-0 text-muted-foreground"
+    />
+  )
+}
+
 /**
- * One instance and its status. When the line describes the last sync, the whole row links to
- * that sync's results with the instance first; an instance that never synced is a plain row.
+ * One instance and its status. The whole row links to the page that explains the status: the
+ * last sync's results with the instance first, or the instance's panel for configuration errors.
+ * An instance with neither is a plain row.
  */
 function InstanceRow(row: Row) {
-  const jobId = row.status.lastSyncJobId
-  if (!jobId) {
+  const details = row.status.details
+  const name = row.instance.name
+  if (!details) {
     return (
       <li className={ROW}>
         <RowContent {...row} />
@@ -156,21 +172,26 @@ function InstanceRow(row: Row) {
   }
   return (
     <li>
-      <Link
-        to="/syncs/$jobId"
-        params={{ jobId }}
-        search={{ instance: row.instance.name }}
-        className={cn(
-          ROW,
-          "hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-        )}
-      >
-        <RowContent {...row} />
-        <ChevronRight
-          aria-hidden
-          className="size-4 shrink-0 text-muted-foreground"
-        />
-      </Link>
+      {details.page === "syncResults" ? (
+        <Link
+          to="/syncs/$jobId"
+          params={{ jobId: details.jobId }}
+          search={{ instance: name }}
+          className={LINKED_ROW}
+        >
+          <RowContent {...row} />
+          <RowChevron />
+        </Link>
+      ) : (
+        <Link
+          to="/instances"
+          search={{ instance: name }}
+          className={LINKED_ROW}
+        >
+          <RowContent {...row} />
+          <RowChevron />
+        </Link>
+      )}
     </li>
   )
 }
