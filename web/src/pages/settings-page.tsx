@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { BookOpen, ExternalLink, type LucideIcon } from "lucide-react"
 
 import { useServerGet } from "@/api/generated/recyclarr"
-import logo from "@/assets/recyclarr.png"
+import logo from "@/assets/recyclarr.svg"
 import { PageHeader } from "@/components/page-header"
 import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"

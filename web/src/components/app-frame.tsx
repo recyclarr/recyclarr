@@ -8,7 +8,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-import logo from "@/assets/recyclarr.png"
+import logo from "@/assets/recyclarr.svg"
 import { BackLink, type BackLinkProps } from "@/components/back-link"
 import {
   Alert,

@@ -11,7 +11,7 @@ import {
   useAuthStartOidcSignIn,
   type SessionResponse,
 } from "@/api/generated/recyclarr"
-import logo from "@/assets/recyclarr.png"
+import logo from "@/assets/recyclarr.svg"
 import { errorMessage } from "@/lib/instance-display"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
