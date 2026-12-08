@@ -94,5 +94,5 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          wranglerVersion: 4.171.1
+          wranglerVersion: 4.172.1
           command: pages deploy storybook-static --project-name=recyclarr-storybook --branch=master
