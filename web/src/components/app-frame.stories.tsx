@@ -2,7 +2,7 @@ import { http, HttpResponse } from "msw"
 import { expect, fn, waitFor, within } from "storybook/test"
 
 import { withStoryRouter } from "@/lib/story-router"
-import { NAV } from "@/navigation"
+import { HOME, NAV } from "@/navigation"
 import { InstancesPage } from "@/pages/instances/instances-page"
 import { SyncResultsPage } from "@/pages/sync-results/sync-results-page"
 import {
@@ -35,7 +35,12 @@ const meta = preview.meta({
       )
     )
   },
-  args: { nav: NAV, currentHref: "/instances", children: <InstancesPage /> },
+  args: {
+    nav: NAV,
+    home: HOME,
+    currentHref: "/instances",
+    children: <InstancesPage />,
+  },
   // Page content and icon components cannot be edited as raw data
   argTypes: {
     children: { control: false },
@@ -88,6 +93,21 @@ export const PhoneMenuClosesOnNavigation = meta.story({
     )
     const menu = await within(document.body).findByRole("dialog")
     await userEvent.click(within(menu).getByRole("link", { name: "Overview" }))
+    await waitFor(() =>
+      expect(within(document.body).queryByRole("dialog")).toBeNull()
+    )
+  },
+})
+
+/** On a phone, the Recyclarr logo in the menu also closes the menu. */
+export const PhoneMenuClosesOnLogo = meta.story({
+  globals: { viewport: { value: "mobile1", isRotated: false } },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Toggle navigation" })
+    )
+    const menu = await within(document.body).findByRole("dialog")
+    await userEvent.click(within(menu).getByRole("link", { name: "Recyclarr" }))
     await waitFor(() =>
       expect(within(document.body).queryByRole("dialog")).toBeNull()
     )

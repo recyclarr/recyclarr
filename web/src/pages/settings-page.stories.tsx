@@ -6,7 +6,7 @@ import { expect } from "storybook/test"
 import { AppFrame } from "@/components/app-frame"
 import { withStoryRouter } from "@/lib/story-router"
 import { ThemeProvider, type Theme } from "@/lib/theme-provider"
-import { NAV } from "@/navigation"
+import { HOME, NAV } from "@/navigation"
 
 import preview from "../../.storybook/preview"
 import { SettingsPage } from "./settings-page"
@@ -43,7 +43,7 @@ const meta = preview.meta({
   decorators: [
     withThemeProvider,
     (Story: ComponentType) => (
-      <AppFrame nav={NAV} currentHref="/settings">
+      <AppFrame nav={NAV} home={HOME} currentHref="/settings">
         <Story />
       </AppFrame>
     ),

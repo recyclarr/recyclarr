@@ -2,7 +2,7 @@ import { expect } from "storybook/test"
 
 import { AppFrame } from "@/components/app-frame"
 import { withStoryRouter } from "@/lib/story-router"
-import { NAV } from "@/navigation"
+import { HOME, NAV } from "@/navigation"
 
 import preview from "../../.storybook/preview"
 import { NotFoundPage } from "./not-found-page"
@@ -12,7 +12,7 @@ const meta = preview.meta({
   parameters: { layout: "fullscreen" },
   decorators: [
     (Story) => (
-      <AppFrame nav={NAV} currentHref="/foo">
+      <AppFrame nav={NAV} home={HOME} currentHref="/foo">
         <Story />
       </AppFrame>
     ),

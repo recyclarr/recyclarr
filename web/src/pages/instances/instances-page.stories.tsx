@@ -14,7 +14,7 @@ import type {
 } from "@/api/generated/recyclarr"
 import { AppFrame } from "@/components/app-frame"
 import { withStoryRouter } from "@/lib/story-router"
-import { NAV } from "@/navigation"
+import { HOME, NAV } from "@/navigation"
 
 import preview from "../../../.storybook/preview"
 import { InstancesPage } from "./instances-page"
@@ -274,7 +274,7 @@ const meta = preview.meta({
   beforeEach: [seed(SAMPLE_INSTANCES), answering(...server)],
   decorators: [
     (Story) => (
-      <AppFrame nav={NAV} currentHref="/instances">
+      <AppFrame nav={NAV} home={HOME} currentHref="/instances">
         <Story />
       </AppFrame>
     ),

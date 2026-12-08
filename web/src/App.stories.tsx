@@ -136,6 +136,19 @@ export const RootAddress = meta.story({
   },
 })
 
+/** The Recyclarr logo leads to the Overview page from any page. */
+export const LogoLeadsHome = meta.story({
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole("link", { name: "Recyclarr" })
+    )
+    await expectAddress("/overview")
+    await expect(
+      canvas.getByRole("link", { name: "Overview" })
+    ).toHaveAttribute("aria-current", "page")
+  },
+})
+
 /**
  * A sync's address opens its results with the named instance first, no sidebar item marked, and
  * the tab titled for the page. Opened directly, the page has no back link.

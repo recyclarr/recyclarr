@@ -60,7 +60,7 @@ function UserFooter({ user }: { user: SignedInUser }) {
       </p>
       <Button
         variant="outline"
-        size="sm"
+        size="lg"
         disabled={user.signingOut}
         onClick={user.onSignOut}
       >
@@ -98,12 +98,18 @@ function SignOutFailedAlert({ user }: { user: SignedInUser }) {
   )
 }
 
-function Brand() {
+/** The logo and name, a link to the start page. On a phone, it also closes the menu. */
+function Brand(props: { home: string }) {
+  const { setOpenMobile } = useSidebar()
   return (
-    <span className="flex items-center gap-2 font-heading text-lg font-semibold">
+    <Link
+      to={props.home}
+      onClick={() => setOpenMobile(false)}
+      className="-m-1 flex w-fit items-center gap-2 rounded-md p-1 font-heading text-lg font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+    >
       <img src={logo} alt="" className="size-7" />
       Recyclarr
-    </span>
+    </Link>
   )
 }
 
@@ -148,7 +154,8 @@ function ownerOf(nav: NavItem[], href: string) {
  * The frame around every page: a sidebar with the main navigation, and the page content beside
  * it. Pages render inside it and never build their own navigation. Below 768 pixels the sidebar
  * hides; a top bar shows the logo and a menu button that slides the sidebar in over the page.
- * The sidebar marks the item that owns the page at `currentHref` (UX rules, Navigation). With
+ * The sidebar marks the item that owns the page at `currentHref` (UX rules, Navigation). The
+ * Recyclarr logo, in the sidebar and in the top bar, links to `home`. With
  * `back`, a link back to the page the user came from sits above the page title. The frame also
  * shows the pop-up messages that pages send with `toast()`. With `user`, the sidebar footer shows
  * who is signed in and a Sign out button. Sidebar links switch pages through the app's router, so
@@ -156,6 +163,7 @@ function ownerOf(nav: NavItem[], href: string) {
  */
 export function AppFrame(props: {
   nav: NavItem[]
+  home: string
   currentHref: string
   back?: BackLinkProps
   user?: SignedInUser
@@ -172,7 +180,7 @@ export function AppFrame(props: {
       <SidebarProvider>
         <Sidebar>
           <SidebarHeader className="p-4">
-            <Brand />
+            <Brand home={props.home} />
           </SidebarHeader>
           <SidebarContent>
             <SidebarGroup>
@@ -196,8 +204,9 @@ export function AppFrame(props: {
             widening the page */}
         <SidebarInset className="min-w-0">
           <header className="flex h-14 items-center gap-2 border-b px-4 md:hidden">
-            <SidebarTrigger />
-            <Brand />
+            {/* A 44px tap target; the negative margin lines the icon up with the page content */}
+            <SidebarTrigger className="-ml-2.5 size-11 [&_svg:not([class*='size-'])]:size-6" />
+            <Brand home={props.home} />
           </header>
           <div className="flex-1 px-4 py-6 md:px-8">
             {props.user?.signOutFailed && (

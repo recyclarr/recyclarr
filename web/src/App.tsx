@@ -19,16 +19,13 @@ import { isUnauthorized, useBrowserSession } from "@/api/session"
 import { AppFrame } from "@/components/app-frame"
 import type { BackLinkProps } from "@/components/back-link"
 import { pathOf, withOrigins } from "@/lib/origin-history"
-import { NAV } from "@/navigation"
+import { HOME, NAV } from "@/navigation"
 import { InstancesPage } from "@/pages/instances/instances-page"
 import { NotFoundPage } from "@/pages/not-found-page"
 import { OverviewPage } from "@/pages/overview-page"
 import { SettingsPage } from "@/pages/settings-page"
 import { CheckingSignIn, SignInPage } from "@/pages/sign-in-page"
 import { SyncResultsPage } from "@/pages/sync-results/sync-results-page"
-
-/** Where `/` and sign-in lead when the sign-in URL names no usable return address. */
-const HOME = "/overview"
 
 /**
  * The return address after sign-in, if `returnTo` is a path on this site. Anything that could
@@ -206,6 +203,7 @@ function AppLayout() {
   return (
     <AppFrame
       nav={NAV}
+      home={HOME}
       currentHref={location.pathname}
       back={backLinkFor(router, location)}
       user={

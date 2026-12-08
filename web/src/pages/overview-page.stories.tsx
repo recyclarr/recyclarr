@@ -8,7 +8,7 @@ import type {
 } from "@/api/generated/recyclarr"
 import { AppFrame } from "@/components/app-frame"
 import { withStoryRouter } from "@/lib/story-router"
-import { NAV } from "@/navigation"
+import { HOME, NAV } from "@/navigation"
 
 import preview from "../../.storybook/preview"
 import { OverviewPage } from "./overview-page"
@@ -83,7 +83,7 @@ const meta = preview.meta({
   beforeEach: serving(MIXED),
   decorators: [
     (Story) => (
-      <AppFrame nav={NAV} currentHref="/overview">
+      <AppFrame nav={NAV} home={HOME} currentHref="/overview">
         <Story />
       </AppFrame>
     ),
