@@ -16,8 +16,9 @@ helm install recyclarr oci://ghcr.io/recyclarr/charts/recyclarr \
 ```
 
 To sign in to the web UI, set `auth.local` (a username and password), `auth.oidc` (an identity
-provider), or both. `ingress` or `httpRoute` routes a host name to the web UI. Add your
-configuration files with `configs.files` or `configs.existingConfigMap`. Run
+provider), or both. The OIDC client ID and client secret can both come from an existing Secret, such
+as one an identity-provider operator writes. `ingress` or `httpRoute` routes a host name to the web
+UI. Add your configuration files with `configs.files` or `configs.existingConfigMap`. Run
 `helm show values oci://ghcr.io/recyclarr/charts/recyclarr` to see every value with its description.
 
 ## Documentation

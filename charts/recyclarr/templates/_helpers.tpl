@@ -74,6 +74,20 @@ is set. Fails when both are set. Call with (dict "values" <secret values> "path"
 {{- end }}
 
 {{/*
+auth.oidc.clientId in the shape of the other secret values, as YAML: a literal string becomes
+{value}, and existingSecretKey defaults to client-id. Empty when clientId is unset.
+*/}}
+{{- define "recyclarr.oidcClientId" -}}
+{{- $clientId := .Values.auth.oidc.clientId }}
+{{- if kindIs "string" $clientId }}
+{{- $clientId = dict "value" $clientId }}
+{{- end }}
+{{- with $clientId }}
+{{- merge (dict) . (dict "existingSecretKey" "client-id") | toYaml }}
+{{- end }}
+{{- end }}
+
+{{/*
 The secrets the server reads from files, as a YAML list of {variable, file, secret, key}: the
 variable names the file under /secrets, which the chart mounts from the Secret's key. Fails
 rendering for sign-in settings the server would reject at startup.
@@ -102,11 +116,14 @@ rendering for sign-in settings the server would reject at startup.
 {{- $files = append $files (merge (dict "variable" "RECYCLARR_AUTH_PASSWORD_FILE" "file" "password") $password) }}
 {{- end }}
 {{- $oidc := $auth.oidc }}
+{{- $clientId := include "recyclarr.secretSource" (dict
+  "values" (include "recyclarr.oidcClientId" . | fromYaml) "path" "auth.oidc.clientId"
+  "secret" (include "recyclarr.authSecretName" .) "key" "oidc-client-id") | fromYaml }}
 {{- $clientSecret := include "recyclarr.secretSource" (dict "values" $oidc.clientSecret
   "path" "auth.oidc.clientSecret" "secret" (include "recyclarr.authSecretName" .)
   "key" "oidc-client-secret") | fromYaml }}
-{{- if or $oidc.issuer $oidc.clientId $clientSecret $oidc.redirectUrl $oidc.allowedSubject $oidc.allowedEmail $oidc.autoRedirect }}
-{{- $required := dict "issuer" $oidc.issuer "clientId" $oidc.clientId "clientSecret" $clientSecret "redirectUrl" $oidc.redirectUrl }}
+{{- if or $oidc.issuer $clientId $clientSecret $oidc.redirectUrl $oidc.allowedSubject $oidc.allowedEmail $oidc.autoRedirect }}
+{{- $required := dict "issuer" $oidc.issuer "clientId" $clientId "clientSecret" $clientSecret "redirectUrl" $oidc.redirectUrl }}
 {{- $missing := list }}
 {{- range $name := list "issuer" "clientId" "clientSecret" "redirectUrl" }}
 {{- if not (index $required $name) }}
@@ -125,6 +142,7 @@ rendering for sign-in settings the server would reject at startup.
 {{- if and $oidc.autoRedirect $password }}
 {{- fail "auth.oidc.autoRedirect skips the sign-in page, so it cannot be combined with auth.local; remove one of them" }}
 {{- end }}
+{{- $files = append $files (merge (dict "variable" "RECYCLARR_AUTH_OIDC_CLIENT_ID_FILE" "file" "oidc-client-id") $clientId) }}
 {{- $files = append $files (merge (dict "variable" "RECYCLARR_AUTH_OIDC_CLIENT_SECRET_FILE" "file" "oidc-client-secret") $clientSecret) }}
 {{- end }}
 {{- toYaml $files }}
@@ -149,12 +167,11 @@ server applies its defaults.
 {{- end }}
 {{- $oidc := dict
   "ISSUER" $auth.oidc.issuer
-  "CLIENT_ID" $auth.oidc.clientId
   "REDIRECT_URL" $auth.oidc.redirectUrl
   "ALLOWED_SUBJECT" $auth.oidc.allowedSubject
   "ALLOWED_EMAIL" $auth.oidc.allowedEmail
   "AUTO_REDIRECT" (ternary "true" "" $auth.oidc.autoRedirect) }}
-{{- range $name := list "ISSUER" "CLIENT_ID" "REDIRECT_URL" "ALLOWED_SUBJECT" "ALLOWED_EMAIL" "AUTO_REDIRECT" }}
+{{- range $name := list "ISSUER" "REDIRECT_URL" "ALLOWED_SUBJECT" "ALLOWED_EMAIL" "AUTO_REDIRECT" }}
 {{- with index $oidc $name }}
 {{- $env = append $env (dict "name" (printf "RECYCLARR_AUTH_OIDC_%s" $name) "value" .) }}
 {{- end }}

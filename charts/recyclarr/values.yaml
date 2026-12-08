@@ -94,9 +94,22 @@ auth:
     # pattern: ^https?://
     # @schema
     issuer: ~
+    # The client ID, mounted as a file like clientSecret. Takes the same existingSecret,
+    # existingSecretKey (default client-id), and value settings, or the ID as a plain string.
+    # Identity-provider operators such as pocket-id-operator write the ID and secret into one
+    # Secret, for example:
+    #   clientId: { existingSecret: recyclarr-oidc, existingSecretKey: client_id }
+    #   clientSecret: { existingSecret: recyclarr-oidc, existingSecretKey: client_secret }
     # @schema
-    # type: [string, "null"]
-    # minLength: 1
+    # anyOf:
+    #   - type: [string, "null"]
+    #     minLength: 1
+    #   - type: object
+    #     additionalProperties: false
+    #     properties:
+    #       existingSecret: { type: [string, "null"] }
+    #       existingSecretKey: { type: string, minLength: 1 }
+    #       value: { type: [string, "null"], minLength: 1 }
     # @schema
     clientId: ~
     clientSecret:

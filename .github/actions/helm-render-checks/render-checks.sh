@@ -21,6 +21,9 @@ source=(--set=persistence.state.dataSourceRef.apiGroup=snapshot.storage.k8s.io
   --set=persistence.state.dataSourceRef.kind=VolumeSnapshot
   --set=persistence.state.dataSourceRef.name=s)
 local_user=(--set=auth.local.username=admin --set=auth.local.password.existingSecret=login)
+oidc=(--set=auth.oidc.issuer=https://id.example.com
+  --set=auth.oidc.clientId.existingSecret=oidc --set=auth.oidc.clientSecret.existingSecret=oidc
+  --set=auth.oidc.redirectUrl=https://r.example.com/api/v1/auth/oidc/callback)
 
 render "$key"
 render "$key" "${source[@]}"
@@ -35,10 +38,12 @@ render --set=apiKey.existingSecret=s \
   --set=priorityClassName=p --set=imagePullSecrets[0].name=reg \
   --set=httpRoute.enabled=true --set=httpRoute.parentRefs[0].name=gw
 render "$key" "${local_user[@]}"
+render "$key" "${oidc[@]}"
 
 reject
 reject --set=apiKey.value=short
 reject "$key" --set=apiKey.existingSecret=s
+reject "$key" "${oidc[@]}" --set=auth.oidc.clientId.value=recyclarr
 reject "$key" --set=configs.existingConfigMap=c --set=configs.files.a\\.yml=b
 reject "$key" --set=configs.files.a\\.txt=b
 reject "$key" --set=persistance.state.enabled=false

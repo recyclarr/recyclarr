@@ -105,12 +105,43 @@
               "type": "boolean"
             },
             "clientId": {
-              "minLength": 1,
-              "required": [],
-              "type": [
-                "string",
-                "null"
-              ]
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "required": [],
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "existingSecret": {
+                      "required": [],
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "existingSecretKey": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "value": {
+                      "minLength": 1,
+                      "required": [],
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [],
+                  "type": "object"
+                }
+              ],
+              "required": []
             },
             "clientSecret": {
               "additionalProperties": false,

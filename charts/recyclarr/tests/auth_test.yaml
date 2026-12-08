@@ -222,7 +222,7 @@ tests:
       - failedTemplate:
           errorPattern: "/auth/local/username"
 
-  - it: signs in through OIDC with a client secret from the chart's Secret
+  - it: signs in through OIDC with a client ID and secret from the chart's Secret
     template: templates/workload.yaml
     set:
       auth.oidc: &oidc
@@ -241,6 +241,8 @@ tests:
               value: ""
             - name: RECYCLARR_API_KEY_FILE
               value: /secrets/api-key
+            - name: RECYCLARR_AUTH_OIDC_CLIENT_ID_FILE
+              value: /secrets/oidc-client-id
             - name: RECYCLARR_AUTH_OIDC_CLIENT_SECRET_FILE
               value: /secrets/oidc-client-secret
             - name: RECYCLARR_DATA_DIR
@@ -249,8 +251,6 @@ tests:
               value: /state
             - name: RECYCLARR_AUTH_OIDC_ISSUER
               value: https://id.example.com
-            - name: RECYCLARR_AUTH_OIDC_CLIENT_ID
-              value: recyclarr
             - name: RECYCLARR_AUTH_OIDC_REDIRECT_URL
               value: https://recyclarr.example.com/api/v1/auth/oidc/callback
             - name: RECYCLARR_AUTH_OIDC_ALLOWED_EMAIL
@@ -263,10 +263,18 @@ tests:
             secret:
               name: t-recyclarr-auth
               items:
+                - key: oidc-client-id
+                  path: oidc-client-id
+      - contains:
+          path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources
+          content:
+            secret:
+              name: t-recyclarr-auth
+              items:
                 - key: oidc-client-secret
                   path: oidc-client-secret
 
-  - it: stores an inline client secret in the chart's Secret
+  - it: stores an inline client ID and secret in the chart's Secret
     template: templates/secret.yaml
     set:
       auth.oidc: *oidc
@@ -277,7 +285,110 @@ tests:
       - equal:
           path: stringData
           value:
+            oidc-client-id: recyclarr
             oidc-client-secret: client-secret-value
+
+  - it: stores a client ID given as a value in the chart's Secret
+    template: templates/secret.yaml
+    set:
+      auth.oidc:
+        <<: *oidc
+        clientId:
+          value: recyclarr
+    documentSelector:
+      path: metadata.name
+      value: t-recyclarr-auth
+    asserts:
+      - equal:
+          path: stringData.oidc-client-id
+          value: recyclarr
+
+  - it: reads the client ID and secret from one existing Secret
+    template: templates/workload.yaml
+    set:
+      auth.oidc:
+        <<: *oidc
+        clientId:
+          existingSecret: oidc
+          existingSecretKey: client_id
+        clientSecret:
+          existingSecret: oidc
+          existingSecretKey: client_secret
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: RECYCLARR_AUTH_OIDC_CLIENT_ID_FILE
+            value: /secrets/oidc-client-id
+      - contains:
+          path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources
+          content:
+            secret:
+              name: oidc
+              items:
+                - key: client_id
+                  path: oidc-client-id
+      - contains:
+          path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources
+          content:
+            secret:
+              name: oidc
+              items:
+                - key: client_secret
+                  path: oidc-client-secret
+
+  - it: reads the client ID from an existing Secret's client-id entry by default
+    template: templates/workload.yaml
+    set:
+      auth.oidc:
+        <<: *oidc
+        clientId:
+          existingSecret: oidc
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes[?(@.name == "secrets")].projected.sources
+          content:
+            secret:
+              name: oidc
+              items:
+                - key: client-id
+                  path: oidc-client-id
+
+  - it: creates no sign-in Secret for a client ID and secret from an existing Secret
+    template: templates/secret.yaml
+    set:
+      auth.oidc:
+        <<: *oidc
+        clientId:
+          existingSecret: oidc
+        clientSecret:
+          existingSecret: oidc
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: t-recyclarr-api-key
+
+  - it: rejects both an existing Secret and a value for the client ID
+    template: templates/workload.yaml
+    set:
+      auth.oidc:
+        <<: *oidc
+        clientId:
+          existingSecret: oidc
+          value: recyclarr
+    asserts:
+      - failedTemplate:
+          errorMessage: Set only one of auth.oidc.clientId.existingSecret and auth.oidc.clientId.value
+
+  - it: counts a client ID from an existing Secret toward a partial OIDC setup
+    template: templates/workload.yaml
+    set:
+      auth.oidc.clientId.existingSecret: oidc
+    asserts:
+      - failedTemplate:
+          errorMessage: OIDC sign-in is partly configured; also set auth.oidc.issuer, auth.oidc.clientSecret, auth.oidc.redirectUrl
 
   - it: runs the local user beside OIDC
     template: templates/workload.yaml
