@@ -83,9 +83,8 @@ Storybook, the web UI's component catalog, runs separately on <http://localhost:
 mise run web:storybook
 ```
 
-Each push that changes the web UI publishes the branch's Storybook to
-`https://<branch>--6b142fdf3410f8e08ad4a5bc.chromatic.com` once the Web UI checks pass. Pull
-requests from forks and `renovate/` branches do not publish.
+Each push to `master` that changes the web UI publishes its Storybook to
+<https://storybook.recyclarr.dev> once the Web UI checks pass.
 
 ### Testing Notifications
 
