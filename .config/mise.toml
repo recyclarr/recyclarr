@@ -16,7 +16,9 @@ RECYCLARR_AUTH_OIDC_REDIRECT_URL = "http://localhost:5173/api/v1/auth/oidc/callb
 [tools]
 # The Helm chart's values.schema.json is generated, so a helm-schema update can change it
 "aqua:dadav/helm-schema" = "0.24.0"
-bun = "latest"
+# CI installs bun from this file, so pin it; uv, pre-commit, and helm match the versions CI pins
+# in .github/ (Renovate groups each tool's updates into one PR)
+bun = "1.4.5"
 cloudflare-cf = "latest"
 dotnet = "11"
 ffmpeg = "latest"
@@ -25,10 +27,10 @@ ffmpeg = "latest"
 helm = "4.3.3"
 "npm:@microsoft/learn-cli" = "latest"
 "npm:httpyac" = "latest"
-pre-commit = "latest"
+pre-commit = "4.7.0"
 python = "latest"
 ttyd = { version = "latest", os = ["linux", "windows"] }
-uv = "latest"
+uv = "0.13.13"
 vhs = "latest"
 
 [vars]

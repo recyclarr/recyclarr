@@ -31,5 +31,20 @@
       commitMessagePrefix: "build(deps):",
       minimumGroupSize: 4,
     },
+    {
+      description: "One PR per tool pinned in both .config/mise.toml and GitHub Actions workflows",
+      groupName: "uv",
+      matchPackageNames: ["astral-sh/uv"],
+    },
+    {
+      description: "One PR per tool pinned in both .config/mise.toml and GitHub Actions workflows",
+      groupName: "pre-commit",
+      matchPackageNames: ["pre-commit", "pre-commit/pre-commit"],
+    },
+    {
+      description: "One PR per tool pinned in both .config/mise.toml and GitHub Actions workflows",
+      groupName: "helm",
+      matchPackageNames: ["helm/helm"],
+    },
   ],
 }
