@@ -1,4 +1,4 @@
-import { LayoutDashboard, Server } from "lucide-react"
+import { LayoutDashboard, Server, Settings } from "lucide-react"
 
 import type { NavItem } from "@/components/app-frame"
 
@@ -9,4 +9,5 @@ import type { NavItem } from "@/components/app-frame"
 export const NAV: NavItem[] = [
   { title: "Overview", href: "/overview", icon: LayoutDashboard },
   { title: "Instances", href: "/instances", icon: Server },
+  { title: "Settings", href: "/settings", icon: Settings },
 ]

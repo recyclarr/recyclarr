@@ -23,6 +23,7 @@ import { NAV } from "@/navigation"
 import { InstancesPage } from "@/pages/instances/instances-page"
 import { NotFoundPage } from "@/pages/not-found-page"
 import { OverviewPage } from "@/pages/overview-page"
+import { SettingsPage } from "@/pages/settings-page"
 import { CheckingSignIn, SignInPage } from "@/pages/sign-in-page"
 import { SyncResultsPage } from "@/pages/sync-results/sync-results-page"
 
@@ -256,6 +257,13 @@ function SyncResultsRoute() {
   return <SyncResultsPage key={jobId} jobId={jobId} focus={instance} />
 }
 
+const settingsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "settings",
+  staticData: { title: "Settings" },
+  component: SettingsPage,
+})
+
 const notFoundRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "$",
@@ -270,6 +278,7 @@ const routeTree = rootRoute.addChildren([
     overviewRoute,
     instancesRoute,
     syncResultsRoute,
+    settingsRoute,
     notFoundRoute,
   ]),
 ])

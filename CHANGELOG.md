@@ -10,7 +10,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Web UI: See what needs attention, manage and sync Sonarr and Radarr instances, and see what each
-  sync changed or could not change, in a browser at the server's address
+  sync changed or could not change, in a browser at the server's address. A light or dark theme
+  follows the device's setting unless you choose one in Settings
 - Web UI: Sign in through an OpenID Connect identity provider, such as pocket-id or Authelia, beside
   or instead of a username and password
 - Server: `RECYCLARR_AUTH_DISABLED=true` turns off web UI sign-in and the API key, for networks that

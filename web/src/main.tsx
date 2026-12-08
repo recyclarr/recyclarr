@@ -18,7 +18,7 @@ const router = createAppRouter()
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider defaultTheme="dark">
+      <ThemeProvider>
         <App router={router} />
       </ThemeProvider>
     </QueryClientProvider>

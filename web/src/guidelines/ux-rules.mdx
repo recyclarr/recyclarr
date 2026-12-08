@@ -39,11 +39,14 @@ up.
   columns as the screen widens.
 - Use one `default` (sea green) button per area for its main action. Other actions use `outline`,
   `secondary`, or `ghost`.
+- The Settings page is one column. Each section has a one-word heading ("Appearance") and one line
+  that says how its changes apply. About, with links to the documentation, GitHub, and Discord, is
+  always the last section.
 
 ## Navigation
 
 - The main navigation is the sidebar in `AppFrame`. The item that owns the current page shows with
-  sea green text on a tinted background.
+  sea green text on a tinted background. Settings is always the last item.
 - Below 768 pixels the sidebar hides. A top bar shows the logo and a menu button that slides the
   sidebar in over the page.
 - Every page with its own address inside `AppFrame` belongs to one sidebar page, its owner, however
@@ -79,6 +82,12 @@ component's defaults. Remove a shortcut that a shadcn component brings with it.
 - Each field has a visible `Label` linked to it. Placeholders show examples, never labels.
 - Changes apply only when the user clicks Save. Cancel discards them. While saving, the Save button
   is disabled and shows a spinner.
+- The exception: a preference kept only in this browser, such as the theme, applies as soon as the
+  user picks it, with no Save button. Its control shows every choice at once (a segmented
+  `ToggleGroup`), and the selected choice plus the visible change confirm it; no pop-up message.
+- Never mix the two in one card or section. Preferences that apply at once get their own section,
+  whose description says that changes apply right away and stay in this browser; settings that need
+  Save keep their Save and Cancel buttons at the end of their own form.
 - Check fields when the user saves, then again as each invalid field changes. An invalid field has
   `aria-invalid` and its error text directly below it.
 - Error text says what to change, for example "Start the URL with http:// or https://".

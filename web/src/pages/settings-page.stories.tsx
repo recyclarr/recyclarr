@@ -1,0 +1,92 @@
+import type { ComponentType } from "react"
+import type { Decorator } from "@storybook/react-vite"
+import { expect } from "storybook/test"
+
+import { AppFrame } from "@/components/app-frame"
+import { withStoryRouter } from "@/lib/story-router"
+import { ThemeProvider, type Theme } from "@/lib/theme-provider"
+import { NAV } from "@/navigation"
+
+import preview from "../../.storybook/preview"
+import { SettingsPage } from "./settings-page"
+
+// Kept apart from the app's own key, so a choice made in a story never changes another story
+const STORAGE_KEY = "story-settings-theme"
+
+// Starts in the toolbar's theme; picking another theme recolors the story as it would the app.
+// The toolbar leaves the global unset until the user picks a theme there, so unset means dark,
+// the toolbar's default.
+const withThemeProvider: Decorator = (Story, { globals }) => {
+  const theme: Theme = globals.theme === "light" ? "light" : "dark"
+  return (
+    <ThemeProvider key={theme} defaultTheme={theme} storageKey={STORAGE_KEY}>
+      <Story />
+    </ThemeProvider>
+  )
+}
+
+const meta = preview.meta({
+  component: SettingsPage,
+  parameters: {
+    layout: "fullscreen",
+    // The sidebar is fixed to the window edge, so each story needs its own frame
+    docs: { story: { inline: false, height: "720px" } },
+  },
+  beforeEach: () => {
+    localStorage.removeItem(STORAGE_KEY)
+  },
+  decorators: [
+    withThemeProvider,
+    (Story: ComponentType) => (
+      <AppFrame nav={NAV} currentHref="/settings">
+        <Story />
+      </AppFrame>
+    ),
+    withStoryRouter,
+  ],
+})
+
+/**
+ * The theme in use is selected; picking another applies it at once and keeps it in this browser,
+ * with no Save button. About links each open in a new tab.
+ */
+export const Default = meta.story({
+  play: async ({ canvas, globals, userEvent }) => {
+    const current = globals.theme === "light" ? "Light" : "Dark"
+    const other = current === "Light" ? "Dark" : "Light"
+    await expect(canvas.getByRole("radio", { name: current })).toBeChecked()
+
+    await userEvent.click(canvas.getByRole("radio", { name: other }))
+    await expect(canvas.getByRole("radio", { name: other })).toBeChecked()
+    await expect(document.documentElement).toHaveClass(other.toLowerCase())
+    await expect(localStorage.getItem(STORAGE_KEY)).toBe(other.toLowerCase())
+    await expect(canvas.queryByRole("button", { name: "Save" })).toBeNull()
+
+    for (const [name, href] of [
+      ["Documentation", "https://recyclarr.dev/"],
+      ["GitHub", "https://github.com/recyclarr/recyclarr"],
+      ["Discord", "https://discord.com/invite/Vau8dZ3"],
+    ]) {
+      const link = canvas.getByRole("link", { name: new RegExp(`^${name}`) })
+      await expect(link).toHaveAttribute("href", href)
+      await expect(link).toHaveAttribute("target", "_blank")
+    }
+  },
+})
+
+/** System follows the device's setting, which the description names. */
+export const SystemChosen = meta.story({
+  beforeEach: () => {
+    localStorage.setItem(STORAGE_KEY, "system")
+  },
+  play: async ({ canvas }) => {
+    const device = matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light"
+    await expect(canvas.getByRole("radio", { name: "System" })).toBeChecked()
+    await expect(
+      canvas.getByText(`set to ${device} now`, { exact: false })
+    ).toBeVisible()
+    await expect(document.documentElement).toHaveClass(device)
+  },
+})
