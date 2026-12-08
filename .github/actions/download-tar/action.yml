@@ -24,6 +24,8 @@ runs:
         path: ${{ inputs.path }}
         pattern: ${{ inputs.pattern }}
 
-    - run: ${{ github.action_path }}/untar.sh "${{ inputs.name }}"
+    - run: $GITHUB_ACTION_PATH/untar.sh "$ARTIFACT_NAME"
       working-directory: ${{ inputs.path }}
       shell: bash
+      env:
+        ARTIFACT_NAME: ${{ inputs.name }}
