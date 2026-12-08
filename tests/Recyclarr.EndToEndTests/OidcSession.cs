@@ -120,9 +120,6 @@ internal sealed class OidcSession : IAsyncInitializer, IAsyncDisposable
 
         var environment = new Dictionary<string, string?>
         {
-            ["RECYCLARR_CONFIG_DIR"] = _dataDir.FullName,
-            ["RECYCLARR_DATA_DIR"] = _dataDir.FullName,
-            ["RECYCLARR_APP_DATA"] = "",
             ["RECYCLARR_API_KEY"] = ServerApiKey,
             ["RECYCLARR_AUTH_OIDC_ISSUER"] = Issuer(issuerId).AbsoluteUri,
             ["RECYCLARR_AUTH_OIDC_CLIENT_ID"] = "recyclarr",
@@ -136,6 +133,7 @@ internal sealed class OidcSession : IAsyncInitializer, IAsyncDisposable
 
         _server = await RecyclarrServerProcess.StartAsync(
             _serverBinary ?? throw new InvalidOperationException("The session has not started."),
+            _dataDir.FullName,
             environment,
             ct
         );

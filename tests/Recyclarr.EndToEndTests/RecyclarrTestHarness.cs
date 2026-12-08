@@ -197,16 +197,13 @@ internal sealed class RecyclarrTestHarness : IAsyncDisposable
 
         _server = await RecyclarrServerProcess.StartAsync(
             _serverBinaryPath,
+            AppDataDir.FullName,
             new Dictionary<string, string?>
             {
                 ["SONARR_URL"] = sonarrUrl,
                 ["SONARR_API_KEY"] = ApiKey,
                 ["RADARR_URL"] = radarrUrl,
                 ["RADARR_API_KEY"] = ApiKey,
-                // Pin both directories so a developer's own settings never leak into the run.
-                ["RECYCLARR_CONFIG_DIR"] = AppDataDir.FullName,
-                ["RECYCLARR_DATA_DIR"] = AppDataDir.FullName,
-                ["RECYCLARR_APP_DATA"] = "",
                 ["RECYCLARR_API_KEY"] = ServerApiKey,
             },
             ct

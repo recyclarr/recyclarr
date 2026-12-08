@@ -32,12 +32,37 @@ internal sealed class RecyclarrServerProcess : IAsyncDisposable
         BaseAddress = baseAddress;
     }
 
+    /// <summary>
+    /// Starts the server with only the environment a test chooses. Of the test run's own
+    /// environment, the server sees only what it needs to run (<see cref="IsInherited"/>); every
+    /// other variable is removed, because the server reads all of them as configuration and a
+    /// developer's shell may export Recyclarr or ASP.NET Core settings. The server's config, data,
+    /// and home directories are <paramref name="dataDirectory"/>, so user-level files such as a
+    /// global Git config stay out too. <paramref name="variables"/> are set last; a null value
+    /// removes a variable.
+    /// </summary>
     public static async Task<RecyclarrServerProcess> StartAsync(
         string binaryPath,
-        IReadOnlyDictionary<string, string?> environment,
+        string dataDirectory,
+        IReadOnlyDictionary<string, string?> variables,
         CancellationToken ct
     )
     {
+        var environment = Environment
+            .GetEnvironmentVariables()
+            .Keys.Cast<string>()
+            .Where(x => !IsInherited(x))
+            .ToDictionary(x => x, string? (_) => null);
+        environment["HOME"] = dataDirectory;
+        environment["USERPROFILE"] = dataDirectory;
+        environment["RECYCLARR_CONFIG_DIR"] = dataDirectory;
+        environment["RECYCLARR_DATA_DIR"] = dataDirectory;
+        environment["RECYCLARR_APP_DATA"] = "";
+        foreach (var (name, value) in variables)
+        {
+            environment[name] = value;
+        }
+
         var forcefulStop = new CancellationTokenSource();
         var gracefulStop = new CancellationTokenSource();
         var readyPort = new TaskCompletionSource<int>(
@@ -74,6 +99,30 @@ internal sealed class RecyclarrServerProcess : IAsyncDisposable
             execution,
             new Uri($"http://127.0.0.1:{port}")
         );
+    }
+
+    // The runtime's location, system and temp directories, and network proxy and certificate
+    // settings the server needs to reach Git hosts
+    private static readonly string[] InheritedVariables =
+    [
+        "PATH",
+        "TMPDIR",
+        "TMP",
+        "TEMP",
+        "SystemRoot",
+        "SystemDrive",
+        "windir",
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "NO_PROXY",
+        "SSL_CERT_FILE",
+        "SSL_CERT_DIR",
+    ];
+
+    private static bool IsInherited(string name)
+    {
+        return name.StartsWith("DOTNET_ROOT", StringComparison.OrdinalIgnoreCase)
+            || InheritedVariables.Contains(name, StringComparer.OrdinalIgnoreCase);
     }
 
     // Redirected stdout makes the server log JSON lines; the API address line marks readiness.
