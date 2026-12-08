@@ -22,12 +22,18 @@ Before writing, read `[Unreleased]`:
 
 - If an entry already covers the same feature or problem, reword that entry to include the change.
   Do not add a second line.
+- A feature the last release lacks gets one entry, however many tickets, sessions, or commits build
+  it. Later work on it rewords that entry or adds nothing, even when that work is a capability in
+  its own right.
 - If a user would not notice the change, add nothing. Examples: diagnostic or log detail, API
-  reference wording that leaves behavior unchanged, refinements of unreleased work.
+  reference wording that leaves behavior unchanged.
 - Check older sections or `git grep <term> <last-tag>`: Added describes something the last release
   lacked; Changed, Deprecated, Removed, and Fixed describe behavior it had.
 
 A breaking change is one entry covering everything that follows from it.
+
+When preparing `[Unreleased]` for a release, check every entry against this skill, not only new
+ones.
 
 ## Choosing a Section
 
