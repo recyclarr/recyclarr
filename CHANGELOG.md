@@ -10,20 +10,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Web UI: See what needs attention, manage and sync Sonarr and Radarr instances, and see what each
-  sync changed or could not change, in a browser at the server's address. A light or dark theme
-  follows the device's setting unless you choose one in Settings
-- Web UI: Sign in through an OpenID Connect identity provider, such as pocket-id or Authelia, beside
-  or instead of a username and password
+  sync changed or could not change, in a browser at the server's address. Sign in with a username
+  and password or through an OpenID Connect provider such as pocket-id or Authelia
 - Server: `RECYCLARR_AUTH_DISABLED=true` turns off web UI sign-in and the API key, for networks that
   already limit who can reach the server
-- API: Add, change, and delete instances and test their connections
 - Config: `enabled: false` on an instance leaves it out of scheduled syncs and syncs that name no
   instances, while naming it still syncs it. Instances added in the web UI have an Enabled setting
 - Server: `--help` and `--version` options
 - Helm: Alert rules, a Grafana dashboard, StatefulSet support, and restoring new storage from a
   volume snapshot or backup
-- Helm: Settings for web UI sign-in (username and password, OIDC, or no-auth mode) and an optional
-  Ingress or HTTPRoute that opens the web UI
+- Helm: Settings for web UI sign-in and an optional Ingress or HTTPRoute that opens the web UI
+- API: Add, change, and delete instances and test their connections
 - API: Error responses give each problem a stable code, so clients can word messages themselves
 - API: Read the server's version
 
