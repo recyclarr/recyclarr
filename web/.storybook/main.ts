@@ -68,6 +68,18 @@ export default defineMain({
     "@storybook/addon-vitest",
   ],
   framework: "@storybook/react-vite",
+  features: {
+    // The "Get started" / "Become an expert" tutorial: the sidebar widget and the menu's guide page
+    sidebarOnboardingChecklist: false,
+    menuOnboardingChecklist: false,
+    // The backgrounds toolbar button; the theme toolbar sets the page background
+    backgrounds: false,
+  },
+  core: {
+    // The "What's new" pop-up after a Storybook upgrade
+    disableWhatsNewNotifications: true,
+    disableTelemetry: true,
+  },
   // MSW's service worker, which mocks the API in stories; kept out of the app build
   staticDirs: ["./public"],
 })
