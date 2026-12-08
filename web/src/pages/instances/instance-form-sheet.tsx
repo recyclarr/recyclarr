@@ -540,9 +540,10 @@ function InstanceDetails({ instance }: { instance: InstanceResponse }) {
   )
 }
 
-const SHEET_DESCRIPTIONS: Record<FormTarget["mode"], string> = {
-  add: "Connect a Sonarr or Radarr server.",
-  edit: "How Recyclarr connects to this instance.",
+// Only the read-only panel needs a line under its title: it says why nothing can be changed
+const SHEET_DESCRIPTIONS: Record<FormTarget["mode"], string | undefined> = {
+  add: undefined,
+  edit: undefined,
   view: "Edit the file on the server to change this instance.",
 }
 
@@ -566,13 +567,18 @@ export function InstanceFormSheet(
 ) {
   const { open, onOpenChange, target, ...formProps } = props
   const instance = target.mode === "add" ? undefined : target.instance
+  const description = SHEET_DESCRIPTIONS[target.mode]
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="gap-0 data-[side=right]:w-full">
+      <SheetContent
+        className="gap-0 data-[side=right]:w-full"
+        // Radix links the panel to its description; without one, it must be told there is none
+        {...(!description && { "aria-describedby": undefined })}
+      >
         <SheetHeader>
           <SheetTitle>{SHEET_TITLES[target.mode](instance?.name)}</SheetTitle>
-          <SheetDescription>{SHEET_DESCRIPTIONS[target.mode]}</SheetDescription>
+          {description && <SheetDescription>{description}</SheetDescription>}
         </SheetHeader>
         {target.mode === "view" ? (
           <InstanceDetails instance={target.instance} />

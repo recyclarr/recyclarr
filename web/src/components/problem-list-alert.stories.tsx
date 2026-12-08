@@ -37,24 +37,23 @@ export const Dismissible = meta.story({
       {
         id: "sonarr-main",
         subject: "sonarr-main",
-        message:
-          "Custom Formats failed; Quality Profiles did not run because Custom Formats did not sync.",
+        message: "Failed",
       },
       {
         id: "radarr-main",
         subject: "radarr-main",
-        message: "Quality Sizes partly synced.",
+        message: "Partly synced",
       },
       {
         id: "radarr-4k",
         subject: "radarr-4k",
-        message: "The sync stopped before radarr-4k finished.",
+        message: "Did not finish",
       },
       {
         id: "sonarr-anime",
         subject: "sonarr-anime",
         message:
-          "An unexpected error stopped the sync. The server log has the details under reference 7f3a9c2e.",
+          "Fix its configuration first: Shares its base URL with radarr-main",
       },
       {
         id: "all",
@@ -76,13 +75,13 @@ export const WithLinks = meta.story({
       {
         id: "sonarr-main",
         subject: "sonarr-main",
-        message: "Custom Formats failed.",
+        message: "Failed",
         link: { label: "Details", to: "/instances" },
       },
       {
         id: "radarr-main",
         subject: "radarr-main",
-        message: "Quality Sizes partly synced.",
+        message: "Partly synced",
         link: { label: "Details", to: "/instances" },
       },
       {

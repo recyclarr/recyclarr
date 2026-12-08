@@ -227,8 +227,8 @@ export const Running = meta.story({
 export const RunningThenFinished = meta.story({
   beforeEach: runningThenFinished,
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText("Syncing now.")).toBeVisible()
-    await waitFor(() => expect(canvas.queryByText("Syncing now.")).toBeNull(), {
+    await expect(await canvas.findByText("Syncing")).toBeVisible()
+    await waitFor(() => expect(canvas.queryByText("Syncing")).toBeNull(), {
       timeout: 5000,
     })
     await expectOrder(canvas, ATTENTION_FIRST)
@@ -251,8 +251,8 @@ export const FocusedInstance = meta.story({
 })
 
 /**
- * A preview sync: a label beside the title and a banner say nothing changed, and changes read as
- * what it would do.
+ * A preview sync: the label beside the title marks it, with no banner repeating it, and changes
+ * read as what it would do.
  */
 export const Preview = meta.story({
   beforeEach: serving(
@@ -261,7 +261,7 @@ export const Preview = meta.story({
   ),
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("Preview")).toBeVisible()
-    await expect(canvas.getByText("Preview: nothing was changed")).toBeVisible()
+    await expect(canvas.queryByRole("alert")).toBeNull()
     await userEvent.click(await instanceBar(canvas, "radarr-4k"))
     const card = await instanceCard(canvas, "radarr-4k")
     await expect(card.getByLabelText("Would create 6")).toBeVisible()
@@ -272,8 +272,9 @@ export const Preview = meta.story({
 })
 
 /**
- * The server stopped during the sync: an alert gives the error reference, the instance it was
- * syncing failed, and the one it never reached is skipped.
+ * The server stopped during the sync: the header says it stopped early and an alert gives the
+ * error reference. The instance it was syncing failed and the one it never reached is skipped,
+ * each shown by its badge alone.
  */
 export const Interrupted = meta.story({
   beforeEach: serving(INTERRUPTED_JOB, INTERRUPTED_RESULTS),
@@ -281,17 +282,14 @@ export const Interrupted = meta.story({
     await expect(
       await canvas.findByText("The sync did not finish")
     ).toBeVisible()
-    await expect(canvas.getByText(/reference 7f3a9c2e/)).toBeVisible()
+    await expect(canvas.getByText(/reference: 7f3a9c2e/)).toBeVisible()
+    await expect(canvas.getByText("the sync stopped early")).toBeVisible()
     const failed = await headingStarting(canvas, 2, "radarr-4k")
-    await expect(failed).toHaveTextContent(
-      "The sync stopped while this instance was syncing."
-    )
     await expect(failed).toHaveTextContent("Failed")
+    await expect(failed).not.toHaveTextContent("stopped")
     const skipped = await headingStarting(canvas, 2, "sonarr-main")
-    await expect(skipped).toHaveTextContent(
-      "The sync stopped before this instance started."
-    )
     await expect(skipped).toHaveTextContent("Skipped")
+    await expect(skipped).not.toHaveTextContent("stopped")
   },
 })
 

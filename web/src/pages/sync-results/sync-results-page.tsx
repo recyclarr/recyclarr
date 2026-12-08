@@ -144,23 +144,12 @@ function Results(props: { view: SyncResultsView }) {
   ])
   return (
     <>
-      {view.preview && (
-        <Alert>
-          <Eye />
-          <AlertTitle>Preview: nothing was changed</AlertTitle>
-          <AlertDescription>
-            This sync shows what it would change. Sync without preview to apply
-            the changes.
-          </AlertDescription>
-        </Alert>
-      )}
       {view.fault && (
         <Alert variant="destructive">
           <CircleAlert />
           <AlertTitle>The sync did not finish</AlertTitle>
           <AlertDescription>
-            An unexpected error stopped it. The server log has the details under
-            reference {view.fault}.
+            Unexpected error. Server log reference: {view.fault}.
           </AlertDescription>
         </Alert>
       )}

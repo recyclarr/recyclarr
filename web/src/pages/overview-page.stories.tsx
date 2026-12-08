@@ -249,7 +249,7 @@ export const ScheduleOff = meta.story({
   play: async (context) => {
     const next = await stat(context, "Next sync")
     await expect(await next.findByText("Off")).toBeVisible()
-    await expect(next.getByText("scheduled syncs are turned off")).toBeVisible()
+    await expect(next.queryByText(/last|none yet/)).toBeNull()
   },
 })
 
@@ -356,7 +356,7 @@ export const SyncEnds = meta.story({
 })
 
 /**
- * Configuration errors show as Error, with what syncs do until they are fixed. Each row links to
+ * Configuration errors show as Error, with the row's usual line and no reason. Each row links to
  * the instance's panel, which lists the errors, whether or not it synced before.
  */
 export const ConfigurationErrors = meta.story({
@@ -367,21 +367,21 @@ export const ConfigurationErrors = meta.story({
   ]),
   play: async (context) => {
     const list = await instanceList(context)
-    const invalid = list.getByText(
-      "Sonarr · 2 configuration errors. Not syncing until fixed."
-    )
-    await expect(invalid).toBeVisible()
-    await expect(invalid.closest("a")).toHaveAttribute(
+    const anime = list.getByRole("link", { name: /sonarr-anime/ })
+    await expect(anime).toHaveAttribute(
       "href",
       "/instances?instance=sonarr-anime"
     )
-    await expect(
-      list
-        .getByText(
-          "Sonarr · 1 configuration error. Syncing the last working configuration until fixed."
-        )
-        .closest("a")
-    ).toHaveAttribute("href", "/instances?instance=sonarr-main")
+    await expect(within(anime).getByText("Error")).toBeVisible()
+    await expect(within(anime).getByText("Sonarr")).toBeVisible()
+    const main = list.getByRole("link", { name: /sonarr-main/ })
+    await expect(main).toHaveAttribute(
+      "href",
+      "/instances?instance=sonarr-main"
+    )
+    await expect(within(main).getByText("Error")).toBeVisible()
+    await expect(main).toHaveTextContent("Sonarr · Last sync")
+    await expect(list.queryByText(/configuration error/)).toBeNull()
   },
 })
 

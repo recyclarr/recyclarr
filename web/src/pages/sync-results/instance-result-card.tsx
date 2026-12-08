@@ -50,17 +50,14 @@ const allProblems = (i: InstanceResultView) => [
  */
 function Heading(props: { instance: InstanceResultView }) {
   const { instance } = props
+  const line = [instance.service, instance.line].filter(Boolean).join(" · ")
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-1.5 @2xl:flex-row @2xl:gap-2">
       <span className="flex min-w-0 flex-col @2xl:flex-1">
         <span className="text-base font-medium wrap-anywhere">
           {instance.name}
         </span>
-        <span className="text-muted-foreground">
-          {instance.service
-            ? `${instance.service} · ${instance.line}`
-            : instance.line}
-        </span>
+        {line && <span className="text-muted-foreground">{line}</span>}
       </span>
       <span className="flex flex-wrap items-center gap-1 @2xl:shrink-0 @2xl:flex-col @2xl:items-end">
         <SyncResultBadge kind={instance.kind} />

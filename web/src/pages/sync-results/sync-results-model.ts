@@ -1,4 +1,5 @@
 import type {
+  BlockingPipeline,
   GetSyncJobResponse,
   InstanceSnapshotResponse,
   OutcomeResponse,
@@ -16,7 +17,11 @@ import {
   faultReason,
   SERVICE_NAMES,
 } from "@/lib/instance-display"
-import { RESOURCE_TYPES, type ResourceTypeKey } from "@/lib/resource-types"
+import {
+  BLOCKING_RESOURCE_TYPES,
+  RESOURCE_TYPES,
+  type ResourceTypeKey,
+} from "@/lib/resource-types"
 
 /**
  * How one sync went for an instance or a resource type. `waiting` and `syncing` occur only while
@@ -52,6 +57,8 @@ export type ResourceTypeView = {
   changes: Change[]
   /** Items that already matched. */
   unchanged: number
+  /** For a skipped resource type, the one whose failure stopped it, such as "Custom Formats". */
+  skippedBecause?: string
 }
 
 export type InstanceResultView = {
@@ -59,7 +66,8 @@ export type InstanceResultView = {
   /** "Sonarr" or "Radarr"; unknown for an instance the sync never reached. */
   service?: string
   kind: SyncResultKind
-  line: string
+  /** How many items the sync changed; absent when the job record is all the page has. */
+  line?: string
   /** Problems about the whole instance, shown above its resource types. */
   problems: ResultProblem[]
   resourceTypes: ResourceTypeView[]
@@ -249,7 +257,11 @@ function resourceTypeChanges(
   }
 }
 
-type AnyPipeline = { status: PipelineStatus; outcomes?: OutcomeResponse[] }
+type AnyPipeline = {
+  status: PipelineStatus
+  outcomes?: OutcomeResponse[]
+  blockedBy?: BlockingPipeline | null
+}
 
 function resourceTypeViews(
   result: SyncInstanceResultsResponse
@@ -258,6 +270,7 @@ function resourceTypeViews(
   return keys.flatMap((key) => {
     const pipeline: AnyPipeline | null | undefined = result.pipelines[key]
     if (!pipeline) return []
+    const blocker = pipeline.blockedBy
     return [
       {
         key,
@@ -265,17 +278,16 @@ function resourceTypeViews(
         kind: pipeline.status === "blocked" ? "skipped" : pipeline.status,
         problems: (pipeline.outcomes ?? []).map(fromOutcome),
         ...resourceTypeChanges(key, result.pipelines),
+        skippedBecause: blocker
+          ? RESOURCE_TYPES[BLOCKING_RESOURCE_TYPES[blocker]]
+          : undefined,
       },
     ]
   })
 }
 
-function instanceLine(
-  result: SyncInstanceResultsResponse,
-  resourceTypes: ResourceTypeView[]
-) {
-  if (result.status === "partial") return "Some changes were not applied."
-  if (result.status === "failed") return "No changes were applied."
+/** How many items the sync changed for the instance; its badge says how the sync went. */
+function instanceLine(resourceTypes: ResourceTypeView[]) {
   const changes = resourceTypes.reduce((n, r) => n + r.changes.length, 0)
   return changes > 0 ? counted(changes, "change", "changes") : "No changes"
 }
@@ -306,45 +318,31 @@ function finishedInstance(
     name: result.name,
     service: SERVICE_NAMES[result.service],
     kind: result.status,
-    line: instanceLine(result, resourceTypes),
+    line: instanceLine(resourceTypes),
     problems: instanceProblems(result),
     resourceTypes,
   }
 }
 
-const PROGRESS: Record<
-  InstanceSnapshotResponse["status"],
-  { kind: SyncResultKind; line: string }
-> = {
-  pending: { kind: "waiting", line: "Waits for its turn." },
-  running: { kind: "syncing", line: "Syncing now." },
-  succeeded: {
-    kind: "succeeded",
-    line: "Finished. Its results show when the sync ends.",
-  },
-  partial: {
-    kind: "partial",
-    line: "Finished. Its results show when the sync ends.",
-  },
-  failed: {
-    kind: "failed",
-    line: "Finished. Its results show when the sync ends.",
-  },
-  interrupted: {
-    kind: "failed",
-    line: "The sync stopped while this instance was syncing.",
-  },
-  notRun: {
-    kind: "skipped",
-    line: "The sync stopped before this instance started.",
-  },
+/**
+ * An instance's result from the job record alone. Its badge is all it shows: the server has no
+ * results for it until the whole sync ends, and the page header says when a sync stopped early.
+ */
+const PROGRESS: Record<InstanceSnapshotResponse["status"], SyncResultKind> = {
+  pending: "waiting",
+  running: "syncing",
+  succeeded: "succeeded",
+  partial: "partial",
+  failed: "failed",
+  interrupted: "failed",
+  notRun: "skipped",
 }
 
 const progressInstance = (
   snapshot: InstanceSnapshotResponse
 ): InstanceResultView => ({
   name: snapshot.name,
-  ...PROGRESS[snapshot.status],
+  kind: PROGRESS[snapshot.status],
   problems: [],
   resourceTypes: [],
 })

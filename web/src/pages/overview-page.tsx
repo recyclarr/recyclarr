@@ -85,7 +85,7 @@ function nextSyncStat(
   if (failed) return { ...stat, value: "Unknown" }
   if (!schedule) return stat
   if (!schedule.enabled || !schedule.nextOccurrence) {
-    return { ...stat, value: "Off", note: "scheduled syncs are turned off" }
+    return { ...stat, value: "Off" }
   }
   return {
     ...stat,

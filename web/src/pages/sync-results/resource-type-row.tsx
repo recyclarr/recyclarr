@@ -98,9 +98,14 @@ function ChangeChips(props: {
   return <Chips counts={counts} />
 }
 
-/** The Changes text for a row with no chips; a skipped row has none, its badge says enough. */
+/**
+ * The Changes text for a row with no chips. A skipped row names the resource type whose failure
+ * stopped it, the one thing its badge cannot say.
+ */
 function quietText(r: ResourceTypeView) {
-  if (r.kind === "skipped") return undefined
+  if (r.kind === "skipped") {
+    return r.skippedBecause && `${r.skippedBecause} did not sync`
+  }
   return r.kind === "failed" ? "Nothing synced" : "No changes"
 }
 
@@ -222,8 +227,7 @@ export function ResourceTypeRow(props: {
           <ChangeGroups title={r.title} changes={r.changes} preview={preview} />
           {r.unchanged > 0 && (
             <span className="text-muted-foreground">
-              {counted(r.unchanged, "item", "items")} already matched and did
-              not change.
+              {r.unchanged} unchanged
             </span>
           )}
         </CollapsibleContent>

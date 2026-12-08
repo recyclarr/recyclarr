@@ -294,7 +294,6 @@ function SignInCard(props: {
         <CardTitle>
           <h1>Sign in</h1>
         </CardTitle>
-        <CardDescription>Sign in to manage Recyclarr.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {message}

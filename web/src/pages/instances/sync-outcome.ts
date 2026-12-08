@@ -1,22 +1,11 @@
 import { ApiError } from "@/api/fetch"
 import type {
-  BlockingPipeline,
   CreateSyncJobProblemDetails,
-  PipelineStatus,
   SyncInstanceResultsResponse,
   SyncJobResultsResponse,
 } from "@/api/generated/recyclarr"
 
-import {
-  errorMessage,
-  FAILURE_REASONS,
-  faultReason,
-} from "@/lib/instance-display"
-import {
-  BLOCKING_RESOURCE_TYPES,
-  RESOURCE_TYPES,
-  type ResourceTypeKey,
-} from "@/lib/resource-types"
+import { errorMessage } from "@/lib/instance-display"
 
 /** The subject of a line about a Sync all request rather than one instance. */
 export const ALL_INSTANCES = "All instances"
@@ -29,48 +18,20 @@ export type SyncOutcome =
   | { name: string; synced: true }
   | { name: string; synced: false; reason: string; jobId?: string }
 
-type Pipeline = { status: PipelineStatus; blockedBy?: BlockingPipeline | null }
-
-/** What happened to each resource type that did not fully sync, such as "Custom Formats failed". */
-function partsNotSynced(result: SyncInstanceResultsResponse) {
-  const keys = Object.keys(RESOURCE_TYPES) as ResourceTypeKey[]
-  const parts = keys.flatMap((key) => {
-    const name = RESOURCE_TYPES[key]
-    const pipeline: Pipeline | null | undefined = result.pipelines[key]
-    switch (pipeline?.status) {
-      case "failed":
-        return [`${name} failed`]
-      case "partial":
-        return [`${name} partly synced`]
-      case "blocked":
-        return [
-          pipeline.blockedBy
-            ? `${name} did not run because ${RESOURCE_TYPES[BLOCKING_RESOURCE_TYPES[pipeline.blockedBy]]} did not sync`
-            : `${name} did not run`,
-        ]
-      default:
-        return []
-    }
-  })
-  return parts.length > 0 ? `${parts.join("; ")}.` : undefined
-}
-
 /**
- * Why an instance did not fully sync, first match wins: Sonarr or Radarr could not be used, an
- * unexpected error, a settings problem that stopped every part, or the parts that did not sync.
+ * How an instance's sync ended, in a word or two; the sync results the line links to say why.
  */
-function reasonOf(result: SyncInstanceResultsResponse) {
-  if (result.failure) return FAILURE_REASONS[result.failure]
-  if (result.fault) return faultReason(result.fault)
-  const blocking = result.planningOutcomes?.filter((o) => o.blocking) ?? []
-  if (blocking.length > 0) return blocking.map((o) => o.message).join(" ")
-  return partsNotSynced(result) ?? "Some changes were not applied."
+const OUTCOMES: Record<
+  Exclude<SyncInstanceResultsResponse["status"], "succeeded">,
+  string
+> = {
+  failed: "Failed",
+  partial: "Partly synced",
 }
 
 /**
  * The outcome of each instance a finished sync included. `names` are the instances the page saw
- * in the sync; an instance absent from the results never finished, so it gets the job's fault, or
- * a sentence that the sync stopped early.
+ * in the sync; an instance absent from the results never finished.
  */
 export function finishedOutcomes(
   names: Iterable<string>,
@@ -85,15 +46,13 @@ export function finishedOutcomes(
     ...results.instances.map((r): SyncOutcome =>
       r.status === "succeeded"
         ? { name: r.name, synced: true }
-        : { name: r.name, synced: false, reason: reasonOf(r), jobId }
+        : { name: r.name, synced: false, reason: OUTCOMES[r.status], jobId }
     ),
     ...missing.map((name): SyncOutcome => ({
       name,
       synced: false,
       jobId,
-      reason: results.fault
-        ? faultReason(results.fault)
-        : `The sync stopped before ${name} finished.`,
+      reason: "Did not finish",
     })),
   ]
 }

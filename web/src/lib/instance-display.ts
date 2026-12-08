@@ -29,7 +29,7 @@ export const FAILURE_REASONS: Record<InstanceFailureCategory, string> = {
 
 /** The sentence for an unexpected error that stopped a sync, with its server log reference. */
 export const faultReason = (fault: SyncFaultResponse) =>
-  `An unexpected error stopped the sync. The server log has the details under reference ${fault.reference}.`
+  `Unexpected error. Server log reference: ${fault.reference}.`
 
 /**
  * A plain sentence for a failed API call: the Sonarr or Radarr failure for a 502, the server's
@@ -90,9 +90,10 @@ export type StatusDetails =
   { page: "syncResults"; jobId: string } | { page: "instance" }
 
 /**
- * An instance's status as pages show it: a badge for how bad it is, and a line that says why
- * (none before the first sync, when the badge says it all). `details` is where pages link the
- * status; an instance that never synced and has no configuration errors has none.
+ * An instance's status as pages show it: a badge for how bad it is, and a line with when it last
+ * synced (none before the first sync). The line never says why; `details` is the page that does,
+ * and pages link the status there. An instance that never synced and has no configuration errors
+ * has none.
  */
 export type InstanceStatus = {
   kind: StatusKind
@@ -103,8 +104,7 @@ export type InstanceStatus = {
 /**
  * The status of `instance`. `busy` is whether a sync that includes it waits or runs, which shows
  * as Syncing over every other kind; a page that starts syncs knows this before the server does.
- * Otherwise configuration errors show as Error, then the last sync decides. The line keeps describing
- * the state under Syncing.
+ * Otherwise configuration errors show as Error, then the last sync decides.
  */
 export function instanceStatus(
   instance: InstanceResponse,
@@ -114,45 +114,26 @@ export function instanceStatus(
   return busy ? { ...status, kind: "syncing" } : status
 }
 
-function settledStatus(instance: InstanceResponse): InstanceStatus {
-  const effect = problemEffect(instance)
-  if (effect) {
-    const count = instance.errors.length
-    const errors =
-      count === 1 ? "1 configuration error" : `${count} configuration errors`
-    return {
-      kind: "error",
-      line: `${errors}. ${effect}`,
-      details: { page: "instance" },
-    }
-  }
-  return lastSyncStatus(instance.lastSync)
+const SYNC_KINDS: Record<LastSyncResponse["status"], StatusKind> = {
+  failed: "error",
+  partial: "partial",
+  succeeded: "healthy",
 }
 
-function lastSyncStatus(lastSync?: LastSyncResponse | null): InstanceStatus {
+const lastSyncLine = (lastSync?: LastSyncResponse | null) =>
+  lastSync ? `Last sync ${timeAgo(lastSync.finishedAt)}` : undefined
+
+function settledStatus(instance: InstanceResponse): InstanceStatus {
+  const { lastSync } = instance
+  const line = lastSyncLine(lastSync)
+  if (problemEffect(instance)) {
+    return { kind: "error", line, details: { page: "instance" } }
+  }
   if (!lastSync) return { kind: "never" }
   return {
-    ...lastSyncKind(lastSync),
+    kind: SYNC_KINDS[lastSync.status],
+    line,
     details: { page: "syncResults", jobId: lastSync.jobId },
-  }
-}
-
-function lastSyncKind(lastSync: LastSyncResponse): InstanceStatus {
-  const when = timeAgo(lastSync.finishedAt)
-  switch (lastSync.status) {
-    case "failed": {
-      const reason = lastSync.failure
-        ? ` ${FAILURE_REASONS[lastSync.failure]}`
-        : ""
-      return { kind: "error", line: `Last sync failed ${when}.${reason}` }
-    }
-    case "partial":
-      return {
-        kind: "partial",
-        line: `Last sync ${when}. Some changes were not applied.`,
-      }
-    default:
-      return { kind: "healthy", line: `Last sync ${when}` }
   }
 }
 

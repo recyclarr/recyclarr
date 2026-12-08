@@ -90,25 +90,21 @@ function DiscordMark(props: { className?: string }) {
 
 const LINKS: {
   title: string
-  description: string
   href: string
   icon: LucideIcon | typeof GitHubMark
 }[] = [
   {
     title: "Documentation",
-    description: "Guides, configuration reference, and troubleshooting.",
     href: "https://recyclarr.dev/",
     icon: BookOpen,
   },
   {
     title: "GitHub",
-    description: "Source code, releases, and bug reports.",
     href: "https://github.com/recyclarr/recyclarr",
     icon: GitHubMark,
   },
   {
     title: "Discord",
-    description: "Ask questions and get help from the community.",
     href: "https://discord.com/invite/Vau8dZ3",
     icon: DiscordMark,
   },
@@ -173,12 +169,7 @@ function AboutLinks() {
             className="flex items-center gap-3 px-4 py-3 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <link.icon className="size-5 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1">
-              <span className="block font-medium">{link.title}</span>
-              <span className="block text-muted-foreground">
-                {link.description}
-              </span>
-            </span>
+            <span className="min-w-0 flex-1 font-medium">{link.title}</span>
             <ExternalLink
               aria-hidden
               className="size-4 shrink-0 text-muted-foreground"

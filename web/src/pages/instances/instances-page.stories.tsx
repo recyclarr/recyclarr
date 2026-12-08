@@ -819,24 +819,23 @@ async function expectDetailsLink(alert: Queries, name: string) {
 }
 
 /**
- * A failed sync gets an alert line with the reason and a link to the sync's results, and the
- * card's badge follows it.
+ * A failed sync gets an alert line with its outcome and a link to the sync's results, which say
+ * why, and the card's badge follows it.
  */
 export const SyncFailed = meta.story({
   beforeEach: syncing({ "radarr-4k": [KEY_REJECTED] }),
   play: async (context) => {
     await syncNow(context, "radarr-4k")
     const alert = await syncProblems(context, "radarr-4k did not sync")
-    await expect(
-      alert.getByText("The server rejected the API key.", { exact: false })
-    ).toBeVisible()
+    await expect(alert.getByText("Failed", { exact: false })).toBeVisible()
+    await expect(alert.queryByText(/API key/)).toBeNull()
     await expectDetailsLink(alert, "radarr-4k")
     const radarr4k = await syncEnded(context, "radarr-4k")
     await expect(radarr4k.getByText("Error")).toBeVisible()
   },
 })
 
-/** A partial sync lists the parts that did not sync, and links to the sync's results. */
+/** A partial sync says so and links to the sync's results, which list the parts that did not sync. */
 export const SyncPartial = meta.story({
   beforeEach: syncing({
     "sonarr-main": [
@@ -863,10 +862,7 @@ export const SyncPartial = meta.story({
     await syncNow(context, "sonarr-main")
     const alert = await syncProblems(context, "sonarr-main did not sync")
     await expect(
-      alert.getByText(
-        "Custom Formats failed; Quality Profiles did not run because Custom Formats did not sync.",
-        { exact: false }
-      )
+      alert.getByText("Partly synced", { exact: false })
     ).toBeVisible()
     await expectDetailsLink(alert, "sonarr-main")
   },
@@ -879,10 +875,9 @@ export const SyncInterrupted = meta.story({
     await syncNow(context, "radarr-main")
     const alert = await syncProblems(context, "radarr-main did not sync")
     await expect(
-      alert.getByText("The sync stopped before radarr-main finished.", {
-        exact: false,
-      })
+      alert.getByText("Did not finish", { exact: false })
     ).toBeVisible()
+    await expectDetailsLink(alert, "radarr-main")
   },
 })
 
