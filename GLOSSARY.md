@@ -19,6 +19,18 @@ that command ends and never runs scheduled syncs.
 
 **Instance API key**: The secret Recyclarr presents to a Sonarr or Radarr instance. _Avoid_: API key
 
+**No-auth mode**: A persistent server setting under which the web UI needs no sign-in and the API
+needs no server API key. The operator relies on the network to limit who reaches the server.
+_Avoid_: anonymous mode, auth disabled
+
+**Sign-in mode**: A way a browser signs in to the web UI: the local user, OIDC through an
+**Identity provider**, or **No-auth mode**. A browser session belongs to the mode that created it.
+_Avoid_: auth method, login type
+
+**Identity provider**: The external OpenID Connect service (such as pocket-id or Authelia) that
+confirms who the user is for OIDC sign-in. It never decides how long a Recyclarr session lives.
+_Avoid_: IdP, SSO provider, auth server
+
 **Sync request**: A request to create a sync job. It selects instances from the server's loaded
 configuration; selectors that match no loaded instance are client errors.
 
@@ -36,6 +48,10 @@ interaction.
 and deltas.
 
 **Persistence**: The application of calculated deltas to service and sync state.
+
+**Resource type**: A kind of resource a sync manages for an instance: Custom Formats, Quality
+Profiles, Quality Sizes, Media Naming, or Media Management. Each has its own **Sync result**.
+User-facing text capitalizes these names, also mid-sentence. _Avoid_: Pipeline (in user-facing text)
 
 **Status**: A summary classification of how a sync result concluded.
 
@@ -64,6 +80,16 @@ Recyclarr rule chooses it. _Avoid_: Configured value, set value
 
 **Unmanaged value**: A value nothing in Recyclarr decides, so the sync keeps the service's value. On
 a created resource, that is the service default.
+
+**API instance**: A Sonarr or Radarr instance whose configuration Recyclarr stores and clients
+change through the Recyclarr API. _Avoid_: Managed instance, UI-owned instance, app instance
+
+**YAML instance**: A Sonarr or Radarr instance whose configuration the user maintains in YAML files.
+_Avoid_: Unmanaged instance, user-managed instance
+
+**Disabled instance**: An **API instance** or **YAML instance** that syncs skip unless a
+**Sync request** names it. It is still checked like every other instance. _Avoid_: Paused instance,
+inactive instance
 
 **Fault**: An unexpected operational or software failure during a sync. A fault is not an outcome.
 

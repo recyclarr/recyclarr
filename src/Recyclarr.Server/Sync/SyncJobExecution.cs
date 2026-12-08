@@ -81,8 +81,10 @@ internal sealed class SyncJobExecution(
 
         try
         {
-            // Configuration files are fixed for the life of the process, so the snapshot holds the
-            // instances the job was accepted with, resolved against current guide data.
+            // Instances are selected from the snapshot current when the job runs, not when it was
+            // accepted. A configuration reload in between (ADR-019) can change that selection: an
+            // empty name list picks up added instances, and named instances that no longer exist
+            // are left out.
             using var lease = await resources.AcquireReadAsync(run.Token);
             var configs = lease.Snapshot.Configuration.Select(
                 job.Request.Service,

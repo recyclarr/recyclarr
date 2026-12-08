@@ -1,0 +1,52 @@
+# Browser sign-in. Session requests drop the default Authorization header so the server judges the
+# session cookie that httpyac keeps from the sign-in response.
+
+# @name getSignInOptions
+{{@request
+  delete request.headers.Authorization;
+}}
+GET {{baseUrl}}/api/v1/auth/sign-in-options
+
+?? status == 200
+?? body methods isArray
+?? body autoRedirect isBoolean
+
+###
+
+# @name signIn
+{{@request
+  delete request.headers.Authorization;
+}}
+POST {{baseUrl}}/api/v1/auth/session
+Content-Type: application/json
+
+{
+  "username": "{{authUsername}}",
+  "password": "{{authPassword}}"
+}
+
+?? status == 200
+?? body username == {{authUsername}}
+?? header set-cookie includes recyclarr_session=
+
+###
+
+# @name getSession
+{{@request
+  delete request.headers.Authorization;
+}}
+GET {{baseUrl}}/api/v1/auth/session
+
+?? status == 200
+?? body username == {{authUsername}}
+
+###
+
+# @name signOut
+{{@request
+  delete request.headers.Authorization;
+}}
+DELETE {{baseUrl}}/api/v1/auth/session
+Sec-Fetch-Site: same-origin
+
+?? status == 204

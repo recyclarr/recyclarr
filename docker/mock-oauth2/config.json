@@ -1,0 +1,28 @@
+{
+  "interactiveLogin": true,
+  "tokenCallbacks": [
+    {
+      "issuerId": "recyclarr",
+      "requestMappings": [
+        {
+          "requestParam": "subject",
+          "match": "robert",
+          "claims": {
+            "sub": "robert",
+            "preferred_username": "robert",
+            "email": "robert@example.com",
+            "email_verified": true
+          }
+        },
+        {
+          "requestParam": "subject",
+          "match": ".*",
+          "claims": {
+            "sub": "${subject}",
+            "preferred_username": "${subject}"
+          }
+        }
+      ]
+    }
+  ]
+}

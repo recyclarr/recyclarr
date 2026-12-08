@@ -75,6 +75,7 @@ public sealed class IncludePostProcessor(
                     {
                         BaseUrl = config.BaseUrl,
                         ApiKey = config.ApiKey,
+                        Enabled = config.Enabled,
 
                         // No reason to keep these around anymore now that they have been merged
                         Include = null,
@@ -119,6 +120,11 @@ public sealed class IncludePostProcessor(
         if (configToMerge.ApiKey is not null)
         {
             log.Warning("`api_key` is not allowed in YAML includes");
+        }
+
+        if (configToMerge.Enabled is not null)
+        {
+            log.Warning("`enabled` is not allowed in YAML includes");
         }
 
         if (configToMerge.Include is not null)

@@ -25,10 +25,11 @@ nameOverride: ~
 fullnameOverride: ~
 
 # API key clients send to the server. The chart mounts it as a file and points
-# RECYCLARR_API_KEY_FILE at it. Set exactly one of existingSecret or value. The server refuses to
-# start when RECYCLARR_API_KEY is also set, so the chart sets RECYCLARR_API_KEY to an empty value
-# (which the server treats as unset). That overrides a RECYCLARR_API_KEY entry in a Secret or
-# ConfigMap loaded through envFrom. Setting either variable in env fails rendering.
+# RECYCLARR_API_KEY_FILE at it. Set exactly one of existingSecret or value; with auth.disabled the
+# key is optional, because the server then ignores it. The server refuses to start when
+# RECYCLARR_API_KEY is also set, so the chart sets RECYCLARR_API_KEY to an empty value (which the
+# server treats as unset). That overrides a RECYCLARR_API_KEY entry in a Secret or ConfigMap loaded
+# through envFrom. Setting either variable in env fails rendering.
 apiKey:
   # @schema
   # type: [string, "null"]
@@ -44,6 +45,98 @@ apiKey:
   # minLength: 32
   # @schema
   value: ~
+
+# Sign-in to the web UI. The chart sets the server's RECYCLARR_AUTH_ variables from these values,
+# so setting one of them in env fails rendering. The local user and OIDC may both be on; disabled
+# excludes both. With none of them, the web UI explains how to set up sign-in. The server reads
+# these settings only when it starts. Secrets work like apiKey: set exactly one of existingSecret or
+# value, and the chart mounts the secret as a file.
+auth:
+  # No-auth mode: neither the web UI nor the API asks for credentials, so anyone who can reach the
+  # API port has full access. Use it only on a network that already limits who can reach it.
+  disabled: false
+  # Days a browser session may go unused before it ends; null uses the server default of 30.
+  # @schema
+  # type: [integer, "null"]
+  # minimum: 1
+  # @schema
+  sessionDays: ~
+  # One user that signs in with a username and password. Set both username and password to turn
+  # it on, or neither to leave it off.
+  local:
+    # @schema
+    # type: [string, "null"]
+    # minLength: 1
+    # maxLength: 64
+    # @schema
+    username: ~
+    password:
+      # @schema
+      # type: [string, "null"]
+      # @schema
+      existingSecret: ~
+      # @schema
+      # type: string
+      # minLength: 1
+      # @schema
+      existingSecretKey: password
+      # @schema
+      # type: [string, "null"]
+      # minLength: 12
+      # maxLength: 128
+      # @schema
+      value: ~
+  # Single sign-on through an OIDC identity provider, such as pocket-id or Authelia. Setting any
+  # of these turns it on and requires issuer, clientId, clientSecret, and redirectUrl.
+  oidc:
+    # @schema
+    # type: [string, "null"]
+    # pattern: ^https?://
+    # @schema
+    issuer: ~
+    # @schema
+    # type: [string, "null"]
+    # minLength: 1
+    # @schema
+    clientId: ~
+    clientSecret:
+      # @schema
+      # type: [string, "null"]
+      # @schema
+      existingSecret: ~
+      # @schema
+      # type: string
+      # minLength: 1
+      # @schema
+      existingSecretKey: client-secret
+      # @schema
+      # type: [string, "null"]
+      # minLength: 1
+      # @schema
+      value: ~
+    # Public address of Recyclarr's OIDC callback, which you register with the provider. The
+    # server cannot work it out behind a reverse proxy, so it ends in the callback path, for
+    # example https://recyclarr.example.com/api/v1/auth/oidc/callback.
+    # @schema
+    # type: [string, "null"]
+    # pattern: ^https?://[^?#]*/api/v1/auth/oidc/callback([?#].*)?$
+    # @schema
+    redirectUrl: ~
+    # The one user allowed to sign in: the provider's subject identifier, or a verified email
+    # address. Set at most one; with neither, anyone the provider accepts signs in.
+    # @schema
+    # type: [string, "null"]
+    # minLength: 1
+    # @schema
+    allowedSubject: ~
+    # @schema
+    # type: [string, "null"]
+    # minLength: 1
+    # @schema
+    allowedEmail: ~
+    # Sends the sign-in page straight to the provider. Only allowed when OIDC is the only sign-in
+    # mode, so not with auth.local.
+    autoRedirect: false
 
 # Files loaded from the configs/ directory; each key is a file name ending in .yml or .yaml.
 # Content is a string, so YAML tags such as !env_var pass through unchanged.
@@ -123,9 +216,11 @@ extraVolumeMounts: []
 # so its storageClass, accessMode, size, labels, annotations, and dataSourceRef are fixed after
 # install.
 persistence:
-  # Durable state: sync state and the server database (RECYCLARR_STATE_DIR). Losing it loses
-  # the mapping between Sonarr/Radarr IDs and TRaSH IDs. Uninstalling the chart keeps the claim
-  # it created.
+  # Durable state: sync state and the server database (RECYCLARR_STATE_DIR), which holds web UI
+  # sessions and the instances added in the web UI or API. Losing it loses the mapping between
+  # Sonarr/Radarr IDs and TRaSH IDs, signs everyone out, and deletes those instances. Instances
+  # from configs show in the web UI but cannot be changed there. Uninstalling the chart keeps the
+  # claim it created.
   state:
     enabled: true
     # @schema
@@ -276,6 +371,51 @@ service:
   # additionalProperties: { type: string }
   # @schema
   annotations: {}
+
+# Routes browsers outside the cluster to the web UI and the API on the Service's http port. The web
+# UI works only at the root of its host, so each route sends the host's whole path to Recyclarr.
+# The server serves plain HTTP; terminate TLS in the Ingress or Gateway.
+ingress:
+  enabled: false
+  # IngressClass; null uses the cluster default.
+  # @schema
+  # type: [string, "null"]
+  # @schema
+  className: ~
+  # @schema
+  # type: object
+  # additionalProperties: { type: string }
+  # @schema
+  annotations: {}
+  # Host names to route; empty routes every host.
+  # @schema
+  # type: array
+  # items: { type: string, minLength: 1 }
+  # @schema
+  hosts: []
+  # Ingress TLS entries, for example:
+  # - secretName: recyclarr-tls
+  #   hosts: [recyclarr.example.com]
+  tls: []
+
+# Gateway API HTTPRoute, in place of or beside the Ingress. Requires the Gateway API CRDs.
+httpRoute:
+  enabled: false
+  # @schema
+  # type: object
+  # additionalProperties: { type: string }
+  # @schema
+  annotations: {}
+  # Gateways that serve the route. Required when enabled, for example:
+  # - name: main
+  #   namespace: gateway
+  parentRefs: []
+  # Host names to route; empty routes every host the Gateway listener accepts.
+  # @schema
+  # type: array
+  # items: { type: string, minLength: 1 }
+  # @schema
+  hostnames: []
 
 # Prometheus Operator ServiceMonitor for /metrics on the management port.
 serviceMonitor:

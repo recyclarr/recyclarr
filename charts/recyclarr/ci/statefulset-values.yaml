@@ -1,5 +1,6 @@
-apiKey:
-  value: ci-api-key-0123456789abcdef0123456789
+# No-auth mode needs no API key.
+auth:
+  disabled: true
 controller:
   kind: StatefulSet
 persistence:

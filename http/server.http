@@ -1,0 +1,5 @@
+# @name getServer
+GET {{baseUrl}}/api/v1/server
+
+?? status == 200
+?? body version isString

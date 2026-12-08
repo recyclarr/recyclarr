@@ -1,0 +1,144 @@
+import { http, HttpResponse } from "msw"
+import { expect, fn, waitFor, within } from "storybook/test"
+
+import { withStoryRouter } from "@/lib/story-router"
+import { NAV } from "@/navigation"
+import { InstancesPage } from "@/pages/instances/instances-page"
+import { SyncResultsPage } from "@/pages/sync-results/sync-results-page"
+import {
+  finishedJob,
+  JOB_ID,
+  PARTIAL_RESULTS,
+  serving,
+} from "@/pages/sync-results/story-fixtures"
+
+import preview from "../../.storybook/preview"
+import { AppFrame } from "./app-frame"
+
+const meta = preview.meta({
+  component: AppFrame,
+  decorators: [withStoryRouter],
+  parameters: {
+    layout: "fullscreen",
+    docs: {
+      // The sidebar is fixed to the window edge, and the sample page calls the mock API, so each
+      // story needs its own frame
+      story: { inline: false, height: "720px" },
+    },
+  },
+  // The sample page's requests: no instances yet
+  beforeEach: ({ msw }) => {
+    msw.use(
+      http.get("/api/v1/instances", () => HttpResponse.json({ instances: [] })),
+      http.get("/api/v1/diagnostics", () =>
+        HttpResponse.json({ diagnostics: [] })
+      )
+    )
+  },
+  args: { nav: NAV, currentHref: "/instances", children: <InstancesPage /> },
+  // Page content and icon components cannot be edited as raw data
+  argTypes: {
+    children: { control: false },
+    nav: { control: false },
+    back: { control: false },
+  },
+})
+
+/**
+ * The sidebar marks the page the user is on. Use the viewport button in the toolbar to see the
+ * phone layout, where the sidebar opens from a menu button.
+ */
+export const Default = meta.story({
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("link", { name: "Instances" })
+    ).toHaveAttribute("aria-current", "page")
+  },
+})
+
+/**
+ * A page outside the sidebar, reached from Overview: a link above the title leads back there, and
+ * no sidebar item is marked because no item owns the page's address.
+ */
+export const WithBackLink = meta.story({
+  beforeEach: serving(finishedJob(PARTIAL_RESULTS), PARTIAL_RESULTS),
+  args: {
+    currentHref: `/syncs/${JOB_ID}`,
+    back: { title: "Overview", href: "/overview", onBack: fn() },
+    children: <SyncResultsPage jobId={JOB_ID} />,
+  },
+  play: async ({ canvas, args, userEvent }) => {
+    await canvas.findAllByRole("heading", { level: 2 })
+    await expect(canvas.queryAllByRole("link", { current: true })).toHaveLength(
+      0
+    )
+    await userEvent.click(
+      canvas.getByRole("link", { name: "Back to Overview" })
+    )
+    await expect(args.back?.onBack).toHaveBeenCalled()
+  },
+})
+
+/** On a phone, picking a page in the menu closes the menu so that page shows. */
+export const PhoneMenuClosesOnNavigation = meta.story({
+  globals: { viewport: { value: "mobile1", isRotated: false } },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Toggle navigation" })
+    )
+    const menu = await within(document.body).findByRole("dialog")
+    await userEvent.click(within(menu).getByRole("link", { name: "Overview" }))
+    await waitFor(() =>
+      expect(within(document.body).queryByRole("dialog")).toBeNull()
+    )
+  },
+})
+
+/** A page under a sidebar item's address marks that item, its owner. */
+export const OwnerMarked = meta.story({
+  args: { currentHref: "/instances/radarr-4k" },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("link", { name: "Instances" })
+    ).toHaveAttribute("aria-current", "true")
+    await expect(
+      canvas.getByRole("link", { name: "Overview" })
+    ).not.toHaveAttribute("aria-current")
+  },
+})
+
+const signedIn = { username: "robert", onSignOut: fn() }
+
+/** The sidebar footer names the signed-in user and offers Sign out. */
+export const SignedIn = meta.story({
+  args: { user: signedIn },
+  play: async ({ canvas, args, userEvent }) => {
+    await expect(canvas.getByText("robert")).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Sign out" }))
+    await expect(args.user?.onSignOut).toHaveBeenCalled()
+  },
+})
+
+/** While signing out, the button is disabled and shows a spinner. */
+export const SigningOut = meta.story({
+  args: { user: { ...signedIn, signingOut: true } },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("button", { name: "Sign out" })
+    ).toBeDisabled()
+  },
+})
+
+/**
+ * Sign-out could not reach the server: an alert above the page says the user is still signed in.
+ */
+export const SignOutFailed = meta.story({
+  args: {
+    user: { ...signedIn, signOutFailed: true, onDismissSignOutFailure: fn() },
+  },
+  play: async ({ canvas, args, userEvent }) => {
+    await expect(canvas.getByRole("alert")).toHaveTextContent("still signed in")
+    await userEvent.click(canvas.getByRole("button", { name: "Dismiss" }))
+    await expect(args.user?.onDismissSignOutFailure).toHaveBeenCalled()
+  },
+})

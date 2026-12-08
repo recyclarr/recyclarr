@@ -9,8 +9,8 @@ namespace Recyclarr.Server.Api.Auth;
 /// <summary>
 /// Authenticates a request whose <c>Authorization</c> header carries the server API key as a
 /// bearer token (RFC 6750). The key is opaque, not a JWT, so ASP.NET's JWT bearer handler does
-/// not apply. FastEndpoints requires authentication on every endpoint that does not opt out, so
-/// this scheme guards everything under <c>/api</c> (ADR-027).
+/// not apply. Its challenge answers every unauthenticated <c>/api</c> request, including those
+/// with a stale browser session (<see cref="ServerAuthentication"/>).
 /// </summary>
 internal sealed class ApiKeyAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -51,7 +51,8 @@ internal sealed class ApiKeyAuthenticationHandler(
         Response.Headers.WWWAuthenticate = "Bearer";
 
         const string detail =
-            "Send the server API key as a bearer token in the Authorization header.";
+            "Send the server API key as a bearer token in the Authorization header, or "
+            + "sign in to the web UI.";
         var problem = ErrorResponses.Apply(
             new ApiProblemDetails
             {

@@ -32,9 +32,9 @@ internal sealed class Endpoint(
             s.Description =
                 "Creates a sync job for the selected instances and queues it. Jobs run one at "
                 + "a time, oldest first, so a new job stays `Pending` while another job runs. "
-                + "Poll the URL in the `Location` header to follow the job. The server reads "
-                + "instance configuration at startup, so configuration changes apply after a "
-                + "restart.";
+                + "Poll the URL in the `Location` header to follow the job. When no instances "
+                + "are named, the job skips disabled instances and instances that are left out "
+                + "of syncs because their configuration is invalid. Named disabled instances run.";
             s.ExampleRequest = new CreateSyncJobRequest
             {
                 Service = SupportedServices.Radarr,
@@ -43,8 +43,9 @@ internal sealed class Endpoint(
             };
             s.Responses[202] = "The job was created and queued.";
             s.Responses[400] =
-                "The request is not valid, names instances that are not configured, or selects "
-                + "no configured instance.";
+                "The request is not valid, names instances that are not configured or are left "
+                + "out of syncs, or selects no configured instance (no enabled instance when no "
+                + "instances are named).";
             s.Responses[409] = "No instances are configured on the server.";
         });
     }
@@ -52,7 +53,7 @@ internal sealed class Endpoint(
     public override async Task HandleAsync(CreateSyncJobRequest req, CancellationToken ct)
     {
         var configuration = resources.Current.Configuration;
-        if (configuration.Instances.Count == 0)
+        if (configuration.States.Count == 0)
         {
             AddError(
                 ProblemCodes.NoInstancesConfigured.Failure(
@@ -71,12 +72,44 @@ internal sealed class Endpoint(
             return;
         }
 
+        var leftOut = configuration.FindLeftOut(settings.Instances);
+        if (leftOut.Count > 0)
+        {
+            await SendProblemAsync(
+                new CreateSyncJobProblemDetails
+                {
+                    Title = "The sync request names instances that are left out of syncs",
+                    InvalidInstances =
+                    [
+                        .. leftOut.Select(x => new InvalidInstanceResponse(
+                            x.Name,
+                            [.. x.Errors.Select(e => e.ToProblem())]
+                        )),
+                    ],
+                    Problems =
+                    [
+                        .. leftOut.Select(x =>
+                            ProblemCodes.InstanceLeftOut.Create(
+                                $"Instance {x.Name} is left out of syncs until its errors are "
+                                    + "fixed.",
+                                new InstanceProblemData(x.Name),
+                                field: "instances"
+                            )
+                        ),
+                    ],
+                }
+            );
+            return;
+        }
+
         var selected = configuration.Select(settings.Service, settings.Instances);
         if (selected.Count == 0)
         {
             AddError(
                 ProblemCodes.NoInstancesSelected.Failure(
-                    "The sync request did not match any configured instance."
+                    settings.Instances.Count == 0
+                        ? "The sync request did not match any enabled instance."
+                        : "The sync request did not match any configured instance."
                 )
             );
             await Send.ErrorsAsync(400, ct);
@@ -100,12 +133,11 @@ internal sealed class Endpoint(
         await Send.ResponseAsync(Response, 202, ct);
     }
 
-    private async Task SendUnknownInstancesAsync(
+    private Task SendUnknownInstancesAsync(
         IReadOnlyList<string> unknown,
         IReadOnlyList<string> available
-    )
-    {
-        var problem = ErrorResponses.Apply(
+    ) =>
+        SendProblemAsync(
             new CreateSyncJobProblemDetails
             {
                 Title = "The sync request names instances that are not configured",
@@ -121,11 +153,12 @@ internal sealed class Endpoint(
                         )
                     ),
                 ],
-            },
-            HttpContext,
-            400
+            }
         );
 
+    private async Task SendProblemAsync(CreateSyncJobProblemDetails details)
+    {
+        var problem = ErrorResponses.Apply(details, HttpContext, 400);
         await Send.ResultAsync(
             TypedResults.Json(problem, statusCode: 400, contentType: "application/problem+json")
         );

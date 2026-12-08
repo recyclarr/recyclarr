@@ -84,7 +84,7 @@ internal sealed class ServerLogger(
                         o.ResourceAttributes = new Dictionary<string, object>
                         {
                             ["service.name"] = ServerTelemetry.ServiceName(configuration),
-                            ["service.version"] = ServerTelemetry.ServiceVersion,
+                            ["service.version"] = ServerVersion.Informational,
                         }
                     )
             );

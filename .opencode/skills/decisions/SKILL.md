@@ -1,10 +1,11 @@
 ---
 name: decisions
 description: >-
-  Use when creating, editing, or reviewing Architecture or Product Decision Records (ADRs, PDRs):
-  recording why an architectural or upstream-driven choice was made, linking it to a TRaSH Guides
-  source, or changing, replacing, or removing one. Triggers on "write an ADR", "new PDR",
-  "decision record", or any edit to `docs/decisions/**/*.md`.
+  Use when creating, editing, or reviewing Architecture or Product Decision Records (ADRs, PDRs),
+  or deciding or proposing whether a choice needs one: recording why an architectural or
+  upstream-driven choice was made, linking it to a TRaSH Guides source, or changing, replacing, or
+  removing one. Triggers on "write an ADR", "new PDR", "decision record", or any edit to
+  `docs/decisions/**/*.md`.
 ---
 
 # Decision Records
@@ -70,6 +71,10 @@ decisions, verify against git history (`git log --format="%ai" <commit> -1`).
 - Choosing between implementation approaches
 - Establishing patterns affecting multiple components
 - Making tradeoffs with long-term maintenance implications
+
+Create an ADR only when the choice is hard to reverse, would surprise a reader without its context,
+and came from a real trade-off. When any of these fails, or a file already owns the topic (a
+guideline, a type's doc comment, a skill), put the rule and its reason there and create no record.
 
 **PDR** - Upstream changes, feature scope, external drivers:
 

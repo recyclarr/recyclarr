@@ -69,12 +69,23 @@ Run a CLI command. Without a configured server, the CLI starts a temporary serve
 dotnet run --project src/Recyclarr.Cli -- sync --preview
 ```
 
-To work on the server itself, run it with hot reload. mise sets `RECYCLARR_API_KEY` to a fixed
-development key:
+To work on the server or web UI, run the server with hot reload and the web UI dev server together.
+This also starts the `compose.yaml` services. mise sets a fixed development API key and web UI
+sign-in (`dev`, `dev-password-0123`):
 
 ```bash
-dotnet watch --project src/Recyclarr.Server
+mise run dev
 ```
+
+Storybook, the web UI's component catalog, runs separately on <http://localhost:6006>:
+
+```bash
+mise run web:storybook
+```
+
+Each push that changes the web UI publishes the branch's Storybook to
+`https://<branch>--6b142fdf3410f8e08ad4a5bc.chromatic.com` once the Web UI checks pass. Pull
+requests from forks and `renovate/` branches do not publish.
 
 ### Testing Notifications
 

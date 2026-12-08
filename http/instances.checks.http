@@ -1,4 +1,118 @@
 # Unknown instance
+GET {{baseUrl}}/api/v1/instances/does-not-exist
+
+?? status == 404
+
+###
+
+# Name already used by the dev config's radarr instance
+POST {{baseUrl}}/api/v1/instances
+Content-Type: application/json
+
+{
+  "name": "radarr",
+  "service": "radarr",
+  "baseUrl": "http://httpyac-checks.invalid:7878",
+  "apiKey": "not-a-real-key"
+}
+
+?? status == 409
+?? body problems[0].code == instanceNameTaken
+
+###
+
+# Invalid fields
+POST {{baseUrl}}/api/v1/instances
+Content-Type: application/json
+
+{
+  "name": "a/b",
+  "service": "radarr",
+  "baseUrl": "ftp://nowhere",
+  "apiKey": ""
+}
+
+?? status == 400
+
+###
+
+# YAML instances change only in their file
+PATCH {{baseUrl}}/api/v1/instances/radarr
+Content-Type: application/json
+
+{
+  "baseUrl": "http://httpyac-checks.invalid:7878"
+}
+
+?? status == 409
+
+###
+
+# YAML instances are removed only from their file
+DELETE {{baseUrl}}/api/v1/instances/radarr
+
+?? status == 409
+
+###
+
+# Unknown instance
+PATCH {{baseUrl}}/api/v1/instances/does-not-exist
+Content-Type: application/json
+
+{
+  "name": "anything"
+}
+
+?? status == 404
+
+###
+
+# Unknown instance
+DELETE {{baseUrl}}/api/v1/instances/does-not-exist
+
+?? status == 404
+
+###
+
+# Unknown instance
+POST {{baseUrl}}/api/v1/instances/does-not-exist/test
+Content-Type: application/json
+
+{}
+
+?? status == 404
+
+###
+
+# Unsaved settings without a key
+POST {{baseUrl}}/api/v1/instances/test
+Content-Type: application/json
+
+{
+  "service": "radarr",
+  "baseUrl": "http://localhost:7878"
+}
+
+?? status == 400
+
+###
+
+# A server that cannot be reached
+POST {{baseUrl}}/api/v1/instances/test
+Content-Type: application/json
+
+{
+  "service": "radarr",
+  "baseUrl": "http://httpyac-checks.invalid:7878",
+  "apiKey": "not-a-real-key"
+}
+
+?? status == 502
+?? body failure == serviceUnavailable
+
+###
+
+# Unknown instance
 GET {{baseUrl}}/api/v1/instances/does-not-exist/custom-formats
 
 ?? status == 404

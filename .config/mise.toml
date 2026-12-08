@@ -4,10 +4,19 @@
 DOTNET_ROLL_FORWARD = "Major"
 DOTNET_WATCH_RESTART_ON_RUDE_EDIT = "true"
 RECYCLARR_API_KEY = "dev-server-api-key-0123456789abcdef"
+RECYCLARR_AUTH_USERNAME = "dev"
+RECYCLARR_AUTH_PASSWORD = "dev-password-0123"
+# Single sign-on through the mock-oauth2 service in compose.yaml, which accepts any client ID and
+# secret. The callback goes through the Vite dev server so the attempt cookie stays on its origin.
+RECYCLARR_AUTH_OIDC_ISSUER = "http://localhost:8092/recyclarr"
+RECYCLARR_AUTH_OIDC_CLIENT_ID = "recyclarr"
+RECYCLARR_AUTH_OIDC_CLIENT_SECRET = "dev-oidc-secret"
+RECYCLARR_AUTH_OIDC_REDIRECT_URL = "http://localhost:5173/api/v1/auth/oidc/callback"
 
 [tools]
 # The Helm chart's values.schema.json is generated, so a helm-schema update can change it
 "aqua:dadav/helm-schema" = "0.24.0"
+bun = "latest"
 cloudflare-cf = "latest"
 dotnet = "11"
 ffmpeg = "latest"
@@ -21,6 +30,48 @@ python = "latest"
 ttyd = { version = "latest", os = ["linux", "windows"] }
 uv = "latest"
 vhs = "latest"
+
+[vars]
+# The dev services and Storybook (fixed ports, one copy each) write their whole output here,
+# overwritten on each start. Other agent-started processes never write here.
+dev_logs = "/tmp/recyclarr-dev"
+
+[tasks.dev]
+description = "Start compose.yaml services; run the server (dotnet watch) and web UI dev server"
+depends = ["services", "server:watch", "web:dev", "dev:urls"]
+
+[tasks.services]
+description = "Start the Sonarr, Radarr, and notification services in compose.yaml"
+run = "docker compose up -d --quiet-pull"
+
+# The dev services log only to files; this prints where, then their URLs once both respond.
+# Fixed ports (strict in web/package.json) keep these URLs valid.
+[tasks."dev:urls"]
+hide = true
+run = '''
+printf 'Logs: %s/{server,web}.log\n' "{{vars.dev_logs}}"
+for url in http://localhost:7982 http://localhost:5173; do
+    until curl -so /dev/null "$url"; do sleep 1; done
+done
+printf '\nReady:\n'
+printf '  Web UI:        http://localhost:5173 (sign in as %s / %s)\n' \
+    "$RECYCLARR_AUTH_USERNAME" "$RECYCLARR_AUTH_PASSWORD"
+printf '  API reference: http://localhost:7982/scalar/\n\n'
+'''
+
+[tasks."server:watch"]
+description = "Run the server under dotnet watch on the ports in settings.yml"
+run = '''
+mkdir -p "{{vars.dev_logs}}"
+dotnet watch --project src/Recyclarr.Server > "{{vars.dev_logs}}/server.log" 2>&1
+'''
+# The server serves no page that needs browser refresh. SDK 11.0.100 also crashes while setting
+# browser refresh up (KeyNotFoundException for event 1021); keep this off at least until a fixed SDK.
+env = { DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH = "1" }
+
+[tasks.sandbox]
+description = "Run a server isolated from mise run dev (own config copy, ports, build); --web adds Vite"
+file = "scripts/sandbox-server.sh"
 
 [tasks.demo]
 description = "Record the README sync demo (.github/assets/sync-preview.webp)"
@@ -38,6 +89,48 @@ run = '''
 timeout --foreground 120 httpyac send "http/${usage_file?}.http" --all --bail -o body \
     ${usage_service:+--var "service=$usage_service"}
 '''
+
+# web/package.json defines the web UI's commands; these tasks only call them
+[tasks."web:install"]
+description = "Install the web UI's packages"
+dir = "web"
+run = "bun install"
+
+[tasks."web:dev"]
+description = "Run the web UI's Vite dev server"
+depends = ["web:install"]
+dir = "web"
+run = '''
+mkdir -p "{{vars.dev_logs}}"
+bun run dev > "{{vars.dev_logs}}/web.log" 2>&1
+'''
+
+[tasks."web:storybook"]
+description = "Run the web UI component catalog (Storybook) on port 6006, apart from mise run dev"
+depends = ["web:install"]
+dir = "web"
+run = '''
+mkdir -p "{{vars.dev_logs}}"
+bun run storybook > "{{vars.dev_logs}}/storybook.log" 2>&1
+'''
+
+[tasks."web:build"]
+description = "Type-check and build the web UI into web/dist"
+depends = ["web:install"]
+dir = "web"
+run = "bun run build"
+
+[tasks."web:lint"]
+description = "Run ESLint and the Prettier check on the web UI"
+depends = ["web:install"]
+dir = "web"
+run = "bun run lint"
+
+[tasks."web:test"]
+description = "Run every web UI story as a test (interactions and accessibility) in Chromium"
+depends = ["web:install"]
+dir = "web"
+run = "bun run test"
 
 # CI runs the same command with --check (reusable-helm.yml)
 [tasks.helm-schema]

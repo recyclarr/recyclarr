@@ -1,0 +1,218 @@
+import type { ReactNode } from "react"
+import { Link } from "@tanstack/react-router"
+import {
+  CircleAlert,
+  LoaderCircle,
+  LogOut,
+  X,
+  type LucideIcon,
+} from "lucide-react"
+
+import logo from "@/assets/recyclarr.png"
+import { BackLink, type BackLinkProps } from "@/components/back-link"
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+  useSidebar,
+} from "@/components/ui/sidebar"
+import { Toaster } from "@/components/ui/sonner"
+import { TooltipProvider } from "@/components/ui/tooltip"
+
+export type NavItem = {
+  title: string
+  href: string
+  icon: LucideIcon
+}
+
+/** The signed-in user, shown in the sidebar footer with a Sign out button. */
+export type SignedInUser = {
+  username: string
+  onSignOut: () => void
+  signingOut?: boolean
+  /** Sign-out failed: the user is still signed in, and an alert above the page says so. */
+  signOutFailed?: boolean
+  onDismissSignOutFailure?: () => void
+}
+
+function UserFooter({ user }: { user: SignedInUser }) {
+  return (
+    <SidebarFooter className="gap-2 p-4">
+      <p className="text-sm text-muted-foreground">
+        Signed in as{" "}
+        <span className="font-medium text-foreground">{user.username}</span>
+      </p>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={user.signingOut}
+        onClick={user.onSignOut}
+      >
+        {user.signingOut ? (
+          <LoaderCircle className="animate-spin" />
+        ) : (
+          <LogOut />
+        )}
+        Sign out
+      </Button>
+    </SidebarFooter>
+  )
+}
+
+function SignOutFailedAlert({ user }: { user: SignedInUser }) {
+  return (
+    <Alert variant="destructive" className="mb-6">
+      <CircleAlert />
+      <AlertTitle>Sign-out failed</AlertTitle>
+      <AlertDescription>
+        Cannot reach the Recyclarr server, so you are still signed in. Check
+        that the server runs, then sign out again.
+      </AlertDescription>
+      <AlertAction>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Dismiss"
+          onClick={user.onDismissSignOutFailure}
+        >
+          <X />
+        </Button>
+      </AlertAction>
+    </Alert>
+  )
+}
+
+function Brand() {
+  return (
+    <span className="flex items-center gap-2 font-heading text-lg font-semibold">
+      <img src={logo} alt="" className="size-7" />
+      Recyclarr
+    </span>
+  )
+}
+
+/** A sidebar item. On a phone, picking it also closes the menu so the new page shows. */
+function NavLink(props: {
+  item: NavItem
+  active: boolean
+  ariaCurrent: "page" | "true" | undefined
+}) {
+  const { setOpenMobile } = useSidebar()
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton asChild isActive={props.active}>
+        <Link
+          to={props.item.href}
+          aria-current={props.ariaCurrent}
+          onClick={() => setOpenMobile(false)}
+        >
+          <props.item.icon />
+          <span>{props.item.title}</span>
+        </Link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  )
+}
+
+/**
+ * The sidebar item that owns the page at `href`: the item at that address, or else the item whose
+ * address is the longest start of it, ending at a `/`.
+ */
+function ownerOf(nav: NavItem[], href: string) {
+  return nav
+    .filter((item) => href === item.href || href.startsWith(`${item.href}/`))
+    .reduce<NavItem | undefined>(
+      (longest, item) =>
+        longest && longest.href.length >= item.href.length ? longest : item,
+      undefined
+    )
+}
+
+/**
+ * The frame around every page: a sidebar with the main navigation, and the page content beside
+ * it. Pages render inside it and never build their own navigation. Below 768 pixels the sidebar
+ * hides; a top bar shows the logo and a menu button that slides the sidebar in over the page.
+ * The sidebar marks the item that owns the page at `currentHref` (UX rules, Navigation). With
+ * `back`, a link back to the page the user came from sits above the page title. The frame also
+ * shows the pop-up messages that pages send with `toast()`. With `user`, the sidebar footer shows
+ * who is signed in and a Sign out button. Sidebar links switch pages through the app's router, so
+ * the frame renders only inside one.
+ */
+export function AppFrame(props: {
+  nav: NavItem[]
+  currentHref: string
+  back?: BackLinkProps
+  user?: SignedInUser
+  children: ReactNode
+}) {
+  const owner = ownerOf(props.nav, props.currentHref)
+  // The page itself, or the section that owns it
+  const ariaCurrent = (item: NavItem) => {
+    if (item !== owner) return undefined
+    return item.href === props.currentHref ? "page" : "true"
+  }
+  return (
+    <TooltipProvider>
+      <SidebarProvider>
+        <Sidebar>
+          <SidebarHeader className="p-4">
+            <Brand />
+          </SidebarHeader>
+          <SidebarContent>
+            <SidebarGroup>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {props.nav.map((item) => (
+                    <NavLink
+                      key={item.href}
+                      item={item}
+                      active={item === owner}
+                      ariaCurrent={ariaCurrent(item)}
+                    />
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </SidebarContent>
+          {props.user && <UserFooter user={props.user} />}
+        </Sidebar>
+        {/* min-w-0 lets wide content, such as a table, scroll in its own container instead of
+            widening the page */}
+        <SidebarInset className="min-w-0">
+          <header className="flex h-14 items-center gap-2 border-b px-4 md:hidden">
+            <SidebarTrigger />
+            <Brand />
+          </header>
+          <div className="flex-1 px-4 py-6 md:px-8">
+            {props.user?.signOutFailed && (
+              <SignOutFailedAlert user={props.user} />
+            )}
+            {props.back && (
+              <div className="mb-2">
+                <BackLink {...props.back} />
+              </div>
+            )}
+            {props.children}
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
+      <Toaster />
+    </TooltipProvider>
+  )
+}

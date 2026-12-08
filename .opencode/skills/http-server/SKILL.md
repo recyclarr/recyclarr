@@ -16,21 +16,30 @@ interfaces into Core, and return responses. No business logic in the server proj
 Rationale and the full resource model live in ADR-011; config representation in ADR-012. The rules:
 
 ```txt
-/api/{version}/{namespace?}/{resource}[/{id}/{resource}[/{id}...]]
+/api/{version}/{category?}/{noun}[/{id}][/{verb}]
 ```
 
 - Path versioning: `/api/v1/...`. API version is independent from application semver.
-- Namespaces (`sync/`, `guide/{service}/`) group resources and NEVER resolve; `GET /api/v1/sync`
-  404s. One namespace level max.
+- Categories (`sync/`, `guide/{service}/`) group nouns and NEVER resolve; `GET /api/v1/sync` 404s.
+  One category level max.
 - `{service}` is a closed enum (`radarr|sonarr`), not a collection id.
 - Collections are plural and id-addressable (`instances/{name}`). Singletons are singular with no id
   (`sync/schedule`). Test: can more than one exist?
-- Kebab-case resource names (`custom-formats`).
-- Instance names are globally unique (config validation enforces this); `/instances/{name}` relies
-  on it.
+- Kebab-case names (`custom-formats`).
+- Instance names are unique across services, ignoring case (ADR-042); `/instances/{name}` relies on
+  it.
+- An operation that stores nothing is an action: `POST /{noun}/{verb}` or `POST /{noun}/{id}/{verb}`
+  on the noun whose state it changes or whose input it takes. Nothing else POSTs to an ID position,
+  so an item named like an action stays reachable; never invent a noun to avoid a verb.
 - No DELETE with a request body; bulk deletes are per-item calls in a client loop.
 - Probes and metrics live only on the management port (ADR-029), excluded from the OpenAPI spec.
-  Everything under `/api` requires the API key.
+  Everything under `/api` requires authentication except endpoints that start or complete it
+  (ADR-027); a new `AllowAnonymous()` needs an ADR-027 change first.
+- GET and HEAD never change resources; the cross-site guard lets them through (ADR-040). Session
+  last-use tracking is the only write they cause, except a GET that an external party's redirect
+  must reach, which needs its own proof that the browser started the flow (ADR-040).
+- Validators on anonymous endpoints cap every string's length.
+- Browser cookies go through `BrowserSessionCookie`; endpoints never add CORS.
 - All error responses use RFC 9457 Problem Details.
 - Collections return an object wrapping `*SummaryResponse` items; each item has a stable id for a
   future `/{id}` route (ADR-011).
@@ -55,7 +64,7 @@ version (versioning rules: ADR-016).
 
 ## Long-Running Operations
 
-Model as job resources, never verb endpoints (ADR-011):
+An operation that outlives its request is a job resource, never an action (ADR-011):
 
 - Trigger = create: `POST /api/v1/sync/jobs` returns 202 + `Location: /api/v1/sync/jobs/{id}`
 - `GET .../jobs/{id}` always returns 200; the body `status` tells clients whether to keep polling,

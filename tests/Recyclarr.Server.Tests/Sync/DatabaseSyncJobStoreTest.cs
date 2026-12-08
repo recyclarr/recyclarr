@@ -1,3 +1,8 @@
+using System.Data.Common;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Recyclarr.Server.Persistence;
 using Recyclarr.Server.Sync;
 using Recyclarr.Server.Sync.Progress;
 using Recyclarr.Server.Tests.Reusable;
@@ -211,6 +216,67 @@ internal sealed class DatabaseSyncJobStoreTest : ServerIntegrationFixture
         store.GetAll(null, SyncJobTrigger.Scheduled).Select(x => x.Id).Should().Equal(scheduled.Id);
     }
 
+    // The in-memory database (ephemeral servers, tests) locks each table separately. A job read
+    // must hold no table while it waits for another, or it deadlocks with a running job's progress
+    // update until the busy timeout ends, and the read fails.
+    [Test]
+    public async Task Reading_a_job_blocks_no_table_while_it_waits_for_an_update()
+    {
+        using var database = ServerDatabase.InMemory();
+        var job = CreateJob(database);
+        var progressRead = new ProgressReadSignal();
+        var factory = new InterceptedFactory(database, progressRead);
+        var store = new DatabaseSyncJobStore(
+            factory,
+            new DatabaseInstanceStore(factory, Substitute.For<ILogger>()),
+            TimeProvider.System
+        );
+
+        // A progress update in flight: it has written the progress table and will write the jobs
+        // table next. Its short timeout turns a deadlock into a quick failure.
+        await using var updater = DatabaseContextFactory.Server(database).CreateDbContext();
+        updater.Database.SetCommandTimeout(1);
+        await using var update = await updater.Database.BeginTransactionAsync();
+        await updater.Database.ExecuteSqlAsync($"UPDATE SyncJobInstances SET Status = Status");
+
+        var read = Task.Run(() => store.Get(job.Id));
+        await progressRead.Started.WaitAsync(TimeSpan.FromSeconds(10));
+        var updateFinished = await TryFinishUpdate(updater);
+        await update.CommitAsync();
+
+        (await read).Should().NotBeNull();
+        updateFinished.Should().BeTrue();
+    }
+
+    private static async Task<bool> TryFinishUpdate(ServerDbContext updater)
+    {
+        try
+        {
+            await updater.Database.ExecuteSqlAsync($"UPDATE SyncJobs SET Status = Status");
+            return true;
+        }
+        catch (SqliteException)
+        {
+            return false;
+        }
+    }
+
+    private static SyncJob CreateJob(ServerDatabase database)
+    {
+        var factory = DatabaseContextFactory.Server(database);
+        using (var db = factory.CreateDbContext())
+        {
+            db.Database.Migrate();
+        }
+
+        var store = new DatabaseSyncJobStore(
+            factory,
+            new DatabaseInstanceStore(factory, Substitute.For<ILogger>()),
+            TimeProvider.System
+        );
+        return store.CreateManualJob(["first", "second"]);
+    }
+
     // Moves a new (Pending) job to an active status through allowed transitions.
     private static void Reach(ISyncJobStore store, JobId id, SyncJobStatus active)
     {
@@ -225,5 +291,41 @@ internal sealed class DatabaseSyncJobStoreTest : ServerIntegrationFixture
     {
         store.Update(id, x => x.Status = SyncJobStatus.Running);
         store.Update(id, x => x.Status = terminal);
+    }
+
+    private sealed class InterceptedFactory(ServerDatabase database, IInterceptor interceptor)
+        : IDbContextFactory<ServerDbContext>
+    {
+        public ServerDbContext CreateDbContext()
+        {
+            var options = new DbContextOptionsBuilder<ServerDbContext>();
+            database.Configure(options, ServerDbContext.MigrationsHistoryTable);
+            return new ServerDbContext(options.AddInterceptors(interceptor).Options);
+        }
+    }
+
+    // Signals when a command that reads job progress is about to run, which is when a read that
+    // splits into several queries already holds the jobs table.
+    private sealed class ProgressReadSignal : DbCommandInterceptor
+    {
+        private readonly TaskCompletionSource _started = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+
+        public Task Started => _started.Task;
+
+        public override InterceptionResult<DbDataReader> ReaderExecuting(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result
+        )
+        {
+            if (command.CommandText.Contains("SyncJobInstances", StringComparison.Ordinal))
+            {
+                _started.TrySetResult();
+            }
+
+            return result;
+        }
     }
 }

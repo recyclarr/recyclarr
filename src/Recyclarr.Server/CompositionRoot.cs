@@ -10,9 +10,11 @@ using Recyclarr.Pipelines;
 using Recyclarr.Platform;
 using Recyclarr.ResourceProviders;
 using Recyclarr.Server.Api.Auth;
+using Recyclarr.Server.Api.Auth.Oidc;
 using Recyclarr.Server.Diagnostics;
 using Recyclarr.Server.Features.Instances;
 using Recyclarr.Server.Hosting;
+using Recyclarr.Server.Instances;
 using Recyclarr.Server.Logging;
 using Recyclarr.Server.Observability;
 using Recyclarr.Server.Persistence;
@@ -23,6 +25,7 @@ using Recyclarr.Server.Sync.Notifications.Apprise;
 using Recyclarr.Server.Sync.Progress;
 using Recyclarr.Server.Sync.Results;
 using Recyclarr.Server.Sync.Schedule;
+using Recyclarr.Server.WebUi;
 using Recyclarr.Settings.Models;
 using Recyclarr.Sync;
 using Refit;
@@ -65,9 +68,39 @@ internal static class CompositionRoot
 
         builder.RegisterType<DataDirectoryLock>().SingleInstance();
         builder.RegisterType<ServerApiKey>().SingleInstance();
+        builder.RegisterType<SignInSettings>().SingleInstance();
+        builder
+            .Register<ApiAccess>(c =>
+            {
+                var settings = c.Resolve<SignInSettings>();
+                if (settings.NoAuth)
+                {
+                    return new NoAuthAccess(c.Resolve<ILogger>());
+                }
+
+                // Fail closed: resolving the key validates it, so a server that checks
+                // credentials never starts without one (ADR-027).
+                c.Resolve<ServerApiKey>();
+                return new CredentialAccess(settings, c.Resolve<ILogger>());
+            })
+            .SingleInstance();
+        builder.RegisterType<SignInIdentityCheck>();
+        builder.RegisterType<FailedSignInLimit>().SingleInstance();
+        builder.RegisterType<PendingOidcSignIns>().SingleInstance();
+        builder
+            .Register<IOidcProvider>(c => new OidcProvider(
+                c.Resolve<SignInSettings>().Oidc
+                    ?? throw new InvalidOperationException(
+                        "The OIDC provider is resolved only when OIDC sign-in is on"
+                    ),
+                c.Resolve<IHttpClientFactory>()
+            ))
+            .SingleInstance();
+        builder.RegisterType<DatabaseBrowserSessionStore>().As<IBrowserSessionStore>();
         builder.RegisterType<ConsoleReadySignal>().As<IReadySignal>().SingleInstance();
         builder.RegisterType<ListenUrls>();
         builder.RegisterType<ManagementPort>();
+        builder.Register(_ => WebUiFiles.Embedded()).SingleInstance();
 
         RegisterSyncServices(builder);
     }
@@ -78,10 +111,17 @@ internal static class CompositionRoot
         builder.RegisterType<ResourceCoordinator>().SingleInstance();
         builder.RegisterType<ServerDiagnostics>().SingleInstance();
         builder.RegisterType<ConfigInputs>();
+        builder.RegisterType<ConfigFileNames>();
+        builder.RegisterType<ApiInstanceCandidates>();
         builder.RegisterType<InstanceServiceCaller>();
 
         builder.RegisterInstance(TimeProvider.System);
         builder.RegisterType<DatabaseSyncJobStore>().As<ISyncJobStore>().SingleInstance();
+        builder
+            .RegisterType<DatabaseInstanceStore>()
+            .As<IInstanceRegistry>()
+            .As<IApiInstanceStore>()
+            .SingleInstance();
 
         builder.RegisterType<SyncJobLauncher>();
         builder.RegisterType<SyncJobExecution>();

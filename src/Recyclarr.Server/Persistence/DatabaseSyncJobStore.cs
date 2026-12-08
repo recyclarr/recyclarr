@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Recyclarr.Server.Instances;
 using Recyclarr.Server.Sync;
 using Recyclarr.Server.Sync.Progress;
 
@@ -6,6 +7,7 @@ namespace Recyclarr.Server.Persistence;
 
 internal sealed class DatabaseSyncJobStore(
     IDbContextFactory<ServerDbContext> dbFactory,
+    IInstanceRegistry instances,
     TimeProvider time
 ) : ISyncJobStore
 {
@@ -31,7 +33,7 @@ internal sealed class DatabaseSyncJobStore(
                 skippedBy: null,
                 traceParent
             );
-            db.SyncJobs.Add(SyncJobRecordMapper.ToRecord(job));
+            db.SyncJobs.Add(SyncJobRecordMapper.ToRecord(job, InstanceIds(job)));
             db.SaveChanges();
             return job;
         }
@@ -71,7 +73,7 @@ internal sealed class DatabaseSyncJobStore(
                 job.Progress = job.Progress.Stop();
             }
 
-            db.SyncJobs.Add(SyncJobRecordMapper.ToRecord(job));
+            db.SyncJobs.Add(SyncJobRecordMapper.ToRecord(job, InstanceIds(job)));
             SaveWithEviction(db);
             return job;
         }
@@ -184,6 +186,84 @@ internal sealed class DatabaseSyncJobStore(
             Status = SyncJobStatus.Pending,
             Progress = new ProgressSnapshot(instanceNames),
         };
+
+    // Retention keeps at most MaxTerminalJobs finished jobs, so every candidate row is read in one
+    // query and the active and latest job per instance are chosen in memory.
+    public IReadOnlyDictionary<string, InstanceSyncState> SyncStates()
+    {
+        using var db = dbFactory.CreateDbContext();
+        var rows = db
+            .SyncJobInstances.AsNoTracking()
+            .Where(x =>
+                x.Job!.Status == SyncJobStatus.Pending
+                || x.Job.Status == SyncJobStatus.Running
+                || (
+                    x.Job.FinishedAt != null
+                    && (
+                        x.Status == InstanceProgressStatus.Succeeded
+                        || x.Status == InstanceProgressStatus.Partial
+                        || x.Status == InstanceProgressStatus.Failed
+                    )
+                )
+            )
+            .Select(x => new SyncStateRow(
+                x.Instance!.Name,
+                x.JobId,
+                x.Job!.Status,
+                x.Job.CreatedAt,
+                x.Job.FinishedAt,
+                x.Status,
+                x.ResultJson,
+                x.ServiceVersion
+            ))
+            .ToList();
+
+        return rows.GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                x => x.Key,
+                x => new InstanceSyncState(ActiveJob(x), LastSync(x)),
+                StringComparer.OrdinalIgnoreCase
+            );
+    }
+
+    private static JobId? ActiveJob(IEnumerable<SyncStateRow> rows) =>
+        rows.Where(x => x.JobStatus is SyncJobStatus.Pending or SyncJobStatus.Running)
+            .OrderBy(x => x.CreatedAt)
+            .ThenBy(x => x.JobId)
+            .Select(x => (JobId?)new JobId { Value = x.JobId })
+            .FirstOrDefault();
+
+    // Rows of active jobs have no finish time; the query kept only finished rows that count.
+    private static InstanceLastSync? LastSync(IEnumerable<SyncStateRow> rows)
+    {
+        var latest = rows.Where(x => x.FinishedAt is not null).MaxBy(x => x.FinishedAt);
+        if (latest?.FinishedAt is not { } finishedAt)
+        {
+            return null;
+        }
+
+        return new InstanceLastSync(
+            new JobId { Value = latest.JobId },
+            finishedAt,
+            latest.Status,
+            latest.ResultJson is null ? null : StoredInstanceResult.Deserialize(latest.ResultJson),
+            latest.ServiceVersion
+        );
+    }
+
+    private sealed record SyncStateRow(
+        string Name,
+        Guid JobId,
+        SyncJobStatus JobStatus,
+        DateTimeOffset CreatedAt,
+        DateTimeOffset? FinishedAt,
+        InstanceProgressStatus Status,
+        string? ResultJson,
+        string? ServiceVersion
+    );
+
+    private IReadOnlyDictionary<string, int> InstanceIds(SyncJob job) =>
+        instances.Ensure(job.Request.Instances.Concat(job.Progress.Instances.Select(x => x.Name)));
 
     // Caller must hold _gate. Writes the context's changes together with the eviction of terminal
     // jobs beyond the retention limit.

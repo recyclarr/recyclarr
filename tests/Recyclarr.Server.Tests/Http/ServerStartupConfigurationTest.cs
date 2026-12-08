@@ -1,17 +1,25 @@
 using System.Globalization;
 using System.IO.Abstractions;
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Autofac;
+using Recyclarr.Server.Features.Diagnostics.List;
 using Recyclarr.Server.Features.Sync.CreateJob;
 using Recyclarr.Server.TestLibrary;
 using Serilog.Events;
 
 namespace Recyclarr.Server.Tests.Http;
 
-// Configuration is loaded once while the host starts (ADR-019). These tests start the real host,
-// so a configuration problem surfaces as a startup failure rather than as a request error.
+// Configuration is loaded while the host starts (ADR-019). These tests start the real host. Instance
+// problems never stop it; settings problems do.
 internal sealed class ServerStartupConfigurationTest : ServerHttpFixture
 {
+    private static readonly JsonSerializerOptions ServerJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+    };
+
     private readonly RecordingLogger _log = new();
 
     protected override void RegisterStubsAndMocks(ContainerBuilder builder)
@@ -32,8 +40,8 @@ internal sealed class ServerStartupConfigurationTest : ServerHttpFixture
             base_url: http://localhost:7878
             api_key: ""
         """,
-        "Invalid instance {Instance}: {Message}",
-        DisplayName = "Invalid instance stops startup"
+        "instanceLeftOut",
+        DisplayName = "Invalid instance is left out"
     )]
     [Arguments(
         """
@@ -46,8 +54,8 @@ internal sealed class ServerStartupConfigurationTest : ServerHttpFixture
             base_url: http://localhost:8989
             api_key: second
         """,
-        "Duplicate instance: {Instance}",
-        DisplayName = "Duplicate instance stops startup"
+        "instanceLeftOut",
+        DisplayName = "Duplicate instance is left out"
     )]
     [Arguments(
         """
@@ -59,8 +67,8 @@ internal sealed class ServerStartupConfigurationTest : ServerHttpFixture
             base_url: http://localhost:7878
             api_key: second
         """,
-        "Instances {Instances} share the same base URL: {BaseUrl}",
-        DisplayName = "Split instances stop startup"
+        "instanceLeftOut",
+        DisplayName = "Instances sharing a base URL are left out"
     )]
     [Arguments(
         """
@@ -70,23 +78,88 @@ internal sealed class ServerStartupConfigurationTest : ServerHttpFixture
             api_key: asdf
             unknown_property: invalid
         """,
-        "Config parsing failed in {File}: {Message}",
-        DisplayName = "Parse failure stops startup"
+        "configFileUnreadable",
+        DisplayName = "Unreadable file is listed"
     )]
-    public void Invalid_configuration_stops_startup_and_logs_the_problem(
+    public async Task Invalid_configuration_starts_and_lists_the_problem(
         string yaml,
-        string expectedTemplate
+        string expectedCode
     )
     {
         AddConfig(yaml);
+        Fs.AddFile(
+            Paths.YamlConfigDirectory.File("valid.yml"),
+            new MockFileData(
+                """
+                sonarr:
+                  valid-instance:
+                    base_url: http://valid:8989
+                    api_key: asdf
+                """
+            )
+        );
 
-        var start = () => CreateClient();
+        using var client = CreateClient();
+        var diagnostics = await client.GetFromJsonAsync<ListDiagnosticsResponse>(
+            new Uri("/api/v1/diagnostics", UriKind.Relative),
+            ServerJson
+        );
+        var sync = await client.PostAsJsonAsync(
+            new Uri("/api/v1/sync/jobs", UriKind.Relative),
+            new CreateSyncJobRequest { Instances = ["valid-instance"] }
+        );
 
-        start.Should().Throw<Exception>();
-        _log.Events.Should()
-            .Contain(evt =>
-                evt.Level == LogEventLevel.Error && evt.MessageTemplate.Text == expectedTemplate
+        diagnostics!.Diagnostics.Should().Contain(x => x.Code == expectedCode);
+        _log.Events.Should().Contain(evt => evt.Level == LogEventLevel.Error);
+        sync.StatusCode.Should().Be(HttpStatusCode.Accepted);
+    }
+
+    [Test]
+    public async Task Sync_that_names_a_left_out_instance_is_rejected_with_its_errors()
+    {
+        AddConfig(
+            """
+            radarr:
+              invalid-instance:
+                base_url: http://localhost:7878
+                api_key: ""
+            """
+        );
+
+        using var client = CreateClient();
+        var response = await client.PostAsJsonAsync(
+            new Uri("/api/v1/sync/jobs", UriKind.Relative),
+            new CreateSyncJobRequest { Instances = ["invalid-instance"] }
+        );
+        var problem = await response.Content.ReadFromJsonAsync<CreateSyncJobProblemDetails>(
+            ServerJson
+        );
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        problem!
+            .InvalidInstances.Should()
+            .ContainSingle()
+            .Which.Should()
+            .BeEquivalentTo(
+                new
+                {
+                    Name = "invalid-instance",
+                    Errors = new[]
+                    {
+                        new
+                        {
+                            Field = "apiKey",
+                            Code = "valueRequired",
+                            Detail = "api_key must be set",
+                        },
+                    },
+                }
             );
+        problem
+            .Problems.Should()
+            .ContainSingle()
+            .Which.Should()
+            .BeEquivalentTo(new { Field = "instances", Code = "instanceLeftOut" });
     }
 
     [Test]
@@ -194,6 +267,114 @@ internal sealed class ServerStartupConfigurationTest : ServerHttpFixture
                 evt.Level == LogEventLevel.Fatal
                 && evt.RenderMessage(CultureInfo.InvariantCulture)
                     .Contains("Cannot read the API key file", StringComparison.Ordinal)
+            );
+    }
+
+    // A half-configured sign-in fails startup instead of silently leaving the web UI locked or open
+    // (ADR-040).
+    [Test]
+    [Arguments("robert", null, null, "Set both", DisplayName = "Username without password")]
+    [Arguments(null, "long enough password", null, "Set both", DisplayName = "Password only")]
+    [Arguments("robert", "short-pass1", null, "at least 12", DisplayName = "Short password")]
+    [Arguments(
+        "robert",
+        "a password longer than the limit allows, repeated until it is far too long to accept"
+            + " as a sign-in password for the web user interface!!",
+        null,
+        "at most 128",
+        DisplayName = "Long password"
+    )]
+    [Arguments(
+        "a-username-that-is-longer-than-sixty-four-characters-and-so-too-long",
+        "long enough password",
+        null,
+        "at most 64",
+        DisplayName = "Long username"
+    )]
+    [Arguments("robert", "long enough password", "0", "at least 1", DisplayName = "Zero days")]
+    [Arguments("robert", "long enough password", "abc", "whole number", DisplayName = "Not days")]
+    public void Invalid_sign_in_settings_stop_startup(
+        string? username,
+        string? password,
+        string? sessionDays,
+        string expectedMessage
+    )
+    {
+        Env.Set("RECYCLARR_AUTH_USERNAME", username);
+        Env.Set("RECYCLARR_AUTH_PASSWORD", password);
+        Env.Set("RECYCLARR_AUTH_SESSION_DAYS", sessionDays);
+
+        var start = () => CreateClient();
+
+        start.Should().Throw<Exception>();
+        _log.Events.Should()
+            .Contain(evt =>
+                evt.Level == LogEventLevel.Fatal
+                && evt.RenderMessage(CultureInfo.InvariantCulture)
+                    .Contains(expectedMessage, StringComparison.Ordinal)
+            );
+    }
+
+    [Test]
+    public void Sign_in_password_in_both_variable_and_file_stops_startup()
+    {
+        var file = Fs.CurrentDirectory().File("password");
+        Fs.AddFile(file, new MockFileData("long enough password"));
+        Env.Set("RECYCLARR_AUTH_USERNAME", "robert");
+        Env.Set("RECYCLARR_AUTH_PASSWORD", "long enough password");
+        Env.Set("RECYCLARR_AUTH_PASSWORD_FILE", file.FullName);
+
+        var start = () => CreateClient();
+
+        start.Should().Throw<Exception>();
+        _log.Events.Should()
+            .Contain(evt =>
+                evt.Level == LogEventLevel.Fatal
+                && evt.RenderMessage(CultureInfo.InvariantCulture)
+                    .Contains("both set", StringComparison.Ordinal)
+            );
+    }
+
+    // No-auth mode excludes every sign-in mode, and a typo must not leave the server open or locked
+    // without saying so (ADR-040).
+    [Test]
+    [Arguments("yes", null, "RECYCLARR_AUTH_DISABLED", DisplayName = "Value that is not a boolean")]
+    [Arguments("true", "robert", "RECYCLARR_AUTH_USERNAME", DisplayName = "Local user as well")]
+    public void Invalid_no_auth_setting_stops_startup(
+        string value,
+        string? username,
+        string expectedMessage
+    )
+    {
+        Env.Set("RECYCLARR_AUTH_DISABLED", value);
+        Env.Set("RECYCLARR_AUTH_USERNAME", username);
+        Env.Set("RECYCLARR_AUTH_PASSWORD", username is null ? null : "long enough password");
+
+        var start = () => CreateClient();
+
+        start.Should().Throw<Exception>();
+        _log.Events.Should()
+            .Contain(evt =>
+                evt.Level == LogEventLevel.Fatal
+                && evt.RenderMessage(CultureInfo.InvariantCulture)
+                    .Contains(expectedMessage, StringComparison.Ordinal)
+            );
+    }
+
+    [Test]
+    public void No_auth_turned_off_still_needs_the_api_key()
+    {
+        Env.Set("RECYCLARR_AUTH_DISABLED", "false");
+        Env.Set("RECYCLARR_API_KEY", null);
+
+        var start = () => CreateClient();
+
+        start.Should().Throw<Exception>();
+        _log.Events.Should()
+            .Contain(evt =>
+                evt.Level == LogEventLevel.Fatal
+                && evt.RenderMessage(CultureInfo.InvariantCulture)
+                    .Contains("RECYCLARR_API_KEY", StringComparison.Ordinal)
             );
     }
 

@@ -29,18 +29,21 @@ skill does.
 
 If Tier 1 doesn't apply, match file paths:
 
-- `test:` -> `tests/**`
+- `test:` -> `tests/**`, `web/**/*.stories.tsx`, `charts/*/tests/**`
 - `ci:` -> `.github/**`, `ci/**`
-- `build:` -> `*.props`, `*.csproj`, `*.slnx`, `.config/dotnet-tools.json`
-- `docs:` -> `docs/**`, `*.md` (including `CHANGELOG.md` if committed alone)
+- `build:` -> `*.props`, `*.csproj`, `*.slnx`, `.config/dotnet-tools.json`, `web/package.json`,
+  `web/bun.lock`
+- `chore(agents):` -> `AGENTS.md` files, `.opencode/**`
+- `docs:` -> `docs/**`, other `*.md` (including `CHANGELOG.md` if committed alone)
 
 ## Tier 3: Catch-All
 
 If neither Tier 1 nor Tier 2 applies:
 
-- `refactor:` -> C# changes in `src/**` (internal restructuring, code reorganization)
-- `chore:` -> All other non-C# changes (`scripts/**`, `.renovate/*`, `renovate.json5`,
-  `.editorconfig`, `.vscode/*`, `schemas/*`, linter configs, etc.)
+- `refactor:` -> production code in `src/**` or `web/src/**` (internal restructuring, code
+  reorganization)
+- `chore:` -> everything else (`scripts/**`, `.renovate/*`, `renovate.json5`, `.editorconfig`,
+  `.vscode/*`, `schemas/*`, web build and lint config, linter configs, etc.)
 
 ## Scopes
 
@@ -49,14 +52,14 @@ never a directory. Use one of these or omit the scope; commitlint (`scope-enum`)
 
 - `deps` -> dependency updates (Renovate)
 - `sync` -> `src/Recyclarr.Core/{Pipelines,Sync}/*`, sync orchestration
-- `config` -> `src/Recyclarr.Core/Config/*`
-- `yaml` -> `schemas/*`
-- `cli` -> `src/Recyclarr.Cli/*`
+- `config` -> `src/Recyclarr.Core/Config/*`, `schemas/*`
+- `cli` -> `src/Recyclarr.Cli/*`, `src/Recyclarr.Client/*`
 - `servarr` -> `src/Recyclarr.Api.{Sonarr,Radarr}/*`, `src/Recyclarr.Core/ServarrApi/*`
-- `server` -> `src/Recyclarr.Server/*`
-- `client` -> `src/Recyclarr.Client/*`
+- `server` -> `src/Recyclarr.Server/*`, including the HTTP API and sign-in
+- `web` -> `web/**`
+- `helm` -> `charts/**`
 - `docker` -> Dockerfile and image assets (NOT Docker-related workflows; those are `ci:`)
-- `agents` -> `AGENTS.md`, `.opencode/*`, skills, agent definitions
+- `agents` -> `AGENTS.md` files, `.opencode/**`
 
 MUST NOT restate the type as a scope: `ci(ci)`, `docs(readme)`, `test(e2e)`, `docs(changelog)` and
 similar add nothing. Scopeless `chore:` beats a one-off scope.

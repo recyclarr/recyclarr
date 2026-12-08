@@ -10,6 +10,73 @@
 
 ###
 
+# @name listInstances
+GET {{baseUrl}}/api/v1/instances
+
+?? status == 200
+?? body instances isArray
+
+###
+
+# @name getInstance
+GET {{baseUrl}}/api/v1/instances/{{instance}}
+
+?? status == 200
+?? body name == {{instance}}
+
+###
+
+# Tests the saved instance's connection with its stored base URL and API key
+# @name testInstance
+POST {{baseUrl}}/api/v1/instances/{{instance}}/test
+Content-Type: application/json
+
+{}
+
+?? status == 200
+?? body version isString
+
+###
+
+# Adds an API instance with a base URL no other instance uses. It is removed again below.
+# @name createInstance
+POST {{baseUrl}}/api/v1/instances
+Content-Type: application/json
+
+{
+  "name": "httpyac-temp",
+  "service": "radarr",
+  "baseUrl": "http://httpyac-temp.invalid:7878",
+  "apiKey": "not-a-real-key"
+}
+
+?? status == 201
+?? body source == api
+
+###
+
+# @name updateInstance
+PATCH {{baseUrl}}/api/v1/instances/httpyac-temp
+Content-Type: application/json
+
+{
+  "name": "httpyac-renamed",
+  "enabled": false
+}
+
+?? status == 200
+?? body name == httpyac-renamed
+?? body enabled == false
+
+###
+
+# @name deleteInstance
+DELETE {{baseUrl}}/api/v1/instances/httpyac-renamed
+
+?? status == 204
+
+###
+
 # @name listCustomFormats
 GET {{baseUrl}}/api/v1/instances/{{instance}}/custom-formats
 

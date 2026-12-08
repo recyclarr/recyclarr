@@ -33,6 +33,143 @@
       "required": [],
       "type": "object"
     },
+    "auth": {
+      "additionalProperties": false,
+      "properties": {
+        "disabled": {
+          "type": "boolean"
+        },
+        "local": {
+          "additionalProperties": false,
+          "properties": {
+            "password": {
+              "additionalProperties": false,
+              "properties": {
+                "existingSecret": {
+                  "required": [],
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "existingSecretKey": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "value": {
+                  "maxLength": 128,
+                  "minLength": 12,
+                  "required": [],
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "username": {
+              "maxLength": 64,
+              "minLength": 1,
+              "required": [],
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "oidc": {
+          "additionalProperties": false,
+          "properties": {
+            "allowedEmail": {
+              "minLength": 1,
+              "required": [],
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "allowedSubject": {
+              "minLength": 1,
+              "required": [],
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "autoRedirect": {
+              "type": "boolean"
+            },
+            "clientId": {
+              "minLength": 1,
+              "required": [],
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "clientSecret": {
+              "additionalProperties": false,
+              "properties": {
+                "existingSecret": {
+                  "required": [],
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "existingSecretKey": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "value": {
+                  "minLength": 1,
+                  "required": [],
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "issuer": {
+              "pattern": "^https?://",
+              "required": [],
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "redirectUrl": {
+              "pattern": "^https?://[^?#]*/api/v1/auth/oidc/callback([?#].*)?$",
+              "required": [],
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "sessionDays": {
+          "minimum": 1,
+          "required": [],
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
     "configs": {
       "additionalProperties": false,
       "properties": {
@@ -185,6 +322,36 @@
       "required": [],
       "type": "object"
     },
+    "httpRoute": {
+      "additionalProperties": false,
+      "properties": {
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "required": [],
+          "type": "object"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "hostnames": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "parentRefs": {
+          "items": {
+            "required": []
+          },
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
     "image": {
       "additionalProperties": false,
       "properties": {
@@ -233,6 +400,43 @@
           },
           "required": [],
           "type": "object"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "ingress": {
+      "additionalProperties": false,
+      "properties": {
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "required": [],
+          "type": "object"
+        },
+        "className": {
+          "required": [],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "hosts": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "tls": {
+          "items": {
+            "required": []
+          },
+          "type": "array"
         }
       },
       "required": [],

@@ -360,7 +360,7 @@ internal sealed class MergeCustomFormatsTest
 
         // After the runtime conversion, Profile B on the right entry should resolve to score 75
         // from the entry-level default. Structurally, the right entry is concatenated verbatim.
-        var radarrConfig = result.ToSonarrConfiguration("test", null);
+        var radarrConfig = result.ToSonarrConfiguration("test", new ApiInstanceSource());
 
         radarrConfig
             .CustomFormats.SelectMany(cf => cf.AssignScoresTo)

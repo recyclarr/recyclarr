@@ -6,6 +6,311 @@
     "version": "v1"
   },
   "paths": {
+    "/api/v1/auth/oidc/callback": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Finish single sign-on",
+        "description": "The address the identity provider sends the browser back to. It always redirects to the web UI's `/sign-in` page with the `returnTo` the sign-in started with. On success it sets the `recyclarr_session` cookie; on failure the redirect adds `error`: `denied` (the provider did not sign the user in), `expired` (the attempt is unknown, expired, or started in another browser), `notAllowed` (the user is not the one the server allows), or `failed` (any other failure; the server log says why). Clients must treat other `error` values as `failed`. Not for API clients.",
+        "operationId": "AuthOidcCallback",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "description": "The attempt the provider is returning from.",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "description": "The authorization code to exchange.",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "description": "The provider's error code, when it did not sign the user in.",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to the web UI's sign-in page."
+          }
+        }
+      }
+    },
+    "/api/v1/auth/oidc/sign-in": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Start single sign-on",
+        "description": "Starts an OIDC sign-in with the server's identity provider and returns the provider address for the browser to open. The response sets the short-lived `recyclarr_oidc` cookie, which the provider's return to the callback must carry. Needs no authentication.",
+        "operationId": "AuthStartOidcSignIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartOidcSignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The provider address to open; the response sets the attempt cookie.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartOidcSignInResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The return address is too long.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Single sign-on is not configured, or the request came from another site.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many single sign-ons are in progress. `Retry-After` says how many seconds to wait.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The server cannot reach the identity provider.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Get the current session",
+        "description": "Returns who is signed in with the browser session that sent the request.",
+        "operationId": "AuthGetSession",
+        "responses": {
+          "200": {
+            "description": "The signed-in user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request has no browser session: it used the server API key, or the server needs no sign-in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign out",
+        "description": "Ends the browser session that sent the request and clears its cookie.",
+        "operationId": "AuthDeleteSession",
+        "responses": {
+          "204": {
+            "description": "Signed out."
+          },
+          "404": {
+            "description": "The request has no browser session: it used the server API key, or the server needs no sign-in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign in",
+        "description": "Signs a browser in with the local user's username and password and sets the `recyclarr_session` cookie. Other requests from that browser then authenticate with the cookie. Needs no authentication.",
+        "operationId": "AuthCreateSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in; the response sets the session cookie.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The username or password is missing.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The username or password is wrong.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local sign-in is not configured, or the request came from another site.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many failed sign-ins. `Retry-After` says how many seconds to wait.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sign-in-options": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Get the sign-in options",
+        "description": "Lists the ways a browser can sign in to this server. Needs no authentication.",
+        "operationId": "AuthGetSignInOptions",
+        "responses": {
+          "200": {
+            "description": "The sign-in options.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInOptionsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/config-includes": {
       "get": {
         "tags": [
@@ -26,7 +331,7 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header.",
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -39,6 +344,9 @@
         "security": [
           {
             "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
           }
         ]
       }
@@ -63,7 +371,7 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header.",
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -76,6 +384,9 @@
         "security": [
           {
             "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
           }
         ]
       }
@@ -111,7 +422,7 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header.",
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -134,6 +445,9 @@
         "security": [
           {
             "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
           }
         ]
       }
@@ -158,7 +472,7 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header.",
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -171,6 +485,9 @@
         "security": [
           {
             "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
           }
         ]
       }
@@ -216,7 +533,7 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header.",
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -229,6 +546,9 @@
         "security": [
           {
             "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
           }
         ]
       }
@@ -274,7 +594,7 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header.",
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -287,6 +607,9 @@
         "security": [
           {
             "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
           }
         ]
       }
@@ -332,7 +655,7 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header.",
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -345,6 +668,9 @@
         "security": [
           {
             "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
           }
         ]
       }
@@ -390,7 +716,7 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header.",
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -403,6 +729,9 @@
         "security": [
           {
             "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
           }
         ]
       }
@@ -448,7 +777,7 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header.",
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -461,6 +790,9 @@
         "security": [
           {
             "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
           }
         ]
       }
@@ -506,7 +838,7 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header.",
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -519,6 +851,399 @@
         "security": [
           {
             "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/instances": {
+      "get": {
+        "tags": [
+          "Instances"
+        ],
+        "summary": "List instances",
+        "description": "Lists every Sonarr and Radarr instance from YAML files and from the API, including instances left out of syncs because their configuration is invalid. A YAML file that cannot be read has no instances here; it is listed as a server diagnostic.",
+        "operationId": "InstancesList",
+        "responses": {
+          "200": {
+            "description": "Every instance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListInstancesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Instances"
+        ],
+        "summary": "Add an instance",
+        "description": "Stores a new API instance. Every instance is checked with the new one in place, and the instance joins syncs at once. Only connection settings and `enabled` can be set today; sections the API cannot set change nothing on the instance during a sync.",
+        "operationId": "InstancesCreate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInstanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The instance was stored. `Location` names it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid, or the instance fails a check.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another instance has the same name or base URL, so the instance was not stored.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/instances/test": {
+      "post": {
+        "tags": [
+          "Instances"
+        ],
+        "summary": "Test unsaved instance settings",
+        "description": "Connects to a Sonarr or Radarr instance the same way a sync does and returns the version it reports. Nothing is stored. To test a saved instance with its stored key, use `POST /api/v1/instances/{name}/test`.",
+        "operationId": "InstancesTest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestInstanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The instance answered with a matching service and version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestInstanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The Sonarr or Radarr instance could not complete the call. `failure` tells why.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailureProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/instances/{name}": {
+      "patch": {
+        "tags": [
+          "Instances"
+        ],
+        "summary": "Change an instance",
+        "description": "Changes an API instance's name, base URL, API key, or whether it is enabled. Every instance is checked with the change in place, and syncs use the change at once. YAML instances change only in their file.",
+        "operationId": "InstancesUpdate",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "The current instance name; matching ignores case.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInstanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The instance was changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid, or the change fails a check.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No instance has this name.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The instance comes from a YAML file, or another instance has the same name or base URL. Nothing was changed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "Instances"
+        ],
+        "summary": "Get an instance",
+        "description": "Returns one instance in the same shape as the instance list.",
+        "operationId": "InstancesGet",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "The instance name; matching ignores case.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The instance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No instance has this name.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Instances"
+        ],
+        "summary": "Delete an instance",
+        "description": "Removes an API instance. Syncs stop using it at once; its sync history stays and returns if an instance with the same name is added later. YAML instances are removed only from their file.",
+        "operationId": "InstancesDelete",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "The instance name; matching ignores case.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The instance was removed."
+          },
+          "404": {
+            "description": "No instance has this name.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The instance comes from a YAML file.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
           }
         ]
       }
@@ -529,7 +1254,7 @@
           "Instances"
         ],
         "summary": "List instance custom formats",
-        "description": "Lists every custom format that exists in a configured Sonarr or Radarr instance, including formats that Recyclarr does not manage. The server reads them from the instance on each request. The server reads instance configuration at startup, so an instance added later is unknown until a restart.",
+        "description": "Lists every custom format that exists in a configured Sonarr or Radarr instance, including formats that Recyclarr does not manage. The server reads them from the instance on each request. An instance left out of syncs because its configuration is invalid is not found.",
         "operationId": "InstancesCustomFormatsList",
         "parameters": [
           {
@@ -554,7 +1279,7 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header.",
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -587,6 +1312,9 @@
         "security": [
           {
             "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
           }
         ]
       }
@@ -597,7 +1325,7 @@
           "Instances"
         ],
         "summary": "Delete an instance custom format",
-        "description": "Deletes a custom format from a configured Sonarr or Radarr instance, whether or not Recyclarr manages it. The server reads instance configuration at startup, so an instance added later is unknown until a restart.",
+        "description": "Deletes a custom format from a configured Sonarr or Radarr instance, whether or not Recyclarr manages it. An instance left out of syncs because its configuration is invalid is not found.",
         "operationId": "InstancesCustomFormatsDelete",
         "parameters": [
           {
@@ -655,7 +1383,7 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header.",
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -668,6 +1396,140 @@
         "security": [
           {
             "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/instances/{name}/test": {
+      "post": {
+        "tags": [
+          "Instances"
+        ],
+        "summary": "Test a saved instance",
+        "description": "Connects to a saved instance the same way a sync does and returns the version it reports. Nothing is stored. `baseUrl` and `apiKey` replace the saved values for this test only, so a changed base URL can be tested with the stored key without the client knowing it.",
+        "operationId": "InstancesTestSaved",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "The instance name; matching ignores case.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestSavedInstanceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The instance answered with a matching service and version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestInstanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid, or the instance has no usable saved base URL or API key and the request does not send one.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No instance has this name.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The Sonarr or Radarr instance could not complete the call. `failure` tells why.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceFailureProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/server": {
+      "get": {
+        "tags": [
+          "Server"
+        ],
+        "summary": "Get server information",
+        "description": "Returns facts about the running server, such as its version.",
+        "operationId": "ServerGet",
+        "responses": {
+          "200": {
+            "description": "The server's information.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
           }
         ]
       }
@@ -726,7 +1588,7 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header.",
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -739,6 +1601,9 @@
         "security": [
           {
             "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
           }
         ]
       },
@@ -747,7 +1612,7 @@
           "Sync"
         ],
         "summary": "Start a sync job",
-        "description": "Creates a sync job for the selected instances and queues it. Jobs run one at a time, oldest first, so a new job stays `Pending` while another job runs. Poll the URL in the `Location` header to follow the job. The server reads instance configuration at startup, so configuration changes apply after a restart.",
+        "description": "Creates a sync job for the selected instances and queues it. Jobs run one at a time, oldest first, so a new job stays `Pending` while another job runs. Poll the URL in the `Location` header to follow the job. When no instances are named, the job skips disabled instances and instances that are left out of syncs because their configuration is invalid. Named disabled instances run.",
         "operationId": "SyncCreateJob",
         "requestBody": {
           "content": {
@@ -778,7 +1643,7 @@
             }
           },
           "400": {
-            "description": "The request is not valid, names instances that are not configured, or selects no configured instance.",
+            "description": "The request is not valid, names instances that are not configured or are left out of syncs, or selects no configured instance (no enabled instance when no instances are named).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -798,7 +1663,7 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header.",
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -811,6 +1676,9 @@
         "security": [
           {
             "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
           }
         ]
       }
@@ -857,7 +1725,7 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header.",
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -880,6 +1748,9 @@
         "security": [
           {
             "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
           }
         ]
       }
@@ -926,7 +1797,7 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header.",
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -969,6 +1840,9 @@
         "security": [
           {
             "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
           }
         ]
       }
@@ -993,7 +1867,7 @@
             }
           },
           "401": {
-            "description": "The request has no valid server API key in its Authorization header.",
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1006,6 +1880,9 @@
         "security": [
           {
             "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
           }
         ]
       }
@@ -1013,6 +1890,20 @@
   },
   "components": {
     "schemas": {
+      "ActiveSyncResponse": {
+        "required": [
+          "jobId"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "description": "The job; `GET /api/v1/sync/jobs/{id}` reports its progress.",
+            "format": "uuid"
+          }
+        },
+        "description": "A sync job that includes the instance and has not finished."
+      },
       "AllowedValuesProblemData": {
         "required": [
           "allowed"
@@ -1100,20 +1991,24 @@
         ],
         "type": "string"
       },
-      "ConfigErrorsDiagnosticData": {
+      "BrokenInstanceProblemData": {
         "required": [
-          "errors"
+          "instance",
+          "problems"
         ],
         "type": "object",
         "properties": {
-          "errors": {
+          "instance": {
+            "type": "string"
+          },
+          "problems": {
             "type": "array",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/ProblemResponse"
             }
           }
         },
-        "description": "The configuration errors that made the change invalid."
+        "description": "Another instance that the change would make fail its checks, and why."
       },
       "ConfigFileDiagnosticData": {
         "required": [
@@ -1129,6 +2024,25 @@
           }
         },
         "description": "The configuration file the problem is in. Absent when it is not known."
+      },
+      "ConfigFileErrorDiagnosticData": {
+        "required": [
+          "file",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "description": "A configuration file that could not be read, relative to the config directory. `file` is absent\nwhen the problem covers every configuration file."
       },
       "ConfigIncludeSummaryResponse": {
         "required": [
@@ -1179,6 +2093,59 @@
           }
         }
       },
+      "CreateInstanceRequest": {
+        "required": [
+          "name",
+          "apiKey"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string",
+            "description": "The instance name; unique across YAML and API instances, ignoring case. It cannot contain\n`/`, `\\`, `?`, `#`, or control characters, because it is part of the instance's URL."
+          },
+          "service": {
+            "$ref": "#/components/schemas/SupportedServices"
+          },
+          "baseUrl": {
+            "maxLength": 2048,
+            "minLength": 0,
+            "type": "string",
+            "description": "The base URL, starting with `http://` or `https://`."
+          },
+          "apiKey": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string",
+            "description": "The API key Recyclarr sends to the instance. No response ever contains it."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether syncs that name no instances include the instance (scheduled syncs, Sync all,\n`recyclarr sync` without instance names). A sync that names it runs it either way. Defaults\nto `true`."
+          }
+        }
+      },
+      "CreateSessionRequest": {
+        "required": [
+          "username",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "username": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      },
       "CreateSyncJobProblemDetails": {
         "required": [
           "problems"
@@ -1203,7 +2170,17 @@
             "items": {
               "type": "string"
             },
-            "description": "Names of every configured instance."
+            "description": "Names of every instance that syncs can use."
+          },
+          "invalidInstances": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/InvalidInstanceResponse"
+            },
+            "description": "Requested instances that exist but are left out of syncs because no version of them passed\nvalidation, each with the errors to fix."
           },
           "title": {
             "type": [
@@ -1259,7 +2236,7 @@
             }
           }
         },
-        "description": "Problem Details for a rejected sync request. A request that names unknown instances also\nlists the unknown and the available instance names."
+        "description": "Problem Details for a rejected sync request. A request that names unknown instances lists the\nunknown and the available instance names; one that names instances left out of syncs lists\nthose instances with their errors."
       },
       "CreateSyncJobRequest": {
         "type": "object",
@@ -1544,7 +2521,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Identifies the kind of problem, for example `environmentVariableRemoved`.\n\nKnown codes:\n\n- `environmentVariableRemoved`: A Recyclarr 8 environment variable is still set; it has no effect.\n- `settingDeprecated`: A settings file uses a deprecated setting.\n- `configPropertyDeprecated`: A configuration file uses a deprecated property.\n- `configEditRejected`: A configuration change has errors, so syncs keep using the configuration from before the change.\n- `guideUpdateRejected`: A guide update would break the configuration, so syncs keep using the guide data from before the update.\n- `resourceProviderUpdateFailed`: A resource provider could not be updated, so syncs use its last downloaded data."
+            "description": "Identifies the kind of problem, for example `environmentVariableRemoved`.\n\nKnown codes:\n\n- `environmentVariableRemoved`: A Recyclarr 8 environment variable is still set; it has no effect.\n- `settingDeprecated`: A settings file uses a deprecated setting.\n- `configPropertyDeprecated`: A configuration file uses a deprecated property.\n- `instanceLeftOut`: An instance has never been valid, so it is left out of syncs until its errors are fixed.\n- `instanceChangeRejected`: A change to an instance, or one of its definitions, was rejected, so syncs keep using its previous settings.\n- `configFileUnreadable`: A configuration file could not be read, so its instances keep their last working settings.\n- `guideUpdateRejected`: A guide update would break the configuration, so syncs keep using the guide data from before the update.\n- `resourceProviderUpdateFailed`: A resource provider could not be updated, so syncs use its last downloaded data."
           },
           "severity": {
             "$ref": "#/components/schemas/OutcomeSeverity"
@@ -1568,8 +2545,14 @@
           "configPropertyDeprecated": {
             "$ref": "#/components/schemas/ConfigFileDiagnosticData"
           },
-          "configEditRejected": {
-            "$ref": "#/components/schemas/ConfigErrorsDiagnosticData"
+          "instanceLeftOut": {
+            "$ref": "#/components/schemas/InstanceDiagnosticData"
+          },
+          "instanceChangeRejected": {
+            "$ref": "#/components/schemas/InstanceDiagnosticData"
+          },
+          "configFileUnreadable": {
+            "$ref": "#/components/schemas/ConfigFileErrorDiagnosticData"
           },
           "guideUpdateRejected": {
             "$ref": "#/components/schemas/ProviderErrorsDiagnosticData"
@@ -1984,6 +2967,36 @@
           }
         }
       },
+      "InstanceDiagnosticData": {
+        "required": [
+          "instance",
+          "source",
+          "file",
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "instance": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "file": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemResponse"
+            }
+          }
+        },
+        "description": "The instance a problem is about and why its latest definition was not used. `source` is `yaml`\nor `api`; `file` is the YAML file, relative to the config directory, and is absent for API\ninstances. `errors` uses the problem codes of error responses."
+      },
       "InstanceFailureCategory": {
         "enum": [
           "serviceUnavailable",
@@ -2017,7 +3030,7 @@
             "type": "string"
           }
         },
-        "description": "The instance name the request gave."
+        "description": "The instance the problem is about."
       },
       "InstanceProgressStatusResponse": {
         "enum": [
@@ -2041,6 +3054,82 @@
           "notRun": "The job stopped before this instance started."
         }
       },
+      "InstanceResponse": {
+        "required": [
+          "name",
+          "service",
+          "source",
+          "enabled",
+          "status",
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The instance name; unique across both sources, ignoring case."
+          },
+          "service": {
+            "$ref": "#/components/schemas/SupportedServices"
+          },
+          "source": {
+            "type": "string",
+            "description": "Where the configuration comes from: `yaml` (a YAML file on the server, read-only through\nthe API) or `api` (stored by the server; the instance write endpoints change it)."
+          },
+          "baseUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The base URL as written in the latest definition. Absent when the definition sets none."
+          },
+          "file": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The YAML file, relative to the config directory. Absent for API instances."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether syncs that name no instances include the instance (scheduled syncs, Sync all,\n`recyclarr sync` without instance names); a sync that names it runs it either way. The\nvalue of the version syncs use, or of the latest definition when the status is `leftOut`."
+          },
+          "status": {
+            "type": "string",
+            "description": "How the latest definition was judged: `valid` (syncs use it), `changeRejected` (it failed\na check, so syncs use the last version that passed), or `leftOut` (no version has passed,\nso syncs skip the instance)."
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemResponse"
+            },
+            "description": "Why the latest definition failed, with the problem codes of error responses; empty when the\nstatus is `valid`. `field` names the instance setting an error is about (`name`, `baseUrl`,\nor `apiKey`; more may be added)."
+          },
+          "activeSync": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The sync job that includes the instance while that job waits or runs, even after the\ninstance's own part finished; absent when no such job exists. With several, the oldest.",
+                "$ref": "#/components/schemas/ActiveSyncResponse"
+              }
+            ]
+          },
+          "lastSync": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The latest finished sync of the instance; absent when it has never synced.",
+                "$ref": "#/components/schemas/LastSyncResponse"
+              }
+            ]
+          }
+        },
+        "description": "One Sonarr or Radarr instance, from a YAML file or the API. The instance API key never appears."
+      },
       "InstanceSnapshotResponse": {
         "required": [
           "name",
@@ -2056,6 +3145,40 @@
           }
         }
       },
+      "InstancesProblemData": {
+        "required": [
+          "instances"
+        ],
+        "type": "object",
+        "properties": {
+          "instances": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "The other instances involved."
+      },
+      "InvalidInstanceResponse": {
+        "required": [
+          "name",
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemResponse"
+            }
+          }
+        },
+        "description": "An instance left out of syncs; `errors` uses the problem codes of error responses."
+      },
       "LanguageOutcomeData": {
         "required": [
           "language"
@@ -2067,6 +3190,49 @@
           }
         },
         "description": "A configured quality profile `language`."
+      },
+      "LastSyncResponse": {
+        "required": [
+          "jobId",
+          "finishedAt",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "description": "The sync job that ran the instance; `GET /api/v1/sync/jobs/{id}/results` has its results\nwhile the server keeps the job.",
+            "format": "uuid"
+          },
+          "finishedAt": {
+            "type": "string",
+            "description": "When the sync job that ran the instance finished.",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "`succeeded`, `partial`, or `failed`."
+          },
+          "failure": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Present when a call to Sonarr or Radarr failed and stopped the instance.",
+                "$ref": "#/components/schemas/InstanceFailureCategory"
+              }
+            ]
+          },
+          "serviceVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The Sonarr or Radarr version the sync found; absent when it failed before."
+          }
+        },
+        "description": "The latest finished sync of an instance."
       },
       "ListConfigIncludesResponse": {
         "required": [
@@ -2194,6 +3360,20 @@
           }
         }
       },
+      "ListInstancesResponse": {
+        "required": [
+          "instances"
+        ],
+        "type": "object",
+        "properties": {
+          "instances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstanceResponse"
+            }
+          }
+        }
+      },
       "ListSyncJobsResponse": {
         "required": [
           "jobs"
@@ -2226,6 +3406,19 @@
             "$ref": "#/components/schemas/QualitySizeValueResponse"
           }
         }
+      },
+      "MaximumLengthProblemData": {
+        "required": [
+          "maximum"
+        ],
+        "type": "object",
+        "properties": {
+          "maximum": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "The longest value the input accepts, in characters."
       },
       "MediaManagementPipelineResponse": {
         "required": [
@@ -2753,11 +3946,11 @@
               "null",
               "string"
             ],
-            "description": "The request input the problem is about, by its wire name: a body property, query parameter,\nor route value. Absent when the problem is about no single input."
+            "description": "The input the problem is about, by its wire name: a body property, query parameter, route\nvalue, or instance setting. Absent when the problem is about no single input."
           },
           "code": {
             "type": "string",
-            "description": "Identifies the problem, for example `syncJobNotFound`.\n\nKnown codes:\n\n- `invalidRequest`: The request is not valid in a way that no other code describes.\n- `malformedBody`: The request body is not valid JSON.\n- `invalidValue`: A request value is not valid in a way that no other code describes.\n- `valueNotAllowed`: A request value is not one of the values the input accepts.\n- `apiKeyRequired`: The request has no valid server API key.\n- `configTemplateNotFound`: No config template has the requested ID.\n- `instanceNotFound`: No instance has the requested name.\n- `customFormatNotFound`: The instance has no custom format with the requested ID.\n- `serviceRequestFailed`: A call to the Sonarr or Radarr instance failed.\n- `noInstancesConfigured`: The server configuration has no instances.\n- `noInstancesSelected`: The request's service and instance filters match no configured instance.\n- `unknownInstance`: The request names an instance that the configuration does not have.\n- `syncJobNotFound`: No sync job has the requested ID.\n- `syncJobNotFinished`: The sync job has not finished, so it has no results yet.\n- `syncJobSkipped`: The sync job was skipped, so it has no results.\n- `syncResultsUnavailable`: The server could not read the sync job's results."
+            "description": "Identifies the problem, for example `syncJobNotFound`.\n\nKnown codes:\n\n- `invalidRequest`: The request is not valid in a way that no other code describes.\n- `malformedBody`: The request body is not valid JSON.\n- `invalidValue`: A request value is not valid in a way that no other code describes.\n- `valueNotAllowed`: A request value is not one of the values the input accepts.\n- `valueRequired`: A required request value is missing or empty.\n- `valueTooLong`: A request value is longer than the input allows.\n- `invalidUrl`: A base URL is not an absolute http or https URL.\n- `apiKeyRequired`: The request has no valid server API key.\n- `crossSiteRequest`: A browser sent a request that changes data from a page other than the Recyclarr web UI.\n- `noBrowserSession`: The request used the server API key, or the server needs no sign-in, so it has no browser session to read or end.\n- `signInNotConfigured`: The sign-in method the request uses is not configured on the server.\n- `tooManySignIns`: Too many sign-ins failed, or too many single sign-ons are in progress; the `Retry-After` header says when to try again.\n- `identityProviderUnavailable`: The server cannot reach the identity provider, or the provider's discovery document is not valid.\n- `wrongCredentials`: The username or password is wrong.\n- `configTemplateNotFound`: No config template has the requested ID.\n- `instanceNotFound`: No instance has the requested name.\n- `customFormatNotFound`: The instance has no custom format with the requested ID.\n- `invalidInstanceName`: An instance name contains /, \\, ?, #, or control characters.\n- `instanceNameTaken`: Another instance already has this name.\n- `instanceFromYaml`: The instance comes from a YAML file, so the API cannot change or delete it.\n- `invalidInstanceConfig`: An instance's configuration is not valid in a way that no other code describes.\n- `configFileUnreadable`: The YAML file that defines the instance could not be read.\n- `duplicateInstanceName`: More than one place defines an instance with this name, and none of them is the definition in use.\n- `instanceRemoved`: A valid instance is no longer defined anywhere.\n- `baseUrlShared`: The instance has the same base URL as other instances.\n- `instanceWouldBreak`: The change would make another valid instance fail its checks, so it was not applied.\n- `serviceRequestFailed`: A call to the Sonarr or Radarr instance failed.\n- `noInstancesConfigured`: The server configuration has no instances.\n- `noInstancesSelected`: The request's service and instance filters match no configured instance, or no enabled instance when the request names none.\n- `unknownInstance`: The request names an instance that the configuration does not have.\n- `instanceLeftOut`: The sync names an instance that is left out of syncs until its errors are fixed.\n- `syncJobNotFound`: No sync job has the requested ID.\n- `syncJobNotFinished`: The sync job has not finished, so it has no results yet.\n- `syncJobSkipped`: The sync job was skipped, so it has no results.\n- `syncResultsUnavailable`: The server could not read the sync job's results."
           },
           "detail": {
             "type": "string",
@@ -2767,15 +3960,33 @@
             "description": "Facts specific to the code. Absent when the code has none. The `x-problem-data` extension\nof this schema maps each code to the schema of its data."
           }
         },
-        "description": "One problem with a request. New codes may be added; a client that does not know a code can\nstill show `detail`.",
+        "description": "One problem with a request or an instance definition. New codes may be added; a client that\ndoes not know a code can still show `detail`.",
         "x-problem-data": {
           "valueNotAllowed": {
             "$ref": "#/components/schemas/AllowedValuesProblemData"
+          },
+          "valueTooLong": {
+            "$ref": "#/components/schemas/MaximumLengthProblemData"
+          },
+          "instanceNameTaken": {
+            "$ref": "#/components/schemas/InstanceProblemData"
+          },
+          "instanceFromYaml": {
+            "$ref": "#/components/schemas/InstanceProblemData"
+          },
+          "baseUrlShared": {
+            "$ref": "#/components/schemas/InstancesProblemData"
+          },
+          "instanceWouldBreak": {
+            "$ref": "#/components/schemas/BrokenInstanceProblemData"
           },
           "serviceRequestFailed": {
             "$ref": "#/components/schemas/ServiceFailureProblemData"
           },
           "unknownInstance": {
+            "$ref": "#/components/schemas/InstanceProblemData"
+          },
+          "instanceLeftOut": {
             "$ref": "#/components/schemas/InstanceProblemData"
           }
         }
@@ -3516,6 +4727,19 @@
           "unchanged": "Every managed value already matches."
         }
       },
+      "ServerResponse": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The server's version, with build metadata after a `+` (for example\n`9.0.0-alpha.1+12.Branch.master.Sha.abc123`); `unknown` when the build stamped no version."
+          }
+        },
+        "description": "Facts about the running server."
+      },
       "ServiceFailureProblemData": {
         "required": [
           "failure"
@@ -3620,6 +4844,18 @@
         },
         "description": "The service resources whose names match."
       },
+      "SessionResponse": {
+        "required": [
+          "username"
+        ],
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "The signed-in user."
+          }
+        }
+      },
       "SettingDiagnosticData": {
         "required": [
           "file",
@@ -3639,6 +4875,25 @@
           }
         },
         "description": "A setting in a settings file. `line` is absent when the setting has no single location."
+      },
+      "SignInOptionsResponse": {
+        "required": [
+          "methods"
+        ],
+        "type": "object",
+        "properties": {
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The sign-in methods that are on. `local` is a username and password form. `oidc` is single\nsign-on through the server's identity provider. `none` means the server needs no sign-in:\nbrowsers call the API directly, and it is never listed with other methods. Empty when no\nbrowser can sign in; the server then needs sign-in settings. Clients must ignore values\nthey do not know."
+          },
+          "autoRedirect": {
+            "type": "boolean",
+            "description": "When true, the sign-in page should start single sign-on as it opens, without waiting for a\nclick. Only ever true when `oidc` is the only method. A page that just showed a sign-in\nfailure or a sign-out should not follow it, or the user could never stop at the page."
+          }
+        }
       },
       "SkippedBecauseResponse": {
         "required": [
@@ -3926,6 +5181,30 @@
           }
         }
       },
+      "StartOidcSignInRequest": {
+        "type": "object",
+        "properties": {
+          "returnTo": {
+            "maxLength": 2048,
+            "minLength": 0,
+            "type": "string",
+            "description": "The web UI address to return to after sign-in; empty or left out for none. The server hands\nit back unchanged on the sign-in page's address; the web UI decides whether it is safe to\nfollow."
+          }
+        }
+      },
+      "StartOidcSignInResponse": {
+        "required": [
+          "authorizationUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "authorizationUrl": {
+            "type": "string",
+            "description": "The identity provider address the browser opens to sign in.",
+            "format": "uri"
+          }
+        }
+      },
       "SupportedServices": {
         "enum": [
           "radarr",
@@ -4179,6 +5458,59 @@
         },
         "description": "The built-in sync schedule."
       },
+      "TestInstanceRequest": {
+        "required": [
+          "apiKey"
+        ],
+        "type": "object",
+        "properties": {
+          "service": {
+            "$ref": "#/components/schemas/SupportedServices"
+          },
+          "baseUrl": {
+            "maxLength": 2048,
+            "minLength": 0,
+            "type": "string",
+            "description": "The base URL to connect to, starting with `http://` or `https://`."
+          },
+          "apiKey": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      },
+      "TestInstanceResponse": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The version the Sonarr or Radarr instance reports."
+          }
+        }
+      },
+      "TestSavedInstanceRequest": {
+        "type": "object",
+        "properties": {
+          "baseUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A base URL to test instead of the saved one, starting with `http://` or `https://`."
+          },
+          "apiKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "An API key to test instead of the saved one."
+          }
+        }
+      },
       "TrashIdNameResponse": {
         "required": [
           "trashId",
@@ -4193,16 +5525,59 @@
             "type": "string"
           }
         }
+      },
+      "UpdateInstanceRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The current instance name; matching ignores case."
+          },
+          "baseUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "apiKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A new API key. Absent keeps the stored key, which no response ever contains."
+          },
+          "enabled": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether syncs that name no instances include the instance. Absent keeps the stored value."
+          }
+        },
+        "description": "Changes to an API instance. An absent field keeps its stored value. The service cannot change."
       }
     },
     "securitySchemes": {
       "ApiKey": {
         "type": "http",
         "scheme": "bearer"
+      },
+      "Session": {
+        "type": "apiKey",
+        "description": "The browser session cookie that signing in sets.",
+        "name": "recyclarr_session",
+        "in": "cookie"
       }
     }
   },
   "tags": [
+    {
+      "name": "Auth",
+      "description": "Browser sign-in and sessions for the web UI."
+    },
     {
       "name": "Config Templates",
       "description": "Starter configurations generated from guide data, and include templates from resource providers."
@@ -4218,6 +5593,10 @@
     {
       "name": "Instances",
       "description": "Direct calls to a configured Sonarr or Radarr instance."
+    },
+    {
+      "name": "Server",
+      "description": "Facts about the running Recyclarr server, such as its version."
     },
     {
       "name": "Sync",

@@ -41,8 +41,30 @@ repos:
         language_version: system
         args: [--write]
         types_or: [json, json5, xml, html, yaml, javascript, markdown]
-        # Helm templates are Go templates, not YAML, and helm-schema generates values.schema.json
-        exclude: ^(\.pre-commit-hooks\.yaml|\.config/|\.claude/|charts/[^/]+/templates/|charts/[^/]+/values\.schema\.json$)
+        # Helm templates are Go templates, not YAML, and helm-schema generates values.schema.json.
+        # web/ uses its own Prettier config and plugins (web-prettier below).
+        exclude: ^(\.pre-commit-hooks\.yaml|\.config/|\.claude/|charts/[^/]+/templates/|charts/[^/]+/values\.schema\.json$|web/)
+
+  - repo: local
+    hooks:
+      - id: web-install
+        name: Install web UI packages
+        entry: bun install --cwd web --frozen-lockfile
+        language: system
+        files: ^web/
+        pass_filenames: false
+      # Both tools resolve plugins and package.json from their working directory, so they run
+      # inside web/ with the web/ prefix stripped from each file path.
+      - id: web-prettier
+        name: Run Prettier on web UI files
+        entry: bash -c 'cd web && node_modules/.bin/prettier --write --ignore-unknown "${@#web/}"' --
+        language: system
+        files: ^web/
+      - id: web-eslint
+        name: Run ESLint on web UI files
+        entry: bash -c 'cd web && node_modules/.bin/eslint --fix "${@#web/}"' --
+        language: system
+        files: ^web/.*\.(ts|tsx|js)$
 
   - repo: local
     hooks:

@@ -1,0 +1,35 @@
+{{- with .Values.ingress }}
+{{- if .enabled }}
+{{- $backend := dict "service" (dict "name" (include "recyclarr.fullname" $) "port" (dict "name" "http")) }}
+{{- $paths := list (dict "path" "/" "pathType" "Prefix" "backend" $backend) }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "recyclarr.fullname" $ }}
+  labels:
+    {{- include "recyclarr.labels" $ | nindent 4 }}
+  {{- with .annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    {{- range .hosts }}
+    - host: {{ . | quote }}
+      http:
+        paths:
+          {{- toYaml $paths | nindent 10 }}
+    {{- else }}
+    - http:
+        paths:
+          {{- toYaml $paths | nindent 10 }}
+    {{- end }}
+{{- end }}
+{{- end }}

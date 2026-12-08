@@ -1,4 +1,3 @@
-using System.IO.Abstractions;
 using Recyclarr.TrashGuide;
 
 namespace Recyclarr.Config.Models;
@@ -7,10 +6,14 @@ public abstract record ServiceConfiguration : IServiceConfiguration
 {
     public abstract SupportedServices ServiceType { get; }
     public required string InstanceName { get; init; }
-    public IFileInfo? YamlPath { get; init; }
+    public required InstanceSource Source { get; init; }
 
-    public Uri BaseUrl { get; set; } = new("about:empty");
+    // The base URL of an instance whose source sets none; validation rejects it.
+    public static readonly Uri UnsetBaseUrl = new("about:empty");
+
+    public Uri BaseUrl { get; set; } = UnsetBaseUrl;
     public string ApiKey { get; init; } = "";
+    public bool Enabled { get; init; } = true;
 
     public ICollection<CustomFormatConfig> CustomFormats { get; init; } = [];
     public CustomFormatGroupsConfig CustomFormatGroups { get; init; } = new();

@@ -15,6 +15,8 @@ case "$docker_arch" in
     aarch64 | arm64) arch=arm64 ;;
     *) echo "Unsupported Docker architecture: $docker_arch" >&2; exit 1 ;;
 esac
+# The server embeds the web UI build, so build it before publishing.
+mise run web:build
 "$repo_root/ci/publish.sh" "linux-musl-$arch" --no-single-file \
     --output-dir "$repo_root/publish/linux-musl-$arch"
 

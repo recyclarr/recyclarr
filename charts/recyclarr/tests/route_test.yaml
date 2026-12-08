@@ -1,0 +1,87 @@
+suite: routes
+templates:
+  - templates/ingress.yaml
+  - templates/httproute.yaml
+release:
+  name: t
+set:
+  apiKey.value: 0123456789abcdef0123456789abcdef
+tests:
+  - it: creates no routes by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: routes each Ingress host's root path to the http port
+    template: templates/ingress.yaml
+    set:
+      ingress.enabled: true
+      ingress.className: nginx
+      ingress.hosts: [recyclarr.example.com]
+      ingress.tls:
+        - secretName: recyclarr-tls
+          hosts: [recyclarr.example.com]
+    asserts:
+      - equal:
+          path: spec
+          value:
+            ingressClassName: nginx
+            tls:
+              - secretName: recyclarr-tls
+                hosts: [recyclarr.example.com]
+            rules:
+              - host: recyclarr.example.com
+                http:
+                  paths:
+                    - path: /
+                      pathType: Prefix
+                      backend:
+                        service:
+                          name: t-recyclarr
+                          port:
+                            name: http
+
+  - it: routes every host without Ingress hosts
+    template: templates/ingress.yaml
+    set:
+      ingress.enabled: true
+    asserts:
+      - notExists:
+          path: spec.rules[0].host
+      - equal:
+          path: spec.rules[0].http.paths[0].path
+          value: /
+
+  - it: routes the HTTPRoute's root path to the Service port
+    template: templates/httproute.yaml
+    set:
+      service.port: 8080
+      httpRoute.enabled: true
+      httpRoute.parentRefs:
+        - name: main
+          namespace: gateway
+      httpRoute.hostnames: [recyclarr.example.com]
+    asserts:
+      - equal:
+          path: spec
+          value:
+            parentRefs:
+              - name: main
+                namespace: gateway
+            hostnames: [recyclarr.example.com]
+            rules:
+              - matches:
+                  - path:
+                      type: PathPrefix
+                      value: /
+                backendRefs:
+                  - name: t-recyclarr
+                    port: 8080
+
+  - it: rejects an HTTPRoute without a Gateway
+    template: templates/httproute.yaml
+    set:
+      httpRoute.enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: httpRoute.parentRefs must name at least one Gateway when httpRoute.enabled is true

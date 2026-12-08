@@ -1,0 +1,98 @@
+# Missing fields
+{{@request
+  delete request.headers.Authorization;
+}}
+POST {{baseUrl}}/api/v1/auth/session
+Content-Type: application/json
+
+{
+  "username": "",
+  "password": ""
+}
+
+?? status == 400
+
+###
+
+# Wrong password: counts toward the failed sign-in limit (10 per minute)
+{{@request
+  delete request.headers.Authorization;
+}}
+POST {{baseUrl}}/api/v1/auth/session
+Content-Type: application/json
+
+{
+  "username": "{{authUsername}}",
+  "password": "not the configured password"
+}
+
+?? status == 401
+
+###
+
+# Sign-in from another site
+{{@request
+  delete request.headers.Authorization;
+}}
+POST {{baseUrl}}/api/v1/auth/session
+Content-Type: application/json
+Sec-Fetch-Site: cross-site
+
+{
+  "username": "{{authUsername}}",
+  "password": "{{authPassword}}"
+}
+
+?? status == 403
+
+###
+
+# No session and no key
+{{@request
+  delete request.headers.Authorization;
+  delete request.headers.Cookie;
+}}
+GET {{baseUrl}}/api/v1/auth/session
+Cookie: recyclarr_session=unknown
+
+?? status == 401
+?? header www-authenticate == Bearer
+
+###
+
+# The API key has no browser session
+GET {{baseUrl}}/api/v1/auth/session
+
+?? status == 404
+
+###
+
+# Signing out with the API key
+DELETE {{baseUrl}}/api/v1/auth/session
+
+?? status == 404
+
+###
+
+# Single sign-on on a server without OIDC settings (the sandbox has none)
+{{@request
+  delete request.headers.Authorization;
+}}
+POST {{baseUrl}}/api/v1/auth/oidc/sign-in
+Content-Type: application/json
+
+{}
+
+?? status == 403
+
+###
+
+# Provider callback without a sign-in attempt: back to the sign-in page with a reason
+# @no-redirect
+{{@request
+  delete request.headers.Authorization;
+}}
+GET {{baseUrl}}/api/v1/auth/oidc/callback?state=unknown&code=unknown
+
+?? status == 302
+?? header location == /sign-in?error=failed

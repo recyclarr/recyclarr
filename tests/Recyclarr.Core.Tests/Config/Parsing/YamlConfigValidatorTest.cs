@@ -30,88 +30,6 @@ internal sealed class YamlConfigValidatorTest
         result.ShouldNotHaveAnyValidationErrors();
     }
 
-    [Test]
-    public void Validation_failure_when_api_key_missing()
-    {
-        var config = new ServiceConfigYaml
-        {
-            ApiKey = "", // Must not be empty
-            BaseUrl = "http://valid",
-            CustomFormats =
-            [
-                new CustomFormatConfigYaml
-                {
-                    TrashIds = ["valid"],
-                    AssignScoresTo = [new QualityScoreConfigYaml { Name = "valid" }],
-                },
-            ],
-            QualityDefinition = new QualitySizeConfigYaml { Type = "valid" },
-        };
-
-        var validator = new ServiceConfigYamlValidator();
-        var result = validator.TestValidate(config, o =>
-            o.IncludeRuleSets(YamlValidatorRuleSets.RootConfig)
-        );
-
-        result.ShouldHaveValidationErrorFor(x => x.ApiKey);
-    }
-
-    [Test]
-    public void Validation_failure_when_base_url_empty()
-    {
-        var config = new ServiceConfigYaml
-        {
-            ApiKey = "valid",
-            BaseUrl = "",
-            CustomFormats =
-            [
-                new CustomFormatConfigYaml
-                {
-                    TrashIds = ["valid"],
-                    AssignScoresTo = [new QualityScoreConfigYaml { Name = "valid" }],
-                },
-            ],
-            QualityDefinition = new QualitySizeConfigYaml { Type = "valid" },
-        };
-
-        var validator = new ServiceConfigYamlValidator();
-        var result = validator.TestValidate(config, o =>
-            o.IncludeRuleSets(YamlValidatorRuleSets.RootConfig)
-        );
-
-        result
-            .ShouldHaveValidationErrorFor(x => x.BaseUrl)
-            .WithErrorMessage("'base_url' must not be empty.");
-    }
-
-    [Test]
-    public void Validation_failure_when_base_url_not_start_with_http()
-    {
-        var config = new ServiceConfigYaml
-        {
-            ApiKey = "valid",
-            BaseUrl = "ftp://foo.com",
-            CustomFormats =
-            [
-                new CustomFormatConfigYaml
-                {
-                    TrashIds = ["valid"],
-                    AssignScoresTo = [new QualityScoreConfigYaml { Name = "valid" }],
-                },
-            ],
-            QualityDefinition = new QualitySizeConfigYaml { Type = "valid" },
-        };
-
-        var validator = new ServiceConfigYamlValidator();
-        var result = validator.TestValidate(config, o =>
-            o.IncludeRuleSets(YamlValidatorRuleSets.RootConfig)
-        );
-
-        result
-            .ShouldHaveValidationErrorFor(x => x.BaseUrl)
-            .WithErrorMessage("base_url must start with 'http' or 'https'");
-    }
-
     private static string FirstCf => $"{nameof(ServiceConfigYaml.CustomFormats)}[0].";
 
     [Test]
@@ -162,20 +80,5 @@ internal sealed class YamlConfigValidatorTest
         result.ShouldHaveValidationErrorFor(
             FirstCf + $"{nameof(CustomFormatConfig.AssignScoresTo)}[0]"
         );
-    }
-
-    [Test]
-    public void Validation_failure_when_base_url_invalid()
-    {
-        var config = new ServiceConfigYaml { BaseUrl = "http:/invalid" };
-
-        var validator = new ServiceConfigYamlValidator();
-        var result = validator.TestValidate(config, s =>
-            s.IncludeRuleSets(YamlValidatorRuleSets.RootConfig)
-        );
-
-        result
-            .ShouldHaveValidationErrorFor(x => x.BaseUrl)
-            .WithErrorMessage("base_url must be a valid URL");
     }
 }

@@ -8,6 +8,11 @@
       commitMessagePrefix: "build(deps):",
     },
     {
+      description: "Web UI packages",
+      matchManagers: ["bun"],
+      commitMessagePrefix: "build(deps):",
+    },
+    {
       description: "GitHub Actions",
       matchManagers: ["github-actions"],
       commitMessagePrefix: "ci(deps):",

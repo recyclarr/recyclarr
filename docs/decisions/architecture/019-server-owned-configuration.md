@@ -11,9 +11,9 @@ and a remote server, which does not.
 
 ## Decision
 
-Configuration files are read from the server's config directory. The resolved configuration (files
-plus the provider data their includes read) follows both the files and provider data, and only a
-configuration that validates is ever published.
+Configuration files are read from the server's config directory. API instances are a second source
+of instances (ADR-041). The resolved configuration (files plus the provider data their includes
+read) follows both the files and provider data, and only instances that validate are ever published.
 
 ### Configuration lifecycle
 
@@ -24,30 +24,45 @@ configuration that validates is ever published.
   missing, so creating it is a change.
 - A persistent server compares the contents of its configuration inputs on each resource refresh
   tick (ADR-031). Content comparison works on bind mounts and network shares, where file change
-  notifications are unreliable. A change resolves the configuration again and publishes it when it
-  validates.
-- A change that does not validate keeps the published snapshot and reverts any provider update from
-  the same tick, so everything stays at its last good state. Its errors are logged once; the server
-  resolves again only after the inputs change again.
+  notifications are unreliable. A change resolves the configuration again and publishes it under the
+  instance rules below. Errors are logged once; the server resolves again only after the inputs
+  change again.
 - Each resource refresh that changes provider data resolves the configuration again; a provider
-  update that makes it invalid is reverted (ADR-031).
+  update that makes a valid instance invalid is reverted (ADR-031).
 - `settings.yml` and environment variables require a restart: they select the providers and schedule
   that the running server is built from.
 - Clients cannot name configuration files. The `configs` request field and the CLI `--config` option
   are removed in Recyclarr 9. `RECYCLARR_CONFIG_DIR` selects a different config directory for either
   launch model.
 
+### Instance problems
+
+The server checks each instance on its own, at startup, on each reload, and on each API instance
+write. A change to several instances gives the same result as separate changes to each, so the
+timing and grouping of edits never decide which instances run.
+
+- A valid instance is published.
+- An invalid instance with a last good version keeps that version, and the rejected change is listed
+  as a server diagnostic (ADR-035).
+- An invalid instance with no last good version (new, or at startup) is left out of the sync pool.
+  It stays in the instance list with its errors and is listed as a server diagnostic. Every later
+  change checks it again, so fixing it adds it to the pool.
+- A clash (duplicate names, or instances sharing a base URL) rejects the changed instance; the
+  unchanged instance keeps running. At startup nothing has changed, so every instance in the clash
+  is left out.
+- A YAML file that does not parse has no instance names, so the file is the unit: its instances keep
+  their last good versions, or at startup are not loaded. One diagnostic names the file.
+
 ### Startup failures and warnings
 
-- Parse failures and invalid, duplicate, or split instances stop startup. The server logs every
-  problem, exits with a non-zero status, and writes no READY handshake.
+- Instance problems never stop startup. The server logs each one and starts with the valid
+  instances.
 - Deprecations are logged as warnings at startup and on each reload, and listed as server
   diagnostics (ADR-035).
-- A server with no configuration files starts. Guide and template resources remain available, and
-  sync job creation returns 409.
+- A server with no instances starts. Guide and template resources remain available, and sync job
+  creation returns 409.
 - If a git resource provider cannot refresh but data from an earlier run exists, the server logs a
-  warning and uses the cached data. Startup fails only when no provider data exists, or when the
-  configuration is invalid even against the last data that validated.
+  warning and uses the cached data. Startup fails only when no provider data exists.
 
 ### Request-time failures
 
@@ -59,15 +74,13 @@ configuration that validates is ever published.
 
 ### Configuration authoring
 
-Configuration is hand-edited YAML on the server. The server never writes configuration files:
+Users edit YAML configuration by hand on the server, and the server never writes configuration
+files. Instances that clients change through the API are API instances (ADR-041), and
+`/api/v1/instances` is their HTTP view (ADR-012).
 
 - No endpoints list, read, or write configuration files.
 - The server may return generated configuration text, such as starter templates. The client decides
   where to write it; the server's config directory may be read-only, or on another machine.
-- `GET /api/v1/instances` and `GET /api/v1/instances/{name}` (ADR-012) have no consumer and are not
-  implemented.
-- The instances namespace provides only what `delete custom-formats` needs: listing an instance's
-  custom formats and deleting one by id.
 
 ## Rejected Options
 
@@ -82,6 +95,10 @@ Configuration is hand-edited YAML on the server. The server never writes configu
 - Reloading before each scheduled sync: configuration errors surface only when a sync runs.
 - File system change notifications: unreliable on bind mounts and network shares, and editors save
   in several steps.
+- One invalid instance blocks all instances: an invalid API instance would keep the server, and the
+  UI that can fix it, from starting.
+- Rejecting a whole change when any instance in it is invalid: the result would depend on how edits
+  are grouped.
 
 ## Consequences
 
@@ -89,8 +106,9 @@ Configuration is hand-edited YAML on the server. The server never writes configu
 - Sync requests never parse configuration.
 - A configuration edit applies within about one refresh tick when no reader holds provider data; a
   sync in progress keeps the configuration it started with.
-- One invalid instance blocks all instances, at startup and on reload.
-- A provider update that breaks the configuration is logged and reverted; the server keeps running.
+- An invalid instance affects only itself. Diagnostics do not change the exit code (ADR-035), so a
+  CLI `sync` on an ephemeral server with a broken instance syncs the others and exits 0.
+- A provider update that breaks an instance is logged and reverted; the server keeps running.
   Rejected edits, reverted provider updates, and deprecations stay visible to clients as server
   diagnostics until fixed (ADR-035).
 
@@ -102,3 +120,5 @@ Configuration is hand-edited YAML on the server. The server never writes configu
 - 2026-11-05: Reload configuration when its input files change; `settings.yml` still needs a
   restart.
 - 2026-11-15: Deprecations and rejected changes are exposed to clients as server diagnostics.
+- 2026-11-30: Check each instance on its own; instance problems no longer stop startup. API
+  instances become a second source (ADR-041).

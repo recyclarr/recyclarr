@@ -19,6 +19,9 @@ on:
       - "**.slnx"
       - ".config/dotnet-tools.json"
 
+      # Web UI, which the server embeds
+      - "web/**"
+
       # CI/CD infrastructure
       - ".github/workflows/build.yml"
       - ".github/workflows/reusable-build.yml"
@@ -83,9 +86,42 @@ jobs:
         run: dotnet test -c Release
 
   #############################################
+  # Built once per commit; every server publish embeds it (ADR-039).
+  build-web:
+    name: Build Web UI
+    needs: pre-check
+    if: needs.pre-check.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Same Bun as developers get from .config/mise.toml. No cache: this output ships in
+      # releases, and a cache shared with other runs could poison it.
+      - name: Setup Bun
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: bun
+          cache: false
+
+      - name: Build
+        working-directory: web
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+
+      - name: Upload Artifact
+        uses: $/.github/actions/upload-tar
+        with:
+          name: web-ui
+          path: web/dist
+
+  #############################################
   build-win:
     name: Build Windows
-    needs: pre-check
+    needs: [pre-check, build-web]
     if: needs.pre-check.outputs.full_build == 'true'
     secrets: inherit
     uses: $/.github/workflows/reusable-build.yml
@@ -99,7 +135,7 @@ jobs:
   #############################################
   build-linux:
     name: Build Linux
-    needs: pre-check
+    needs: [pre-check, build-web]
     if: needs.pre-check.outputs.should_run == 'true'
     secrets: inherit
     uses: $/.github/workflows/reusable-build.yml
@@ -116,7 +152,7 @@ jobs:
   #############################################
   build-osx:
     name: Build Mac OS
-    needs: pre-check
+    needs: [pre-check, build-web]
     if: needs.pre-check.outputs.full_build == 'true'
     secrets: inherit
     uses: $/.github/workflows/reusable-build.yml
@@ -131,7 +167,7 @@ jobs:
   # Release archives and the Docker image both ship these binaries.
   build-musl:
     name: Build MUSL
-    needs: pre-check
+    needs: [pre-check, build-web]
     if: needs.pre-check.outputs.should_run == 'true'
     secrets: inherit
     uses: $/.github/workflows/reusable-build.yml
@@ -302,8 +338,8 @@ jobs:
         uses: $/.github/actions/download-tar
         with:
           path: publish
-          # Every other artifact in the run is a release binary.
-          pattern: "!helm-chart"
+          # Release binaries only: artifacts named after a runtime
+          pattern: "{win,linux,osx}-*"
 
       - name: Create Archive
         uses: $/.github/actions/create-archive

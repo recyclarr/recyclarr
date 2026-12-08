@@ -3,11 +3,14 @@ using System.Security.Cryptography;
 using System.Text;
 using Autofac;
 using DotNext.Threading;
+using Recyclarr.Config.Models;
 using Recyclarr.Config.Parsing;
 using Recyclarr.ResourceProviders.Infrastructure;
 using Recyclarr.ResourceProviders.Storage;
+using Recyclarr.Server.Api;
 using Recyclarr.Server.Diagnostics;
 using Recyclarr.Server.Features.Diagnostics.List;
+using Recyclarr.Server.Instances;
 using Recyclarr.Server.Sync;
 
 namespace Recyclarr.Server.Resources;
@@ -31,10 +34,11 @@ internal enum RefreshMode
 /// requests behind a long sync. When readers hold the lock, the refresh is skipped and the next
 /// one retries. At startup no readers exist yet, so the lock is always free.
 /// <para>
-/// Each refresh also checks the configuration inputs (ADR-019). Changed inputs resolve the
-/// configuration again; when that fails, the failure belongs to the edit, so provider updates
-/// from the same refresh are reverted without blame and the rejected inputs are not retried until
-/// they change again.
+/// Each refresh first checks the configuration inputs (ADR-019): changed inputs resolve the
+/// configuration again against the provider data in use. Then each provider update is checked on
+/// its own (ADR-031): an update that makes a valid instance invalid is reverted, and updates from
+/// other providers are kept. Instances are judged one at a time by <see cref="InstancePool"/>, so
+/// no instance problem stops startup or blocks other instances.
 /// </para>
 /// </remarks>
 internal sealed class ResourceCoordinator(
@@ -42,6 +46,9 @@ internal sealed class ResourceCoordinator(
     ResourceSourceFactory sourceFactory,
     IResourceCacheCleanupService cleanup,
     ConfigInputs configInputs,
+    ConfigFileNames fileNames,
+    ApiInstanceCandidates apiInstances,
+    IApiInstanceStore apiStore,
     ILifetimeScope scope,
     ServerDiagnostics diagnostics,
     TimeProvider time
@@ -49,22 +56,34 @@ internal sealed class ResourceCoordinator(
 {
     // Diagnostic sources this coordinator owns (ADR-035), one per condition it re-checks
     private const string ConfigSource = "configuration";
-    private const string ConfigEditSource = "configuration-edit";
-    private const string GuideUpdateSource = "guide-update";
+    private const string InstancesSource = "instances";
+    private const string GuideUpdateSourcePrefix = "guide-update:";
     private const string ProviderUpdateSourcePrefix = "provider-update:";
 
     public static readonly TimeSpan Ttl = TimeSpan.FromHours(1);
     public static readonly TimeSpan FetchBackoff = TimeSpan.FromMinutes(5);
 
     private readonly AsyncReaderWriterLock _lock = new();
-    private IReadOnlyList<IResourceSource>? _sources;
-    private ResourceSnapshot? _current;
 
-    // Inputs of the published snapshot and of the last resolve that failed, plus the paths that
-    // resolve recorded beyond discovery, which the next check hashes too.
+    // Serializes every change to the published configuration: refresh publishes and API instance
+    // writes. Each holds it from reading the published configuration to replacing it, so neither
+    // publishes over the other's change. Readers never take it; they read one snapshot reference.
+    private readonly System.Threading.Lock _publishGate = new();
+
+    private IReadOnlyList<IResourceSource>? _sources;
+    private volatile ResourceSnapshot? _current;
+
+    // The YAML definitions of the published snapshot, so an API write is judged against them
+    // without parsing the files again.
+    private ServerConfigLoad _yaml = new([], [], []);
+
+    // Inputs of the last configuration resolve, plus the paths resolves recorded beyond discovery,
+    // which the next check hashes too.
     private ConfigInputFingerprint? _acceptedInputs;
-    private ConfigInputFingerprint? _rejectedInputs;
     private IReadOnlyCollection<string> _recordedInputs = [];
+
+    // The instance and file diagnostics last published, so only new problems are logged.
+    private HashSet<string> _loggedProblems = [];
 
     /// <summary>
     /// The published snapshot, for readers of configuration only. Guide data must be read through
@@ -111,12 +130,16 @@ internal sealed class ResourceCoordinator(
         var firstRefresh = _sources is null;
         var sources = _sources ??= sourceFactory.CreateAll();
 
-        var updated = new List<IResourceSource>();
-        foreach (var source in sources)
+        // Startup needs provider data before anything resolves. A provider with no data yet has
+        // nothing earlier to compare an update against, so its first fetch is accepted.
+        if (_current is null)
         {
-            if (await UpdateIfDueAsync(source, mode, ct) == SourceUpdateOutcome.Updated)
+            foreach (var source in sources.Where(x => x.Roots.Count == 0))
             {
-                updated.Add(source);
+                if (await UpdateIfDueAsync(source, mode, ct) is not null)
+                {
+                    await source.MarkGoodAsync(ct);
+                }
             }
         }
 
@@ -125,80 +148,247 @@ internal sealed class ResourceCoordinator(
             cleanup.CleanupOrphans(sources.SelectMany(s => s.Roots));
         }
 
-        // Discovery and hashes are taken before resolving, so an edit made during the resolve
-        // differs from what is recorded here and is picked up by the next check.
-        var discovered = configInputs.Discover();
-        var inputs = configInputs.Capture(discovered.Concat(_recordedInputs));
-        var inputsSeen = inputs.Equals(_acceptedInputs) || inputs.Equals(_rejectedInputs);
-        if (_current is not null && updated.Count == 0 && inputsSeen)
-        {
-            // Inputs back at the accepted state undo a rejected edit without a resolve
-            if (inputs.Equals(_acceptedInputs))
-            {
-                _rejectedInputs = null;
-                diagnostics.Clear(ConfigEditSource);
-            }
-
-            return;
-        }
-
-        var configEdited = _current is not null && !inputs.Equals(_acceptedInputs);
-        var resolved = Resolve(sources);
-        var heldBack = false;
-        if (resolved.Snapshot is null && updated.Count > 0)
-        {
-            var failure = resolved.Diagnostics;
-            var reverted = await RevertAsync(updated, blameProviders: !configEdited, ct);
-            if (reverted.Count > 0 && !configEdited)
-            {
-                heldBack = true;
-                diagnostics.Replace(
-                    GuideUpdateSource,
-                    reverted.Select(x =>
-                        GuideUpdateRejected(
-                            x,
-                            failure,
-                            "made the configuration invalid, so syncs use the last data that "
-                                + "validated"
-                        )
-                    )
-                );
-                resolved = Resolve(sources);
-            }
-        }
-
-        _recordedInputs = resolved.RecordedInputs;
-        var resolvedInputs = configInputs.Capture(discovered.Concat(_recordedInputs), inputs);
-
-        if (resolved.Snapshot is not { } snapshot)
-        {
-            RejectConfiguration(configEdited, resolvedInputs, resolved.Diagnostics, updated);
-            return;
-        }
+        ResolveEditedConfiguration(sources);
 
         foreach (var source in sources)
         {
-            await source.MarkGoodAsync(ct);
+            await UpdateAndCheckAsync(source, sources, mode, ct);
+        }
+    }
+
+    // Discovery and hashes are taken before resolving, so an edit made during the resolve differs
+    // from what is recorded here and is picked up by the next check.
+    private void ResolveEditedConfiguration(IReadOnlyList<IResourceSource> sources)
+    {
+        var discovered = configInputs.Discover();
+        var inputs = configInputs.Capture(discovered.Concat(_recordedInputs));
+        if (_current is not null && inputs.Equals(_acceptedInputs))
+        {
+            return;
         }
 
-        _current = snapshot;
-        _acceptedInputs = resolvedInputs;
-        _rejectedInputs = null;
-        PublishAccepted(resolved.Diagnostics, guideUpdateValidated: updated.Count > 0 && !heldBack);
+        var configEdited = _current is not null;
+        var resolved = Resolve(sources);
+        lock (_publishGate)
+        {
+            Publish(resolved, Merge(resolved));
+        }
+
+        _acceptedInputs = configInputs.Capture(discovered.Concat(_recordedInputs), inputs);
         if (configEdited)
         {
             log.Information("Configuration changed and was reloaded");
         }
     }
 
-    // The configuration in use is now this one, so its deprecations replace the previous ones and
-    // no rejected edit remains. A held-back guide update stays held back until new guide data
-    // validates.
-    private void PublishAccepted(ConfigLoadDiagnostics accepted, bool guideUpdateValidated)
+    // An update that turns a valid instance into a rejected or left-out one is reverted, so the
+    // instance keeps syncing with the data it last validated against (ADR-031).
+    private async Task UpdateAndCheckAsync(
+        IResourceSource source,
+        IReadOnlyList<IResourceSource> sources,
+        RefreshMode mode,
+        CancellationToken ct
+    )
+    {
+        if (await UpdateIfDueAsync(source, mode, ct) != SourceUpdateOutcome.Updated)
+        {
+            return;
+        }
+
+        var name = source.Config.Name;
+        var resolved = Resolve(sources);
+        List<InstanceState> broken;
+        lock (_publishGate)
+        {
+            broken = Broken(Current.Configuration, Merge(resolved).Configuration);
+        }
+
+        if (broken.Count == 0)
+        {
+            await source.MarkGoodAsync(ct);
+            lock (_publishGate)
+            {
+                Publish(resolved, Merge(resolved));
+            }
+
+            diagnostics.Clear(GuideUpdateSourcePrefix + name);
+            return;
+        }
+
+        var errors = broken
+            .SelectMany(x => x.Errors.Select(e => $"{x.Name}: {e.Message}"))
+            .ToList();
+
+        string effect;
+        if (await source.RevertToGoodAsync(ct))
+        {
+            log.Warning(
+                "Updated data from resource provider {Name} made instances invalid; reverted to "
+                    + "the last data that validated",
+                name
+            );
+            effect = "made instances invalid, so syncs use the last data that validated";
+        }
+        else
+        {
+            log.Error(
+                "Updated data from resource provider {Name} made instances invalid and could not "
+                    + "be reverted; syncs use the previous configuration",
+                name
+            );
+            effect =
+                "made instances invalid and could not be reverted, so syncs use the previous "
+                + "configuration";
+        }
+
+        diagnostics.Replace(
+            GuideUpdateSourcePrefix + name,
+            [
+                DiagnosticCodes.GuideUpdateRejected.Create(
+                    name,
+                    $"Updated data from resource provider {name} {effect}. Errors: "
+                        + string.Join("; ", errors),
+                    new ProviderErrorsDiagnosticData(name, errors)
+                ),
+            ]
+        );
+    }
+
+    // Instances that were valid in the published configuration and are not in the merged one.
+    private static List<InstanceState> Broken(
+        ServerConfiguration published,
+        ServerConfiguration merged
+    ) =>
+        [
+            .. published
+                .States.Where(x => x.Status == InstanceStatus.Valid)
+                .Select(x =>
+                    merged.Find(x.Name)
+                    ?? x with
+                    {
+                        Status = InstanceStatus.LeftOut,
+                        Errors =
+                        [
+                            InstanceError.Of(
+                                ProblemCodes.InstanceRemoved,
+                                "The instance is no longer defined"
+                            ),
+                        ],
+                    }
+                )
+                .Where(x => x.Status != InstanceStatus.Valid),
+        ];
+
+    // Caller holds _publishGate. API instances are read here so the merge sees every write
+    // published before it.
+    private InstancePoolMerge Merge(ResolvedConfiguration resolved) =>
+        InstancePool.Merge(
+            _current?.Configuration ?? ServerConfiguration.Empty,
+            [.. resolved.Load.Candidates, .. apiInstances.Load()],
+            resolved.Load.FileFailures
+        );
+
+    // Caller holds _publishGate.
+    private void Publish(ResolvedConfiguration resolved, InstancePoolMerge merge)
+    {
+        _current = new ResourceSnapshot(resolved.Guide, merge.Configuration);
+        _yaml = resolved.Load;
+        _recordedInputs = resolved.RecordedInputs;
+        PublishDiagnostics(resolved.Load, merge);
+    }
+
+    /// <summary>
+    /// Applies a change to the API instances when every instance still passes its checks with the
+    /// change in place (ADR-041). <paramref name="change"/> maps the stored API instances to the
+    /// ones after the write; <paramref name="written"/> names the instance the write creates or
+    /// changes, or is null for a delete. The store is changed by <paramref name="commit"/> only
+    /// when the result is accepted, and the new configuration is published at once.
+    /// </summary>
+    /// <remarks>
+    /// Writes and refresh publishes run one at a time under the publish gate, so a write is judged
+    /// against the configuration it replaces. A rejected write changes nothing.
+    /// </remarks>
+    public ApiInstanceWriteResult WriteApiInstances(
+        Func<IReadOnlyList<ApiInstance>, IReadOnlyList<ApiInstance>> change,
+        string? written,
+        Action commit
+    )
+    {
+        lock (_publishGate)
+        {
+            var published = Current;
+            var stored = apiStore.GetAll();
+            var changed = change(stored);
+            var merge = InstancePool.Merge(
+                published.Configuration,
+                [.. _yaml.Candidates, .. changed.Select(apiInstances.ToCandidate)],
+                _yaml.FileFailures
+            );
+
+            if (written is not null && Rejection(merge, written) is { } errors)
+            {
+                return new ApiInstanceWriteResult(errors);
+            }
+
+            var removed = stored
+                .Select(x => x.Name)
+                .Except(changed.Select(x => x.Name), StringComparer.OrdinalIgnoreCase)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var broken = Broken(published.Configuration, merge.Configuration)
+                .Where(x => !removed.Contains(x.Name))
+                .ToList();
+            if (broken.Count > 0)
+            {
+                // Errors of other instances name no field of the written one
+                return new ApiInstanceWriteResult([
+                    .. broken.Select(x =>
+                        InstanceError.Of(
+                            ProblemCodes.InstanceWouldBreak,
+                            $"{x.Name}: {string.Join("; ", x.Errors.Select(e => e.Message))}",
+                            new BrokenInstanceProblemData(
+                                x.Name,
+                                [.. x.Errors.Select(e => e.ToProblem())]
+                            )
+                        )
+                    ),
+                ]);
+            }
+
+            commit();
+            _current = published with { Configuration = merge.Configuration };
+            PublishDiagnostics(_yaml, merge);
+            return new ApiInstanceWriteResult([]);
+        }
+    }
+
+    // Why the written instance's new definition is not the one syncs would use, or null when it is.
+    private static IReadOnlyList<InstanceError>? Rejection(InstancePoolMerge merge, string written)
+    {
+        if (
+            merge.Ignored.FirstOrDefault(x =>
+                x.Definition.Source is ApiInstanceSource
+                && x.Definition.Name.Equals(written, StringComparison.OrdinalIgnoreCase)
+            ) is
+            { } ignored
+        )
+        {
+            return [ignored.Error];
+        }
+
+        var state = merge.Configuration.Find(written);
+        return state is { Status: InstanceStatus.Valid, Source: ApiInstanceSource }
+            ? null
+            : state?.Errors
+                ?? [InstanceError.Of(ProblemCodes.InvalidRequest, "The instance was not stored")];
+    }
+
+    // The configuration in use is now this one, so its deprecations and instance problems replace
+    // the previous ones. Each problem is logged when it first appears.
+    private void PublishDiagnostics(ServerConfigLoad load, InstancePoolMerge merge)
     {
         diagnostics.Replace(
             ConfigSource,
-            accepted.DeprecationWarnings.Select(x =>
+            load.Deprecations.Select(x =>
                 DiagnosticCodes.ConfigPropertyDeprecated.Create(
                     $"{x.FileName}:{StableKey(x.Message)}",
                     x.FileName is null ? x.Message : $"{x.FileName}: {x.Message}",
@@ -206,82 +396,79 @@ internal sealed class ResourceCoordinator(
                 )
             )
         );
-        diagnostics.Clear(ConfigEditSource);
-        if (guideUpdateValidated)
+
+        var problems = InstanceProblems(load.FileFailures, merge).ToList();
+        foreach (var problem in problems.Where(x => !_loggedProblems.Contains(x.Id + x.Message)))
         {
-            diagnostics.Clear(GuideUpdateSource);
+            log.Error("{Message}", problem.Message);
         }
+
+        _loggedProblems = problems.Select(x => x.Id + x.Message).ToHashSet();
+        diagnostics.Replace(InstancesSource, problems);
     }
 
-    private void RejectConfiguration(
-        bool configEdited,
-        ConfigInputFingerprint inputs,
-        ConfigLoadDiagnostics failure,
-        IReadOnlyCollection<IResourceSource> updated
+    private IEnumerable<DiagnosticResponse> InstanceProblems(
+        IReadOnlyList<ConfigFileFailure> fileFailures,
+        InstancePoolMerge merge
     )
     {
-        if (_current is null)
+        foreach (var failure in fileFailures)
         {
-            throw new FatalException(
-                "Server configuration is invalid; correct the errors logged above and restart"
+            var file = failure.File is null ? null : fileNames.Of(failure.File);
+            yield return DiagnosticCodes.ConfigFileUnreadable.Create(
+                file ?? "all",
+                $"Config file {file ?? "set"} could not be read, so its instances keep their last "
+                    + $"working settings: {failure.Message}",
+                new ConfigFileErrorDiagnosticData(file, failure.Message)
             );
         }
 
-        if (configEdited)
-        {
-            _rejectedInputs = inputs;
-            log.Error(
-                "Configuration changed but is invalid; the previous configuration stays in use "
-                    + "until the errors logged above are corrected"
-            );
-            var errors = failure.DescribeErrors();
-            diagnostics.Replace(
-                ConfigEditSource,
-                [
-                    DiagnosticCodes.ConfigEditRejected.Create(
-                        "configuration",
-                        "The configuration changed but is invalid, so syncs use the previous "
-                            + $"configuration until these errors are corrected: {Join(errors)}",
-                        new ConfigErrorsDiagnosticData(errors)
-                    ),
-                ]
-            );
-            return;
-        }
-
-        log.Error(
-            "Updated guide data made the configuration invalid and could not be reverted; "
-                + "correct the errors logged above"
+        // Instances held back by an unreadable file are covered by that file's entry.
+        var states = merge.Configuration.States.Where(x =>
+            x.Status != InstanceStatus.Valid && !fileFailures.Any(f => f.Covers(x.Source))
         );
-        diagnostics.Replace(
-            GuideUpdateSource,
-            updated.Select(x =>
-                GuideUpdateRejected(
-                    x,
-                    failure,
-                    "made the configuration invalid and could not be reverted, so syncs use the "
-                        + "previous configuration"
+        foreach (var state in states)
+        {
+            var errors = string.Join("; ", state.Errors.Select(x => x.Message));
+            yield return state.Status == InstanceStatus.LeftOut
+                ? DiagnosticCodes.InstanceLeftOut.Create(
+                    state.Name,
+                    $"Instance {state.Name} is left out of syncs until these errors are fixed: "
+                        + errors,
+                    InstanceData(state.Name, state.Source, state.Errors)
                 )
-            )
-        );
+                : DiagnosticCodes.InstanceChangeRejected.Create(
+                    state.Name,
+                    $"The latest change to instance {state.Name} was rejected, so syncs use its "
+                        + $"previous settings until these errors are fixed: {errors}",
+                    InstanceData(state.Name, state.Source, state.Errors)
+                );
+        }
+
+        foreach (var ignored in merge.Ignored)
+        {
+            var definition = ignored.Definition;
+            var where = fileNames.FileOf(definition.Source) ?? "the API";
+            yield return DiagnosticCodes.InstanceChangeRejected.Create(
+                $"{definition.Name}:{where}",
+                $"The definition of instance {definition.Name} in {where} was ignored: "
+                    + ignored.Error.Message,
+                InstanceData(definition.Name, definition.Source, [ignored.Error])
+            );
+        }
     }
 
-    private static DiagnosticResponse GuideUpdateRejected(
-        IResourceSource source,
-        ConfigLoadDiagnostics failure,
-        string effect
-    )
-    {
-        var name = source.Config.Name;
-        var errors = failure.DescribeErrors();
-        return DiagnosticCodes.GuideUpdateRejected.Create(
+    private InstanceDiagnosticData InstanceData(
+        string name,
+        InstanceSource source,
+        IReadOnlyList<InstanceError> errors
+    ) =>
+        new(
             name,
-            $"Updated data from resource provider {name} {effect}. Errors: {Join(errors)}",
-            new ProviderErrorsDiagnosticData(name, errors)
+            ConfigFileNames.SourceName(source),
+            fileNames.FileOf(source),
+            [.. errors.Select(x => x.ToProblem())]
         );
-    }
-
-    private static string Join(IEnumerable<string> errors) => string.Join("; ", errors);
 
     // A short key that is the same for the same text, for diagnostics identified by a message
     private static string StableKey(string text) =>
@@ -411,37 +598,9 @@ internal sealed class ResourceCoordinator(
         );
     }
 
-    private async Task<List<IResourceSource>> RevertAsync(
-        List<IResourceSource> updated,
-        bool blameProviders,
-        CancellationToken ct
-    )
-    {
-        var reverted = new List<IResourceSource>();
-        foreach (var source in updated)
-        {
-            if (!await source.RevertToGoodAsync(ct))
-            {
-                continue;
-            }
-
-            reverted.Add(source);
-            if (blameProviders)
-            {
-                log.Warning(
-                    "Updated data from resource provider {Name} made the configuration invalid; "
-                        + "reverted to the last data that validated",
-                    source.Config.Name
-                );
-            }
-        }
-
-        return reverted;
-    }
-
     // Configuration is resolved in its own scope bound to the new guide data, so template includes
     // read that data and diagnostics from earlier loads are not repeated. The scope's recorder
-    // holds the inputs this resolve read, whether or not it succeeded.
+    // holds the inputs this resolve read.
     private ResolvedConfiguration Resolve(IReadOnlyList<IResourceSource> sources)
     {
         var guide = GuideIndex.Build(sources);
@@ -451,15 +610,12 @@ internal sealed class ResourceCoordinator(
 
         var load = resolveScope.Resolve<ServerConfigLoader>().LoadServerConfiguration();
         var recorded = resolveScope.Resolve<ConfigInputRecorder>().Paths.ToList();
-        var snapshot = load.Configuration is null
-            ? null
-            : new ResourceSnapshot(guide, load.Configuration);
-        return new ResolvedConfiguration(snapshot, recorded, load.Diagnostics);
+        return new ResolvedConfiguration(guide, load, recorded);
     }
 
     private sealed record ResolvedConfiguration(
-        ResourceSnapshot? Snapshot,
-        IReadOnlyCollection<string> RecordedInputs,
-        ConfigLoadDiagnostics Diagnostics
+        GuideIndex Guide,
+        ServerConfigLoad Load,
+        IReadOnlyCollection<string> RecordedInputs
     );
 }

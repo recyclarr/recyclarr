@@ -1,0 +1,1122 @@
+import { http, HttpResponse, type HttpHandler } from "msw"
+import { expect, userEvent, waitFor, within } from "storybook/test"
+
+import type {
+  CreateInstanceRequest,
+  CreateSyncJobRequest,
+  DiagnosticResponse,
+  InstanceResponse,
+  LastSyncResponse,
+  SupportedServices,
+  SyncInstanceResultsResponse,
+  SyncJobResultsResponse,
+  UpdateInstanceRequest,
+} from "@/api/generated/recyclarr"
+import { AppFrame } from "@/components/app-frame"
+import { withStoryRouter } from "@/lib/story-router"
+import { NAV } from "@/navigation"
+
+import preview from "../../../.storybook/preview"
+import { InstancesPage } from "./instances-page"
+import {
+  answering,
+  body,
+  fillNewInstance,
+  INSTANCE,
+  INSTANCES,
+  never,
+  partial,
+  problem,
+  RADARR_4K,
+  RADARR_4K_DISABLED,
+  RADARR_4K_INVALID,
+  RADARR_MAIN,
+  RADARR_MAIN_DISABLED,
+  SAMPLE_INSTANCES,
+  SAMPLE_VERSIONS,
+  shown,
+  SONARR_ANIME_INVALID,
+  SONARR_MAIN,
+  SONARR_MAIN_REJECTED,
+  type PlayContext,
+  type Queries,
+} from "./story-fixtures"
+
+const DIAGNOSTICS = "/api/v1/diagnostics"
+const SYNC_JOBS = "/api/v1/sync/jobs"
+const SYNC_JOB = "/api/v1/sync/jobs/:id"
+const SYNC_RESULTS = "/api/v1/sync/jobs/:id/results"
+
+/** The server's instances in this story; the write handlers change it like the server would. */
+let stored: InstanceResponse[] = []
+let diagnostics: DiagnosticResponse[] = []
+
+/**
+ * A sync job of the fake server. It stays active for `listsLeft` more instance list requests,
+ * then writes each instance's last sync from `results`; an instance without a result never
+ * finished.
+ */
+type FakeJob = {
+  id: string
+  names: string[]
+  listsLeft: number
+  results: SyncInstanceResultsResponse[]
+}
+
+let jobs: FakeJob[] = []
+let finishedJobs = new Map<string, FakeJob>()
+/** Each instance's result in its next syncs, in order; the last one repeats. */
+let plannedResults: Record<string, SyncInstanceResultsResponse[]> = {}
+/** How many list requests a new sync job stays active for. */
+let syncLength = 2
+/** Instance list requests so far in this story. */
+let listRequests = 0
+
+/** Sets the server's instances and diagnostics before a story renders. */
+function seed(
+  instances: InstanceResponse[],
+  serverDiagnostics: DiagnosticResponse[] = []
+) {
+  return () => {
+    stored = instances
+    diagnostics = serverDiagnostics
+    jobs = []
+    finishedJobs = new Map()
+    plannedResults = {}
+    syncLength = 2
+    listRequests = 0
+  }
+}
+
+/**
+ * Sample instances whose syncs end with `results`, after one more list request than the one that
+ * shows them active. With `running`, syncs never end.
+ */
+function syncing(
+  results: Record<string, SyncInstanceResultsResponse[]>,
+  options: {
+    instances?: InstanceResponse[]
+    running?: boolean
+    length?: number
+  } = {}
+) {
+  return () => {
+    seed(options.instances ?? SAMPLE_INSTANCES)()
+    plannedResults = results
+    syncLength = options.running ? Infinity : (options.length ?? 2)
+  }
+}
+
+function nextResult(name: string) {
+  const planned = plannedResults[name] ?? []
+  return planned.length > 1 ? planned.shift() : planned[0]
+}
+
+/** Starts a job like the server: the named instances, or every instance that can sync. */
+function createJob(names?: string[] | null) {
+  const selected = names?.length
+    ? names
+    : stored
+        .filter(
+          (i) =>
+            i.enabled && (i.status === "valid" || i.status === "changeRejected")
+        )
+        .map((i) => i.name)
+  const job: FakeJob = {
+    id: crypto.randomUUID(),
+    names: selected,
+    listsLeft: syncLength,
+    results: selected.flatMap((n) => nextResult(n) ?? []),
+  }
+  jobs = [...jobs, job]
+  return job
+}
+
+/** Counts one list request against each active job and finishes those it was the last for. */
+function advanceJobs() {
+  for (const job of jobs) job.listsLeft -= 1
+  const done = jobs.filter((j) => j.listsLeft <= 0)
+  jobs = jobs.filter((j) => j.listsLeft > 0)
+  for (const job of done) {
+    finishedJobs.set(job.id, job)
+    stored = stored.map((instance) => {
+      const result = job.results.find((r) => r.name === instance.name)
+      if (!result) return instance
+      const lastSync: LastSyncResponse = {
+        jobId: job.id,
+        finishedAt: new Date().toISOString(),
+        status: result.status,
+        failure: result.failure,
+        serviceVersion: result.failure
+          ? instance.lastSync?.serviceVersion
+          : SAMPLE_VERSIONS[instance.service],
+      }
+      return { ...instance, lastSync }
+    })
+  }
+}
+
+/** The stored instances, each with the oldest active job that includes it. */
+function listed(): InstanceResponse[] {
+  return stored.map((instance) => {
+    const job = jobs.find((j) => j.names.includes(instance.name))
+    return job ? { ...instance, activeSync: { jobId: job.id } } : instance
+  })
+}
+
+const notFound = (code: string, detail: string) =>
+  problem(404, { problems: [{ code, detail }] })
+
+function findStored(name: unknown) {
+  const key = String(name).toLowerCase()
+  return stored.find((i) => i.name.toLowerCase() === key)
+}
+
+/**
+ * A server that keeps `stored` up to date: writes change what the next list request returns,
+ * so a saved or deleted instance shows in the cards after the page reloads the list.
+ */
+const server: HttpHandler[] = [
+  http.get(INSTANCES, () => {
+    advanceJobs()
+    return HttpResponse.json({ instances: listed() })
+  }),
+  http.post(SYNC_JOBS, async ({ request }) => {
+    const body = (await request.json()) as CreateSyncJobRequest
+    const job = createJob(body.instances)
+    return HttpResponse.json(
+      { id: job.id, status: "Pending", createdAt: new Date().toISOString() },
+      { status: 202, headers: { Location: `${SYNC_JOBS}/${job.id}` } }
+    )
+  }),
+  http.get(SYNC_JOB, ({ params }) => {
+    const id = String(params.id)
+    const status = jobs.some((j) => j.id === id)
+      ? "Pending"
+      : finishedJobs.has(id) && "Succeeded"
+    if (!status) return notFound("syncJobNotFound", "Sync job not found.")
+    return HttpResponse.json({ id, status })
+  }),
+  http.get(SYNC_RESULTS, ({ params }) => {
+    const id = String(params.id)
+    if (jobs.some((j) => j.id === id)) {
+      return problem(409, {
+        problems: [
+          {
+            code: "syncJobNotFinished",
+            detail: "Sync job has not completed.",
+          },
+        ],
+      })
+    }
+    const job = finishedJobs.get(id)
+    if (!job) return notFound("syncJobNotFound", "Sync job not found.")
+    const results: SyncJobResultsResponse = {
+      id: job.id,
+      status: job.results.some((r) => r.status !== "failed")
+        ? "succeeded"
+        : "failed",
+      instances: job.results,
+    }
+    return HttpResponse.json(results)
+  }),
+  http.get(DIAGNOSTICS, () => HttpResponse.json({ diagnostics })),
+  http.post(INSTANCES, async ({ request }) => {
+    const body = (await request.json()) as CreateInstanceRequest &
+      Pick<InstanceResponse, "service">
+    const created: InstanceResponse = {
+      name: body.name,
+      service: body.service,
+      source: "api",
+      baseUrl: body.baseUrl,
+      enabled: body.enabled ?? true,
+      status: "valid",
+      errors: [],
+    }
+    stored = [...stored, created]
+    return HttpResponse.json(created, {
+      status: 201,
+      headers: { Location: `${INSTANCES}/${created.name}` },
+    })
+  }),
+  http.patch(INSTANCE, async ({ params, request }) => {
+    const current = findStored(params.name)
+    if (!current) {
+      return notFound("instanceNotFound", "No instance has this name.")
+    }
+    const body = (await request.json()) as UpdateInstanceRequest
+    const changed: InstanceResponse = {
+      ...current,
+      name: body.name ?? current.name,
+      baseUrl: body.baseUrl ?? current.baseUrl,
+      enabled: body.enabled ?? current.enabled,
+      status: "valid",
+      errors: [],
+    }
+    stored = stored.map((i) => (i === current ? changed : i))
+    return HttpResponse.json(changed)
+  }),
+  http.delete(INSTANCE, ({ params }) => {
+    stored = stored.filter((i) => i !== findStored(params.name))
+    return new HttpResponse(null, { status: 204 })
+  }),
+]
+
+const meta = preview.meta({
+  component: InstancesPage,
+  parameters: {
+    layout: "fullscreen",
+    docs: {
+      // Panels and dialogs cover the page, so each story gets its own frame
+      story: { inline: false, height: "720px" },
+    },
+  },
+  beforeEach: [seed(SAMPLE_INSTANCES), answering(...server)],
+  decorators: [
+    (Story) => (
+      <AppFrame nav={NAV} currentHref="/instances">
+        <Story />
+      </AppFrame>
+    ),
+    withStoryRouter,
+  ],
+})
+
+const page = ({ canvasElement }: PlayContext) => body(canvasElement)
+
+/** Opens the panel from a card: "Edit" for an API instance, "View" for a YAML instance. */
+async function openPanel(
+  context: PlayContext,
+  action: "Edit" | "View",
+  name: string
+) {
+  const screen = page(context)
+  await userEvent.click(
+    await screen.findByRole("button", { name: `${action} ${name}` })
+  )
+  return within(await shown(screen.findByRole("dialog")))
+}
+
+const openEdit = (context: PlayContext, name: string) =>
+  openPanel(context, "Edit", name)
+
+/**
+ * Waits until the open panel or dialog is gone. It stays in the page while it fades out, and
+ * hides the rest of the page from queries and the accessibility check until then. Under the full
+ * test run's load the fade can take over a second, so the wait allows longer than the default.
+ */
+async function closed(context: PlayContext, role: "dialog" | "alertdialog") {
+  await waitFor(() => expect(page(context).queryByRole(role)).toBeNull(), {
+    timeout: 5000,
+  })
+}
+
+async function openAdd(context: PlayContext) {
+  const screen = page(context)
+  await screen.findByRole("button", { name: "View sonarr-main" })
+  await userEvent.click(screen.getByRole("button", { name: "Add instance" }))
+  return within(await shown(screen.findByRole("dialog")))
+}
+
+async function openDelete(context: PlayContext, name: string) {
+  const screen = page(context)
+  await userEvent.click(
+    await screen.findByRole("button", { name: `Delete ${name}` })
+  )
+  return within(await shown(screen.findByRole("alertdialog")))
+}
+
+/** The card for `name`, found by its heading. */
+async function card(context: PlayContext, name: string) {
+  const heading = await page(context).findByText(name, {
+    selector: "[data-slot=card-title]",
+  })
+  const element = heading.closest<HTMLElement>("[data-slot=card]")
+  if (!element) throw new Error(`No card for ${name}`)
+  return within(element)
+}
+
+async function save(panel: Queries) {
+  await userEvent.click(panel.getByRole("button", { name: "Save" }))
+}
+
+/** Waits for a pop-up message with this text. */
+async function expectToast(context: PlayContext, text: string) {
+  await shown(page(context).findByText(text))
+}
+
+// Page
+
+/**
+ * Instances from both sources: two YAML instances and one API instance. Cards show the status
+ * badge alone; the details stay in the panel and the sync results.
+ */
+export const Default = meta.story({
+  play: async (context) => {
+    const sonarr = await card(context, "sonarr-main")
+    await expect(sonarr.getByText("Sonarr v4.0.10")).toBeVisible()
+    await expect(sonarr.getByText("Healthy")).toBeVisible()
+    await expect(sonarr.getByText("recyclarr.yml")).toBeVisible()
+    await expect(sonarr.queryByText(/Last sync/)).toBeNull()
+    const radarr4k = await card(context, "radarr-4k")
+    await expect(radarr4k.getByText("Error")).toBeVisible()
+    await expect(radarr4k.queryByText(/Last sync failed/)).toBeNull()
+    await expect(radarr4k.queryByText("YAML")).toBeNull()
+  },
+})
+
+/** Placeholder cards while the list loads. */
+export const Loading = meta.story({
+  beforeEach: answering(http.get(INSTANCES, never)),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector("[aria-busy=true]")).not.toBeNull()
+  },
+})
+
+/** The list cannot load; "Try again" loads it. */
+export const LoadFailed = meta.story({
+  beforeEach: answering(
+    http.get(INSTANCES, () => HttpResponse.error(), { once: true })
+  ),
+  play: async (context) => {
+    const body = page(context)
+    await expect(await body.findByText("Cannot load instances")).toBeVisible()
+    await userEvent.click(body.getByRole("button", { name: "Try again" }))
+    await card(context, "sonarr-main")
+  },
+})
+
+/**
+ * A reverse proxy answers with its own HTML error page: the alert says something in front of the
+ * server answered, with the status, instead of showing a parse error.
+ */
+export const LoadAnsweredByProxy = meta.story({
+  beforeEach: answering(
+    http.get(INSTANCES, () =>
+      HttpResponse.html("<html><body>502 Bad Gateway</body></html>", {
+        status: 502,
+      })
+    )
+  ),
+  play: async (context) => {
+    const body = page(context)
+    await expect(await body.findByText("Cannot load instances")).toBeVisible()
+    await expect(
+      body.getByText(/reverse proxy, answered instead of it \(HTTP 502\)/)
+    ).toBeVisible()
+  },
+})
+
+/** No instances yet: a sentence and the first step. */
+export const Empty = meta.story({
+  beforeEach: seed([]),
+  play: async (context) => {
+    const body = page(context)
+    await expect(await body.findByText("No instances yet")).toBeVisible()
+    await expect(
+      body.getAllByRole("button", { name: "Add instance" })
+    ).toHaveLength(2)
+  },
+})
+
+// Instance states
+
+/**
+ * A YAML instance that never passed its checks: the card shows Error and cannot sync; View opens
+ * its details, which list the errors and their effect.
+ */
+export const InvalidYaml = meta.story({
+  beforeEach: seed([SONARR_MAIN, SONARR_ANIME_INVALID]),
+  play: async (context) => {
+    const anime = await card(context, "sonarr-anime")
+    await expect(anime.getByText("Error")).toBeVisible()
+    await expect(anime.queryByText(/configuration errors/)).toBeNull()
+    await expect(anime.getByRole("button", { name: "Sync now" })).toBeDisabled()
+    const panel = await openPanel(context, "View", "sonarr-anime")
+    await expect(
+      panel.getByRole("heading", { name: "sonarr-anime" })
+    ).toBeVisible()
+    await expect(panel.getByText("Not syncing until fixed.")).toBeVisible()
+    await expect(panel.getByText("base_url must be set")).toBeVisible()
+  },
+})
+
+const invalidApi = seed([SONARR_MAIN, RADARR_4K_INVALID])
+
+/**
+ * An API instance that fails a check added by an upgrade: the card shows Error, and Edit opens the
+ * form with the error under its field.
+ */
+export const InvalidApi = meta.story({
+  beforeEach: invalidApi,
+  play: async (context) => {
+    const radarr4k = await card(context, "radarr-4k")
+    await expect(radarr4k.getByText("Error")).toBeVisible()
+    const panel = await openEdit(context, "radarr-4k")
+    await expect(
+      panel.getByRole("heading", { name: "Edit radarr-4k" })
+    ).toBeVisible()
+    await expect(
+      panel.getByText("Shares its base URL with radarr-main")
+    ).toBeVisible()
+  },
+})
+
+/** Saving a fix to an invalid API instance makes it valid again; it has not synced yet. */
+export const InvalidApiFixed = meta.story({
+  beforeEach: invalidApi,
+  play: async (context) => {
+    const panel = await openEdit(context, "radarr-4k")
+    const baseUrl = panel.getByLabelText("Base URL")
+    await userEvent.clear(baseUrl)
+    await userEvent.type(baseUrl, "http://radarr-uhd:7878")
+    await expect(baseUrl).not.toHaveAttribute("aria-invalid")
+    await save(panel)
+    await expectToast(context, "radarr-4k: saved")
+    await closed(context, "dialog")
+    const radarr4k = await card(context, "radarr-4k")
+    await expect(
+      await radarr4k.findByText("Never synced", {}, { timeout: 3000 })
+    ).toBeVisible()
+    await expect(radarr4k.queryByText("Error")).toBeNull()
+  },
+})
+
+/**
+ * A YAML edit that failed its checks: the card shows Error but can still sync, because syncs keep
+ * the last settings that passed; View says so.
+ */
+export const ChangeRejected = meta.story({
+  beforeEach: seed([SONARR_MAIN_REJECTED, RADARR_MAIN]),
+  play: async (context) => {
+    const sonarr = await card(context, "sonarr-main")
+    await expect(sonarr.getByText("Error")).toBeVisible()
+    await expect(sonarr.getByRole("button", { name: "Sync now" })).toBeEnabled()
+    const panel = await openPanel(context, "View", "sonarr-main")
+    await expect(
+      panel.getByText("Syncing the last working configuration until fixed.")
+    ).toBeVisible()
+  },
+})
+
+function unreadable(file: string, error: string): DiagnosticResponse {
+  return {
+    id: `configFileUnreadable:${file}`,
+    code: "configFileUnreadable",
+    severity: "error",
+    message: `${file} cannot be read`,
+    data: { file, error },
+  }
+}
+
+const BROKEN_YML = unreadable(
+  "configs/broken.yml",
+  "Mapping values are not allowed here (line 4, column 12)"
+)
+
+/** A YAML file the server cannot read: an alert above the cards names it and its error. */
+export const FileUnreadable = meta.story({
+  beforeEach: seed(SAMPLE_INSTANCES, [BROKEN_YML]),
+  play: async (context) => {
+    const alert = await shown(page(context).findByRole("alert"))
+    await expect(alert).toHaveTextContent("Cannot read a configuration file")
+    await expect(alert).toHaveTextContent(
+      "configs/broken.yml — Mapping values are not allowed here"
+    )
+  },
+})
+
+/** Several unreadable files share one alert, one line each. */
+export const FilesUnreadable = meta.story({
+  beforeEach: seed(SAMPLE_INSTANCES, [
+    BROKEN_YML,
+    unreadable(
+      "configs/anime.yml",
+      "Found duplicate key sonarr-anime (line 12, column 3)"
+    ),
+    unreadable("configs/4k.yml", "Access to the path is denied"),
+  ]),
+  play: async (context) => {
+    const alert = await shown(page(context).findByRole("alert"))
+    await expect(alert).toHaveTextContent("Cannot read 3 configuration files")
+    await expect(within(alert).getAllByRole("listitem")).toHaveLength(3)
+  },
+})
+
+/** A new instance: no version, and a "Never synced" badge. */
+export const NeverSynced = meta.story({
+  beforeEach: seed([{ ...RADARR_4K, lastSync: null }]),
+  play: async (context) => {
+    const radarr4k = await card(context, "radarr-4k")
+    await expect(radarr4k.getByText("Never synced")).toBeVisible()
+    await expect(radarr4k.getByText("Radarr")).toBeVisible()
+    await expect(radarr4k.queryByText("Error")).toBeNull()
+  },
+})
+
+/** The last sync finished, but some changes were not applied. */
+export const PartialSync = meta.story({
+  beforeEach: seed([{ ...RADARR_MAIN, lastSync: partial("5.14.0") }]),
+  play: async (context) => {
+    const radarr = await card(context, "radarr-main")
+    await expect(radarr.getByText("Partial")).toBeVisible()
+  },
+})
+
+// Enable and disable
+
+/**
+ * A disabled API instance: a Disabled badge under its status, and Sync now still runs it. Cards
+ * of enabled instances show no badge.
+ */
+export const Disabled = meta.story({
+  beforeEach: seed([SONARR_MAIN, RADARR_4K_DISABLED]),
+  play: async (context) => {
+    const radarr4k = await card(context, "radarr-4k")
+    await expect(radarr4k.getByText("Disabled")).toBeVisible()
+    await expect(radarr4k.getByText("Error")).toBeVisible()
+    await expect(radarr4k.queryByRole("switch")).toBeNull()
+    await expect(
+      radarr4k.getByRole("button", { name: "Sync now" })
+    ).toBeEnabled()
+    const sonarr = await card(context, "sonarr-main")
+    await expect(sonarr.queryByText("Disabled")).toBeNull()
+  },
+})
+
+/** A YAML instance disabled in its file: View says so. */
+export const DisabledYaml = meta.story({
+  beforeEach: seed([RADARR_MAIN_DISABLED, RADARR_4K]),
+  play: async (context) => {
+    const radarr = await card(context, "radarr-main")
+    await expect(radarr.getByText("Disabled")).toBeVisible()
+    const panel = await openPanel(context, "View", "radarr-main")
+    const row = panel.getByText("Enabled").closest("div")
+    await expect(row).toHaveTextContent("No")
+  },
+})
+
+/** Every instance is disabled, so Sync all has nothing to sync. */
+export const AllDisabled = meta.story({
+  beforeEach: seed([RADARR_MAIN_DISABLED, RADARR_4K_DISABLED]),
+  play: async (context) => {
+    await card(context, "radarr-4k")
+    await expect(
+      page(context).getByRole("button", { name: "Sync all" })
+    ).toBeDisabled()
+  },
+})
+
+/**
+ * Turning an API instance off: clear Enabled in Edit and save. The card then shows the Disabled
+ * badge.
+ */
+export const DisableSaved = meta.story({
+  play: async (context) => {
+    const panel = await openEdit(context, "radarr-4k")
+    const enabled = panel.getByRole("checkbox", { name: "Enabled" })
+    await expect(enabled).toBeChecked()
+    await userEvent.click(enabled)
+    await save(panel)
+    await closed(context, "dialog")
+    const radarr4k = await card(context, "radarr-4k")
+    await expect(await radarr4k.findByText("Disabled")).toBeVisible()
+  },
+})
+
+/** Turning a disabled API instance back on: Edit starts with Enabled cleared. */
+export const EnableSaved = meta.story({
+  beforeEach: seed([SONARR_MAIN, RADARR_4K_DISABLED]),
+  play: async (context) => {
+    const panel = await openEdit(context, "radarr-4k")
+    const enabled = panel.getByRole("checkbox", { name: "Enabled" })
+    await expect(enabled).not.toBeChecked()
+    await userEvent.click(enabled)
+    await save(panel)
+    await closed(context, "dialog")
+    const radarr4k = await card(context, "radarr-4k")
+    await waitFor(() => expect(radarr4k.queryByText("Disabled")).toBeNull())
+  },
+})
+
+// Syncs
+
+const SYNC_JOB_ID = "0b6f3c1e-2a4d-4e8b-9c7f-5d1a2b3c4d5e"
+
+const inSync = (instance: InstanceResponse): InstanceResponse => ({
+  ...instance,
+  activeSync: { jobId: SYNC_JOB_ID },
+})
+
+/** A sync ends after the next poll, a second later; its result can take a few polls to show. */
+const SYNC_WAIT = { timeout: 5000 }
+
+const synced = (name: string, service: SupportedServices) =>
+  ({
+    name,
+    service,
+    status: "succeeded",
+    pipelines: {},
+  }) as SyncInstanceResultsResponse
+
+const syncFailed = (
+  name: string,
+  service: SupportedServices,
+  fields: Partial<SyncInstanceResultsResponse> = {}
+) =>
+  ({
+    name,
+    service,
+    status: "failed",
+    pipelines: {},
+    ...fields,
+  }) as SyncInstanceResultsResponse
+
+const KEY_REJECTED = syncFailed("radarr-4k", "radarr", {
+  failure: "serviceUnauthenticated",
+})
+
+async function syncNow(context: PlayContext, name: string) {
+  const instance = await card(context, name)
+  await userEvent.click(instance.getByRole("button", { name: "Sync now" }))
+  return instance
+}
+
+async function syncAll(context: PlayContext) {
+  await card(context, "sonarr-main")
+  await userEvent.click(page(context).getByRole("button", { name: "Sync all" }))
+}
+
+/** The alert listing instances that did not sync. */
+async function syncProblems(
+  context: PlayContext,
+  title: string,
+  wait = SYNC_WAIT
+) {
+  const alert = await page(context).findByRole("alert", {}, wait)
+  await expect(alert).toHaveTextContent(title)
+  return within(alert)
+}
+
+/** Waits until a card's sync button is idle again: the sync ended and the card updated. */
+async function syncEnded(context: PlayContext, name: string, wait = SYNC_WAIT) {
+  const instance = await card(context, name)
+  await instance.findByRole("button", { name: "Sync now" }, wait)
+  return instance
+}
+
+/** After Sync now, the card shows the sync until it ends: a Syncing badge and a busy button. */
+export const SyncRunning = meta.story({
+  beforeEach: syncing({}, { running: true }),
+  play: async (context) => {
+    const radarr = await syncNow(context, "radarr-main")
+    const button = await radarr.findByRole("button", { name: "Syncing" })
+    await expect(button).toBeDisabled()
+    await expect(
+      radarr.getByText("Syncing", { selector: "[data-slot=badge]" })
+    ).toBeVisible()
+  },
+})
+
+/** Sync now waits its turn behind a sync that already runs, and looks the same while it waits. */
+export const SyncQueued = meta.story({
+  beforeEach: syncing(
+    {},
+    {
+      instances: [inSync(SONARR_MAIN), RADARR_MAIN, RADARR_4K],
+      running: true,
+    }
+  ),
+  play: async (context) => {
+    const radarr = await syncNow(context, "radarr-main")
+    const button = await radarr.findByRole("button", { name: "Syncing" })
+    await expect(button).toBeDisabled()
+  },
+})
+
+/**
+ * Sync now while a sync started elsewhere, which the page has not seen yet, includes the same
+ * instance. The instance shows only the older sync, so the page's own sync waits unseen behind
+ * it; the page reports nothing until each ends, and neither fails.
+ */
+export const SyncQueuedBehindUnseen = meta.story({
+  beforeEach: [
+    syncing(
+      { "radarr-main": [synced("radarr-main", "radarr")] },
+      { length: 4 }
+    ),
+    answering(
+      http.post(SYNC_JOBS, () => {
+        // The older job ends after two list requests, before the page's own job
+        createJob(["radarr-main"]).listsLeft = 2
+      })
+    ),
+  ],
+  play: async (context) => {
+    const radarr = await syncNow(context, "radarr-main")
+    // Once the older sync ends, the page's own sync still waits or runs
+    await waitFor(
+      () =>
+        expect(
+          [...finishedJobs.values()].some((j) =>
+            j.names.includes("radarr-main")
+          )
+        ).toBe(true),
+      SYNC_WAIT
+    )
+    await expect(radarr.getByRole("button", { name: "Syncing" })).toBeDisabled()
+    await expect(page(context).queryByRole("alert")).toBeNull()
+    await syncEnded(context, "radarr-main", SYNC_WAIT)
+    await expect(page(context).queryByRole("alert")).toBeNull()
+  },
+})
+
+/** A sync started elsewhere that starts and ends between two reloads of the list is reported. */
+export const SyncBetweenPolls = meta.story({
+  beforeEach: [
+    syncing({ "radarr-4k": [KEY_REJECTED] }),
+    answering(
+      http.get(INSTANCES, () => {
+        listRequests += 1
+        // Ends on the same request that would first show it
+        if (listRequests === 2) createJob(["radarr-4k"]).listsLeft = 1
+      })
+    ),
+  ],
+  play: async (context) => {
+    await syncProblems(context, "radarr-4k did not sync", { timeout: 10000 })
+  },
+})
+
+/** A sync that succeeds shows a pop-up, and the card's badge returns to Healthy. */
+export const SyncSucceeded = meta.story({
+  beforeEach: syncing({ "radarr-main": [synced("radarr-main", "radarr")] }),
+  play: async (context) => {
+    await syncNow(context, "radarr-main")
+    await shown(page(context).findByText("radarr-main: synced", {}, SYNC_WAIT))
+    const radarr = await syncEnded(context, "radarr-main")
+    await expect(radarr.getByText("Healthy")).toBeVisible()
+  },
+})
+
+/** The alert line's Details link opens the results of the sync that ran `name`, with it first. */
+async function expectDetailsLink(alert: Queries, name: string) {
+  const job = [...finishedJobs.values()].findLast((j) => j.names.includes(name))
+  await expect(job).toBeDefined()
+  await expect(
+    alert.getByRole("link", { name: `Details for ${name}` })
+  ).toHaveAttribute("href", `/syncs/${job?.id}?instance=${name}`)
+}
+
+/**
+ * A failed sync gets an alert line with the reason and a link to the sync's results, and the
+ * card's badge follows it.
+ */
+export const SyncFailed = meta.story({
+  beforeEach: syncing({ "radarr-4k": [KEY_REJECTED] }),
+  play: async (context) => {
+    await syncNow(context, "radarr-4k")
+    const alert = await syncProblems(context, "radarr-4k did not sync")
+    await expect(
+      alert.getByText("The server rejected the API key.", { exact: false })
+    ).toBeVisible()
+    await expectDetailsLink(alert, "radarr-4k")
+    const radarr4k = await syncEnded(context, "radarr-4k")
+    await expect(radarr4k.getByText("Error")).toBeVisible()
+  },
+})
+
+/** A partial sync lists the parts that did not sync, and links to the sync's results. */
+export const SyncPartial = meta.story({
+  beforeEach: syncing({
+    "sonarr-main": [
+      syncFailed("sonarr-main", "sonarr", {
+        status: "partial",
+        pipelines: {
+          customFormats: {
+            status: "failed",
+            items: [],
+            deletes: [],
+            outcomes: [],
+          },
+          qualityProfiles: {
+            status: "blocked",
+            blockedBy: "customFormat",
+            items: [],
+            outcomes: [],
+          },
+        },
+      }),
+    ],
+  }),
+  play: async (context) => {
+    await syncNow(context, "sonarr-main")
+    const alert = await syncProblems(context, "sonarr-main did not sync")
+    await expect(
+      alert.getByText(
+        "Custom Formats failed; Quality Profiles did not run because Custom Formats did not sync.",
+        { exact: false }
+      )
+    ).toBeVisible()
+    await expectDetailsLink(alert, "sonarr-main")
+  },
+})
+
+/** An instance the sync never finished, such as after a server restart. */
+export const SyncInterrupted = meta.story({
+  beforeEach: syncing({}),
+  play: async (context) => {
+    await syncNow(context, "radarr-main")
+    const alert = await syncProblems(context, "radarr-main did not sync")
+    await expect(
+      alert.getByText("The sync stopped before radarr-main finished.", {
+        exact: false,
+      })
+    ).toBeVisible()
+  },
+})
+
+/** A sync of every instance: Sync all and each card show a spinner and are disabled. */
+export const SyncAllRunning = meta.story({
+  beforeEach: syncing({}, { running: true }),
+  play: async (context) => {
+    await syncAll(context)
+    // Sync all and the three cards
+    await waitFor(
+      () =>
+        expect(
+          page(context).getAllByRole("button", { name: "Syncing" })
+        ).toHaveLength(4),
+      SYNC_WAIT
+    )
+    for (const button of page(context).getAllByRole("button", {
+      name: "Syncing",
+    })) {
+      await expect(button).toBeDisabled()
+    }
+  },
+})
+
+/** Sync all with one failure: one pop-up for the instances that synced, one alert line. */
+export const SyncAllMixed = meta.story({
+  beforeEach: syncing({
+    "sonarr-main": [synced("sonarr-main", "sonarr")],
+    "radarr-main": [synced("radarr-main", "radarr")],
+    "radarr-4k": [KEY_REJECTED],
+  }),
+  play: async (context) => {
+    await syncAll(context)
+    await shown(page(context).findByText("2 instances synced", {}, SYNC_WAIT))
+    const alert = await syncProblems(context, "radarr-4k did not sync")
+    await expect(alert.getAllByRole("listitem")).toHaveLength(1)
+  },
+})
+
+/**
+ * Sync all leaves out a disabled instance: its card never shows the sync, and the page reports
+ * nothing about it.
+ */
+export const SyncAllSkipsDisabled = meta.story({
+  beforeEach: syncing(
+    {
+      "sonarr-main": [synced("sonarr-main", "sonarr")],
+      "radarr-main": [synced("radarr-main", "radarr")],
+    },
+    { instances: [SONARR_MAIN, RADARR_MAIN, RADARR_4K_DISABLED] }
+  ),
+  play: async (context) => {
+    await syncAll(context)
+    const radarr4k = await card(context, "radarr-4k")
+    await expect(
+      radarr4k.getByRole("button", { name: "Sync now" })
+    ).toBeEnabled()
+    await shown(page(context).findByText("2 instances synced", {}, SYNC_WAIT))
+    await syncEnded(context, "radarr-main")
+    await expect(page(context).queryByRole("alert")).toBeNull()
+  },
+})
+
+/** A sync started elsewhere (schedule, CLI, another tab) shows on its card when the page loads. */
+export const SyncStartedElsewhere = meta.story({
+  beforeEach: seed([SONARR_MAIN, inSync(RADARR_MAIN), RADARR_4K]),
+  play: async (context) => {
+    const radarr = await card(context, "radarr-main")
+    await expect(radarr.getByRole("button", { name: "Syncing" })).toBeDisabled()
+    const sonarr = await card(context, "sonarr-main")
+    await expect(sonarr.getByRole("button", { name: "Sync now" })).toBeEnabled()
+  },
+})
+
+/**
+ * The server refuses a sync of an instance whose settings broke since the page loaded. The sync
+ * never ran, so its line has no Details link.
+ */
+export const SyncRejected = meta.story({
+  beforeEach: answering(
+    http.post(SYNC_JOBS, () =>
+      problem(400, {
+        title: "The sync request names instances that are left out of syncs",
+        invalidInstances: [
+          {
+            name: "radarr-main",
+            errors: [
+              {
+                field: "baseUrl",
+                code: "invalidUrl",
+                detail: "The base URL is not a valid URL.",
+              },
+            ],
+          },
+        ],
+        problems: [
+          {
+            field: "instances",
+            code: "instanceLeftOut",
+            detail:
+              "Instance radarr-main is left out of syncs until its errors are fixed.",
+            data: { instance: "radarr-main" },
+          },
+        ],
+      })
+    )
+  ),
+  play: async (context) => {
+    await syncNow(context, "radarr-main")
+    const alert = await syncProblems(context, "radarr-main did not sync")
+    await expect(
+      alert.getByText(
+        "Fix its configuration first: The base URL is not a valid URL.",
+        {
+          exact: false,
+        }
+      )
+    ).toBeVisible()
+    await expect(alert.queryByRole("link")).toBeNull()
+    const radarr = await card(context, "radarr-main")
+    await expect(radarr.getByRole("button", { name: "Sync now" })).toBeEnabled()
+  },
+})
+
+/** Sync all while the Recyclarr server cannot be reached. */
+export const SyncUnreachable = meta.story({
+  beforeEach: answering(http.post(SYNC_JOBS, () => HttpResponse.error())),
+  play: async (context) => {
+    await syncAll(context)
+    const alert = await syncProblems(context, "All instances did not sync")
+    await expect(
+      alert.getByText("Cannot reach the Recyclarr server", { exact: false })
+    ).toBeVisible()
+  },
+})
+
+/** Dismiss removes the alert; the next failure shows it again. */
+export const SyncAlertDismissed = meta.story({
+  beforeEach: syncing({ "radarr-4k": [KEY_REJECTED] }),
+  play: async (context) => {
+    await syncNow(context, "radarr-4k")
+    const alert = await syncProblems(context, "radarr-4k did not sync")
+    await userEvent.click(alert.getByRole("button", { name: "Dismiss" }))
+    await expect(page(context).queryByRole("alert")).toBeNull()
+    await syncEnded(context, "radarr-4k")
+    await syncNow(context, "radarr-4k")
+    await syncProblems(context, "radarr-4k did not sync")
+  },
+})
+
+/** A later sync that succeeds removes that instance's line from the alert. */
+export const SyncFixed = meta.story({
+  beforeEach: syncing({
+    "radarr-4k": [KEY_REJECTED, synced("radarr-4k", "radarr")],
+  }),
+  play: async (context) => {
+    await syncNow(context, "radarr-4k")
+    await syncProblems(context, "radarr-4k did not sync")
+    await syncEnded(context, "radarr-4k")
+    await syncNow(context, "radarr-4k")
+    await shown(page(context).findByText("radarr-4k: synced", {}, SYNC_WAIT))
+    await waitFor(
+      () => expect(page(context).queryByRole("alert")).toBeNull(),
+      SYNC_WAIT
+    )
+  },
+})
+
+// What the page does with its panel and dialog: opening them, and the list after they close
+
+/** A saved instance closes the panel and shows in the list. */
+export const AddSaved = meta.story({
+  play: async (context) => {
+    const panel = await openAdd(context)
+    await fillNewInstance(panel, page(context))
+    await save(panel)
+    await expectToast(context, "sonarr-anime: saved")
+    const anime = await card(context, "sonarr-anime")
+    await expect(anime.getByText("Never synced")).toBeVisible()
+  },
+})
+
+/** Cancel discards the changes: opening the panel again shows the saved name. */
+export const EditCanceled = meta.story({
+  play: async (context) => {
+    const panel = await openEdit(context, "radarr-4k")
+    await userEvent.type(panel.getByLabelText("Name"), "-old")
+    await userEvent.click(panel.getByRole("button", { name: "Cancel" }))
+    await closed(context, "dialog")
+    const again = await openEdit(context, "radarr-4k")
+    await expect(again.getByLabelText("Name")).toHaveValue("radarr-4k")
+  },
+})
+
+/** A rename keeps the card's sync history under the new name. */
+export const EditSaved = meta.story({
+  play: async (context) => {
+    const panel = await openEdit(context, "radarr-4k")
+    const name = panel.getByLabelText("Name")
+    await userEvent.clear(name)
+    await userEvent.type(name, "radarr-uhd")
+    await save(panel)
+    await expectToast(context, "radarr-uhd: saved")
+    const renamed = await card(context, "radarr-uhd")
+    await expect(renamed.getByText("Error")).toBeVisible()
+  },
+})
+
+/** A YAML instance's delete button explains why it is disabled. */
+export const YamlDeleteDisabled = meta.story({
+  play: async (context) => {
+    const button = await page(context).findByRole("button", {
+      name: "Delete sonarr-main",
+    })
+    await expect(button).toHaveAttribute("aria-disabled", "true")
+    await userEvent.hover(button)
+    await expect(await page(context).findByRole("tooltip")).toHaveTextContent(
+      "Remove it from the file to delete it."
+    )
+  },
+})
+
+/** Cancel keeps the instance. */
+export const DeleteCanceled = meta.story({
+  play: async (context) => {
+    const dialog = await openDelete(context, "radarr-4k")
+    await userEvent.click(dialog.getByRole("button", { name: "Cancel" }))
+    await closed(context, "alertdialog")
+    await card(context, "radarr-4k")
+  },
+})
+
+/** A deleted instance leaves the list. */
+export const Deleted = meta.story({
+  play: async (context) => {
+    const dialog = await openDelete(context, "radarr-4k")
+    await userEvent.click(dialog.getByRole("button", { name: "Delete" }))
+    await expectToast(context, "radarr-4k: deleted")
+    await waitFor(() =>
+      expect(
+        page(context).queryByText("radarr-4k", {
+          selector: "[data-slot=card-title]",
+        })
+      ).toBeNull()
+    )
+  },
+})

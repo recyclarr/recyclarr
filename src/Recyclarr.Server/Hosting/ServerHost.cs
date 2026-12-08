@@ -6,12 +6,14 @@ using Microsoft.Extensions.Options;
 using Recyclarr.Logging;
 using Recyclarr.Platform;
 using Recyclarr.Server.Api;
+using Recyclarr.Server.Api.Auth;
 using Recyclarr.Server.Logging;
 using Recyclarr.Server.Observability;
 using Recyclarr.Server.OutboundHttp;
 using Recyclarr.Server.Resources;
 using Recyclarr.Server.Sync;
 using Recyclarr.Server.Sync.Schedule;
+using Recyclarr.Server.WebUi;
 using Recyclarr.Settings.Configuration;
 
 namespace Recyclarr.Server.Hosting;
@@ -114,6 +116,7 @@ internal static class ServerHost
         services.AddWindowsService();
 
         services.AddServerApi();
+        services.AddWebUi();
         services.AddHealthChecks();
 
         if (launch.ParentPid is { } parentPid)
@@ -200,8 +203,12 @@ internal static class ServerHost
             app.UseManagementPort();
         }
 
-        app.UseSerilogRequestLogging();
+        app.UseSerilogRequestLogging(RequestLogging.Configure);
+        app.UseFramingDenial();
+        // UI files are anonymous (ADR-039), so they are served before authentication runs.
+        app.UseWebUi();
         app.UseAuthentication();
+        app.UseMiddleware<CrossSiteRequestGuard>();
         app.UseAuthorization();
         if (!launch.IsDocumentGeneration)
         {

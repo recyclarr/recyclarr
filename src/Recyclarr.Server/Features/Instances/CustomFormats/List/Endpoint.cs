@@ -23,9 +23,8 @@ internal sealed class Endpoint(InstanceServiceCaller caller)
             s.Description =
                 "Lists every custom format that exists in a configured Sonarr or Radarr "
                 + "instance, including formats that Recyclarr does not manage. The server "
-                + "reads them from the instance on each request. The server reads instance "
-                + "configuration at startup, so an instance added later is unknown until a "
-                + "restart.";
+                + "reads them from the instance on each request. An instance left out of syncs "
+                + "because its configuration is invalid is not found.";
             s.Responses[200] = "The custom formats in the instance.";
             s.Responses[404] = "No configured instance has this name.";
             s.Responses[502] = ServiceFailureProblemDetails.ResponseDescription;

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Recyclarr.Migration;
+using Recyclarr.Server.Api.Auth;
 using Recyclarr.Server.Diagnostics;
 using Recyclarr.Server.Features.Diagnostics.List;
 using Recyclarr.Server.Logging;
@@ -24,6 +25,8 @@ internal sealed class ServerBootstrapService(
     ServerLogger logger,
     IDbContextFactory<ServerDbContext> serverDb,
     ISyncJobStore jobs,
+    SignInIdentityCheck signInIdentityCheck,
+    ApiAccess access,
     SettingsBindResult settings,
     IConfiguration configuration,
     ServerDiagnostics diagnostics,
@@ -104,6 +107,7 @@ internal sealed class ServerBootstrapService(
             );
         }
 
+        access.LogStartupWarnings();
         diagnostics.Replace(DiagnosticSource, startupDiagnostics);
 
         if (logger.ActiveLogFiles.Count > 0)
@@ -112,16 +116,19 @@ internal sealed class ServerBootstrapService(
         }
 
         migrations.RunAll();
-        await resources.RefreshAsync(RefreshMode.Startup, ct);
 
+        // The database holds API instances, which the first configuration resolve reads.
         await using (var db = await serverDb.CreateDbContextAsync(ct))
         {
             await db.Database.MigrateAsync(ct);
         }
 
+        await resources.RefreshAsync(RefreshMode.Startup, ct);
+
         // The host runs every StartingAsync before any StartAsync, so the job queue has not started
         // and any active job was cut off by the previous shutdown.
         jobs.InterruptActive();
+        signInIdentityCheck.Run();
     }
 
     public Task StartAsync(CancellationToken ct) => Task.CompletedTask;

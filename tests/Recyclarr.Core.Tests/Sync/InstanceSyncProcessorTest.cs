@@ -4,6 +4,7 @@ using NSubstitute.ExceptionExtensions;
 using Recyclarr.Compatibility;
 using Recyclarr.Compatibility.Radarr;
 using Recyclarr.Compatibility.Sonarr;
+using Recyclarr.Core.TestLibrary;
 using Recyclarr.Pipelines;
 using Recyclarr.Pipelines.Plan;
 using Recyclarr.Sync;
@@ -166,7 +167,10 @@ internal sealed class InstanceSyncProcessorTest
             Substitute.For<ILogger>(),
             serviceInfo,
             new RecordingPipelineExecutor(),
-            new Recyclarr.Config.Models.SonarrConfiguration { InstanceName = "instance" }
+            NewConfig.Sonarr() with
+            {
+                InstanceName = "instance",
+            }
         );
 
         var result = await sut.Process(
@@ -206,14 +210,14 @@ internal sealed class InstanceSyncProcessorTest
 
         return new InstanceSyncProcessor(
             log,
-            config ?? new Recyclarr.Config.Models.RadarrConfiguration { InstanceName = "instance" },
+            config ?? NewConfig.Radarr() with { InstanceName = "instance" },
             enforcer,
             builder.Build()
         );
     }
 
     private static InstanceExecutionState CreateState() =>
-        new(new Recyclarr.Config.Models.RadarrConfiguration { InstanceName = "instance" });
+        new(NewConfig.Radarr() with { InstanceName = "instance" });
 
     private sealed class RecordingPipelineExecutor : IPipelineExecutor
     {

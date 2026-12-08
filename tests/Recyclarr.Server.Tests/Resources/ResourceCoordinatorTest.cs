@@ -4,6 +4,7 @@ using Quartz;
 using Recyclarr.Repo;
 using Recyclarr.ResourceProviders.Domain;
 using Recyclarr.ResourceProviders.Storage;
+using Recyclarr.Server.Instances;
 using Recyclarr.Server.Resources;
 using Recyclarr.Server.Sync;
 using Recyclarr.Server.Tests.Reusable;
@@ -287,14 +288,132 @@ internal sealed class ResourceCoordinatorTest : ServerIntegrationFixture
     }
 
     [Test]
-    public async Task Startup_fails_when_the_configuration_is_invalid()
+    public async Task Startup_leaves_out_an_invalid_instance_and_loads_the_rest()
     {
-        AddInstanceUsingInclude("missing-include");
+        WriteConfig(
+            "recyclarr.yml",
+            Instance("movies") + "\n    include:\n      - template: missing-include\n"
+        );
+        Fs.AddFile(
+            Paths.YamlConfigDirectory.File("extra.yml"),
+            new MockFileData(Instance("films"))
+        );
 
-        var act = Startup;
+        await Startup();
 
-        await act.Should().ThrowAsync<FatalException>();
+        Coordinator.Current.Configuration.InstanceNames.Should().Equal("films");
+        StateOf("movies").Status.Should().Be(InstanceStatus.LeftOut);
     }
+
+    [Test]
+    public async Task Left_out_instance_joins_syncs_once_fixed()
+    {
+        WriteConfig("recyclarr.yml", Instance("movies", apiKey: "''"));
+        await Startup();
+        WriteConfig("recyclarr.yml", Instance("movies"));
+
+        await Background();
+
+        StateOf("movies").Status.Should().Be(InstanceStatus.Valid);
+        Coordinator.Current.Configuration.InstanceNames.Should().Equal("movies");
+    }
+
+    [Test]
+    public async Task One_edit_applies_each_instance_on_its_own()
+    {
+        WriteConfig("recyclarr.yml", Instances(("movies", "asdf"), ("films", "''")));
+        await Startup();
+        WriteConfig("recyclarr.yml", Instances(("movies", "''"), ("films", "asdf")));
+
+        await Background();
+
+        StateOf("films").Status.Should().Be(InstanceStatus.Valid);
+        var movies = StateOf("movies");
+        movies.Status.Should().Be(InstanceStatus.ChangeRejected);
+        movies.Active.Should().NotBeNull();
+        Coordinator.Current.Configuration.InstanceNames.Should().BeEquivalentTo("movies", "films");
+    }
+
+    [Test]
+    public async Task Edit_that_moves_onto_another_base_url_is_rejected()
+    {
+        WriteConfig("recyclarr.yml", Instances(("movies", "asdf"), ("films", "asdf")));
+        await Startup();
+        WriteConfig(
+            "recyclarr.yml",
+            Instances(("movies", "asdf"), ("films", "asdf"))
+                .Replace("films:7878", "movies:7878/", StringComparison.Ordinal)
+        );
+
+        await Background();
+
+        StateOf("movies").Status.Should().Be(InstanceStatus.Valid);
+        var films = StateOf("films");
+        films.Status.Should().Be(InstanceStatus.ChangeRejected);
+        films.Active!.BaseUrl.Should().Be(new Uri("http://films:7878"));
+    }
+
+    [Test]
+    public async Task Instances_sharing_a_base_url_at_startup_are_left_out()
+    {
+        WriteConfig(
+            "recyclarr.yml",
+            Instances(("movies", "asdf"), ("films", "asdf"))
+                .Replace("films:7878", "movies:7878", StringComparison.Ordinal)
+        );
+
+        await Startup();
+
+        StateOf("movies").Status.Should().Be(InstanceStatus.LeftOut);
+        StateOf("films").Status.Should().Be(InstanceStatus.LeftOut);
+    }
+
+    [Test]
+    public async Task Unreadable_file_at_startup_loads_the_other_files()
+    {
+        WriteConfig("recyclarr.yml", InvalidYaml);
+        Fs.AddFile(
+            Paths.YamlConfigDirectory.File("extra.yml"),
+            new MockFileData(Instance("films"))
+        );
+
+        await Startup();
+
+        Coordinator.Current.Configuration.InstanceNames.Should().Equal("films");
+    }
+
+    [Test]
+    public async Task Provider_updates_from_one_check_are_judged_on_their_own()
+    {
+        AddInstanceUsingInclude("movie-include");
+        await Startup();
+        CommitGuide("cf-one", "cf-two");
+        CommitTemplates("renamed-include");
+        _time.Advance(ResourceCoordinator.Ttl);
+
+        await Background();
+
+        (await GuideCustomFormats()).Should().Equal("cf-one", "cf-two");
+        StateOf("movies").Status.Should().Be(InstanceStatus.Valid);
+        var includes = Paths
+            .ResourceDirectory.SubDirectory(Templates)
+            .SubDirectory("git")
+            .SubDirectory("includes")
+            .File("includes.json");
+        (await Fs.File.ReadAllTextAsync(includes.FullName)).Should().Contain("movie-include");
+    }
+
+    private InstanceState StateOf(string name) =>
+        Coordinator.Current.Configuration.Find(name)
+        ?? throw new InvalidOperationException($"No state for {name}");
+
+    private static string Instances(params (string Name, string ApiKey)[] instances) =>
+        "radarr:\n"
+        + string.Concat(
+            instances.Select(x =>
+                $"  {x.Name}:\n    base_url: http://{x.Name}:7878\n    api_key: {x.ApiKey}\n"
+            )
+        );
 
     private void WriteConfig(string fileName, string yaml) =>
         Fs.AddFile(Paths.ConfigDirectory.File(fileName), new MockFileData(yaml));
@@ -473,7 +592,7 @@ internal sealed class ResourceCoordinatorTest : ServerIntegrationFixture
     }
 
     [Test]
-    public async Task Invalid_edit_with_a_guide_update_keeps_both_at_the_last_good_state()
+    public async Task Unreadable_edit_keeps_its_instances_and_does_not_block_a_guide_update()
     {
         AddInstanceUsingInclude("movie-include");
         await Startup();
@@ -489,7 +608,7 @@ internal sealed class ResourceCoordinatorTest : ServerIntegrationFixture
             .SubDirectory("git")
             .SubDirectory("includes")
             .File("includes.json");
-        (await Fs.File.ReadAllTextAsync(includes.FullName)).Should().NotContain("added-include");
+        (await Fs.File.ReadAllTextAsync(includes.FullName)).Should().Contain("added-include");
         _log.Events.Should()
             .NotContain(e =>
                 e.Level == LogEventLevel.Warning

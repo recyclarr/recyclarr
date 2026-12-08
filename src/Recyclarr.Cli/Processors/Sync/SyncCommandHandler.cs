@@ -129,5 +129,17 @@ internal class SyncCommandHandler(
             );
             log.Error("Available instances: {Available}", available);
         }
+
+        foreach (var invalid in problem?.InvalidInstances ?? [])
+        {
+            console.MarkupLineInterpolated($"  Instance {invalid.Name} has errors:");
+            var details = invalid.Errors.Select(x => x.Detail).ToList();
+            foreach (var detail in details)
+            {
+                console.MarkupLineInterpolated($"    {detail}");
+            }
+
+            log.Error("Instance {Instance} has errors: {Errors}", invalid.Name, details);
+        }
     }
 }

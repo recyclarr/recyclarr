@@ -75,8 +75,8 @@ internal static class ServerLifecycle
                 // them.
                 _ = app.Services.GetRequiredService<IOptions<RecyclarrSettings>>().Value;
 
-                // Fail closed: without a key the server would serve its API to anyone (ADR-027).
-                app.Services.GetRequiredService<ServerApiKey>();
+                // Validates the sign-in settings and, unless no-auth mode is on, the API key.
+                app.Services.GetRequiredService<ApiAccess>();
                 var listenUrls = app.Services.GetRequiredService<ListenUrls>();
                 listenUrls.EnsureValidPorts();
 

@@ -36,6 +36,29 @@ internal sealed class InstanceServiceCaller(
             return new InstanceCallResult<T>(InstanceFound: false);
         }
 
+        return await Run(
+            config,
+            async (detectedScope, _) => await call(detectedScope.Resolve<TService>()),
+            ct
+        );
+    }
+
+    /// <summary>
+    /// Connects to the instance <paramref name="config"/> describes, which need not be part of the
+    /// configuration, and returns the version it reports. Fails the same way a sync would when the
+    /// URL, the key, or the service type is wrong.
+    /// </summary>
+    public Task<InstanceCallResult<Version>> Detect(
+        IServiceConfiguration config,
+        CancellationToken ct
+    ) => Run(config, (_, detected) => Task.FromResult(detected.Version), ct);
+
+    private async Task<InstanceCallResult<T>> Run<T>(
+        IServiceConfiguration config,
+        Func<ILifetimeScope, DetectedService, Task<T>> call,
+        CancellationToken ct
+    )
+    {
         using var instance = scopes.Start<ILifetimeScope>(config);
         try
         {
@@ -44,7 +67,7 @@ internal sealed class InstanceServiceCaller(
             var enforcer = instance.Entry.Resolve<ServiceAgnosticCapabilityEnforcer>();
             var detected = await enforcer.Check(config, ct);
             await using var detectedScope = instance.Entry.BeginDetectedServiceScope(detected);
-            var value = await call(detectedScope.Resolve<TService>());
+            var value = await call(detectedScope, detected);
             return new InstanceCallResult<T>(InstanceFound: true, Value: value);
         }
         catch (Exception e) when (OperationalFailureClassifier.Classify(e) is { } failure)

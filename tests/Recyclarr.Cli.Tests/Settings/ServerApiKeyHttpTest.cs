@@ -88,6 +88,18 @@ internal sealed class ServerApiKeyHttpTest : CliServerHttpFixture
     }
 
     [Test]
+    public async Task No_key_is_needed_when_the_server_runs_without_authentication()
+    {
+        Env.Set("RECYCLARR_AUTH_DISABLED", "true");
+        Env.Set(EnvVar, null);
+        WriteKey(null);
+
+        var exitCode = await RunCliAsync("list", "qualities", "radarr");
+
+        exitCode.Should().Be(0);
+    }
+
+    [Test]
     public async Task Rejected_key_on_sync_names_where_to_set_it()
     {
         WriteKey("wrong-key");

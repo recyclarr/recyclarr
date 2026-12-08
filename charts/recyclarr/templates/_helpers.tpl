@@ -50,29 +50,151 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
-Name of the Secret holding the API key: the user's existing Secret, or the one this chart creates.
-Fails rendering unless exactly one of apiKey.existingSecret and apiKey.value is set; the server
-refuses to start without a key.
+Name of the Secret the chart creates for sign-in secrets given as values.
 */}}
-{{- define "recyclarr.apiKeySecretName" -}}
-{{- $key := .Values.apiKey }}
-{{- if and $key.existingSecret $key.value }}
-{{- fail "Set only one of apiKey.existingSecret and apiKey.value" }}
+{{- define "recyclarr.authSecretName" -}}
+{{- printf "%s-auth" (include "recyclarr.fullname" .) }}
 {{- end }}
-{{- if not (or $key.existingSecret $key.value) }}
-{{- fail "Set apiKey.existingSecret or apiKey.value; the server requires an API key" }}
+
+{{/*
+Where one secret comes from, as YAML {secret, key}: the user's existing Secret and key, or the
+chart's Secret and the key it stores the value under. Empty when neither existingSecret nor value
+is set. Fails when both are set. Call with (dict "values" <secret values> "path" "apiKey"
+"secret" <chart Secret name> "key" <chart Secret key>).
+*/}}
+{{- define "recyclarr.secretSource" -}}
+{{- if and .values.existingSecret .values.value }}
+{{- fail (printf "Set only one of %s.existingSecret and %s.value" .path .path) }}
 {{- end }}
-{{- $key.existingSecret | default (printf "%s-api-key" (include "recyclarr.fullname" .)) }}
+{{- if .values.existingSecret }}
+{{- dict "secret" .values.existingSecret "key" .values.existingSecretKey | toYaml }}
+{{- else if .values.value }}
+{{- dict "secret" .secret "key" .key | toYaml }}
+{{- end }}
+{{- end }}
+
+{{/*
+The secrets the server reads from files, as a YAML list of {variable, file, secret, key}: the
+variable names the file under /secrets, which the chart mounts from the Secret's key. Fails
+rendering for sign-in settings the server would reject at startup.
+*/}}
+{{- define "recyclarr.secretFiles" -}}
+{{- $auth := .Values.auth }}
+{{- $files := list }}
+{{- $apiKey := include "recyclarr.secretSource" (dict "values" .Values.apiKey "path" "apiKey"
+  "secret" (printf "%s-api-key" (include "recyclarr.fullname" .))
+  "key" .Values.apiKey.existingSecretKey) | fromYaml }}
+{{- if $apiKey }}
+{{- $files = append $files (merge (dict "variable" "RECYCLARR_API_KEY_FILE" "file" "api-key") $apiKey) }}
+{{- else if not $auth.disabled }}
+{{- fail "Set apiKey.existingSecret or apiKey.value; the server requires an API key unless auth.disabled is true" }}
+{{- end }}
+{{- $password := include "recyclarr.secretSource" (dict "values" $auth.local.password
+  "path" "auth.local.password" "secret" (include "recyclarr.authSecretName" .) "key" "password")
+  | fromYaml }}
+{{- if ne (empty $auth.local.username) (empty $password) }}
+{{- fail "Set both auth.local.username and auth.local.password to turn on local sign-in, or neither to leave it off" }}
+{{- end }}
+{{- if $password }}
+{{- if $auth.disabled }}
+{{- fail "auth.disabled turns sign-in off, so it cannot be combined with auth.local; set only one of them" }}
+{{- end }}
+{{- $files = append $files (merge (dict "variable" "RECYCLARR_AUTH_PASSWORD_FILE" "file" "password") $password) }}
+{{- end }}
+{{- $oidc := $auth.oidc }}
+{{- $clientSecret := include "recyclarr.secretSource" (dict "values" $oidc.clientSecret
+  "path" "auth.oidc.clientSecret" "secret" (include "recyclarr.authSecretName" .)
+  "key" "oidc-client-secret") | fromYaml }}
+{{- if or $oidc.issuer $oidc.clientId $clientSecret $oidc.redirectUrl $oidc.allowedSubject $oidc.allowedEmail $oidc.autoRedirect }}
+{{- $required := dict "issuer" $oidc.issuer "clientId" $oidc.clientId "clientSecret" $clientSecret "redirectUrl" $oidc.redirectUrl }}
+{{- $missing := list }}
+{{- range $name := list "issuer" "clientId" "clientSecret" "redirectUrl" }}
+{{- if not (index $required $name) }}
+{{- $missing = append $missing (printf "auth.oidc.%s" $name) }}
+{{- end }}
+{{- end }}
+{{- with $missing }}
+{{- fail (printf "OIDC sign-in is partly configured; also set %s" (join ", " .)) }}
+{{- end }}
+{{- if $auth.disabled }}
+{{- fail "auth.disabled turns sign-in off, so it cannot be combined with auth.oidc; set only one of them" }}
+{{- end }}
+{{- if and $oidc.allowedSubject $oidc.allowedEmail }}
+{{- fail "Set only one of auth.oidc.allowedSubject and auth.oidc.allowedEmail" }}
+{{- end }}
+{{- if and $oidc.autoRedirect $password }}
+{{- fail "auth.oidc.autoRedirect skips the sign-in page, so it cannot be combined with auth.local; remove one of them" }}
+{{- end }}
+{{- $files = append $files (merge (dict "variable" "RECYCLARR_AUTH_OIDC_CLIENT_SECRET_FILE" "file" "oidc-client-secret") $clientSecret) }}
+{{- end }}
+{{- toYaml $files }}
+{{- end }}
+
+{{/*
+The sign-in variables that are not secrets, as a YAML env list; empty entries are left out so the
+server applies its defaults.
+*/}}
+{{- define "recyclarr.authEnv" -}}
+{{- $auth := .Values.auth }}
+{{- $env := list }}
+{{- if $auth.disabled }}
+{{- $env = append $env (dict "name" "RECYCLARR_AUTH_DISABLED" "value" "true") }}
+{{- end }}
+{{- with $auth.sessionDays }}
+{{- /* Helm reads numbers as floats, which print in exponent form from 1e6 up. */}}
+{{- $env = append $env (dict "name" "RECYCLARR_AUTH_SESSION_DAYS" "value" (toString (int64 .))) }}
+{{- end }}
+{{- with $auth.local.username }}
+{{- $env = append $env (dict "name" "RECYCLARR_AUTH_USERNAME" "value" .) }}
+{{- end }}
+{{- $oidc := dict
+  "ISSUER" $auth.oidc.issuer
+  "CLIENT_ID" $auth.oidc.clientId
+  "REDIRECT_URL" $auth.oidc.redirectUrl
+  "ALLOWED_SUBJECT" $auth.oidc.allowedSubject
+  "ALLOWED_EMAIL" $auth.oidc.allowedEmail
+  "AUTO_REDIRECT" (ternary "true" "" $auth.oidc.autoRedirect) }}
+{{- range $name := list "ISSUER" "CLIENT_ID" "REDIRECT_URL" "ALLOWED_SUBJECT" "ALLOWED_EMAIL" "AUTO_REDIRECT" }}
+{{- with index $oidc $name }}
+{{- $env = append $env (dict "name" (printf "RECYCLARR_AUTH_OIDC_%s" $name) "value" .) }}
+{{- end }}
+{{- end }}
+{{- with $env }}
+{{- toYaml . }}
+{{- end }}
+{{- end }}
+
+{{/*
+The sign-in modes the values turn on, as a YAML list in the order the server's sign-in options
+list them.
+*/}}
+{{- define "recyclarr.signInMethods" -}}
+{{- $auth := .Values.auth }}
+{{- $methods := list }}
+{{- if $auth.disabled }}
+{{- $methods = list "none" }}
+{{- else }}
+{{- if $auth.local.username }}
+{{- $methods = append $methods "local" }}
+{{- end }}
+{{- if $auth.oidc.issuer }}
+{{- $methods = append $methods "oidc" }}
+{{- end }}
+{{- end }}
+{{- toYaml $methods }}
 {{- end }}
 
 {{/*
 The user's env entries as YAML, or empty when there are none. Fails when an entry sets an API key
-variable: the chart owns both, and the server refuses to start when both are set.
+or sign-in variable: the chart sets those from apiKey and auth, and checks them while rendering.
 */}}
 {{- define "recyclarr.env" -}}
 {{- range .Values.env }}
 {{- if has .name (list "RECYCLARR_API_KEY" "RECYCLARR_API_KEY_FILE") }}
 {{- fail (printf "env cannot set %s; the chart sets the API key from apiKey" .name) }}
+{{- end }}
+{{- if hasPrefix "RECYCLARR_AUTH_" .name }}
+{{- fail (printf "env cannot set %s; the chart sets sign-in from auth" .name) }}
 {{- end }}
 {{- end }}
 {{- with .Values.env }}

@@ -9,10 +9,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Web UI: See what needs attention, manage and sync Sonarr and Radarr instances, and see what each
+  sync changed or could not change, in a browser at the server's address. A light or dark theme
+  follows the device's setting unless you choose one in Settings
+- Web UI: Sign in through an OpenID Connect identity provider, such as pocket-id or Authelia, beside
+  or instead of a username and password
+- Server: `RECYCLARR_AUTH_DISABLED=true` turns off web UI sign-in and the API key, for networks that
+  already limit who can reach the server
+- API: Add, change, and delete instances and test their connections
+- Config: `enabled: false` on an instance leaves it out of scheduled syncs and syncs that name no
+  instances, while naming it still syncs it. Instances added in the web UI have an Enabled setting
 - Server: `--help` and `--version` options
-- Kubernetes: Helm chart alert rules, a Grafana dashboard, StatefulSet support, and restoring new
-  storage from a volume snapshot or backup
+- Helm: Alert rules, a Grafana dashboard, StatefulSet support, and restoring new storage from a
+  volume snapshot or backup
+- Helm: Settings for web UI sign-in (username and password, OIDC, or no-auth mode) and an optional
+  Ingress or HTTPRoute that opens the web UI
 - API: Error responses give each problem a stable code, so clients can word messages themselves
+- API: Read the server's version
 
 ### Changed
 
@@ -20,6 +33,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   without `-t`, instead of log messages. Add `--log` to get log messages (#1073)
 - API: The `/scalar` reference page remembers the API key you enter and no longer calls Scalar's
   online services
+- Server: A broken instance no longer stops the server from starting or rejects a whole config edit.
+  Other instances keep syncing, and the problem is listed as a server diagnostic
+- Server: A guide or template update that breaks an instance no longer holds back updates from other
+  resource providers
 
 ### Deprecated
 
@@ -30,6 +47,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Server: Command-line arguments could set any setting, including directories and the API key.
   Unknown arguments now stop startup; set those values with environment variables instead
+- Config: Two instances with the same `base_url` were not detected when one differed only by a
+  trailing slash or letter case
 
 ## [9.0.0] - 2026-11-27
 

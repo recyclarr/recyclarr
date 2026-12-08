@@ -24,8 +24,12 @@ Project lifecycle:
 
 Scope separation:
 
-- Linear tracks work items and progress; the repo tracks design and architectural knowledge
-  (`docs/architecture/`, `docs/decisions/`). MUST NOT duplicate between them.
+- Linear tracks work items and progress; the repo tracks design knowledge, each rule in the file
+  that owns its topic (`docs/architecture/`, a guideline, a doc comment, a skill). A record in
+  `docs/decisions/` holds only choices that meet the `decisions` skill's criteria. MUST NOT
+  duplicate between them.
+- Issues specify user-visible behavior and scope. MUST NOT prescribe implementation details or
+  artifacts, including ADRs; those emerge during the work.
 - Linear project descriptions SHOULD link to relevant ADRs and architecture docs.
 - MUST NOT put design rationale, decision records, or living design reference into Linear.
 - Every record in `docs/decisions/` is in force. When a task conflicts with one, MUST stop and ask
@@ -96,6 +100,14 @@ suppress the hook: `SKIP=no-review-markers pre-commit run --files <files>`
   or decorators, or test substitution; do not create one for every service by default.
 - When registering types as themselves in Autofac, `RegisterType<>()` already registers "as self",
   so don't use `.AsSelf()`; it is redundant.
+- Parallel callers: any state reachable from more than one request, job, or thread (singletons,
+  static fields, caches, database rows) gets parallel callers. Choose the simplest safe design:
+  - Prefer no shared mutable state: share immutable data freely; give each caller its own mutable
+    data. When a singleton needs locks only for per-caller data, shorten its lifetime instead.
+  - Otherwise make each check and the change it depends on one atomic step: a single atomic
+    operation (one SQL statement, `Interlocked`, `ConcurrentDictionary.GetOrAdd`) for one value, a
+    lock when several values change together.
+  - State the chosen design in the type's documentation.
 
 ### Code Idioms
 
@@ -177,6 +189,10 @@ Build success does not cover all IDE inspections. Before completing C# changes, 
 - **EXCEPTION**: Backward compatibility *NOT REQUIRED* if modifying unreleased functionality (use
   git logs since latest tag to determine; also check `[Unreleased]` section of `CHANGELOG.md`)
 
+## Delivery
+
+`master` MUST stay releasable at every commit: everything a release lets users reach is complete.
+
 ## YAML Schema Maintenance
 
 The JSON schemas in `schemas/` are the single source of truth for the structure and validation of
@@ -232,6 +248,8 @@ log.Information(message);
 
 - NEVER use `Console.WriteLine`. Exception: the ephemeral server's `READY:{port}` stdout handshake
   (ADR-010).
+- Secrets (API keys, passwords, session tokens) MUST NOT reach logs, exception messages, or response
+  bodies. Before logging a value a client controls, escape control characters and cap its length.
 
 ## Repository Structure
 
@@ -249,11 +267,14 @@ log.Information(message);
   - `reference/`: External reference materials (Discord summaries, upstream docs)
 - `http/`: httpyac requests against the server API
 - `schemas/`: JSON Schemas for `recyclarr.yml`, `settings.yml` (server), and `cli.yml` (CLI)
+- `web/`: Web UI and its Storybook component catalog. MUST read `web/AGENTS.md` before working
+  there; it owns web checks, formatting, and design-system rules. The .NET rules in this file
+  (`dotnet test`, E2E, smoke test, CSharpier) do not apply to `web/`.
 - `Directory.Packages.props`: NuGet central package management
 
 ## Tooling Requirements
 
-- CSharpier is the only code formatter; do not format code with `dotnet format` or other tools.
+- CSharpier is the only C# formatter; do not format code with `dotnet format` or other tools.
   `dotnet format analyzers` may apply analyzer code fixes; run CSharpier afterward.
 - MUST run `pre-commit run --files <file1> <file2> ...` for all changes
 - Gitignore: add a pattern only for output this repository's tools produce; OS and editor files
@@ -283,6 +304,7 @@ log.Information(message);
   `docker compose up -d`
 - `query_issues.py`: Query CodeQL alerts from the GitHub code scanning API
   - Flags: `-p <path>`, `-r <rule>`, `-s <severity>` (default: warning), `-b <branch>`
+- `sandbox-server.sh` (`mise run sandbox`): Server isolated from `mise run dev` (Local Processes)
 - `record-demo.sh` (`mise run demo`): Re-record the README demo from
   `.github/assets/sync-preview.tape`
 
@@ -296,19 +318,34 @@ Test conventions live in the `testing` skill.
 
 ### Local Processes
 
-Before starting the server or another backend process, check for a running one (e.g. the user's
-`dotnet watch`) with `pgrep -af 'dotnet|recyclarr'` and `ss -ltnp`. Reuse it when it serves the
-task. MUST NOT stop it or start a parallel instance. If it blocks the task (stale build, port
-conflict, shared state), stop and ask the user to shut it down.
+The user's `mise run dev` (server, web dev server) owns the default ports and the dev config's
+state. MUST NOT stop, restart, or send requests to those processes. Their full output, overwritten
+on each start, is in `/tmp/recyclarr-dev/{server,web}.log`; read it to diagnose them.
 
-Run long-lived processes (server, `dotnet watch`) as background shell tasks; read their output there
-and stop them through the same tool when done. NEVER use `pkill -f`; it can match and kill your own
-shell.
+- Server or web dev server needed: run `mise run sandbox` (`--web` adds the web dev server). It
+  prints `RECYCLARR_SERVER_URL` and the management URL. Set that variable for CLI runs; pass both
+  URLs to httpyac as `--var baseUrl=<url> --var managementUrl=<url>`.
+- Storybook: runs apart from `mise run dev`; start, restart, and leave it running per
+  `web/AGENTS.md`.
+
+Run other long-lived processes (server, `dotnet watch`) as background shell tasks; read their output
+there and stop them through the same tool when done. NEVER use `pkill -f`; it can match and kill
+your own shell.
 
 ### Smoke Test
 
 Before reporting a `feat`, `fix`, `perf`, or `src/` refactor complete, MUST run E2E tests and the
 smoke test from the `testing` skill unprompted.
+
+### Acceptance Audits
+
+These rules override the global audit triggers.
+
+- Skip the audit when every change stays out of shipped artifacts (dev tasks, `scripts/`, agent
+  instructions and skills, contributor docs) and running the changed workflow worked.
+- Always audit changes to authentication and secret handling; persisted data (migrations, loading
+  user YAML and settings); state that parallel requests or jobs share; the public API or its OpenAPI
+  spec; and release or CI workflows.
 
 ## Commits and Changelog
 

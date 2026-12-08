@@ -64,7 +64,8 @@ expresses the intent; never restate a convention.
   `IQueryable` projections qualify; check its documented projection limits.
 - When loading entities read-only, use `AsNoTracking`.
 - No lazy loading. Load related data explicitly; use `AsSplitQuery` when including sibling
-  collections.
+  collections, unless the database locks per table (SQLite shared cache): a split query holds its
+  first table while it waits for the next, and deadlocks with a write to both.
 - Paginate with a fully unique ordering; prefer keyset pagination over `Skip`/`Take`.
 - Keep translation in the database. Switch to client evaluation explicitly (`AsEnumerable`) only
   after filtering.
@@ -72,7 +73,10 @@ expresses the intent; never restate a convention.
 - `ExecuteUpdate`/`ExecuteDelete` bypass the change tracker and run immediately in their own
   transaction. Do not mix them with tracked changes in one unit of work; wrap several in an explicit
   transaction when they must be atomic.
-- Use concurrency tokens where concurrent writers can conflict; handle
+- Rows that parallel requests can change or delete: prefer one `ExecuteUpdate`/`ExecuteDelete`
+  over a tracked read, change, and `SaveChanges`. They return the affected row count; treat zero
+  as an outcome (row changed or gone), not an error.
+- Use concurrency tokens where concurrent tracked writers can conflict; handle
   `DbUpdateConcurrencyException`.
 - Escalate warnings that indicate bugs with `ConfigureWarnings(w => w.Throw(...))`.
 
@@ -81,7 +85,12 @@ expresses the intent; never restate a convention.
 - Commit migrations; review every generated one. Renames scaffold as drop and add; replace with
   `RenameColumn`/`RenameTable`. Never reference entity types or the context inside a migration.
 - Never combine `EnsureCreated` with migrations.
-- Never remove a migration applied outside a local database; add a corrective one.
+- Until a migration is committed, fold later schema changes into it instead of adding another:
+  keep its ID, replace its designer model with the new one, and confirm
+  `dotnet ef migrations has-pending-model-changes` reports none. Tell the user which local
+  databases applied the old version and the SQL that brings them to the new one.
+- Never remove or edit a committed migration, or one applied outside a local database; add a
+  corrective one.
 - Multiple contexts in one database: separate migration sets and `MigrationsHistoryTable` names.
   Multiple providers: one migration set per provider, each in its own assembly.
 - Seed with `UseSeeding` and `UseAsyncSeeding`, both implemented and idempotent. `HasData` only for

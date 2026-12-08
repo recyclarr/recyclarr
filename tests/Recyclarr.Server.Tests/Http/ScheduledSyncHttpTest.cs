@@ -185,6 +185,68 @@ internal sealed class ScheduledSyncHttpTest : ServerHttpFixture
         (await GetSchedule(client)).NextOccurrence.Should().Be(Midnight.AddDays(3));
     }
 
+    [Test]
+    public async Task Occurrence_skips_disabled_instances()
+    {
+        Fs.AddFile(
+            Paths.ConfigDirectory.File("recyclarr.yml"),
+            new MockFileData(
+                """
+                radarr:
+                  movies:
+                    base_url: http://localhost:7878
+                    api_key: asdf
+                  movies-test:
+                    base_url: http://localhost:7879
+                    api_key: asdf
+                    enabled: false
+                """
+            )
+        );
+        using var client = CreateClient();
+
+        await SchedulerWait();
+        _time.SetUtcNow(Midnight);
+        await SchedulerWait();
+
+        var queued = await TheOnlyScheduledJob(client);
+        var job = (await RestService.For<ISyncApi>(client).JobsGet(queued.Id)).Content;
+        job.Should().NotBeNull();
+        job.Progress.Select(x => x.Name).Should().Equal("movies");
+    }
+
+    [Test]
+    public async Task Occurrence_with_every_instance_disabled_creates_no_job()
+    {
+        Fs.AddFile(
+            Paths.ConfigDirectory.File("recyclarr.yml"),
+            new MockFileData(
+                """
+                radarr:
+                  movies:
+                    base_url: http://localhost:7878
+                    api_key: asdf
+                    enabled: false
+                """
+            )
+        );
+        using var client = CreateClient();
+
+        await SchedulerWait();
+        _time.SetUtcNow(Midnight);
+        await SchedulerWait();
+
+        (await ListScheduledJobs(client)).Should().BeEmpty();
+        _log.Events.Should()
+            .ContainSingle(evt =>
+                evt.Level == LogEventLevel.Warning
+                && evt.MessageTemplate.Text.Contains(
+                    "no instances are enabled",
+                    StringComparison.Ordinal
+                )
+            );
+    }
+
     // A disabled schedule never starts the scheduler loop (decided during host startup), so no
     // amount of elapsed time can create a job and the test need not wait for one.
     [Test]

@@ -10,6 +10,7 @@
     <!-- Spec generation loads the compiled assembly, which fails during cross-compilation.
          The committed spec file makes build-time generation unnecessary in CI. -->
     <OpenApiGenerateDocumentsOnBuild Condition="'$(RuntimeIdentifier)' != ''">false</OpenApiGenerateDocumentsOnBuild>
+    <GenerateEmbeddedFilesManifest Condition="Exists('..\..\web\dist\index.html')">true</GenerateEmbeddedFilesManifest>
   </PropertyGroup>
 
   <ItemGroup>
@@ -26,8 +27,11 @@
     <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" />
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
+    <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="OpenTelemetry.Exporter.Prometheus.AspNetCore" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
@@ -51,6 +55,12 @@
     <!-- Build-time input for Recyclarr.Client, one per API version; the server never reads them
          at runtime. -->
     <Content Update="Recyclarr.Server.json;Recyclarr.Server_v*.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The web UI build (ADR-039), inside the executable so installs that copy only the
+         executables keep it. Absent in builds that run before `bun run build`. -->
+    <EmbeddedResource Include="..\..\web\dist\**" Link="WebUi\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

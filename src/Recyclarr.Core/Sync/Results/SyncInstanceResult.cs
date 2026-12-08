@@ -17,13 +17,15 @@ public sealed record SyncInstanceResult
         IReadOnlyList<PipelineResult> pipelines,
         OperationalFailure? failure = null,
         IReadOnlyList<PlanningOutcome>? planningOutcomes = null,
-        SyncFault? fault = null
+        SyncFault? fault = null,
+        Version? serviceVersion = null
     )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(instanceName);
         ArgumentNullException.ThrowIfNull(pipelines);
 
         InstanceName = instanceName;
+        ServiceVersion = serviceVersion;
         ServiceType = serviceType;
         Pipelines = pipelines;
         PlanningOutcomes = planningOutcomes ?? [];
@@ -44,4 +46,10 @@ public sealed record SyncInstanceResult
     public IReadOnlyList<PipelineResult> Pipelines { get; }
     public OperationalFailure? Failure { get; }
     public SyncFault? Fault { get; }
+
+    /// <summary>
+    /// The Sonarr or Radarr version the sync detected; null when the instance failed before
+    /// detection finished.
+    /// </summary>
+    public Version? ServiceVersion { get; }
 }

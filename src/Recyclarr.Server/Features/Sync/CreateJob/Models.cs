@@ -1,5 +1,4 @@
 using FastEndpoints;
-using FluentValidation;
 using Recyclarr.Server.Api;
 using Recyclarr.Server.Features.Guide;
 using Recyclarr.TrashGuide;
@@ -37,28 +36,32 @@ internal sealed record CreateSyncJobResponse
 }
 
 /// <summary>
-/// Problem Details for a rejected sync request. A request that names unknown instances also
-/// lists the unknown and the available instance names.
+/// Problem Details for a rejected sync request. A request that names unknown instances lists the
+/// unknown and the available instance names; one that names instances left out of syncs lists
+/// those instances with their errors.
 /// </summary>
 internal sealed record CreateSyncJobProblemDetails : ApiProblemDetails
 {
     /// <summary>Requested instance names that no configured instance has.</summary>
     public IReadOnlyList<string>? UnknownInstances { get; init; }
 
-    /// <summary>Names of every configured instance.</summary>
+    /// <summary>Names of every instance that syncs can use.</summary>
     public IReadOnlyList<string>? AvailableInstances { get; init; }
+
+    /// <summary>
+    /// Requested instances that exist but are left out of syncs because no version of them passed
+    /// validation, each with the errors to fix.
+    /// </summary>
+    public IReadOnlyList<InvalidInstanceResponse>? InvalidInstances { get; init; }
 }
+
+/// <summary>An instance left out of syncs; `errors` uses the problem codes of error responses.</summary>
+internal sealed record InvalidInstanceResponse(string Name, IReadOnlyList<ProblemResponse> Errors);
 
 internal sealed class Validator : Validator<CreateSyncJobRequest>
 {
     public Validator()
     {
-        RuleFor(x => x.Service)
-            .IsInEnum()
-            .WithProblem(
-                ProblemCodes.ValueNotAllowed,
-                GuideRequest.InvalidServiceResponse,
-                GuideRequest.AllowedServices
-            );
+        RuleFor(x => x.Service).SupportedService();
     }
 }

@@ -26,6 +26,7 @@ internal class InstanceSyncProcessor(
     {
         using var _ = LogContext.PushProperty(LogProperty.Scope, config.InstanceName);
         PipelinePlan? plan = null;
+        Version? version = null;
 
         try
         {
@@ -40,6 +41,7 @@ internal class InstanceSyncProcessor(
             // cleanup faults surface where the orchestrator isolates them, not as processing
             // failures.
             var detected = await enforcer.Check(config, ct);
+            version = detected.Version;
             var detectedScope = instanceScope.BeginDetectedServiceScope(detected);
             instanceScope.Disposer.AddInstanceForAsyncDisposal(detectedScope);
 
@@ -52,7 +54,8 @@ internal class InstanceSyncProcessor(
                 config.InstanceName,
                 config.ServiceType,
                 result,
-                planningOutcomes: plan.PlanningOutcomes
+                planningOutcomes: plan.PlanningOutcomes,
+                serviceVersion: version
             );
         }
         catch (Exception e)
@@ -74,7 +77,8 @@ internal class InstanceSyncProcessor(
                 config.ServiceType,
                 state.PipelineBuffer.Results,
                 failure: operationalFailure,
-                planningOutcomes: plan?.PlanningOutcomes
+                planningOutcomes: plan?.PlanningOutcomes,
+                serviceVersion: version
             );
         }
     }

@@ -14,10 +14,14 @@ description: >-
   `scripts/coverage.py`; running the pre-completion smoke test; investigating flaky tests, coverage gaps, or
   Testcontainers setup. Triggers on phrases like "write a test", "fix this
   test", "improve coverage", "add an E2E case", "mock this dependency", or
-  any edit to `*.Tests.csproj` or files under `tests/**`.
+  any edit to `*.Tests.csproj` or files under `tests/**`. Covers .NET tests only;
+  `web/` story tests belong to the `web-ui` skill.
 ---
 
 # Testing Patterns and Infrastructure
+
+Web UI tests under `web/` are Storybook story tests; the `web-ui` skill owns how to write and run
+them, and nothing below applies to them.
 
 ## Technical Stack
 
@@ -188,6 +192,15 @@ Build failure results (exceptions, error responses) directly. Open real sockets 
 behavior is what the test checks; OS network stacks differ on resets and timeouts, so a socket used
 only to manufacture an exception can hang on one platform. `Recyclarr.Core.Tests` bans sockets.
 
+## Security and Parallel Behavior
+
+- Test authentication at the HTTP boundary: no credential, a wrong one, each accepted one, and a
+  cross-site request.
+- Shared state (root AGENTS.md, parallel callers): start parallel requests with `Task.WhenAll` and
+  assert every response is a documented status. This is not a real-time wait.
+- Assert secrets stay out of logs by registering a recording `ILogger` and checking its events.
+- Send hostile input to anonymous endpoints: oversized, malformed, and control characters.
+
 ## Running Tests
 
 - Unit and integration tests: `dotnet test` at solution level.
@@ -227,15 +240,15 @@ failure. Run coverage BEFORE writing tests to understand gaps.
 
 AGENTS.md (Smoke Test) says when this is required.
 
-1. Run `git -C ../dev-configs pull`. Prefix server and CLI commands with `mise exec --`, which sets
+1. Run `git -C ../dev-configs pull`. Prefix CLI commands with `mise exec --`, which sets
    `RECYCLARR_CONFIG_DIR` to `../dev-configs/appdata`.
 2. Run `docker compose up -d` to start the whole `compose.yaml` stack.
-3. Unless AGENTS.md Local Processes finds a server to reuse, start
-   `dotnet run --project src/Recyclarr.Server` as a background task and wait for `API listening on`
-   in its output. `cli.yml` points the CLI at
-   this server. Use the CLI's ephemeral server only when testing ephemeral mode itself.
-4. Run `dotnet run --project src/Recyclarr.Cli -- sync --preview`. A run with no changes proves
-   little; also run a config that exercises the changed behavior.
+3. Start `mise run sandbox` as a background task (AGENTS.md Local Processes) and wait for
+   `API listening on` in its output. It copies the dev config at startup; restart it after editing
+   that config. Use the CLI's ephemeral server only when testing ephemeral mode itself.
+4. Run `dotnet run --project src/Recyclarr.Cli -- sync --preview` with `RECYCLARR_SERVER_URL` set
+   to the sandbox's URL. A run with no changes proves little; also run a config that exercises the
+   changed behavior.
 5. Revert dev-configs edits unless they stay useful. Report useful edits to the user and commit them
    in `../dev-configs` only after approval.
 6. Stop the processes and containers you started.

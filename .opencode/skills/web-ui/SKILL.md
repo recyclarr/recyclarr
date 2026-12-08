@@ -1,0 +1,138 @@
+---
+name: web-ui
+description: >-
+  Use when planning, building, changing, testing, or reviewing the web UI under `web/`: UI specs,
+  pages, catalog components, stories and their play-function tests, styles, or theme tokens.
+  Triggers on "build a screen", "add a page", "new component", "fix the layout", "check the UI",
+  "write a UI spec", "story test", or Storybook and screenshot work.
+---
+
+# Web UI
+
+Build UI from the design system named in `web/AGENTS.md`, then prove every changed state against
+the UX rules in screenshots. A passing build does not prove the UI is correct.
+
+## Start
+
+Read `web/AGENTS.md`, then read the UX rules file it names in full.
+
+## Spec
+
+The spec is part of the plan the user reviews and approves (`planning` skill). Before approval,
+write markup only for layout mockups the user asks to compare; they are throwaway, and the look
+workstream deletes them. The spec sets the scope. Per screen, panel, or dialog, it lists:
+
+- For a new page: its address, the sidebar page that owns it (UX rules, Navigation), and every
+  page that links to it.
+- A text layout sketch (`txt` block) of each distinct layout, showing its fields, controls, and
+  actions in place.
+- Every state in scope, including each action's own states: running, succeeded, failed, and any
+  confirmation step. Ask the user, before submitting the plan, about each state the UX rules
+  require that the request omits, and about actions users of that screen would likely expect
+  but the request omits.
+- The data each state shows, and its source: sample data in the page, or MSW handlers per story
+  for a page that calls the API.
+- Error cases: failed load, invalid input, failed action. Sample data simulates each failure
+  that a real server could return, so its state can be built and tested.
+- One observable acceptance outcome per state, each mapped to the story that proves it.
+
+Make "Build the look" the plan's first workstream, ahead of server, API, and behavior work, so the
+user reviews the UI in Storybook before other implementation starts. Stories mock any planned API
+with MSW. When the look cannot come first, the plan's order of work says why.
+
+## Build the look
+
+Build what each state looks like before its behavior, and get the user's review before going on.
+Catalog changes and the pages that use them are one workstream with one review stop: the user
+reviews each page built from its final parts, on sample data in the API's real response shapes,
+so later work adds behavior without changing what the user saw.
+
+1. Update the catalog first: add or change each component the spec needs, with its stories,
+   before any page uses it. Choose components with Storybook's `docs show`. Never defer a spec
+   state because the catalog lacks a component.
+   - Before adding a UI piece, search the catalog and the existing pages for the same pattern.
+     When a page already has it, move it into the catalog and use it in both places.
+   - Catalog components take data, not markup or styling, so every use looks the same. When
+     merging variants, keep the look the user already reviewed; ask when it is unclear which.
+   - Describe what each component with stories is for and when to use it in a JSDoc comment on
+     the component, shadcn files included; re-add it when the shadcn CLI overwrites a file. The
+     Storybook docs tools read neither `parameters.docs.description` nor a comment above a CSF 4
+     `meta` (storybookjs/storybook#36315).
+2. Give each state in the spec its own story. Write stories in CSF 4 (`preview.meta`,
+   `meta.story`) like the existing files, even where Storybook's own docs show CSF 3.
+   Implement only the behavior needed to reach the state. A component that calls the API gets
+   its data from MSW handlers added with `msw.use()` in `beforeEach` (`parameters.msw` does not
+   work in CSF 4), never from a running server. When a file's stories set mocks in `beforeEach`
+   or show content fixed to the window (panels, dialogs, a fixed sidebar), set
+   `docs: { story: { inline: false, height } }` on its meta: inline Docs stories share one mock API
+   and one window, so they show each other's state. A frame does not grow to fit its story; set
+   `height` to fit the tallest story (`720px` for full pages). Leave other files inline, where
+   Docs controls keep updating the story. For pages and components outside
+   `components/ui/`, the first story is `Default`, the normal state with typical data; the rest
+   follow the spec's state order. In `components/ui/`, name each story for the state or variant it
+   shows (`Open`, `Hidden`); use `Default` only for the default variant or a single-state
+   component, and put the most common state first. A story belongs to the component whose
+   behavior produces the state it shows: a part's own states (validation, running, failure) go in
+   the part's stories; its parent's stories cover what the parent does with it, such as opening
+   it and the parent after its result. After a refactor, remove stories that repeat another
+   story's state.
+3. Run the visual check below.
+4. Stop for the user's review. List every story added, changed, or removed, each with its
+   Storybook URL and what to look at. Apply feedback, repeat the visual check for affected
+   states, and continue only after the user approves.
+
+## Build the behavior
+
+1. Implement the behavior the spec defines. Connect the screen to the app only when the API it
+   calls is on `master` or merges with it; until then it stays in Storybook (`feature-delivery`
+   skill).
+2. Give each state story a `play` function that asserts its acceptance outcome, finding elements
+   by role and label.
+3. Call the API only through the generated client. The server's HttpOnly cookie carries the
+   session: never put credentials or tokens in `localStorage`, `sessionStorage`, script-readable
+   cookies, or URLs. Password fields set `autocomplete`.
+4. If this work changes how a reviewed state looks, stop for review again as above.
+
+## Visual check
+
+Use the Playwright CLI from `web/`; run `bunx playwright-cli --help` once for commands. Save
+screenshots under the session temp directory with `--filename`, never in the repository.
+
+1. Get story IDs from Storybook's `stories changed`, `stories find-by-component`, or
+   `docs list --withStoryIds true`.
+
+2. Open the first story, then use `goto <url>` for the rest. Without local Chrome, see
+   `bunx playwright-cli --help install-browser`.
+
+   ```sh
+   bunx playwright-cli open --browser chrome \
+     "http://localhost:6006/iframe.html?id=<story-id>&viewMode=story"
+   ```
+
+3. Wait for the story to render after each `open` or `goto`; an early screenshot shows only a
+   spinner:
+
+   ```sh
+   bunx playwright-cli run-code \
+     "async page => { await page.locator('#storybook-root > *').first().waitFor() }"
+   ```
+
+4. At widths 360, 768, and 1280 (`resize <width> 900`):
+   - Confirm `eval "() => document.documentElement.scrollWidth - innerWidth" --raw` prints `0`;
+     anything else means the page scrolls sideways.
+   - Take a screenshot and read it.
+
+5. Repeat in the light theme: append `&globals=theme:light` to the URL (dark is the default).
+
+6. For hover and keyboard focus, use `hover <ref>` and `press Tab`, with refs from `snapshot`.
+
+7. Compare each screenshot against every UX rule that applies to it. Fix each failure and repeat
+   the check for that state.
+
+8. Run `bunx playwright-cli close`.
+
+## Finish
+
+Run the checks in `web/AGENTS.md`; `bun run test` fails on a failed `play` step or an
+accessibility violation, so fix the component rather than turn the check off. Report the stories
+checked and any UX rule a screen still fails; never report a failing state as done.

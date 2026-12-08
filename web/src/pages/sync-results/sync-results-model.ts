@@ -1,0 +1,423 @@
+import type {
+  GetSyncJobResponse,
+  InstanceSnapshotResponse,
+  OutcomeResponse,
+  OutcomeSeverity,
+  PipelineStatus,
+  RadarrQualityProfileItemResponse,
+  ResourceAction,
+  SonarrQualityProfileItemResponse,
+  SyncInstanceResultsResponse,
+  SyncJobResultsResponse,
+} from "@/api/generated/recyclarr"
+
+import {
+  FAILURE_REASONS,
+  faultReason,
+  SERVICE_NAMES,
+} from "@/lib/instance-display"
+import { RESOURCE_TYPES, type ResourceTypeKey } from "@/lib/resource-types"
+
+/**
+ * How one sync went for an instance or a resource type. `waiting` and `syncing` occur only while
+ * the sync runs.
+ */
+export type SyncResultKind =
+  "succeeded" | "partial" | "failed" | "skipped" | "waiting" | "syncing"
+
+export const needsAttention = (kind: SyncResultKind) =>
+  kind === "failed" || kind === "partial"
+
+/** One problem the sync reported, with the item it is about when it names one. */
+export type ResultProblem = {
+  severity: OutcomeSeverity
+  subject?: string
+  message: string
+}
+
+export type ChangeAction = "created" | "updated" | "deleted"
+
+export const CHANGE_ACTIONS: readonly ChangeAction[] = [
+  "created",
+  "updated",
+  "deleted",
+]
+
+/** One changed item; `detail` names what changed inside it, such as a profile's scores. */
+export type Change = { action: ChangeAction; name: string; detail?: string }
+
+export type ResourceTypeView = {
+  key: ResourceTypeKey
+  title: string
+  kind: Extract<SyncResultKind, "succeeded" | "partial" | "failed" | "skipped">
+  problems: ResultProblem[]
+  /** Changed items, ordered created, updated, deleted. */
+  changes: Change[]
+  /** Items that already matched. */
+  unchanged: number
+}
+
+export type InstanceResultView = {
+  name: string
+  /** "Sonarr" or "Radarr"; unknown for an instance the sync never reached. */
+  service?: string
+  kind: SyncResultKind
+  line: string
+  /** Problems about the whole instance, shown above its resource types. */
+  problems: ResultProblem[]
+  resourceTypes: ResourceTypeView[]
+}
+
+/**
+ * What the page shows for one sync. `preview` syncs change nothing, so their changes read as
+ * what the sync would do.
+ */
+export type SyncResultsView = {
+  running: boolean
+  /** How the whole sync went; absent while it waits or runs. */
+  result?: SyncJobResultsResponse["status"]
+  resultNote?: string
+  when: { label: "Started" | "Finished"; at?: string }
+  startedBy: string
+  preview: boolean
+  /** The reference of an unexpected error that stopped the whole sync. */
+  fault?: string
+  instances: InstanceResultView[]
+}
+
+const ACTION_WORDS: Record<
+  ChangeAction,
+  { done: string; verb: string; noun: string }
+> = {
+  created: { done: "Created", verb: "create", noun: "created" },
+  updated: { done: "Updated", verb: "update", noun: "updated" },
+  deleted: { done: "Deleted", verb: "delete", noun: "deleted" },
+}
+
+/** The heading of a group of changes: "Created", or "Would create" for a preview. */
+export const actionLabel = (action: ChangeAction, preview: boolean) =>
+  preview ? `Would ${ACTION_WORDS[action].verb}` : ACTION_WORDS[action].done
+
+/** A count of changes: "6 created", or "Would create 6" for a preview. */
+export const actionCount = (
+  action: ChangeAction,
+  count: number,
+  preview: boolean
+) =>
+  preview
+    ? `Would ${ACTION_WORDS[action].verb} ${count}`
+    : `${count} ${ACTION_WORDS[action].noun}`
+
+export const counted = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`
+
+const fromOutcome = (o: OutcomeResponse): ResultProblem => ({
+  severity: o.severity,
+  subject: o.subject?.name ?? undefined,
+  message: o.message,
+})
+
+const ACTIONS: Partial<Record<ResourceAction, ChangeAction>> = {
+  create: "created",
+  update: "updated",
+}
+
+type Item = { action: ResourceAction; name: string; detail?: string }
+
+/** Changes of `items` and `deleted` names, ordered by action, and how many items matched. */
+function itemChanges(items: Item[], deleted: string[] = []) {
+  const changed = items.flatMap((i) => {
+    const action = ACTIONS[i.action]
+    return action ? [{ action, name: i.name, detail: i.detail }] : []
+  })
+  const changes: Change[] = [
+    ...changed,
+    ...deleted.map((name) => ({ action: "deleted" as const, name })),
+  ].sort(
+    (a, b) =>
+      CHANGE_ACTIONS.indexOf(a.action) - CHANGE_ACTIONS.indexOf(b.action)
+  )
+  return { changes, unchanged: items.length - changed.length }
+}
+
+type ProfileItem =
+  RadarrQualityProfileItemResponse | SonarrQualityProfileItemResponse
+
+const PROFILE_FIELDS = {
+  name: "name",
+  upgradeAllowed: "upgrades allowed",
+  upgradeUntilQuality: "upgrade until quality",
+  upgradeUntilScore: "upgrade until score",
+  minimumFormatScore: "minimum score",
+  minimumUpgradeFormatScore: "minimum upgrade score",
+  qualities: "qualities",
+} as const
+
+function profileFieldChanged(
+  item: ProfileItem,
+  key: keyof typeof PROFILE_FIELDS
+) {
+  const field = item[key]
+  return "changed" in field ? field.changed : field.value.changed
+}
+
+/** What a created profile holds, or what changed inside an updated one. */
+function profileDetail(item: ProfileItem) {
+  if (item.action === "create") {
+    const qualities = item.qualities.value.desired?.length ?? 0
+    return `${counted(qualities, "quality", "qualities")}, ${counted(item.customFormatScores.length, "score", "scores")}`
+  }
+  const scores = item.customFormatScores.filter((s) => s.value.changed).length
+  const sizes =
+    "qualitySizes" in item
+      ? item.qualitySizes.filter((s) => s.action === "update").length
+      : 0
+  const parts = [
+    ...(scores > 0 ? [counted(scores, "score", "scores")] : []),
+    ...(Object.keys(PROFILE_FIELDS) as (keyof typeof PROFILE_FIELDS)[])
+      .filter((key) => profileFieldChanged(item, key))
+      .map((key) => PROFILE_FIELDS[key]),
+    ...("language" in item && item.language.value.changed ? ["language"] : []),
+    ...(sizes > 0 ? [counted(sizes, "size", "sizes")] : []),
+  ]
+  return parts.length > 0 ? parts.join(", ") : undefined
+}
+
+const SETTING_NAMES: Record<string, string> = {
+  renameMovies: "Rename movies",
+  standardMovieFormat: "Standard movie format",
+  movieFolderFormat: "Movie folder format",
+  renameEpisodes: "Rename episodes",
+  seriesFolderFormat: "Series folder format",
+  seasonFolderFormat: "Season folder format",
+  standardEpisodeFormat: "Standard episode format",
+  dailyEpisodeFormat: "Daily episode format",
+  animeEpisodeFormat: "Anime episode format",
+  propersAndRepacks: "Propers and repacks",
+}
+
+/** Each managed setting is one item: updated when its value changes. */
+function settingChanges(settings: object | null | undefined) {
+  if (!settings) return itemChanges([])
+  const entries: [string, unknown][] = Object.entries(settings)
+  const items = entries.flatMap(([key, value]): Item[] =>
+    value !== null && typeof value === "object" && "changed" in value
+      ? [
+          {
+            action: value.changed ? "update" : "unchanged",
+            name: SETTING_NAMES[key] ?? key,
+          },
+        ]
+      : []
+  )
+  return itemChanges(items)
+}
+
+function resourceTypeChanges(
+  key: ResourceTypeKey,
+  pipelines: SyncInstanceResultsResponse["pipelines"]
+) {
+  switch (key) {
+    case "customFormats": {
+      const p = pipelines.customFormats
+      return itemChanges(
+        (p?.items ?? []).map((i) => ({
+          action: i.action,
+          name: i.identity.name,
+        })),
+        (p?.deletes ?? []).map((d) => d.name)
+      )
+    }
+    case "qualityProfiles": {
+      const items: ProfileItem[] = pipelines.qualityProfiles?.items ?? []
+      return itemChanges(
+        items.map((i) => ({
+          action: i.action,
+          name: i.identity.name,
+          detail: profileDetail(i),
+        }))
+      )
+    }
+    case "qualitySizes":
+      return itemChanges(
+        (pipelines.qualitySizes?.items ?? []).map((i) => ({
+          action: i.action,
+          name: i.quality,
+        }))
+      )
+    case "naming":
+      return settingChanges(pipelines.naming?.settings)
+    case "mediaManagement":
+      return settingChanges(pipelines.mediaManagement?.settings)
+  }
+}
+
+type AnyPipeline = { status: PipelineStatus; outcomes?: OutcomeResponse[] }
+
+function resourceTypeViews(
+  result: SyncInstanceResultsResponse
+): ResourceTypeView[] {
+  const keys = Object.keys(RESOURCE_TYPES) as ResourceTypeKey[]
+  return keys.flatMap((key) => {
+    const pipeline: AnyPipeline | null | undefined = result.pipelines[key]
+    if (!pipeline) return []
+    return [
+      {
+        key,
+        title: RESOURCE_TYPES[key],
+        kind: pipeline.status === "blocked" ? "skipped" : pipeline.status,
+        problems: (pipeline.outcomes ?? []).map(fromOutcome),
+        ...resourceTypeChanges(key, result.pipelines),
+      },
+    ]
+  })
+}
+
+function instanceLine(
+  result: SyncInstanceResultsResponse,
+  resourceTypes: ResourceTypeView[]
+) {
+  if (result.status === "partial") return "Some changes were not applied."
+  if (result.status === "failed") return "No changes were applied."
+  const changes = resourceTypes.reduce((n, r) => n + r.changes.length, 0)
+  return changes > 0 ? counted(changes, "change", "changes") : "No changes"
+}
+
+/** Problems about the whole instance: Sonarr or Radarr unusable, an error, or its settings. */
+function instanceProblems(result: SyncInstanceResultsResponse) {
+  return [
+    ...(result.failure
+      ? [
+          {
+            severity: "error" as const,
+            message: FAILURE_REASONS[result.failure],
+          },
+        ]
+      : []),
+    ...(result.fault
+      ? [{ severity: "error" as const, message: faultReason(result.fault) }]
+      : []),
+    ...(result.planningOutcomes ?? []).map(fromOutcome),
+  ]
+}
+
+function finishedInstance(
+  result: SyncInstanceResultsResponse
+): InstanceResultView {
+  const resourceTypes = resourceTypeViews(result)
+  return {
+    name: result.name,
+    service: SERVICE_NAMES[result.service],
+    kind: result.status,
+    line: instanceLine(result, resourceTypes),
+    problems: instanceProblems(result),
+    resourceTypes,
+  }
+}
+
+const PROGRESS: Record<
+  InstanceSnapshotResponse["status"],
+  { kind: SyncResultKind; line: string }
+> = {
+  pending: { kind: "waiting", line: "Waits for its turn." },
+  running: { kind: "syncing", line: "Syncing now." },
+  succeeded: {
+    kind: "succeeded",
+    line: "Finished. Its results show when the sync ends.",
+  },
+  partial: {
+    kind: "partial",
+    line: "Finished. Its results show when the sync ends.",
+  },
+  failed: {
+    kind: "failed",
+    line: "Finished. Its results show when the sync ends.",
+  },
+  interrupted: {
+    kind: "failed",
+    line: "The sync stopped while this instance was syncing.",
+  },
+  notRun: {
+    kind: "skipped",
+    line: "The sync stopped before this instance started.",
+  },
+}
+
+const progressInstance = (
+  snapshot: InstanceSnapshotResponse
+): InstanceResultView => ({
+  name: snapshot.name,
+  ...PROGRESS[snapshot.status],
+  problems: [],
+  resourceTypes: [],
+})
+
+const KIND_ORDER: Record<SyncResultKind, number> = {
+  syncing: 0,
+  failed: 1,
+  partial: 2,
+  waiting: 3,
+  succeeded: 3,
+  skipped: 3,
+}
+
+/** The focused instance first, then the ones that need a look, then the rest by name. */
+function ordered(instances: InstanceResultView[], focus?: string) {
+  const rank = (i: InstanceResultView) =>
+    i.name.toLowerCase() === focus?.toLowerCase() ? -1 : KIND_ORDER[i.kind]
+  return instances.sort(
+    (a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)
+  )
+}
+
+const STARTED_BY: Record<string, string> = {
+  Scheduled: "Schedule",
+  Manual: "Manual",
+}
+
+/** Whether the job waits or runs; its results exist only once it ends. */
+export const isJobActive = (job: GetSyncJobResponse) =>
+  job.status === "Pending" || job.status === "Running"
+
+/**
+ * The page for a sync that waits or runs: each instance's progress, from the job record alone.
+ */
+export function runningView(
+  job: GetSyncJobResponse,
+  focus?: string
+): SyncResultsView {
+  return {
+    running: true,
+    when: { label: "Started", at: job.startedAt ?? job.createdAt },
+    startedBy: STARTED_BY[job.trigger] ?? job.trigger,
+    preview: job.preview,
+    instances: ordered(job.progress.map(progressInstance), focus),
+  }
+}
+
+/**
+ * The page for a finished sync. Instances absent from the results never finished; their job
+ * progress says whether the sync stopped before or during them.
+ */
+export function finishedView(
+  job: GetSyncJobResponse,
+  results: SyncJobResultsResponse,
+  focus?: string
+): SyncResultsView {
+  const finished = results.instances.map(finishedInstance)
+  const names = new Set(finished.map((i) => i.name.toLowerCase()))
+  const unfinished = job.progress
+    .filter((p) => !names.has(p.name.toLowerCase()))
+    .map(progressInstance)
+  return {
+    running: false,
+    result: results.status,
+    resultNote:
+      job.status === "Interrupted" ? "the sync stopped early" : undefined,
+    when: { label: "Finished", at: job.finishedAt ?? undefined },
+    startedBy: STARTED_BY[job.trigger] ?? job.trigger,
+    preview: job.preview,
+    fault: results.fault?.reference,
+    instances: ordered([...finished, ...unfinished], focus),
+  }
+}
