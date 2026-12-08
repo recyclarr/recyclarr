@@ -79,6 +79,11 @@ file = "scripts/sandbox-server.sh"
 description = "Record the README sync demo (.github/assets/sync-preview.webp)"
 file = "scripts/record-demo.sh"
 
+[tasks.screenshots]
+description = "Capture web UI screenshots for the README and wiki (/tmp/recyclarr-screenshots)"
+depends = ["web:install"]
+file = "scripts/capture-screenshots.sh"
+
 [tasks.http]
 description = "Run http/<file>.http against the running server"
 # Raw keeps the terminal attached so httpyac's service picker and Ctrl+C work
