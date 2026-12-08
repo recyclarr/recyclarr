@@ -81,7 +81,7 @@ internal static class CompositionRoot
                 // Fail closed: resolving the key validates it, so a server that checks
                 // credentials never starts without one (ADR-027).
                 c.Resolve<ServerApiKey>();
-                return new CredentialAccess(settings, c.Resolve<ILogger>());
+                return new CredentialAccess();
             })
             .SingleInstance();
         builder.RegisterType<SignInIdentityCheck>();

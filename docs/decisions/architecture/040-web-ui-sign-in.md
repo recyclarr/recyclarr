@@ -42,9 +42,9 @@ session and decides how long it lives.
       because behind a reverse proxy the server cannot know it; it must end in the callback path. A
       plain `http` issuer is allowed.
     - At most one allowed user, by subject or by email; an email matches only when the provider
-      marks it verified. With neither set, any user the provider accepts signs in, and the server
-      logs a warning at every startup. The identity is the issuer, client ID, and allowed user, so
-      rotating the client secret keeps sessions.
+      marks it verified. With neither set, any user the provider accepts signs in: limiting who may
+      use a client is the provider's job. The identity is the issuer, client ID, and allowed user,
+      so rotating the client secret keeps sessions.
     - Starting sign-in records the attempt in memory for 10 minutes, at most 100 at once, and ties
       it to the browser with a short-lived `HttpOnly` cookie scoped to the OIDC endpoints. An
       attempt works once. A restart drops attempts in progress.
@@ -110,6 +110,9 @@ session and decides how long it lives.
   cache and rotate signing keys, and check tokens; the server adds only the flow around them.
 - A setting that hides the local sign-in form: the form's API would still accept the credentials. To
   offer only OIDC, leave the local user unset.
+- Requiring an allowed user, an allowed-groups setting, or a startup warning when OIDC has no
+  allowed user: providers already limit each client to chosen users or groups, so these repeat the
+  provider's job, and a warning fires on every correct setup that limits access there.
 - Storing OIDC attempts in the database: an attempt lives minutes, and losing it at a restart costs
   one more click.
 
@@ -130,3 +133,4 @@ session and decides how long it lives.
 - 2026-11-29: Browser sign-in with server-stored sessions; local user first.
 - 2026-12-06: No-auth mode: one variable, credentials ignored, cross-site requests refused.
 - 2026-12-06: OIDC sign-in; sessions belong to the sign-in mode that created them.
+- 2026-12-08: OIDC without an allowed user no longer logs a startup warning.

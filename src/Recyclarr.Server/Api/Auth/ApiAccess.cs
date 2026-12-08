@@ -1,5 +1,3 @@
-using Recyclarr.Server.Api.Auth.Oidc;
-
 namespace Recyclarr.Server.Api.Auth;
 
 /// <summary>
@@ -21,7 +19,7 @@ internal closed class ApiAccess
     /// Logs what an operator must know about this access on every start, once the configured log
     /// outputs exist.
     /// </summary>
-    public abstract void LogStartupWarnings();
+    public virtual void LogStartupWarnings() { }
 }
 
 /// <summary>
@@ -29,29 +27,13 @@ internal closed class ApiAccess
 /// <c>Authorization</c> header is judged by the key alone, a request with only a session cookie by
 /// the session.
 /// </summary>
-internal sealed class CredentialAccess(SignInSettings settings, ILogger log) : ApiAccess
+internal sealed class CredentialAccess : ApiAccess
 {
     public override string SelectScheme(HttpContext context) =>
         context.Request.Headers.Authorization.Count == 0
         && BrowserSessionCookie.Read(context.Request) is not null
             ? SessionAuthenticationHandler.SchemeName
             : ApiKeyAuthenticationHandler.SchemeName;
-
-    public override void LogStartupWarnings()
-    {
-        if (settings.Oidc is not { AllowedUser: null })
-        {
-            return;
-        }
-
-        log.Warning(
-            "Neither {SubjectVariable} nor {EmailVariable} is set: every user your identity "
-                + "provider accepts can sign in to the web UI and change your Sonarr and Radarr "
-                + "instances",
-            OidcSettings.AllowedSubjectVariable,
-            OidcSettings.AllowedEmailVariable
-        );
-    }
 }
 
 /// <summary>

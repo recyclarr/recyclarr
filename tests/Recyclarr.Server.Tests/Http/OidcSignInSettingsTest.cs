@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.IO.Abstractions;
-using System.Net;
 using Autofac;
 using Recyclarr.Server.TestLibrary;
 using Serilog.Events;
@@ -196,45 +195,6 @@ internal sealed class OidcSignInSettingsTest : ServerHttpFixture
         var options = await client.GetFromJsonAsync<OptionsBody>(OptionsRoute);
 
         options?.Methods.Should().Equal("oidc");
-    }
-
-    [Test]
-    public async Task Oidc_without_an_allowed_user_warns_at_startup()
-    {
-        Env.Set("RECYCLARR_AUTH_OIDC_ALLOWED_SUBJECT", null);
-        using var client = Anonymous(CreateClient());
-
-        await client.GetAsync(OptionsRoute);
-
-        _log.Events.Should()
-            .ContainSingle(evt =>
-                evt.Level == LogEventLevel.Warning
-                && evt.RenderMessage(CultureInfo.InvariantCulture)
-                    .Contains("every user your identity provider accepts", StringComparison.Ordinal)
-            );
-    }
-
-    [Test]
-    [Arguments("RECYCLARR_AUTH_OIDC_ALLOWED_SUBJECT", "user-1", DisplayName = "Allowed subject")]
-    [Arguments(
-        "RECYCLARR_AUTH_OIDC_ALLOWED_EMAIL",
-        "alice@example.com",
-        DisplayName = "Allowed email"
-    )]
-    public async Task Oidc_with_an_allowed_user_does_not_warn(string variable, string value)
-    {
-        Env.Set("RECYCLARR_AUTH_OIDC_ALLOWED_SUBJECT", null);
-        Env.Set(variable, value);
-        using var client = Anonymous(CreateClient());
-
-        var response = await client.GetAsync(OptionsRoute);
-
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        _log.Events.Should()
-            .NotContain(evt =>
-                evt.RenderMessage(CultureInfo.InvariantCulture)
-                    .Contains("every user your identity provider accepts", StringComparison.Ordinal)
-            );
     }
 
     [Test]
