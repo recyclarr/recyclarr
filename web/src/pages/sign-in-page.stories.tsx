@@ -45,13 +45,15 @@ const meta = preview.meta({
 
 /** The empty form, ready for a username and password, under the title alone. */
 export const Default = meta.story({
-  play: async ({ canvas, canvasElement }) => {
+  play: async ({ canvas }) => {
     await expect(await canvas.findByLabelText("Username")).toHaveValue("")
     await expect(canvas.getByLabelText("Password")).toHaveValue("")
     await expect(canvas.getByRole("button", { name: "Sign in" })).toBeEnabled()
-    await expect(
-      canvasElement.querySelector('[data-slot="card-description"]')
-    ).toBeNull()
+    // The card's header holds the title and nothing under it
+    const title = canvas.getByRole("heading", { level: 1, name: "Sign in" })
+    await expect(title.closest('[data-slot="card-header"]')).toHaveTextContent(
+      /^Sign in$/
+    )
   },
 })
 
