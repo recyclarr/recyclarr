@@ -53,7 +53,8 @@ const meta = preview.meta({
 
 /**
  * The theme in use is selected; picking another applies it at once and keeps it in this browser,
- * with no Save button. About shows the server's version, and its links each open in a new tab.
+ * with no Save button, as the line under Appearance says. About has only its heading, the
+ * server's version, and links that each open in a new tab.
  */
 export const Default = meta.story({
   play: async ({ canvas, globals, userEvent }) => {
@@ -62,6 +63,12 @@ export const Default = meta.story({
         "Version 9.0.0-alpha.1 (build 12.Branch.master.Sha.abc123)"
       )
     ).toBeVisible()
+    const headingBlock = (name: string) =>
+      canvas.getByRole("heading", { level: 2, name }).parentElement
+    await expect(headingBlock("Appearance")).toHaveTextContent(
+      "Changes apply right away and are kept only in this browser."
+    )
+    await expect(headingBlock("About")).toHaveTextContent(/^About$/)
 
     const current = globals.theme === "light" ? "Light" : "Dark"
     const other = current === "Light" ? "Dark" : "Light"

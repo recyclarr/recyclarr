@@ -19,10 +19,13 @@ function isTheme(value: string): value is Theme {
   return THEMES.some((option) => option.theme === value)
 }
 
-/** A titled group of settings with one line that says how its changes apply. */
+/**
+ * A titled group on the Settings page. A group of settings passes `description`, one line that
+ * says how its changes apply; About has none, since a line would only list what it shows.
+ */
 function SettingsSection(props: {
   title: string
-  description: string
+  description?: string
   children: ReactNode
 }) {
   const id = `settings-${props.title.toLowerCase()}`
@@ -32,7 +35,9 @@ function SettingsSection(props: {
         <h2 id={id} className="font-heading text-lg font-semibold">
           {props.title}
         </h2>
-        <p className="text-sm text-muted-foreground">{props.description}</p>
+        {props.description && (
+          <p className="text-sm text-muted-foreground">{props.description}</p>
+        )}
       </div>
       {props.children}
     </section>
@@ -197,10 +202,7 @@ export function SettingsPage() {
       >
         <ThemeSetting />
       </SettingsSection>
-      <SettingsSection
-        title="About"
-        description="The server's version, help, source code, and the Recyclarr community."
-      >
+      <SettingsSection title="About">
         <About />
       </SettingsSection>
     </div>
