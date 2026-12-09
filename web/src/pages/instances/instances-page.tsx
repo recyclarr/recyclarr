@@ -392,8 +392,7 @@ export function InstancesPage(props: {
           problems={[
             {
               id: unknownName,
-              subject: unknownName,
-              message: "It may have been renamed or deleted.",
+              message: `No instance named \`${unknownName}\` is configured.`,
             },
           ]}
           onDismiss={() => props.onOpenInstanceChange(undefined)}

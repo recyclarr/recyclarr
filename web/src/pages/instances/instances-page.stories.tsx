@@ -1119,10 +1119,9 @@ export const UnknownInstanceInAddress = meta.story({
     await expect(page(context).queryByRole("dialog")).toBeNull()
     const alert = within(await page(context).findByRole("alert"))
     await expect(alert.getByText("Instance not found")).toBeVisible()
-    await expect(alert.getByText("radarr-gone")).toBeVisible()
-    await expect(
-      alert.getByText("It may have been renamed or deleted.", { exact: false })
-    ).toBeVisible()
+    await expect(alert.getByRole("listitem")).toHaveTextContent(
+      "No instance named radarr-gone is configured."
+    )
   },
 })
 
