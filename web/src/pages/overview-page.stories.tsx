@@ -249,7 +249,9 @@ export const ScheduleOff = meta.story({
   play: async (context) => {
     const next = await stat(context, "Next sync")
     await expect(await next.findByText("Off")).toBeVisible()
-    await expect(next.queryByText(/last|none yet/)).toBeNull()
+    // The label and "Off" alone: no note under it repeats that the schedule is off
+    const term = next.getByText("Next sync", { selector: "dt" })
+    await expect(term.parentElement).toHaveTextContent(/^Next sync\s*Off$/)
   },
 })
 

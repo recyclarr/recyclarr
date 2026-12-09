@@ -131,10 +131,17 @@ async function expectToast({ canvasElement }: PlayContext, text: string) {
 
 // Add
 
-/** The empty add form; a new instance starts enabled. */
+/** Expects the open panel to have no line under its title, which would only restate it. */
+const expectNoDescription = ({ canvasElement }: PlayContext) =>
+  expect(
+    body(canvasElement).getByRole("dialog")
+  ).not.toHaveAccessibleDescription()
+
+/** The empty add form under its title alone; a new instance starts enabled. */
 export const Default = meta.story({
   play: async (context) => {
     const panel = await panelOf(context)
+    await expectNoDescription(context)
     await expect(panel.getByLabelText("Name")).toHaveValue("")
     await expect(panel.queryByText("Leave blank")).toBeNull()
     await expect(panel.getByRole("checkbox", { name: "Enabled" })).toBeChecked()
@@ -232,11 +239,15 @@ export const SaveFailed = meta.story({
 
 // Edit
 
-/** The edit form starts with the saved settings and an empty key that keeps the stored one. */
+/**
+ * The edit form, under its title alone, starts with the saved settings and an empty key that
+ * keeps the stored one.
+ */
 export const Edit = meta.story({
   args: editing(RADARR_4K),
   play: async (context) => {
     const panel = await panelOf(context)
+    await expectNoDescription(context)
     await expect(panel.getByLabelText("Base URL")).toHaveValue(
       "http://radarr-4k:7878"
     )

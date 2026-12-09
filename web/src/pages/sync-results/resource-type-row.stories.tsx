@@ -59,11 +59,18 @@ const meta = preview.meta({
 /** Closed: counts of warnings, notes, and changed items; hovering a count names it. */
 export const Default = meta.story()
 
-/** Opened: problems in boxes by severity, then changed items by action. */
+/**
+ * Opened: problems in boxes by severity, then changed items by action, then a count of the items
+ * that already matched.
+ */
 export const Open = meta.story({
   args: {
     resourceType: resourceTypeView("radarr-4k", "qualityProfiles"),
     open: true,
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/^\d+ unchanged$/)).toBeVisible()
+    await expect(canvas.queryByText(/already matched/)).toBeNull()
   },
 })
 

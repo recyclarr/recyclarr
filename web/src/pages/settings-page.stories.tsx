@@ -81,6 +81,10 @@ export const Default = meta.story({
       const link = canvas.getByRole("link", { name: new RegExp(`^${name}`) })
       await expect(link).toHaveAttribute("href", href)
       await expect(link).toHaveAttribute("target", "_blank")
+      // The title alone: no description under it restates where the link goes
+      await expect(link).toHaveTextContent(
+        new RegExp(`^${name}\\s*\\(opens in a new tab\\)$`)
+      )
     }
   },
 })

@@ -104,7 +104,8 @@ const meta = preview.meta({
 
 /**
  * A finished scheduled sync of five instances. Instances that need a look come first, and every
- * instance starts closed. Opening one shows its resource types with errors already open.
+ * instance starts closed. Each bar shows its badge and change count, never words that repeat the
+ * badge. Opening one shows its resource types with errors already open.
  */
 export const Default = meta.story({
   play: async ({ canvas }) => {
@@ -112,6 +113,13 @@ export const Default = meta.story({
     for (const name of ATTENTION_FIRST) {
       await expectOpen(await instanceBar(canvas, name), false)
     }
+    const failed = await headingStarting(canvas, 2, "radarr-old")
+    await expect(failed).toHaveTextContent("Failed")
+    await expect(failed).toHaveTextContent("No changes")
+    const partial = await headingStarting(canvas, 2, "radarr-4k")
+    await expect(partial).toHaveTextContent("Partial")
+    await expect(partial).toHaveTextContent(/\d+ changes/)
+    await expect(canvas.queryByText(/applied/)).toBeNull()
     await userEvent.click(await instanceBar(canvas, "radarr-4k"))
     const card = await instanceCard(canvas, "radarr-4k")
     await expectOpen(await rowBar(card, "Quality Profiles"), true)

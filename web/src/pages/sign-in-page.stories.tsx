@@ -43,12 +43,15 @@ const meta = preview.meta({
   args: { onSignedIn: fn(), openProvider: fn() },
 })
 
-/** The empty form, ready for a username and password. */
+/** The empty form, ready for a username and password, under the title alone. */
 export const Default = meta.story({
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement }) => {
     await expect(await canvas.findByLabelText("Username")).toHaveValue("")
     await expect(canvas.getByLabelText("Password")).toHaveValue("")
     await expect(canvas.getByRole("button", { name: "Sign in" })).toBeEnabled()
+    await expect(
+      canvasElement.querySelector('[data-slot="card-description"]')
+    ).toBeNull()
   },
 })
 
