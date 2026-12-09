@@ -70,7 +70,6 @@ internal static class ServerApi
             {
                 o.WithTitle("Recyclarr API")
                     .DisableTelemetry()
-                    .DisableDefaultFonts()
                     .DisableAgent()
                     .DisableMcp()
                     .HideDeveloperTools()
