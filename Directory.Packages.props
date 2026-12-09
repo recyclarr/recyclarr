@@ -80,8 +80,8 @@
     <PackageVersion Include="Spectre.Console.Testing" Version="0.57.2" />
     <PackageVersion Include="Testcontainers" Version="4.17.0" />
     <PackageVersion Include="TestableIO.System.IO.Abstractions.TestingHelpers" Version="23.1.0" />
-    <PackageVersion Include="TUnit.Core" Version="1.90.3" />
-    <PackageVersion Include="TUnit.Engine" Version="1.90.3" />
+    <PackageVersion Include="TUnit.Core" Version="1.90.4" />
+    <PackageVersion Include="TUnit.Engine" Version="1.90.4" />
   </ItemGroup>
   <!-- Following found during vulerabilities Code Scan  -->
   <ItemGroup>
