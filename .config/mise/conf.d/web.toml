@@ -1,0 +1,37 @@
+# web/package.json defines the web UI's commands; these tasks only call them
+
+[vars]
+# Storybook (fixed port, one copy) writes its whole output here, overwritten on each start
+dev_logs = "/tmp/recyclarr-dev"
+
+[tasks."web:install"]
+description = "Install the web UI's packages"
+dir = "web"
+run = "bun install"
+
+[tasks."web:storybook"]
+description = "Run the web UI component catalog (Storybook) on port 6006, apart from mise run dev"
+depends = ["web:install"]
+dir = "web"
+run = '''
+mkdir -p "{{vars.dev_logs}}"
+bun run storybook > "{{vars.dev_logs}}/storybook.log" 2>&1
+'''
+
+[tasks."web:build"]
+description = "Type-check and build the web UI into web/dist"
+depends = ["web:install"]
+dir = "web"
+run = "bun run build"
+
+[tasks."web:lint"]
+description = "Run ESLint and the Prettier check on the web UI"
+depends = ["web:install"]
+dir = "web"
+run = "bun run lint"
+
+[tasks."web:test"]
+description = "Run every web UI story as a test (interactions and accessibility) in Chromium"
+depends = ["web:install"]
+dir = "web"
+run = "bun run test"

@@ -1,3 +1,10 @@
+# Oldest release tested with the dev servers in conf.d/dev.toml (mise daemons)
+min_version = "2026.12.5"
+
+# Daemons (mise + pitchfork) are experimental
+[settings]
+experimental = true
+
 [env]
 # Keep one SDK install sufficient: let build-time .NET tools that target older runtimes (e.g.
 # Refitter) run on the installed runtime. Permanent policy, not a workaround for one tool.
@@ -11,7 +18,7 @@ RECYCLARR_AUTH_PASSWORD = "dev-password-0123"
 RECYCLARR_AUTH_OIDC_ISSUER = "http://localhost:8092/recyclarr"
 RECYCLARR_AUTH_OIDC_CLIENT_ID = "recyclarr"
 RECYCLARR_AUTH_OIDC_CLIENT_SECRET = "dev-oidc-secret"
-RECYCLARR_AUTH_OIDC_REDIRECT_URL = "http://localhost:5173/api/v1/auth/oidc/callback"
+RECYCLARR_AUTH_OIDC_REDIRECT_URL = "http://localhost:{{ env.WEB_PORT }}/api/v1/auth/oidc/callback"
 
 [tools]
 # The Helm chart's values.schema.json is generated, so a helm-schema update can change it
@@ -27,127 +34,11 @@ ffmpeg = "latest"
 helm = "4.3.3"
 "npm:@microsoft/learn-cli" = "latest"
 "npm:httpyac" = "latest"
+pitchfork = "latest"
 pre-commit = "4.7.0"
 python = "latest"
 ttyd = { version = "latest", os = ["linux", "windows"] }
 uv = "0.13.13"
 vhs = "latest"
 
-[vars]
-# The dev services and Storybook (fixed ports, one copy each) write their whole output here,
-# overwritten on each start. Other agent-started processes never write here.
-dev_logs = "/tmp/recyclarr-dev"
-
-[tasks.dev]
-description = "Start compose.yaml services; run the server (dotnet watch) and web UI dev server"
-depends = ["services", "server:watch", "web:dev", "dev:urls"]
-
-[tasks.services]
-description = "Start the Sonarr, Radarr, and notification services in compose.yaml"
-run = "docker compose up -d --quiet-pull"
-
-# The dev services log only to files; this prints where, then their URLs once both respond.
-# Fixed ports (strict in web/package.json) keep these URLs valid.
-[tasks."dev:urls"]
-hide = true
-run = '''
-printf 'Logs: %s/{server,web}.log\n' "{{vars.dev_logs}}"
-for url in http://localhost:7982 http://localhost:5173; do
-    until curl -so /dev/null "$url"; do sleep 1; done
-done
-printf '\nReady:\n'
-printf '  Web UI:        http://localhost:5173 (sign in as %s / %s)\n' \
-    "$RECYCLARR_AUTH_USERNAME" "$RECYCLARR_AUTH_PASSWORD"
-printf '  API reference: http://localhost:7982/scalar/\n\n'
-'''
-
-[tasks."server:watch"]
-description = "Run the server under dotnet watch on the ports in settings.yml"
-run = '''
-mkdir -p "{{vars.dev_logs}}"
-dotnet watch --project src/Recyclarr.Server > "{{vars.dev_logs}}/server.log" 2>&1
-'''
-# The server serves no page that needs browser refresh. SDK 11.0.100 also crashes while setting
-# browser refresh up (KeyNotFoundException for event 1021); keep this off at least until a fixed SDK.
-env = { DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH = "1" }
-
-[tasks.sandbox]
-description = "Run a server isolated from mise run dev (own config copy, ports, build); --web adds Vite"
-file = "scripts/sandbox-server.sh"
-
-[tasks.demo]
-description = "Record the README sync demo (.github/assets/sync-preview.webp)"
-file = "scripts/record-demo.sh"
-
-[tasks.screenshots]
-description = "Capture web UI screenshots for the README and wiki (/tmp/recyclarr-screenshots)"
-depends = ["web:install"]
-file = "scripts/capture-screenshots.sh"
-
-[tasks.http]
-description = "Run http/<file>.http against the running server"
-# Raw keeps the terminal attached so httpyac's service picker and Ctrl+C work
-raw = true
-usage = '''
-arg "<file>" help="Request file name under http/, without the .http extension"
-arg "[service]" help="Service instance to target; omit to pick it interactively"
-'''
-run = '''
-timeout --foreground 120 httpyac send "http/${usage_file?}.http" --all --bail -o body \
-    ${usage_service:+--var "service=$usage_service"}
-'''
-
-# web/package.json defines the web UI's commands; these tasks only call them
-[tasks."web:install"]
-description = "Install the web UI's packages"
-dir = "web"
-run = "bun install"
-
-[tasks."web:dev"]
-description = "Run the web UI's Vite dev server"
-depends = ["web:install"]
-dir = "web"
-run = '''
-mkdir -p "{{vars.dev_logs}}"
-bun run dev > "{{vars.dev_logs}}/web.log" 2>&1
-'''
-
-[tasks."web:storybook"]
-description = "Run the web UI component catalog (Storybook) on port 6006, apart from mise run dev"
-depends = ["web:install"]
-dir = "web"
-run = '''
-mkdir -p "{{vars.dev_logs}}"
-bun run storybook > "{{vars.dev_logs}}/storybook.log" 2>&1
-'''
-
-[tasks."web:build"]
-description = "Type-check and build the web UI into web/dist"
-depends = ["web:install"]
-dir = "web"
-run = "bun run build"
-
-[tasks."web:lint"]
-description = "Run ESLint and the Prettier check on the web UI"
-depends = ["web:install"]
-dir = "web"
-run = "bun run lint"
-
-[tasks."web:test"]
-description = "Run every web UI story as a test (interactions and accessibility) in Chromium"
-depends = ["web:install"]
-dir = "web"
-run = "bun run test"
-
-# CI runs the same command with --check (reusable-helm.yml)
-[tasks.helm-schema]
-description = "Regenerate the Helm chart's values.schema.json from the @schema annotations in values.yaml"
-run = "helm-schema --chart-search-root charts/recyclarr --no-dependencies --skip-auto-generation title,description,required,default --append-newline"
-
-[tasks.helm-unittest]
-description = "Run the Helm chart's unit tests (needs the helm-unittest plugin)"
-run = "helm unittest --strict charts/recyclarr"
-
-[tasks.dashboard-lint]
-description = "Lint the Helm chart's Grafana dashboard; exclusions live in charts/recyclarr/dashboards/.lint"
-run = "dashboard-linter lint --strict charts/recyclarr/dashboards/recyclarr.json"
+# Tasks and dev servers live in .config/mise/conf.d/, one file per topic

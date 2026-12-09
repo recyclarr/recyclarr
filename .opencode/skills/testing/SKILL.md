@@ -242,7 +242,7 @@ AGENTS.md (Smoke Test) says when this is required.
 
 1. Run `git -C ../dev-configs pull`. Prefix CLI commands with `mise exec --`, which sets
    `RECYCLARR_CONFIG_DIR` to `../dev-configs/appdata`.
-2. Run `docker compose up -d` to start the whole `compose.yaml` stack.
+2. Run `mise run services` to start the shared `compose.yaml` stack.
 3. Start `mise run sandbox` as a background task (AGENTS.md Local Processes) and wait for
    `API listening on` in its output. It copies the dev config at startup; restart it after editing
    that config. Use the CLI's ephemeral server only when testing ephemeral mode itself.

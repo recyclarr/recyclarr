@@ -40,7 +40,7 @@ if [[ $owner != "$DOCKER_UID:$DOCKER_GID" ]]; then
     sudo chown -R "$DOCKER_UID:$DOCKER_GID" "$config_dir"
 fi
 
-docker compose -f "$compose_file" up -d
+mise run services
 
 echo "ntfy: http://localhost:8090/recyclarr"
 

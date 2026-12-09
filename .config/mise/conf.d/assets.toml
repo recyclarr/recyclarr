@@ -1,0 +1,10 @@
+# Media for the README and wiki
+
+[tasks.demo]
+description = "Record the README sync demo (.github/assets/sync-preview.webp)"
+file = "scripts/record-demo.sh"
+
+[tasks.screenshots]
+description = "Capture web UI screenshots for the README and wiki (/tmp/recyclarr-screenshots)"
+depends = ["web:install"]
+file = "scripts/capture-screenshots.sh"

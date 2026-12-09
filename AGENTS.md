@@ -301,7 +301,7 @@ log.Information(message);
 - `coverage.py`: Run tests with coverage (`--run`) and query results (`files`, `uncovered`,
   `lowest`)
 - `docker-recyclarr.sh`: Run Recyclarr in container; auto-starts dependent services via
-  `docker compose up -d`
+  `mise run services`
 - `query_issues.py`: Query CodeQL alerts from the GitHub code scanning API
   - Flags: `-p <path>`, `-r <rule>`, `-s <severity>` (default: warning), `-b <branch>`
 - `sandbox-server.sh` (`mise run sandbox`): Server isolated from `mise run dev` (Local Processes)
@@ -318,13 +318,21 @@ Test conventions live in the `testing` skill.
 
 ### Local Processes
 
-The user's `mise run dev` (server, web dev server) owns the default ports and the dev config's
-state. MUST NOT stop, restart, or send requests to those processes. Their full output, overwritten
-on each start, is in `/tmp/recyclarr-dev/{server,web}.log`; read it to diagnose them.
+`mise run dev` starts the shared `compose.yaml` services plus the current checkout's server and web
+dev server as mise daemons, then prints their URLs; `mise run dev:stop` stops them. Each linked
+worktree runs its own copy on its own ports and data, so parallel worktrees never collide (layout in
+`.config/mise/conf.d/dev.toml`). Read their output with `mise daemons logs <server|web> -n 100`.
 
-- Server or web dev server needed: run `mise run sandbox` (`--web` adds the web dev server). It
-  prints `RECYCLARR_SERVER_URL` and the management URL. Set that variable for CLI runs; pass both
-  URLs to httpyac as `--var baseUrl=<url> --var managementUrl=<url>`.
+- Dev servers of any checkout, including the main one, are free to use, restart
+  (`mise daemons restart <name>`), or stop. Restart one running stale code or config instead of
+  working around it. Stop a foreign process holding a needed port with `fuser -k -TERM <port>/tcp`.
+- Dev servers outlive the session; run `mise run dev:stop` in that checkout when done.
+- Start the compose services with `mise run services` or `mise run dev`, never `docker compose up`
+  in a worktree: that recreates the shared containers with mounts into the worktree.
+- Checks that change server state (httpyac, CLI smoke tests): run `mise run sandbox`, a throwaway
+  server with a fresh database (`--web` adds a web dev server). It prints `RECYCLARR_SERVER_URL` and
+  the management URL. Set that variable for CLI runs; pass both URLs to httpyac as
+  `--var baseUrl=<url> --var managementUrl=<url>`.
 - Storybook: runs apart from `mise run dev`; start, restart, and leave it running per
   `web/AGENTS.md`.
 

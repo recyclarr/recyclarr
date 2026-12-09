@@ -1,0 +1,101 @@
+# Local dev stack: compose.yaml services, per-checkout dev servers, and tools that run against them
+
+# Dev servers: one set per checkout (https://mise.jdx.dev/daemons/worktrees.html). The main
+# checkout uses each port's base; a linked worktree adds a slot derived from its path, so parallel
+# worktrees never share a port. Every checkout reads the same RECYCLARR_CONFIG_DIR.
+#
+# Ceiling: automatic ports avoid other mise daemons, not other listeners. Worktree slots 9, 54,
+# 55, and 504 land the server on a compose.yaml port and fail to bind; give that worktree a fixed
+# port in a gitignored mise.local.toml (see the link above).
+[daemons_settings]
+namespace = "recyclarr"
+
+# The main checkout keeps the config directory's own data and state (the dev database); a worktree
+# gets its own, because two servers cannot share them. Worktree servers keep the built-in sync
+# schedule, which only settings.yml can turn off.
+[daemons.server]
+run = '''
+if [ "$(git rev-parse --git-dir)" != "$(git rev-parse --git-common-dir)" ]; then
+    export RECYCLARR_DATA_DIR="/tmp/recyclarr-dev/$(basename "$PWD")/data"
+    export RECYCLARR_STATE_DIR="/tmp/recyclarr-dev/$(basename "$PWD")/state"
+fi
+export ASPNETCORE_URLS="http://localhost:$SERVER_PORT"
+export ASPNETCORE_MANAGEMENTPORT="$SERVER_MANAGEMENT_PORT"
+# The server serves no page that needs browser refresh. SDK 11.0.100 also crashes while setting
+# browser refresh up (KeyNotFoundException for event 1021); keep this off at least until a fixed
+# SDK.
+export DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH=1
+exec dotnet watch --project src/Recyclarr.Server
+'''
+# Stride 2 interleaves the API and management ports, so no worktree's API port equals another
+# checkout's management port
+port = { auto = true, base = 7982, stride = 2 }
+ports.management = { auto = true, base = 7983, stride = 2 }
+# dotnet watch outlives a failed build, so only a response proves the server is up
+ready_cmd = { run = "curl -so /dev/null http://localhost:$SERVER_PORT", timeout = "5m" }
+proxy = false
+
+[daemons.web]
+init = ["cd web", "bun install"]
+# Vite's /api proxy follows RECYCLARR_SERVER_URL (web/vite.config.ts)
+run = '''
+export RECYCLARR_SERVER_URL="http://localhost:$SERVER_PORT"
+exec bun run dev --port "$WEB_PORT"
+'''
+port = { auto = true, base = 5173 }
+ready_cmd = { run = "curl -so /dev/null http://localhost:$WEB_PORT", timeout = "2m" }
+proxy = false
+
+[tasks."dev:start"]
+alias = "dev"
+description = "Start compose.yaml services and this checkout's dev servers in the background"
+depends = ["services"]
+daemons = true
+run = '''
+cat <<EOF
+Web UI:         http://localhost:$WEB_PORT
+Sign-in:        $RECYCLARR_AUTH_USERNAME / $RECYCLARR_AUTH_PASSWORD
+API reference:  http://localhost:$SERVER_PORT/scalar/
+Server URL:     RECYCLARR_SERVER_URL=http://localhost:$SERVER_PORT
+Management URL: http://localhost:$SERVER_MANAGEMENT_PORT
+Logs:           mise daemons logs [server|web]
+EOF
+'''
+
+# Compose services are shared by every checkout, so they stop only with the last running server
+[tasks."dev:stop"]
+description = "Stop this checkout's dev servers, and compose.yaml services no other checkout uses"
+run = '''
+mise daemons stop
+if pitchfork list --status running --hide-header | grep -Eq '^recyclarr(-[0-9a-f]+)?/'; then
+    echo "Compose services left running for another checkout's dev servers"
+else
+    docker compose -p recyclarr stop
+fi
+'''
+
+[tasks.services]
+description = "Start the Sonarr, Radarr, and notification services in compose.yaml"
+# Every checkout shares one stack, run from the main checkout's compose.yaml: a worktree's copy
+# would recreate the containers with bind mounts into a directory that goes away with it.
+run = '''
+main_checkout="$(cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." && pwd)"
+docker compose -f "$main_checkout/compose.yaml" up -d --quiet-pull
+'''
+
+[tasks.sandbox]
+description = "Run a server isolated from mise run dev (own config copy, ports, build); --web adds Vite"
+file = "scripts/sandbox-server.sh"
+
+[tasks.http]
+description = "Run http/<file>.http against the running server"
+# Raw keeps the terminal attached so httpyac's service picker and Ctrl+C work
+raw = true
+usage = '''
+arg "<file>" help="Request file name under http/, without the .http extension"
+arg "[service]" help="Service instance to target; omit to pick it interactively"
+'''
+run = '''
+timeout --foreground 120 httpyac send "http/${usage_file?}.http" --all --bail -o body \
+    ${usage_service:+--var "service=$usage_service"}
+'''

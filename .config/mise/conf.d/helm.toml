@@ -1,0 +1,12 @@
+# CI runs the same command with --check (reusable-helm.yml)
+[tasks.helm-schema]
+description = "Regenerate the Helm chart's values.schema.json from the @schema annotations in values.yaml"
+run = "helm-schema --chart-search-root charts/recyclarr --no-dependencies --skip-auto-generation title,description,required,default --append-newline"
+
+[tasks.helm-unittest]
+description = "Run the Helm chart's unit tests (needs the helm-unittest plugin)"
+run = "helm unittest --strict charts/recyclarr"
+
+[tasks.dashboard-lint]
+description = "Lint the Helm chart's Grafana dashboard; exclusions live in charts/recyclarr/dashboards/.lint"
+run = "dashboard-linter lint --strict charts/recyclarr/dashboards/recyclarr.json"

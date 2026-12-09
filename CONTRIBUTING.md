@@ -60,7 +60,7 @@ Rules the hooks do not enforce:
 Start the Sonarr, Radarr, and notification services defined in `compose.yaml`:
 
 ```bash
-docker compose up -d
+mise run services
 ```
 
 Run a CLI command. Without a configured server, the CLI starts a temporary server for the command:
@@ -69,13 +69,21 @@ Run a CLI command. Without a configured server, the CLI starts a temporary serve
 dotnet run --project src/Recyclarr.Cli -- sync --preview
 ```
 
-To work on the server or web UI, run the server with hot reload and the web UI dev server together.
-This also starts the `compose.yaml` services. mise sets a fixed development API key and web UI
-sign-in (`dev`, `dev-password-0123`):
+To work on the server or web UI, start the server with hot reload and the web UI dev server. This
+also starts the `compose.yaml` services. Both servers run in the background as
+[mise daemons](https://mise.jdx.dev/daemons.html); the command returns once they respond and prints
+their URLs. Running it again starts only what is not running. mise sets a fixed development API key
+and web UI sign-in (`dev`, `dev-password-0123`):
 
 ```bash
 mise run dev
+mise daemons logs server   # or web
+mise run dev:stop
 ```
+
+Each Git worktree runs its own servers on its own ports with its own database, so several branches
+can run at once. They share the `compose.yaml` services, which `mise run dev:stop` stops only after
+the last worktree stops its servers.
 
 Storybook, the web UI's component catalog, runs separately on <http://localhost:6006>:
 

@@ -1,2 +1,13 @@
 [pre-start]
 dotnet = "dotnet tool restore && dotnet restore"
+
+# Dev servers (mise run dev) outlive the worktree; the shared compose services stay running.
+# mise daemons stop fails in a checkout that never started them, which ls lists as available.
+[pre-remove]
+dev-servers = """
+if mise daemons ls | grep -qv ' available '; then mise daemons stop; fi \
+&& rm -rf /tmp/recyclarr-dev/{{ worktree_name }}"""
+
+# Deletes the daemon state mise keeps for checkouts that no longer exist
+[post-remove]
+daemon-state = "mise daemons prune --yes"
