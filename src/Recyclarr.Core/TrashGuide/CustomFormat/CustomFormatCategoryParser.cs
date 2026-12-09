@@ -72,10 +72,10 @@ public partial class CustomFormatCategoryParser : ICustomFormatCategoryParser
         }
 
         return tableRows
-        // Filter out the `|---|---|---|` part of the table between the heading & data rows.
-        .Where(x =>
-            !Regex.IsMatch(x[0], "^-+$", RegexOptions.None, TimeSpan.FromMilliseconds(1000))
-        );
+            // Filter out the `|---|---|---|` part of the table between the heading & data rows.
+            .Where(x =>
+                !Regex.IsMatch(x[0], "^-+$", RegexOptions.None, TimeSpan.FromMilliseconds(1000))
+            );
     }
 
     private static List<string> GetTableRow(string line)
