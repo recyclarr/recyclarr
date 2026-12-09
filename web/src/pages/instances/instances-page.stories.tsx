@@ -65,6 +65,8 @@ type FakeJob = {
 }
 
 let jobs: FakeJob[] = []
+/** Jobs created since the page loaded; never reset, so a job ID stays unique across stories. */
+let jobCount = 0
 let finishedJobs = new Map<string, FakeJob>()
 /** Each instance's result in its next syncs, in order; the last one repeats. */
 let plannedResults: Record<string, SyncInstanceResultsResponse[]> = {}
@@ -123,8 +125,10 @@ function createJob(names?: string[] | null) {
             i.enabled && (i.status === "valid" || i.status === "changeRejected")
         )
         .map((i) => i.name)
+  jobCount += 1
   const job: FakeJob = {
-    id: crypto.randomUUID(),
+    // A counter, not crypto.randomUUID(), which plain HTTP to a host other than localhost lacks
+    id: `job-${jobCount}`,
     names: selected,
     listsLeft: syncLength,
     results: selected.flatMap((n) => nextResult(n) ?? []),
