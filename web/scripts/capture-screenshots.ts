@@ -23,7 +23,8 @@ interface Shot {
   prepare: (page: Page) => Promise<void>
 }
 
-const DESKTOP = { width: 1440, height: 900 }
+// Narrow enough that text stays readable when a README or docs column scales the image down
+const DESKTOP = { width: 1000, height: 640 }
 const PHONE = { width: 390, height: 844 }
 
 /** The Overview story's last row, shown once the instance list has loaded. */
