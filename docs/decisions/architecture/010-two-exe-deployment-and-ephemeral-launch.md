@@ -64,6 +64,19 @@ MUST NOT infer the lifeline from `Console.IsInputRedirected`: it gives false pos
 without `-t`, Git Bash on Windows, and CI runners. The explicit flag follows LSP servers
 (`--clientProcessId`) and HashiCorp go-plugin.
 
+### Forced kill as a backstop
+
+The CLI launches the ephemeral server through CliWrap, which force-kills the child when the CLI
+process ends: the OS does it on Linux and Windows (`ProcessStartInfo.KillOnParentExit`), and a
+process-exit handler does it on every platform when the runtime shuts down (for example, on
+SIGTERM). On a normal exit the CLI closes the lifeline first and waits for the server to stop, so
+the kill finds nothing to do. A forced kill loses nothing, because an ephemeral server keeps its
+database in memory.
+
+The lifeline stays the primary mechanism. The forced kill gives the server no graceful shutdown,
+does not run on macOS when the CLI crashes or is killed, and does not apply to `recyclarr serve`,
+which launches its persistent server with `System.Diagnostics.Process`.
+
 ## Rejected Options
 
 - Server embedded in the CLI as a library: puts ASP.NET Core types or a wrapper abstraction into the
@@ -72,6 +85,8 @@ without `-t`, Git Bash on Windows, and CI runners. The explicit flag follows LSP
   stale-process detection, idle tracking, and per-platform detach semantics to avoid a cold start
   that has not proven to matter. Revisit if cold start becomes a measured problem; the handshake and
   HTTP interface would not change.
+- Relying on the launcher's forced kill alone, without the lifeline: the server never shuts down
+  gracefully, macOS crashes leave it running, and `recyclarr serve` gets no protection.
 
 ## Consequences
 
@@ -86,3 +101,4 @@ without `-t`, Git Bash on Windows, and CI runners. The explicit flag follows LSP
 - 2026-10-11: `recyclarr serve` uses the lifeline; ephemeral servers stop forwarding logs to the
   CLI.
 - 2026-10-21: Ephemeral servers skip git fetches while cached provider data is fresh.
+- 2026-12-10: CliWrap's forced kill of the ephemeral server backs up the lifeline.
