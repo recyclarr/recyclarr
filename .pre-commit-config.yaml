@@ -74,6 +74,23 @@ repos:
         entry: CodeReview
         types: [c#]
 
+  # mise has no official pre-commit hook. Both commands act on every mise config file in the
+  # repository, so they run once per commit instead of per file.
+  - repo: local
+    hooks:
+      - id: mise-fmt
+        name: Format mise config
+        entry: mise fmt
+        language: system
+        files: ^\.config/mise(\.toml|/conf\.d/.+\.toml)$
+        pass_filenames: false
+      - id: mise-tasks-validate
+        name: Validate mise tasks
+        entry: mise tasks validate
+        language: system
+        files: ^\.config/mise(\.toml|/conf\.d/.+\.toml)$
+        pass_filenames: false
+
   - repo: https://github.com/shellcheck-py/shellcheck-py
     rev: v0.11.0.1
     hooks:
