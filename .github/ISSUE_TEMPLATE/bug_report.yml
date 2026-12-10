@@ -26,15 +26,33 @@ body:
         1. With this config...
         2. Run `recyclarr sync`
         3. See error...
+  - type: dropdown
+    id: area
+    validations: { required: true }
+    attributes:
+      label: Where Did It Happen?
+      description: Where did you see the problem?
+      options:
+        - CLI (a `recyclarr` command)
+        - Sync or server (scheduled syncs, server startup, notifications)
+        - Web UI
+        - API (your own client or script)
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      description: For web UI problems, the browser and its version (e.g. `Firefox 146`).
+      placeholder: Firefox 146
   - type: input
     id: recyclarr-version
     validations: { required: true }
     attributes:
       label: Recyclarr Version
       description: >
-        The version of Recyclarr you are using (e.g. `v7.5.2`). Run `recyclarr --version` to find
-        out.
-      placeholder: v7.5.2
+        The version of Recyclarr you are using (e.g. `v9.0.0`). Run `recyclarr --version` to find
+        out. If the CLI connects to a server on another machine or container, also give the
+        server's version, shown on the web UI's Settings page or by `recyclarr-server --version`.
+      placeholder: v9.0.0
   - type: dropdown
     id: recyclarr-build
     validations: { required: true }
@@ -43,6 +61,7 @@ body:
       description: How did you install or run Recyclarr?
       options:
         - Docker
+        - Helm (Kubernetes)
         - linux-x64
         - linux-arm64
         - linux-arm
@@ -70,21 +89,22 @@ body:
     id: log-files
     validations: { required: true }
     attributes:
-      label: Recyclarr Log File(s)
+      label: Recyclarr Logs
       placeholder: Drag & Drop your Recyclarr log file(s) here.
       description: >
-        Attach one or more [log files](https://recyclarr.dev/guide/troubleshooting/help/#obtaining-debug-logs)
-        that are relevant to the issue. Due to the size of these files, I do not recommend pasting
-        it here.
+        Attach the server's
+        [`debug.log`](https://recyclarr.dev/guide/troubleshooting/help/#obtaining-debug-logs) file.
+        If the problem is in the CLI itself, run the command again with `--log verbose` and attach
+        that output. Due to the size of these logs, I do not recommend pasting them here.
   - type: textarea
     id: config-yaml
-    validations: { required: true }
     attributes:
       label: Configuration YAML
       render: YAML
       description: >
         Provide your [redacted](https://recyclarr.dev/guide/troubleshooting/help/#redact-config)
-        configuration YAML here (e.g. `recyclarr.yml`).
+        configuration YAML here (e.g. `recyclarr.yml`). If the instance was added in the web UI,
+        leave this empty and describe its settings under "Describe the Bug".
   - type: textarea
     id: servarr-logs
     attributes:
