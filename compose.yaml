@@ -2,7 +2,6 @@ name: recyclarr
 
 x-radarr: &radarr
   image: lscr.io/linuxserver/radarr:latest
-  pull_policy: always
   environment:
     TZ: America/Chicago
     RADARR__AUTH__APIKEY: testkey
@@ -11,7 +10,6 @@ x-radarr: &radarr
 
 x-sonarr: &sonarr
   image: lscr.io/linuxserver/sonarr:latest
-  pull_policy: always
   environment:
     TZ: America/Chicago
     SONARR__AUTH__APIKEY: testkey
@@ -57,7 +55,6 @@ services:
   # http://localhost:8090/recyclarr
   ntfy:
     image: binwiederhier/ntfy
-    pull_policy: always
     ports: [8090:80]
     # Apprise sends messages over its ntfy size limit as attachments, which need the cache dir
     command: serve --base-url=http://localhost:8090 --attachment-cache-dir=/var/cache/ntfy
@@ -67,7 +64,6 @@ services:
   # http://localhost:8000
   apprise:
     image: caronc/apprise
-    pull_policy: always
     ports: [8000:8000]
     init: true
     tmpfs:
@@ -85,7 +81,6 @@ services:
   # secret. The login page signs in whatever username you type; "alice" has a verified email.
   mock-oauth2:
     image: ghcr.io/navikt/mock-oauth2-server
-    pull_policy: always
     ports: [8092:8080]
     volumes:
       - ./docker/mock-oauth2/config.json:/config/config.json:ro
@@ -94,7 +89,6 @@ services:
 
   sqlite:
     image: keinos/sqlite3
-    pull_policy: always
     profiles: [manual]
     entrypoint: [sqlite3]
     volumes:
