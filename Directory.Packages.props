@@ -56,7 +56,7 @@
     <PackageVersion Include="SuperLinq" Version="6.5.0" />
     <PackageVersion Include="System.CommandLine" Version="3.0.0" />
     <PackageVersion Include="System.Data.HashFunction.FNV" Version="2.0.0" />
-    <PackageVersion Include="System.Text.Json" Version="11.0.0" />
+    <PackageVersion Include="System.Text.Json" Version="11.0.1" />
     <PackageVersion Include="SystemTextJson.JsonDiffPatch" Version="2.0.0" />
     <PackageVersion Include="TestableIO.System.IO.Abstractions" Version="23.1.0" />
     <PackageVersion Include="TestableIO.System.IO.Abstractions.Extensions" Version="22.0.4" />
@@ -85,6 +85,8 @@
   </ItemGroup>
   <!-- Following found during vulerabilities Code Scan  -->
   <ItemGroup>
+    <!-- Microsoft.IdentityModel.Tokens 8.25.0 pulls 10.0.2 (GHSA-jhxf-6qff-p2jg) -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="System.Net.Http" Version="4.3.4" />
     <PackageVersion Include="System.Text.RegularExpressions" Version="4.3.1" />
   </ItemGroup>
