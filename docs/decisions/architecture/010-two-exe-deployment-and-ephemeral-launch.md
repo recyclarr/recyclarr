@@ -19,7 +19,10 @@ CLI finds the server binary in its own directory by a build-time name.
 
 **Centralized**: a server address is configured (`cli.yml` or `RECYCLARR_SERVER_URL`, ADR-021). The
 CLI connects to it and manages no process. The Docker image sets `RECYCLARR_SERVER_URL` to its own
-server, so `docker exec` commands never start an ephemeral server.
+server, so `docker exec` commands never start an ephemeral server. A container started with a
+command other than the server has no server at that address, so its entrypoint clears the variable
+and a one-off `recyclarr` command there launches ephemerally. One-off containers do not target a
+server elsewhere; `docker exec` or a host CLI covers that.
 
 **Ephemeral (attached)**: no address is configured. For each command:
 
@@ -102,3 +105,5 @@ which launches its persistent server with `System.Diagnostics.Process`.
   CLI.
 - 2026-10-21: Ephemeral servers skip git fetches while cached provider data is fresh.
 - 2026-12-10: CliWrap's forced kill of the ephemeral server backs up the lifeline.
+- 2026-12-11: Containers that run a command other than the server launch the CLI's server
+  ephemerally.

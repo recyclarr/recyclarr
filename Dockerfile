@@ -30,10 +30,12 @@ LABEL name="recyclarr" \
 # explicit URL makes the server ignore server.bind_address and server.port from settings.yml.
 # ASPNETCORE_HTTP_PORTS is cleared so the base image's 8080 default does not compete with it.
 # RECYCLARR_SERVER_URL makes `docker exec <container> recyclarr ...` use this server instead of
-# starting a private one against the same /config.
+# starting a private one against the same /config. entrypoint.sh clears it when the container runs
+# a command other than the server, such as a one-off `recyclarr sync`, so that CLI starts its own
+# server.
 #
-# entrypoint.sh rejects v8-style CLI arguments with a pointer to `docker exec` and runs anything
-# else (the default recyclarr-server, sh) through exec, so tini still signals the process directly.
+# entrypoint.sh rejects v8-style bare CLI arguments with a pointer to `recyclarr <command>` and runs
+# anything else through exec, so tini still signals the process directly.
 #
 # RECYCLARR_API_KEY has no default: the server refuses to start without it. Users set it on the
 # container, and both the server and `docker exec` CLI commands read it.
