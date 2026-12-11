@@ -287,6 +287,216 @@ dataSourceRef:
 {{- if eq .Values.controller.kind "StatefulSet" }}true{{ end }}
 {{- end }}
 
+{{- define "recyclarr.cronJob" -}}
+{{- if eq .Values.controller.kind "CronJob" }}true{{ end }}
+{{- end }}
+
+{{/*
+Fails rendering when a value needs the server, which a CronJob does not run: the API key,
+sign-in, routes to the web UI, and metrics.
+*/}}
+{{- define "recyclarr.cronJobUnsupported" -}}
+{{- $values := .Values }}
+{{- $oidc := $values.auth.oidc }}
+{{- $clientId := include "recyclarr.oidcClientId" . | fromYaml }}
+{{- $set := dict
+  "apiKey" (or $values.apiKey.existingSecret $values.apiKey.value)
+  "auth.disabled" $values.auth.disabled
+  "auth.sessionDays" $values.auth.sessionDays
+  "auth.local" (or $values.auth.local.username $values.auth.local.password.existingSecret
+    $values.auth.local.password.value)
+  "auth.oidc" (or $oidc.issuer $clientId.existingSecret $clientId.value
+    $oidc.clientSecret.existingSecret $oidc.clientSecret.value $oidc.redirectUrl
+    $oidc.allowedSubject $oidc.allowedEmail $oidc.autoRedirect)
+  "ingress" $values.ingress.enabled
+  "httpRoute" $values.httpRoute.enabled
+  "serviceMonitor" $values.serviceMonitor.enabled
+  "prometheusRule" $values.prometheusRule.enabled
+  "grafanaDashboard" $values.grafanaDashboard.enabled }}
+{{- $unsupported := list }}
+{{- range $name := keys $set | sortAlpha }}
+{{- if index $set $name }}
+{{- $unsupported = append $unsupported $name }}
+{{- end }}
+{{- end }}
+{{- with $unsupported }}
+{{- fail (printf "%s: %s. %s" "controller.kind CronJob runs no server, so it cannot use these settings"
+  (join ", " .) "Remove them, or run the server with controller.kind Deployment") }}
+{{- end }}
+{{- end }}
+
+{{/*
+Pod template shared by every workload kind. The caller adds what only its kind needs: env (a YAML
+env list placed first), secretFiles (from recyclarr.secretFiles), container (YAML fields for the
+Recyclarr container), pod (YAML fields for the pod spec), and claimTemplates (volumes the workload
+provides from claim templates instead of pod volumes). Call with (dict "root" $ "env" ...).
+*/}}
+{{- define "recyclarr.podTemplate" -}}
+{{- $root := .root }}
+{{- $values := $root.Values }}
+{{- $configs := include "recyclarr.configMapName" (dict "root" $root "source" "configs") }}
+{{- $includes := include "recyclarr.configMapName" (dict "root" $root "source" "includes") }}
+{{- $settings := include "recyclarr.configMapName" (dict "root" $root "source" "settings") -}}
+metadata:
+  annotations:
+    # Recyclarr reads config only at startup, so chart-managed changes roll the server pod.
+    checksum/config: {{ include (print $root.Template.BasePath "/configmap.yaml") $root | sha256sum }}
+    checksum/secret: {{ include (print $root.Template.BasePath "/secret.yaml") $root | sha256sum }}
+    {{- with $values.podAnnotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  # Chart labels win so podLabels cannot break the selector match.
+  labels:
+    {{- merge (include "recyclarr.labels" $root | fromYaml) ($values.podLabels | default dict) | toYaml | nindent 4 }}
+spec:
+  {{- with .pod }}
+  {{- . | trim | nindent 2 }}
+  {{- end }}
+  {{- with $values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  serviceAccountName: {{ include "recyclarr.serviceAccountName" $root }}
+  automountServiceAccountToken: {{ $values.serviceAccount.automount }}
+  {{- with $values.priorityClassName }}
+  priorityClassName: {{ . }}
+  {{- end }}
+  {{- with $values.podSecurityContext }}
+  securityContext:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $values.initContainers }}
+  initContainers:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  containers:
+    - name: {{ $root.Chart.Name }}
+      {{- with $values.securityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      image: {{ include "recyclarr.image" $root }}
+      imagePullPolicy: {{ $values.image.pullPolicy }}
+      # The image sets RECYCLARR_CONFIG_DIR=/config. Config files mount read-only under
+      # /config. /config itself cannot be a read-only volume: the runtime must create the
+      # nested mount points in it.
+      env:
+        {{- with .env }}
+        {{- . | trim | nindent 8 }}
+        {{- end }}
+        {{- range .secretFiles }}
+        - name: {{ .variable }}
+          value: /secrets/{{ .file }}
+        {{- end }}
+        - name: RECYCLARR_DATA_DIR
+          value: /data
+        - name: RECYCLARR_STATE_DIR
+          value: /state
+        {{- with include "recyclarr.authEnv" $root }}
+        {{- . | nindent 8 }}
+        {{- end }}
+        {{- with include "recyclarr.env" $root }}
+        {{- . | nindent 8 }}
+        {{- end }}
+      {{- with $values.envFrom }}
+      envFrom:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .container }}
+      {{- . | trim | nindent 6 }}
+      {{- end }}
+      {{- with $values.resources }}
+      resources:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      volumeMounts:
+        {{- if .secretFiles }}
+        - name: secrets
+          mountPath: /secrets
+          readOnly: true
+        {{- end }}
+        - name: data
+          mountPath: /data
+        - name: state
+          mountPath: /state
+        - name: tmp
+          mountPath: /tmp
+        {{- if $configs }}
+        - name: configs
+          mountPath: /config/configs
+          readOnly: true
+        {{- end }}
+        {{- if $includes }}
+        - name: includes
+          mountPath: /config/includes
+          readOnly: true
+        {{- end }}
+        {{- if $settings }}
+        - name: settings
+          mountPath: /config/settings.yml
+          subPath: settings.yml
+          readOnly: true
+        {{- end }}
+        {{- with $values.extraVolumeMounts }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    {{- with $values.extraContainers }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  volumes:
+    {{- with .secretFiles }}
+    # A projected volume puts every secret, from any number of Secrets, under one mount.
+    - name: secrets
+      projected:
+        sources:
+          {{- range . }}
+          - secret:
+              name: {{ .secret }}
+              items:
+                - key: {{ .key }}
+                  path: {{ .file }}
+          {{- end }}
+    {{- end }}
+    {{- range $volume := list "data" "state" }}
+    {{- if not (has $volume $.claimTemplates) }}
+    - name: {{ $volume }}
+      {{- include "recyclarr.volumeSource" (dict "root" $root "volume" $volume) | trim | nindent 6 }}
+    {{- end }}
+    {{- end }}
+    - name: tmp
+      emptyDir: {}
+    {{- if $configs }}
+    - name: configs
+      configMap:
+        name: {{ $configs }}
+    {{- end }}
+    {{- if $includes }}
+    - name: includes
+      configMap:
+        name: {{ $includes }}
+    {{- end }}
+    {{- if $settings }}
+    - name: settings
+      configMap:
+        name: {{ $settings }}
+    {{- end }}
+    {{- with $values.extraVolumes }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with $values.nodeSelector }}
+  nodeSelector:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $values.affinity }}
+  affinity:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with $values.tolerations }}
+  tolerations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}
+
 {{/*
 Volume source for one volume (state or data): its claim, or an emptyDir when persistence is
 disabled. Fails when state and data name the same claim; both would mount its root, and the

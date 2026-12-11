@@ -1,0 +1,202 @@
+suite: cronjob
+templates:
+  - templates/cronjob.yaml
+  - templates/workload.yaml
+  - templates/service.yaml
+  - templates/pvc.yaml
+  - templates/tests/test-connection.yaml
+  # cronjob.yaml includes these two for its checksum annotations
+  - templates/configmap.yaml
+  - templates/secret.yaml
+release:
+  name: t
+set:
+  controller.kind: CronJob
+tests:
+  - it: runs recyclarr sync on a schedule, one run at a time, without retries
+    template: templates/cronjob.yaml
+    asserts:
+      - isKind:
+          of: CronJob
+      - equal:
+          path: spec.schedule
+          value: 0 0 * * *
+      - notExists:
+          path: spec.timeZone
+      - equal:
+          path: spec.suspend
+          value: false
+      - equal:
+          path: spec.concurrencyPolicy
+          value: Forbid
+      - equal:
+          path: spec.jobTemplate.spec.backoffLimit
+          value: 0
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.restartPolicy
+          value: Never
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].args
+          value: [recyclarr, sync]
+
+  - it: takes the schedule, time zone, suspend, and retries from cronJob
+    template: templates/cronjob.yaml
+    set:
+      cronJob.schedule: 30 4 * * 1
+      cronJob.timeZone: America/Chicago
+      cronJob.suspend: true
+      cronJob.backoffLimit: 2
+    asserts:
+      - equal:
+          path: spec.schedule
+          value: 30 4 * * 1
+      - equal:
+          path: spec.timeZone
+          value: America/Chicago
+      - equal:
+          path: spec.suspend
+          value: true
+      - equal:
+          path: spec.jobTemplate.spec.backoffLimit
+          value: 2
+
+  - it: gives the run the server's config, env, and storage but no ports, probes, or API key
+    template: templates/cronjob.yaml
+    set:
+      configs.files:
+        recyclarr.yml: "sonarr: {}"
+      env:
+        - name: SONARR_API_KEY
+          value: k
+      envFrom:
+        - secretRef:
+            name: keys
+      persistence.data.enabled: true
+    asserts:
+      - notExists:
+          path: spec.jobTemplate.spec.template.spec.containers[0].ports
+      - notExists:
+          path: spec.jobTemplate.spec.template.spec.containers[0].startupProbe
+      - notExists:
+          path: spec.jobTemplate.spec.template.spec.containers[0].readinessProbe
+      - notExists:
+          path: spec.jobTemplate.spec.template.spec.containers[0].env[?(@.name == "RECYCLARR_API_KEY")]
+      - contains:
+          path: spec.jobTemplate.spec.template.spec.containers[0].env
+          content:
+            name: SONARR_API_KEY
+            value: k
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].envFrom
+          value:
+            - secretRef:
+                name: keys
+      - contains:
+          path: spec.jobTemplate.spec.template.spec.containers[0].volumeMounts
+          content:
+            name: configs
+            mountPath: /config/configs
+            readOnly: true
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+
+  - it: mounts the same claims as a Deployment, so changing between them keeps sync state
+    template: templates/cronjob.yaml
+    set:
+      persistence.data.enabled: true
+    asserts:
+      - contains:
+          path: spec.jobTemplate.spec.template.spec.volumes
+          content:
+            name: state
+            persistentVolumeClaim:
+              claimName: t-recyclarr-state
+      - contains:
+          path: spec.jobTemplate.spec.template.spec.volumes
+          content:
+            name: data
+            persistentVolumeClaim:
+              claimName: t-recyclarr-data
+
+  - it: creates the claims
+    template: templates/pvc.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: t-recyclarr-state
+
+  - it: needs no API key
+    template: templates/cronjob.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: renders no server workload
+    template: templates/workload.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders no Service
+    template: templates/service.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders no connection test
+    template: templates/tests/test-connection.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: rejects an API key
+    template: templates/cronjob.yaml
+    set:
+      apiKey.existingSecret: key
+    asserts:
+      - failedTemplate:
+          errorPattern: "cannot use these settings: apiKey\\."
+
+  - it: rejects each sign-in setting
+    template: templates/cronjob.yaml
+    set:
+      auth.disabled: true
+      auth.sessionDays: 7
+      auth.local.username: admin
+      auth.oidc.clientSecret.value: s
+    asserts:
+      - failedTemplate:
+          errorPattern: "cannot use these settings: auth.disabled, auth.local, auth.oidc, auth.sessionDays\\."
+
+  - it: rejects an OIDC client ID given as a string
+    template: templates/cronjob.yaml
+    set:
+      auth.oidc.clientId: recyclarr
+    asserts:
+      - failedTemplate:
+          errorPattern: "cannot use these settings: auth.oidc\\."
+
+  - it: rejects routes and monitoring, which need the server
+    template: templates/cronjob.yaml
+    set:
+      ingress.enabled: true
+      httpRoute.enabled: true
+      serviceMonitor.enabled: true
+      prometheusRule.enabled: true
+      grafanaDashboard.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "cannot use these settings: grafanaDashboard, httpRoute, ingress, prometheusRule, serviceMonitor\\."
+
+  - it: ignores cronJob settings for a server
+    template: templates/workload.yaml
+    set:
+      controller.kind: Deployment
+      apiKey.value: 0123456789abcdef0123456789abcdef
+      cronJob.suspend: true
+    asserts:
+      - isKind:
+          of: Deployment

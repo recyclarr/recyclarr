@@ -1,7 +1,17 @@
+{{- /* The server workload; cronjob.yaml renders controller.kind CronJob. */}}
+{{- if not (include "recyclarr.cronJob" .) }}
 {{- $statefulSet := include "recyclarr.statefulSet" . }}
 {{- $createsClaim := dict
   "state" (include "recyclarr.createsClaim" (dict "root" . "volume" "state"))
   "data" (include "recyclarr.createsClaim" (dict "root" . "volume" "data")) }}
+{{- $claimTemplates := list }}
+{{- if $statefulSet }}
+{{- range $volume := list "state" "data" }}
+{{- if index $createsClaim $volume }}
+{{- $claimTemplates = append $claimTemplates $volume }}
+{{- end }}
+{{- end }}
+{{- end }}
 apiVersion: apps/v1
 kind: {{ .Values.controller.kind }}
 metadata:
@@ -12,10 +22,37 @@ metadata:
   annotations:
     {{- toYaml . | nindent 4 }}
   {{- end }}
-{{- $configs := include "recyclarr.configMapName" (dict "root" . "source" "configs") }}
-{{- $includes := include "recyclarr.configMapName" (dict "root" . "source" "includes") }}
-{{- $settings := include "recyclarr.configMapName" (dict "root" . "source" "settings") }}
-{{- $secretFiles := include "recyclarr.secretFiles" . | fromYamlArray }}
+{{- /*
+An env entry takes precedence over envFrom, so the empty RECYCLARR_API_KEY (which the server
+treats as unset) stops an envFrom source from setting both key variables. The image fixes ports
+7982 (API) and 7983 (management).
+*/}}
+{{- $env := list (dict "name" "RECYCLARR_API_KEY" "value" "") }}
+{{- $container := `
+ports:
+  - name: http
+    containerPort: 7982
+    protocol: TCP
+  - name: management
+    containerPort: 7983
+    protocol: TCP
+# The first start clones resource providers before the server listens; the budget
+# stays at 5 minutes. Short periods let the pod report ready soon after the server is up.
+startupProbe:
+  httpGet:
+    path: /livez
+    port: management
+  periodSeconds: 2
+  failureThreshold: 150
+livenessProbe:
+  httpGet:
+    path: /livez
+    port: management
+readinessProbe:
+  httpGet:
+    path: /readyz
+    port: management
+  periodSeconds: 5` }}
 spec:
   # One server owns the state and data volumes; Recreate stops the old pod before the new one
   # mounts them, and a StatefulSet replaces its single pod the same way.
@@ -31,190 +68,16 @@ spec:
     matchLabels:
       {{- include "recyclarr.selectorLabels" . | nindent 6 }}
   template:
-    metadata:
-      annotations:
-        # The server reads config only at startup, so chart-managed changes roll the pod.
-        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
-        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
-        {{- with .Values.podAnnotations }}
-        {{- toYaml . | nindent 8 }}
-        {{- end }}
-      # Chart labels win so podLabels cannot break the selector match.
-      labels:
-        {{- merge (include "recyclarr.labels" . | fromYaml) (.Values.podLabels | default dict) | toYaml | nindent 8 }}
-    spec:
-      {{- with .Values.imagePullSecrets }}
-      imagePullSecrets:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      serviceAccountName: {{ include "recyclarr.serviceAccountName" . }}
-      automountServiceAccountToken: {{ .Values.serviceAccount.automount }}
-      {{- with .Values.priorityClassName }}
-      priorityClassName: {{ . }}
-      {{- end }}
-      {{- with .Values.podSecurityContext }}
-      securityContext:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      {{- with .Values.initContainers }}
-      initContainers:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      containers:
-        - name: {{ .Chart.Name }}
-          {{- with .Values.securityContext }}
-          securityContext:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
-          image: {{ include "recyclarr.image" . }}
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
-          # The image sets RECYCLARR_CONFIG_DIR=/config and fixes ports 7982 (API) and 7983
-          # (management). Config files mount read-only under /config. /config itself cannot be a
-          # read-only volume: the runtime must create the nested mount points in it.
-          # An env entry takes precedence over envFrom, so the empty RECYCLARR_API_KEY (which the
-          # server treats as unset) stops an envFrom source from setting both key variables.
-          env:
-            - name: RECYCLARR_API_KEY
-              value: ""
-            {{- range $secretFiles }}
-            - name: {{ .variable }}
-              value: /secrets/{{ .file }}
-            {{- end }}
-            - name: RECYCLARR_DATA_DIR
-              value: /data
-            - name: RECYCLARR_STATE_DIR
-              value: /state
-            {{- with include "recyclarr.authEnv" . }}
-            {{- . | nindent 12 }}
-            {{- end }}
-            {{- with include "recyclarr.env" . }}
-            {{- . | nindent 12 }}
-            {{- end }}
-          {{- with .Values.envFrom }}
-          envFrom:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
-          ports:
-            - name: http
-              containerPort: 7982
-              protocol: TCP
-            - name: management
-              containerPort: 7983
-              protocol: TCP
-          # The first start clones resource providers before the server listens; the budget stays
-          # at 5 minutes. Short periods let the pod report ready soon after the server is up.
-          startupProbe:
-            httpGet:
-              path: /livez
-              port: management
-            periodSeconds: 2
-            failureThreshold: 150
-          livenessProbe:
-            httpGet:
-              path: /livez
-              port: management
-          readinessProbe:
-            httpGet:
-              path: /readyz
-              port: management
-            periodSeconds: 5
-          {{- with .Values.resources }}
-          resources:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
-          volumeMounts:
-            {{- if $secretFiles }}
-            - name: secrets
-              mountPath: /secrets
-              readOnly: true
-            {{- end }}
-            - name: data
-              mountPath: /data
-            - name: state
-              mountPath: /state
-            - name: tmp
-              mountPath: /tmp
-            {{- if $configs }}
-            - name: configs
-              mountPath: /config/configs
-              readOnly: true
-            {{- end }}
-            {{- if $includes }}
-            - name: includes
-              mountPath: /config/includes
-              readOnly: true
-            {{- end }}
-            {{- if $settings }}
-            - name: settings
-              mountPath: /config/settings.yml
-              subPath: settings.yml
-              readOnly: true
-            {{- end }}
-            {{- with .Values.extraVolumeMounts }}
-            {{- toYaml . | nindent 12 }}
-            {{- end }}
-        {{- with .Values.extraContainers }}
-        {{- toYaml . | nindent 8 }}
-        {{- end }}
-      volumes:
-        {{- with $secretFiles }}
-        # A projected volume puts every secret, from any number of Secrets, under one mount.
-        - name: secrets
-          projected:
-            sources:
-              {{- range . }}
-              - secret:
-                  name: {{ .secret }}
-                  items:
-                    - key: {{ .key }}
-                      path: {{ .file }}
-              {{- end }}
-        {{- end }}
-        {{- range $volume := list "data" "state" }}
-        {{- /* The StatefulSet's claim templates provide the volumes for the claims it creates. */}}
-        {{- if not (and $statefulSet (index $createsClaim $volume)) }}
-        - name: {{ $volume }}
-          {{- include "recyclarr.volumeSource" (dict "root" $ "volume" $volume) | trim | nindent 10 }}
-        {{- end }}
-        {{- end }}
-        - name: tmp
-          emptyDir: {}
-        {{- if $configs }}
-        - name: configs
-          configMap:
-            name: {{ $configs }}
-        {{- end }}
-        {{- if $includes }}
-        - name: includes
-          configMap:
-            name: {{ $includes }}
-        {{- end }}
-        {{- if $settings }}
-        - name: settings
-          configMap:
-            name: {{ $settings }}
-        {{- end }}
-        {{- with .Values.extraVolumes }}
-        {{- toYaml . | nindent 8 }}
-        {{- end }}
-      {{- with .Values.nodeSelector }}
-      nodeSelector:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      {{- with .Values.affinity }}
-      affinity:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-      {{- with .Values.tolerations }}
-      tolerations:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-  {{- if and $statefulSet (or $createsClaim.state $createsClaim.data) }}
+    {{- include "recyclarr.podTemplate" (dict "root" .
+      "env" (toYaml $env)
+      "secretFiles" (include "recyclarr.secretFiles" . | fromYamlArray)
+      "container" $container
+      "claimTemplates" $claimTemplates) | nindent 4 }}
+  {{- with $claimTemplates }}
   # Kubernetes rejects changes to claim templates, so they carry only the stable selector labels
   # rather than the chart labels, which change with every release.
   volumeClaimTemplates:
-    {{- range $volume := list "state" "data" }}
-    {{- if index $createsClaim $volume }}
+    {{- range $volume := . }}
     {{- with index $.Values.persistence $volume }}
     - metadata:
         name: {{ $volume }}
@@ -228,5 +91,5 @@ spec:
         {{- include "recyclarr.claimSpec" . | nindent 8 }}
     {{- end }}
     {{- end }}
-    {{- end }}
   {{- end }}
+{{- end }}

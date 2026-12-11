@@ -232,7 +232,8 @@
         "kind": {
           "enum": [
             "Deployment",
-            "StatefulSet"
+            "StatefulSet",
+            "CronJob"
           ],
           "required": []
         },
@@ -242,6 +243,32 @@
             "Parallel"
           ],
           "required": []
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "cronJob": {
+      "additionalProperties": false,
+      "properties": {
+        "backoffLimit": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "schedule": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "suspend": {
+          "type": "boolean"
+        },
+        "timeZone": {
+          "minLength": 1,
+          "required": [],
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [],

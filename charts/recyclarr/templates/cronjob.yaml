@@ -1,0 +1,33 @@
+{{- if include "recyclarr.cronJob" . }}
+{{- include "recyclarr.cronJobUnsupported" . }}
+{{- $cronJob := .Values.cronJob }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "recyclarr.fullname" . }}
+  labels:
+    {{- merge (include "recyclarr.labels" . | fromYaml) .Values.deploymentLabels | toYaml | nindent 4 }}
+  {{- with .Values.deploymentAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  schedule: {{ $cronJob.schedule | quote }}
+  {{- with $cronJob.timeZone }}
+  timeZone: {{ . }}
+  {{- end }}
+  suspend: {{ $cronJob.suspend }}
+  # A second run would fail on the lock the first holds on the state and data directories.
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: {{ $cronJob.backoffLimit }}
+      template:
+        {{- /*
+        The image runs container arguments as a command. `recyclarr sync` starts a temporary
+        server in the container, syncs, and exits with the sync's exit code.
+        */}}
+        {{- include "recyclarr.podTemplate" (dict "root" .
+          "container" "args: [recyclarr, sync]"
+          "pod" "restartPolicy: Never") | nindent 8 }}
+{{- end }}

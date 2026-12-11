@@ -82,3 +82,44 @@ tests:
     asserts:
       - notMatchRegexRaw:
           pattern: signs everyone out
+
+  - it: shows a CronJob's schedule and how to run and read a sync
+    set:
+      apiKey.value: null
+      controller.kind: CronJob
+      cronJob.timeZone: America/Chicago
+    asserts:
+      - matchRegexRaw:
+          pattern: syncs on the schedule "0 0 \* \* \*" \(America/Chicago\)
+      - matchRegexRaw:
+          pattern: create job --from=cronjob/t-recyclarr t-recyclarr-manual-
+      - matchRegexRaw:
+          pattern: get pods --selector app.kubernetes.io/name=recyclarr,app.kubernetes.io/instance=t
+      - notMatchRegexRaw:
+          pattern: Recyclarr server API
+
+  - it: explains why a waiting install times out when a CronJob's claims are new
+    set:
+      apiKey.value: null
+      controller.kind: CronJob
+    asserts:
+      - matchRegexRaw:
+          pattern: stay unbound until the first run
+
+  - it: does not mention unbound claims for a CronJob on existing claims and emptyDirs
+    set:
+      apiKey.value: null
+      controller.kind: CronJob
+      persistence.state.existingClaim: old
+    asserts:
+      - notMatchRegexRaw:
+          pattern: unbound
+
+  - it: warns that a CronJob without a state claim loses sync state each run
+    set:
+      apiKey.value: null
+      controller.kind: CronJob
+      persistence.state.enabled: false
+    asserts:
+      - matchRegexRaw:
+          pattern: each run starts without sync state

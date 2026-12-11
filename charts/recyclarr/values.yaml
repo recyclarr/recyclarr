@@ -158,8 +158,8 @@ configs:
   # Kustomize configMapGenerator. Takes the place of files. The server reads config only at
   # startup and the chart cannot track changes to a ConfigMap it does not own, so restart the
   # Deployment after editing it (or let a tool such as Reloader do it; see
-  # deploymentAnnotations). The same applies to includes.existingConfigMap and
-  # settings.existingConfigMap.
+  # deploymentAnnotations). A CronJob reads it fresh on each run. The same applies to
+  # includes.existingConfigMap and settings.existingConfigMap.
   # @schema
   # type: [string, "null"]
   # @schema
@@ -200,14 +200,14 @@ settings:
   # @schema
   content: ~
 
-# Environment variables for the server, for example Sonarr and Radarr API keys used by
-# !env_var in configs.
+# Environment variables for the Recyclarr container, for example Sonarr and Radarr API keys used
+# by !env_var in configs.
 env: []
 envFrom: []
 # - secretRef:
 #     name: recyclarr-servarr-keys
 
-# Extra volumes for the pod and their mounts in the server container. Use them for files the
+# Extra volumes for the pod and their mounts in the Recyclarr container. Use them for files the
 # chart does not manage, such as a secrets.yml (for !secret) or a CA bundle. A file mounted with
 # subPath does not update when its source changes; restart the pod after editing the source.
 extraVolumes: []
@@ -232,8 +232,8 @@ persistence:
   # Durable state: sync state and the server database (RECYCLARR_STATE_DIR), which holds web UI
   # sessions and the instances added in the web UI or API. Losing it loses the mapping between
   # Sonarr/Radarr IDs and TRaSH IDs, signs everyone out, and deletes those instances. Instances
-  # from configs show in the web UI but cannot be changed there. Uninstalling the chart keeps the
-  # claim it created.
+  # from configs show in the web UI but cannot be changed there. A CronJob uses only the sync
+  # state. Uninstalling the chart keeps the claim it created.
   state:
     enabled: true
     # @schema
@@ -506,13 +506,19 @@ serviceAccount:
   name: ~
 
 controller:
-  # Workload that runs the server: Deployment or StatefulSet. A StatefulSet creates the state and
-  # data claims from claim templates (see persistence). Changing the kind of an installed release
-  # also changes the claim names. The old claims stay, except a data claim the chart created for a
-  # Deployment, which Helm deletes; set persistence.state.existingClaim to the old state claim to
-  # keep its sync state.
+  # Workload kind. Deployment or StatefulSet runs the server. A StatefulSet creates the state and
+  # data claims from claim templates (see persistence). Changing between StatefulSet and another
+  # kind in an installed release also changes the claim names. The old claims stay, except a data
+  # claim the chart created for a Deployment or CronJob, which Helm deletes; set
+  # persistence.state.existingClaim to the old state claim to keep its sync state. Deployment and
+  # CronJob use the same claims, so changing between them keeps both.
+  #
+  # CronJob runs no server. On the cronJob schedule, a Job runs `recyclarr sync` for every enabled
+  # instance in configs and exits; the Job fails when the sync fails. It has no web UI, HTTP API,
+  # sign-in, or metrics, so it creates no Service, and setting apiKey, auth, ingress, httpRoute,
+  # serviceMonitor, prometheusRule, or grafanaDashboard fails rendering.
   # @schema
-  # enum: [Deployment, StatefulSet]
+  # enum: [Deployment, StatefulSet, CronJob]
   # @schema
   kind: Deployment
   # StatefulSet only: Parallel creates and deletes the pod without waiting on the ordering that
@@ -522,7 +528,41 @@ controller:
   # @schema
   podManagementPolicy: Parallel
 
-# Annotations and labels for the Deployment or StatefulSet itself, for example
+# controller.kind CronJob only. A run never starts while the previous one is still going.
+#
+# Each run uses the state and data claims, and a claim the chart creates stays unbound until the
+# first run. With a StorageClass that binds a claim only when a pod first uses it
+# (volumeBindingMode WaitForFirstConsumer, such as k3s local-path), `helm install --wait` and Flux,
+# which waits by default, time out. Install without waiting (Flux: install.disableWait and
+# upgrade.disableWait), use a StorageClass that binds immediately, set existingClaim to a claim
+# created outside the release, or start one run right after installing with
+# `kubectl create job --from=cronjob/<release name>`.
+cronJob:
+  # Standard 5-field cron expression. The server reads its schedule from server.schedule.cron in
+  # settings.yml instead; each applies only to its own kind. Both default to midnight.
+  # @schema
+  # type: string
+  # minLength: 1
+  # @schema
+  schedule: 0 0 * * *
+  # IANA time zone for the schedule, such as America/Chicago; null uses the time zone of the
+  # kube-controller-manager.
+  # @schema
+  # type: [string, "null"]
+  # minLength: 1
+  # @schema
+  timeZone: ~
+  # Stops starting new runs; a run already going continues.
+  suspend: false
+  # Retries of a failed run. Each retry syncs again against Sonarr and Radarr, so the default
+  # reports a failed sync without retrying.
+  # @schema
+  # type: integer
+  # minimum: 0
+  # @schema
+  backoffLimit: 0
+
+# Annotations and labels for the Deployment, StatefulSet, or CronJob itself, for example
 # reloader.stakater.com/auto: "true" so Reloader restarts the pod when a ConfigMap or Secret it
 # uses changes. Chart labels take precedence over deploymentLabels.
 # @schema
@@ -556,7 +596,9 @@ podLabels: {}
 # @schema
 priorityClassName: ~
 
-# Init containers that run before the server, and extra containers (sidecars) that run beside it.
+# Init containers that run before Recyclarr, and extra containers (sidecars) that run beside it. In
+# a CronJob, a sidecar that keeps running keeps the Job from finishing; run it as a native sidecar
+# (an init container with restartPolicy Always).
 # Both use the Kubernetes container spec. They can mount the chart's volumes by name (data, state,
 # tmp, configs, includes, settings) and extraVolumes. The chart applies no securityContext to
 # them, so set one yourself if the namespace enforces a Pod Security profile.
@@ -589,7 +631,8 @@ securityContext:
     drop:
       - ALL
 
-# CPU and memory for the server container. One measured server syncing a Sonarr and a Radarr
+# CPU and memory for the Recyclarr container. A CronJob run holds the CLI and a temporary server in
+# it. One measured server syncing a Sonarr and a Radarr
 # instance peaked near 280Mi, of which about 150Mi was reclaimable file cache from the guide
 # clones, and used under 3 CPU-seconds per start or sync. Larger configs use more. A CPU limit
 # slows the first guide download against the startup probe budget, so this starting point sets

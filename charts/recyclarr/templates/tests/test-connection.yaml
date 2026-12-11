@@ -1,3 +1,4 @@
+{{- if not (include "recyclarr.cronJob" .) }}
 apiVersion: v1
 kind: Pod
 metadata:
@@ -45,3 +46,4 @@ spec:
         - name: METHODS
           value: {{ printf "\"methods\":%s" (include "recyclarr.signInMethods" . | fromYamlArray | toJson) | quote }}
   restartPolicy: Never
+{{- end }}

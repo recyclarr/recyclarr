@@ -1,3 +1,4 @@
+{{- if not (include "recyclarr.cronJob" .) }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -21,3 +22,4 @@ spec:
       name: management
   selector:
     {{- include "recyclarr.selectorLabels" . | nindent 4 }}
+{{- end }}

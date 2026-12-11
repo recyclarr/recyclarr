@@ -1,6 +1,35 @@
 {{- $fullname := include "recyclarr.fullname" . }}
 {{- $auth := .Values.auth }}
-{{- $hasKey := or .Values.apiKey.existingSecret .Values.apiKey.value -}}
+{{- $hasKey := or .Values.apiKey.existingSecret .Values.apiKey.value }}
+{{- $noConfigs := not (include "recyclarr.configMapName" (dict "root" . "source" "configs")) }}
+{{- if include "recyclarr.cronJob" . -}}
+{{- $cronJob := .Values.cronJob }}
+{{- $timeZone := $cronJob.timeZone | default "time zone of the cluster" -}}
+Recyclarr syncs on the schedule "{{ $cronJob.schedule }}" ({{ $timeZone }})
+{{- if $cronJob.suspend }}, but the CronJob is suspended (cronJob.suspend){{ end }}.
+
+Sync now:
+
+  kubectl --namespace {{ .Release.Namespace }} create job --from=cronjob/{{ $fullname }} {{ $fullname }}-manual-$(date +%s)
+
+Read the output of a run: list the run pods, then read the logs of one.
+
+  kubectl --namespace {{ .Release.Namespace }} get pods --selector app.kubernetes.io/name={{ include "recyclarr.name" . }},app.kubernetes.io/instance={{ .Release.Name }}
+  kubectl --namespace {{ .Release.Namespace }} logs <pod>
+{{- if or (include "recyclarr.createsClaim" (dict "root" . "volume" "state"))
+  (include "recyclarr.createsClaim" (dict "root" . "volume" "data")) }}
+
+The claims this release created stay unbound until the first run. With a StorageClass that binds
+a claim only when a pod uses it (WaitForFirstConsumer), `helm install --wait` and Flux time out
+until then. Start a run now (above), install without waiting, use a StorageClass that binds
+immediately, or set persistence.*.existingClaim to claims created outside the release.
+{{- end }}
+{{- if not .Values.persistence.state.enabled }}
+
+persistence.state.enabled is false, so each run starts without sync state and loses the mapping
+between Sonarr/Radarr IDs and TRaSH IDs.
+{{- end }}
+{{- else -}}
 Recyclarr server API: http://{{ $fullname }}.{{ .Release.Namespace }}.svc:{{ .Values.service.port }}
 
 Web UI:
@@ -48,7 +77,8 @@ loses sync state, signs everyone out of the web UI, and deletes instances added 
 Run the CLI inside the pod; it uses the in-pod server{{ if $hasKey }} and API key{{ end }}:
 
   kubectl --namespace {{ .Release.Namespace }} exec {{ ternary "statefulset" "deploy" (eq .Values.controller.kind "StatefulSet") }}/{{ $fullname }} -- recyclarr sync --preview
-{{- if not (include "recyclarr.configMapName" (dict "root" . "source" "configs")) }}
+{{- end }}
+{{- if $noConfigs }}
 
 No configs are set, so sync has nothing to do. Set configs.files or configs.existingConfigMap.
 {{- end }}

@@ -39,6 +39,9 @@ render --set=apiKey.existingSecret=s \
   --set=httpRoute.enabled=true --set=httpRoute.parentRefs[0].name=gw
 render "$key" "${local_user[@]}"
 render "$key" "${oidc[@]}"
+render "${source[@]}" --set=controller.kind=CronJob --set=persistence.data.enabled=true \
+  --set=cronJob.schedule='15 3 * * *' --set=cronJob.timeZone=Etc/UTC \
+  --set=cronJob.suspend=true --set=cronJob.backoffLimit=1
 
 reject
 reject --set=apiKey.value=short
@@ -53,6 +56,9 @@ reject "$key" --set=service.port=7983
 reject "$key" --set=env[0].name=RECYCLARR_API_KEY --set=env[0].value=k
 reject "$key" --set=env[0].name=RECYCLARR_API_KEY_FILE --set=env[0].value=/k
 reject "$key" --set=controller.kind=DaemonSet
+reject --set=controller.kind=CronJob --set=cronJob.schedule=
+reject --set=controller.kind=CronJob --set=cronJob.backoffLimit=-1
+reject --set=controller.kind=CronJob --set=cronJob.timeZone=
 reject "$key" "${source[@]}" --set=persistence.state.existingClaim=pvc
 reject "$key" "${source[@]}" --set=persistence.state.enabled=false
 reject "$key" --set=persistence.state.dataSourceRef.kind=VolumeSnapshot \
