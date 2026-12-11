@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-action.json
+name: Docker Image Test
+description: >-
+  Check how the image runs CLI commands: one-off runs start their own server, docker exec reaches
+  the container's server, and bare v8-style arguments are rejected.
+author: Recyclarr
+
+inputs:
+  image:
+    description: Locally loaded image to test
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Image test
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+      run: $GITHUB_ACTION_PATH/image-test.sh
