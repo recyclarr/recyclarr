@@ -18,6 +18,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   instances, while naming it still syncs it. Instances added in the web UI have an Enabled setting
 - Docker: Container arguments such as `recyclarr sync` run that command once and exit, for cron jobs
   and Kubernetes CronJobs that do not keep a server running
+- Helm: `controller.kind: CronJob` syncs on a schedule without keeping a server running
 - Server: `--help` and `--version` options
 - Helm: Alert rules, a Grafana dashboard, StatefulSet support, and restoring new storage from a
   volume snapshot or backup
