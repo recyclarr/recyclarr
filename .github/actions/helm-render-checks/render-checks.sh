@@ -41,7 +41,9 @@ render "$key" "${local_user[@]}"
 render "$key" "${oidc[@]}"
 render "${source[@]}" --set=controller.kind=CronJob --set=persistence.data.enabled=true \
   --set=cronJob.schedule='15 3 * * *' --set=cronJob.timeZone=Etc/UTC \
-  --set=cronJob.suspend=true --set=cronJob.backoffLimit=1
+  --set=cronJob.suspend=true --set=cronJob.backoffLimit=1 \
+  --set=cronJob.successfulJobsHistoryLimit=5 --set=cronJob.failedJobsHistoryLimit=0 \
+  --set=schedulingGates[0].name=example.com/gate
 
 reject
 reject --set=apiKey.value=short
@@ -59,6 +61,8 @@ reject "$key" --set=controller.kind=DaemonSet
 reject --set=controller.kind=CronJob --set=cronJob.schedule=
 reject --set=controller.kind=CronJob --set=cronJob.backoffLimit=-1
 reject --set=controller.kind=CronJob --set=cronJob.timeZone=
+reject --set=controller.kind=CronJob --set=cronJob.failedJobsHistoryLimit=-1
+reject "$key" --set=schedulingGates[0].gate=example.com/gate
 reject "$key" "${source[@]}" --set=persistence.state.existingClaim=pvc
 reject "$key" "${source[@]}" --set=persistence.state.enabled=false
 reject "$key" --set=persistence.state.dataSourceRef.kind=VolumeSnapshot \

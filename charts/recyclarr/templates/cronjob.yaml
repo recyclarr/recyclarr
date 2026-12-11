@@ -19,6 +19,13 @@ spec:
   suspend: {{ $cronJob.suspend }}
   # A second run would fail on the lock the first holds on the state and data directories.
   concurrencyPolicy: Forbid
+  {{- /* kindIs, not with: 0 is a valid limit */}}
+  {{- if not (kindIs "invalid" $cronJob.successfulJobsHistoryLimit) }}
+  successfulJobsHistoryLimit: {{ $cronJob.successfulJobsHistoryLimit }}
+  {{- end }}
+  {{- if not (kindIs "invalid" $cronJob.failedJobsHistoryLimit) }}
+  failedJobsHistoryLimit: {{ $cronJob.failedJobsHistoryLimit }}
+  {{- end }}
   jobTemplate:
     spec:
       backoffLimit: {{ $cronJob.backoffLimit }}

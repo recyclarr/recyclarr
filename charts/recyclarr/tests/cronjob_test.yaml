@@ -32,6 +32,10 @@ tests:
       - equal:
           path: spec.jobTemplate.spec.backoffLimit
           value: 0
+      - notExists:
+          path: spec.successfulJobsHistoryLimit
+      - notExists:
+          path: spec.failedJobsHistoryLimit
       - equal:
           path: spec.jobTemplate.spec.template.spec.restartPolicy
           value: Never
@@ -39,14 +43,22 @@ tests:
           path: spec.jobTemplate.spec.template.spec.containers[0].args
           value: [recyclarr, sync]
 
-  - it: takes the schedule, time zone, suspend, and retries from cronJob
+  - it: takes the schedule, time zone, suspend, retries, and history limits from cronJob
     template: templates/cronjob.yaml
     set:
       cronJob.schedule: 30 4 * * 1
       cronJob.timeZone: America/Chicago
       cronJob.suspend: true
       cronJob.backoffLimit: 2
+      cronJob.successfulJobsHistoryLimit: 5
+      cronJob.failedJobsHistoryLimit: 0
     asserts:
+      - equal:
+          path: spec.successfulJobsHistoryLimit
+          value: 5
+      - equal:
+          path: spec.failedJobsHistoryLimit
+          value: 0
       - equal:
           path: spec.schedule
           value: 30 4 * * 1
@@ -100,6 +112,17 @@ tests:
       - equal:
           path: spec.jobTemplate.spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
           value: true
+
+  - it: holds each run's pod with scheduling gates
+    template: templates/cronjob.yaml
+    set:
+      schedulingGates:
+        - name: example.com/arrs-ready
+    asserts:
+      - equal:
+          path: spec.jobTemplate.spec.template.spec.schedulingGates
+          value:
+            - name: example.com/arrs-ready
 
   - it: mounts the same claims as a Deployment, so changing between them keeps sync state
     template: templates/cronjob.yaml

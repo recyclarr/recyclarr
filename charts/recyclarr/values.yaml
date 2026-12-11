@@ -561,6 +561,18 @@ cronJob:
   # minimum: 0
   # @schema
   backoffLimit: 0
+  # Finished runs Kubernetes keeps, so their pods and logs stay readable; null uses the Kubernetes
+  # default (3 successful, 1 failed).
+  # @schema
+  # type: [integer, "null"]
+  # minimum: 0
+  # @schema
+  successfulJobsHistoryLimit: ~
+  # @schema
+  # type: [integer, "null"]
+  # minimum: 0
+  # @schema
+  failedJobsHistoryLimit: ~
 
 # Annotations and labels for the Deployment, StatefulSet, or CronJob itself, for example
 # reloader.stakater.com/auto: "true" so Reloader restarts the pod when a ConfigMap or Secret it
@@ -595,6 +607,20 @@ podLabels: {}
 # type: [string, "null"]
 # @schema
 priorityClassName: ~
+
+# Scheduling gates hold the pod unscheduled until another controller removes each gate, for
+# example one that waits for Sonarr and Radarr to be up. In a CronJob, every run's pod starts
+# gated, and a run still waiting on its gates keeps the next scheduled runs from starting.
+# @schema
+# type: array
+# items:
+#   type: object
+#   required: [name]
+#   properties:
+#     name: { type: string, minLength: 1 }
+#   additionalProperties: false
+# @schema
+schedulingGates: []
 
 # Init containers that run before Recyclarr, and extra containers (sidecars) that run beside it. In
 # a CronJob, a sidecar that keeps running keeps the Job from finishing; run it as a native sidecar

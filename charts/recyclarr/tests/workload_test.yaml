@@ -26,6 +26,17 @@ tests:
             persistentVolumeClaim:
               claimName: t-recyclarr-state
 
+  - it: holds the pod with scheduling gates
+    template: templates/workload.yaml
+    set:
+      schedulingGates:
+        - name: example.com/arrs-ready
+    asserts:
+      - equal:
+          path: spec.template.spec.schedulingGates
+          value:
+            - name: example.com/arrs-ready
+
   - it: runs a StatefulSet with Parallel pod management and a state claim template
     template: templates/workload.yaml
     set:

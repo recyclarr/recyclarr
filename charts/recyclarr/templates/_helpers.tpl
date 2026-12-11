@@ -361,6 +361,10 @@ spec:
   {{- with $values.priorityClassName }}
   priorityClassName: {{ . }}
   {{- end }}
+  {{- with $values.schedulingGates }}
+  schedulingGates:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   {{- with $values.podSecurityContext }}
   securityContext:
     {{- toYaml . | nindent 4 }}

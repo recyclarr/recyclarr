@@ -255,9 +255,25 @@
           "minimum": 0,
           "type": "integer"
         },
+        "failedJobsHistoryLimit": {
+          "minimum": 0,
+          "required": [],
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "schedule": {
           "minLength": 1,
           "type": "string"
+        },
+        "successfulJobsHistoryLimit": {
+          "minimum": 0,
+          "required": [],
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "suspend": {
           "type": "boolean"
@@ -814,6 +830,22 @@
       "additionalProperties": true,
       "required": [],
       "type": "object"
+    },
+    "schedulingGates": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "type": "array"
     },
     "securityContext": {
       "additionalProperties": true,
