@@ -99,6 +99,9 @@ jobs:
           ct install --config .github/ct.yaml --helm-extra-set-args \
             "--set=image.repository=recyclarr --set=image.tag=ci --set=image.pullPolicy=Never"
 
+      - name: CronJob Run Test
+        uses: $/.github/actions/helm-cronjob-run
+
       # The release publishes this validated package rather than repackaging the chart.
       - name: Upload Chart
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,0 +1,9 @@
+controller:
+  kind: CronJob
+cronJob:
+  # The install test starts its own run; a scheduled one would race it for the directories.
+  suspend: true
+persistence:
+  # A claim stays unbound until the first run, and ct install waits for every claim.
+  state:
+    enabled: false

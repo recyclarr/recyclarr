@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-action.json
+name: Helm CronJob Run
+description: >-
+  Start a run from the CronJob that the install test left installed and fail unless the run
+  reached its own temporary server. helm test cannot check a CronJob, which has no server to reach.
+author: Recyclarr
+
+runs:
+  using: composite
+  steps:
+    - name: CronJob run
+      shell: bash
+      run: $GITHUB_ACTION_PATH/cronjob-run.sh
