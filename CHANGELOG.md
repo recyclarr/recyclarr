@@ -20,8 +20,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and Kubernetes CronJobs that do not keep a server running
 - Helm: `controller.kind: CronJob` syncs on a schedule without keeping a server running
 - Server: `--help` and `--version` options
-- Helm: Alert rules, a Grafana dashboard, StatefulSet support, and restoring new storage from a
-  volume snapshot or backup
+- Helm: Alert rules, a Grafana dashboard, StatefulSet support, pod scheduling gates, and restoring
+  new storage from a volume snapshot or backup
 - Helm: Settings for web UI sign-in and an optional Ingress or HTTPRoute that opens the web UI
 - API: Add, change, and delete instances and test their connections
 - API: Error responses give each problem a stable code, so clients can word messages themselves
