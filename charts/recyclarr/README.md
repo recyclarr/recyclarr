@@ -1,7 +1,8 @@
 # Recyclarr
 
 Runs the [Recyclarr](https://recyclarr.dev) server, which syncs TRaSH Guides settings to Sonarr and
-Radarr. The chart version is the Recyclarr version.
+Radarr, or a CronJob that syncs on a schedule without a server. The chart version is the Recyclarr
+version.
 
 ## Install
 
@@ -21,7 +22,27 @@ as one an identity-provider operator writes. `ingress` or `httpRoute` routes a h
 UI. Add your configuration files with `configs.files` or `configs.existingConfigMap`. Run
 `helm show values oci://ghcr.io/recyclarr/charts/recyclarr` to see every value with its description.
 
+## Scheduled syncs without a server
+
+With `controller.kind: CronJob`, the chart runs no server. On the `cronJob.schedule` (midnight by
+default), a Job runs `recyclarr sync` for every enabled instance in your configuration files and
+exits; the Job fails when the sync fails. No API key is needed, and settings that need the server
+(`apiKey`, `auth`, `ingress`, `httpRoute`, `serviceMonitor`, `prometheusRule`, `grafanaDashboard`)
+fail the install. Deployment and CronJob use the same storage claims, so switching between them
+keeps sync state.
+
+```bash
+helm install recyclarr oci://ghcr.io/recyclarr/charts/recyclarr \
+  --set controller.kind=CronJob --set persistence.data.enabled=true
+```
+
+`persistence.data.enabled` keeps the downloaded guides between runs. A claim the chart creates stays
+unbound until the first run, so with a StorageClass that binds on first use
+(`WaitForFirstConsumer`), `helm install --wait` and Flux time out. Install without waiting, use a
+StorageClass that binds immediately, use existing claims, or start a run right away with
+`kubectl create job --from=cronjob/recyclarr recyclarr-first-run`.
+
 ## Documentation
 
 The [Kubernetes install guide](https://recyclarr.dev/guide/installation/kubernetes/) covers
-configuration files, secrets, storage, monitoring, and resource sizing.
+configuration files, secrets, storage, monitoring, resource sizing, and scheduled syncs.
