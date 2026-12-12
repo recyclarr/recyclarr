@@ -47,6 +47,24 @@ internal sealed class FlattenNestedStateMigrationStepTest
         State.SubDirectory("state").Exists.Should().BeFalse();
     }
 
+    // The server locks the state root before migrations run, and a v9 server that used the nested
+    // folder as its state directory left its own lock file there.
+    [Test]
+    public void Moves_nested_state_when_both_folders_hold_a_server_lock_file()
+    {
+        _fs.AddFile(State.File("recyclarr-server.lock"), new MockFileData(""));
+        _fs.AddFile(State.File("state", "recyclarr-server.lock"), new MockFileData(""));
+        _fs.AddFile(
+            State.File("state", "sonarr", "abc", "cf-mappings.json"),
+            new MockFileData("1")
+        );
+
+        CreateSut().Run(_log);
+
+        _fs.GetFile(State.File("sonarr", "abc", "cf-mappings.json")).TextContents.Should().Be("1");
+        State.SubDirectory("state").Exists.Should().BeFalse();
+    }
+
     [Test]
     public void Reports_leftover_top_level_entries_without_deleting_them()
     {

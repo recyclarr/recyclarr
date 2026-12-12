@@ -49,6 +49,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Unknown arguments now stop startup; set those values with environment variables instead
 - Config: Two instances with the same `base_url` were not detected when one differed only by a
   trailing slash or letter case
+- Server: Startup failed while moving sync state out of a nested `state` folder that an earlier
+  Recyclarr 9 server had used
 
 ## [9.0.0] - 2026-11-27
 

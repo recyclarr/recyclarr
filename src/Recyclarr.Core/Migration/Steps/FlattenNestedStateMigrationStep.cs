@@ -58,6 +58,11 @@ internal class FlattenNestedStateMigrationStep(IAppPaths paths) : IMigrationStep
                 case IDirectoryInfo dir:
                     dir.MoveTo(StateDir.SubDirectory(dir.Name).FullName);
                     break;
+                // Left by a v9 server that used the nested folder as its state directory. This
+                // server already holds its own lock file in the state root.
+                case IFileInfo { Name: IAppPaths.ServerLockFileName } staleLock:
+                    staleLock.Delete();
+                    continue;
                 case IFileInfo file:
                     file.MoveTo(StateDir.File(file.Name).FullName);
                     break;

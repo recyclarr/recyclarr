@@ -17,8 +17,6 @@ namespace Recyclarr.Server.Hosting;
 /// </remarks>
 internal sealed class DataDirectoryLock(IAppPaths paths, ServerMode mode) : IDisposable
 {
-    private const string LockFileName = "recyclarr-server.lock";
-
     private readonly List<FileSystemStream> _handles = [];
 
     /// <summary>
@@ -44,7 +42,7 @@ internal sealed class DataDirectoryLock(IAppPaths paths, ServerMode mode) : IDis
         try
         {
             return directory
-                .File(LockFileName)
+                .File(IAppPaths.ServerLockFileName)
                 .Open(FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         }
         catch (IOException e)
