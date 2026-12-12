@@ -6,26 +6,19 @@ namespace Recyclarr.Cli.Processors.Sync.Results;
 /// <summary>
 /// Builds the "Sync Diagnostics" panel: errors, warnings, then information, each sorted by instance
 /// and message.
-/// Each instance keeps one prefix color across both sections so its messages are easy to follow.
+/// Each instance keeps one prefix color across every section so its messages are easy to follow.
 /// </summary>
 internal static class DiagnosticsPanel
 {
-    private static readonly string[] PrefixColors = ["cyan", "magenta", "blue", "green", "yellow"];
-
-    public static IRenderable? Build(IReadOnlyList<SyncDiagnostic> diagnostics)
+    public static IRenderable? Build(
+        IReadOnlyList<SyncDiagnostic> diagnostics,
+        InstanceColors colors
+    )
     {
         if (diagnostics.Count == 0)
         {
             return null;
         }
-
-        var colors = diagnostics
-            .OrderBy(x => x.Severity)
-            .Select(x => x.Instance)
-            .OfType<string>()
-            .Distinct()
-            .Select((instance, i) => (instance, PrefixColors[i % PrefixColors.Length]))
-            .ToDictionary(x => x.instance, x => x.Item2);
 
         var sections = new List<IRenderable>();
         AddSection(sections, "Errors", "red", DiagnosticSeverity.Error);
@@ -67,7 +60,7 @@ internal static class DiagnosticsPanel
             foreach (var entry in entries)
             {
                 var prefix = entry.Instance is { } instance
-                    ? $"[{colors[instance]}][[{instance.EscapeMarkup()}]][/] "
+                    ? $"[{colors.Of(instance)}][[{instance.EscapeMarkup()}]][/] "
                     : "";
 
                 grid.AddRow(

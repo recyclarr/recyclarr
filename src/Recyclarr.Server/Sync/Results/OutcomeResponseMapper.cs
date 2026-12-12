@@ -22,6 +22,8 @@ internal static class OutcomeResponseMapper
     private const string CustomFormatKind = "customFormat";
     private const string CustomFormatGroupKind = "customFormatGroup";
     private const string QualityProfileKind = "qualityProfile";
+    private const string QualitySizeKind = "qualitySize";
+    private const string MediaNamingKind = "mediaNaming";
 
     public static OutcomeResponse Map(PlanningOutcome outcome) =>
         outcome switch
@@ -307,7 +309,9 @@ internal static class OutcomeResponseMapper
 
     /// <summary>
     /// Maps a quality size outcome. <paramref name="profile"/> is set when the outcome belongs to
-    /// one quality profile on a service that stores sizes per profile.
+    /// one quality profile on a service that stores sizes per profile; that profile is then the
+    /// subject, since it is the item that does not sync. Otherwise an outcome about one quality
+    /// has that quality's size as its subject.
     /// </summary>
     public static OutcomeResponse Map(
         QualitySizeOutcome outcome,
@@ -316,6 +320,9 @@ internal static class OutcomeResponseMapper
     {
         var prefix = profile is null ? "" : $"Quality profile {Profile(profile)}: ";
         var subject = profile is null ? null : ProfileSubject(profile);
+
+        OutcomeSubjectResponse QualitySubject(string quality) =>
+            subject ?? new OutcomeSubjectResponse { Kind = QualitySizeKind, Name = quality };
 
         return outcome switch
         {
@@ -327,13 +334,13 @@ internal static class OutcomeResponseMapper
                 ),
             QualitySizeReferenceMismatchOutcome x => C.QualitySizeReferenceMismatch.Create(
                 $"{prefix}Quality '{x.Quality}' does not exist in the guide for type '{x.Type}'",
-                subject,
+                QualitySubject(x.Quality),
                 new QualitySizeReferenceOutcomeData(x.Quality, x.Type)
             ),
             QualitySizeServiceQualityNotFoundOutcome x =>
                 C.QualitySizeServiceQualityNotFound.Create(
                     $"{prefix}The service has no quality '{x.Quality}', so its size is not set",
-                    subject,
+                    QualitySubject(x.Quality),
                     new QualityNameOutcomeData(x.Quality)
                 ),
             QualitySizePreferredRatioClampedOutcome x => C.QualitySizePreferredRatioClamped.Create(
@@ -346,7 +353,7 @@ internal static class OutcomeResponseMapper
                 C.QualitySizeMinimumGreaterThanPreferred.Create(
                     $"{prefix}Quality '{x.Quality}': min ({x.Minimum}) cannot be greater than "
                         + $"preferred ({x.Preferred})",
-                    subject,
+                    QualitySubject(x.Quality),
                     new MinimumComparisonOutcomeData(
                         x.Quality,
                         ResultValueMapper.MapQualitySize(x.Minimum),
@@ -357,14 +364,14 @@ internal static class OutcomeResponseMapper
                 C.QualitySizeUnlimitedPreferredGreaterThanMaximum.Create(
                     $"{prefix}Quality '{x.Quality}': preferred (unlimited) cannot be greater than "
                         + $"max ({x.Maximum})",
-                    subject,
+                    QualitySubject(x.Quality),
                     MaximumComparison(x.Quality, x.Preferred, x.Maximum)
                 ),
             QualitySizePreferredGreaterThanMaximumOutcome x =>
                 C.QualitySizePreferredGreaterThanMaximum.Create(
                     $"{prefix}Quality '{x.Quality}': preferred ({x.Preferred}) cannot be greater "
                         + $"than max ({x.Maximum})",
-                    subject,
+                    QualitySubject(x.Quality),
                     MaximumComparison(x.Quality, x.Preferred, x.Maximum)
                 ),
             QualitySizeGuideReferenceMismatchOutcome x =>
@@ -410,7 +417,7 @@ internal static class OutcomeResponseMapper
         var wireField = JsonNamingPolicy.CamelCase.ConvertName(field);
         return C.MediaNamingReferenceMismatch.Create(
             $"Media naming `{wireField}` references unknown format '{configuredKey}'",
-            null,
+            new OutcomeSubjectResponse { Kind = MediaNamingKind, Name = wireField },
             new MediaNamingReferenceOutcomeData(wireField, configuredKey)
         );
     }

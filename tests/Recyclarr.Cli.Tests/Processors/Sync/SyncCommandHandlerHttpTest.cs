@@ -317,13 +317,153 @@ internal sealed class SyncCommandHandlerHttpTest : CliServerHttpFixture
     }
 
     [Test]
-    public async Task A_sync_without_outcomes_shows_no_diagnostics_panel()
+    public async Task A_sync_without_outcomes_shows_no_diagnostics_or_not_synced_panel()
     {
         AddInstanceConfig(InstanceName);
 
         await RunSync();
 
-        ConsoleOutput.Should().NotContain("Sync Diagnostics");
+        ConsoleOutput.Should().NotContain("Sync Diagnostics").And.NotContain("Not Synced");
+    }
+
+    [Test]
+    public async Task Instances_a_faulted_run_never_reached_are_listed_as_not_synced()
+    {
+        AddInstanceConfig(InstanceName, "unreached");
+        SyncReturns(new SyncRunResult([Succeeded], new SyncFault("run-ref")));
+
+        await RunSync();
+
+        ConsoleOutput.Should().MatchRegex(@"unreached\s+│\s*\n│\s+Not run; the sync stopped early");
+        LogEntries
+            .Should()
+            .Contain(
+                (
+                    LogEventLevel.Warning,
+                    "[unreached] Not synced: Not run; the sync stopped early (see Errors)"
+                )
+            );
+    }
+
+    [Test]
+    public async Task A_long_list_of_items_that_did_not_sync_wraps_between_names()
+    {
+        AddInstanceConfig(InstanceName);
+        var names = Enumerable.Range(1, 20).Select(i => $"Long Custom Format Name {i:D2}").ToList();
+        SyncReturns(
+            new SyncRunResult([
+                new SyncInstanceResult(
+                    InstanceName,
+                    SupportedServices.Radarr,
+                    [
+                        NewPipelineResult.CustomFormats(
+                            [
+                                .. names.Select(x => new CustomFormatCreateRejectedOutcome(
+                                    new CustomFormatIdentity($"cf-{x}", x)
+                                )),
+                            ],
+                            [],
+                            failed: names.Count
+                        ),
+                    ]
+                ),
+            ])
+        );
+
+        await RunSync();
+
+        ConsoleOutput.Should().Contain("Custom Formats (20)");
+        foreach (var name in names)
+        {
+            ConsoleOutput.Should().MatchRegex($@"[│ ,]{name}(,|\s)");
+        }
+    }
+
+    [Test]
+    public async Task Items_that_did_not_sync_are_listed_by_instance_and_pipeline()
+    {
+        AddInstanceConfig(InstanceName, Failed.InstanceName);
+        SyncReturns(
+            new SyncRunResult([
+                new SyncInstanceResult(
+                    InstanceName,
+                    SupportedServices.Radarr,
+                    [
+                        NewPipelineResult.Blocked(
+                            NewPipelineResult.CustomFormats([], []),
+                            PipelineType.QualityProfile
+                        ),
+                        NewPipelineResult.QualityProfiles(
+                            [
+                                new QualityProfileDuplicateNameOutcome("HD"),
+                                new QualityProfileResetScoreReferenceMismatchOutcome(
+                                    new UserDefinedQualityProfileIdentity("UHD"),
+                                    ["Personal LQ"],
+                                    []
+                                ),
+                                new QualityProfileAdoptedOutcome(
+                                    new UserDefinedQualityProfileIdentity("SD"),
+                                    3
+                                ),
+                            ],
+                            [NewProfile("SD")],
+                            failed: 2
+                        ),
+                        NewPipelineResult.QualitySizes(
+                            [
+                                new QualitySizePreferredGreaterThanMaximumOutcome(
+                                    "WEB",
+                                    new QualitySizeValue.Numeric(90),
+                                    new QualitySizeValue.Numeric(80)
+                                ),
+                            ],
+                            [],
+                            failed: 1
+                        ),
+                        NewPipelineResult.RadarrNaming(
+                            null,
+                            [
+                                new RadarrNamingReferenceMismatchOutcome(
+                                    RadarrNamingFormatField.StandardMovieFormat,
+                                    "bogus"
+                                ),
+                            ]
+                        ),
+                    ]
+                ),
+                Failed,
+            ])
+        );
+
+        await RunSync();
+
+        ConsoleOutput
+            .Should()
+            .Contain("Not Synced")
+            .And.MatchRegex(@"Custom Formats\s+None; blocked by Quality Profiles")
+            .And.MatchRegex(@"Quality Profiles \(2\)\s+HD, UHD")
+            .And.MatchRegex(@"Quality Sizes \(1\)\s+WEB")
+            .And.MatchRegex(@"Media Naming \(1\)\s+standardMovieFormat")
+            .And.Contain("Nothing synced (see Errors)")
+            .And.NotMatchRegex(@"Quality Profiles \(\d\)\s+.*SD");
+        ConsoleOutput
+            .IndexOf("Not Synced", StringComparison.Ordinal)
+            .Should()
+            .BeLessThan(ConsoleOutput.IndexOf("Sync Diagnostics", StringComparison.Ordinal));
+        LogEntries
+            .Should()
+            .Contain(
+                (LogEventLevel.Warning, "[real-instance] Not synced: Quality Profiles (2): HD, UHD")
+            )
+            .And.Contain(
+                (
+                    LogEventLevel.Warning,
+                    "[real-instance] Not synced: Custom Formats: None; blocked by Quality Profiles"
+                )
+            )
+            .And.Contain(
+                (LogEventLevel.Warning, "[other-instance] Not synced: Nothing synced (see Errors)")
+            );
     }
 
     [Test]

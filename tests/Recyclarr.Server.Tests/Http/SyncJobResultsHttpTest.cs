@@ -602,6 +602,14 @@ internal sealed class SyncJobResultsHttpTest : ServerHttpFixture
         minimum.Minimum.Value.Should().Be(2.5);
         minimum.Preferred.Value.Should().Be(1.25);
 
+        // An error about one quality names it as the item that did not sync; a missing definition
+        // type affects the whole pipeline, so it names nothing.
+        pipeline.Outcomes[0].Subject.Should().BeNull();
+        pipeline
+            .Outcomes.Single(x => x.Code == "qualitySizePreferredGreaterThanMaximum")
+            .Subject.Should()
+            .BeEquivalentTo(new { Kind = "qualitySize", Name = "Three" });
+
         pipeline
             .Items.Select(x => (x.Quality, x.Action))
             .Should()
@@ -614,6 +622,10 @@ internal sealed class SyncJobResultsHttpTest : ServerHttpFixture
         DataAs<MediaNamingReferenceOutcomeData>(pipeline!.Outcomes[0])
             .Field.Should()
             .Be("seriesFolderFormat");
+        pipeline
+            .Outcomes[0]
+            .Subject.Should()
+            .BeEquivalentTo(new { Kind = "mediaNaming", Name = "seriesFolderFormat" });
         var settings = pipeline.Settings;
         settings.Should().NotBeNull();
         settings.Action.Should().Be(ResourceAction.Update);

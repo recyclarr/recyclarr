@@ -20,8 +20,9 @@ internal enum OutcomeSeverity
 internal sealed record OutcomeSubjectResponse
 {
     /// <summary>
-    /// The kind of resource, for example `customFormat`, `customFormatGroup`, or `qualityProfile`.
-    /// New kinds may be added.
+    /// The kind of resource, for example `customFormat`, `customFormatGroup`, `qualityProfile`,
+    /// `qualitySize` (a quality's size limits, named by the quality), or `mediaNaming` (one naming
+    /// setting, named by its field). New kinds may be added.
     /// </summary>
     public required string Kind { get; init; }
 
@@ -47,7 +48,10 @@ internal sealed record OutcomeResponse
     /// <summary>A description of the outcome for people to read.</summary>
     public required string Message { get; init; }
 
-    /// <summary>Absent when the outcome is not about one resource.</summary>
+    /// <summary>
+    /// Absent when the outcome is not about one resource. For a non-blocking error, the subject is
+    /// the item that did not sync; such an error without one affects its whole pipeline.
+    /// </summary>
     public OutcomeSubjectResponse? Subject { get; init; }
 
     /// <summary>

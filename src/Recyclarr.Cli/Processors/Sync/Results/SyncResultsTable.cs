@@ -12,6 +12,7 @@ namespace Recyclarr.Cli.Processors.Sync.Results;
 internal static class SyncResultsTable
 {
     public static IRenderable Build(
+        IEnumerable<string> names,
         IEnumerable<InstanceSnapshotResponse> progress,
         IReadOnlyDictionary<string, InstanceResults> results
     )
@@ -34,7 +35,6 @@ internal static class SyncResultsTable
         }
 
         var progressByName = progress.ToDictionary(x => x.Name, StringComparer.Ordinal);
-        var names = progressByName.Keys.Union(results.Keys, StringComparer.Ordinal);
 
         foreach (var instanceName in names)
         {

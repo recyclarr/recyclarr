@@ -3573,7 +3573,7 @@
                 "type": "null"
               },
               {
-                "description": "Absent when the outcome is not about one resource.",
+                "description": "Absent when the outcome is not about one resource. For a non-blocking error, the subject is\nthe item that did not sync; such an error without one affects its whole pipeline.",
                 "$ref": "#/components/schemas/OutcomeSubjectResponse"
               }
             ]
@@ -3703,7 +3703,7 @@
         "properties": {
           "kind": {
             "type": "string",
-            "description": "The kind of resource, for example `customFormat`, `customFormatGroup`, or `qualityProfile`.\nNew kinds may be added."
+            "description": "The kind of resource, for example `customFormat`, `customFormatGroup`, `qualityProfile`,\n`qualitySize` (a quality's size limits, named by the quality), or `mediaNaming` (one naming\nsetting, named by its field). New kinds may be added."
           },
           "trashId": {
             "type": [

@@ -19,21 +19,31 @@ internal class SyncResultsPresenter(IAnsiConsole console, ILogger log, PreviewRe
     )
     {
         var instances = results.Instances.Select(InstanceResults.From).ToList();
+        var byName = instances.ToDictionary(x => x.Name, StringComparer.Ordinal);
 
-        console.Write(
-            SyncResultsTable.Build(
-                progress,
-                instances.ToDictionary(x => x.Name, StringComparer.Ordinal)
-            )
-        );
+        // Instances a faulted run never reached have progress but no results
+        var names = progress
+            .Select(x => x.Name)
+            .Union(byName.Keys, StringComparer.Ordinal)
+            .ToList();
+
+        console.Write(SyncResultsTable.Build(names, progress, byName));
 
         if (isPreview)
         {
             preview.Render(instances);
         }
 
+        var colors = new InstanceColors(names);
+        var notSynced = NotSynced.Build(names, byName);
+        if (NotSyncedPanel.Build(notSynced, colors, console.Profile.Width, isPreview) is { } list)
+        {
+            console.WriteLine();
+            console.Write(list);
+        }
+
         var diagnostics = SyncDiagnostics.Build(results.Fault, instances, serverDiagnostics);
-        if (DiagnosticsPanel.Build(diagnostics) is { } panel)
+        if (DiagnosticsPanel.Build(diagnostics, colors) is { } panel)
         {
             console.WriteLine();
             console.Write(panel);
@@ -50,6 +60,8 @@ internal class SyncResultsPresenter(IAnsiConsole console, ILogger log, PreviewRe
                 ChangeSummary(instance)
             );
         }
+
+        LogNotSynced(notSynced);
 
         foreach (var diagnostic in diagnostics)
         {
@@ -68,6 +80,28 @@ internal class SyncResultsPresenter(IAnsiConsole console, ILogger log, PreviewRe
                 default:
                     log.Information("{Message:l}", message);
                     break;
+            }
+        }
+    }
+
+    // A warning, not an error: each item already has an error line that says why
+    private void LogNotSynced(IEnumerable<NotSyncedInstance> instances)
+    {
+        foreach (var instance in instances)
+        {
+            foreach (var row in instance.Rows)
+            {
+                log.Warning(
+                    "[{Instance:l}] Not synced: {Label:l}: {Items:l}",
+                    instance.Instance,
+                    row.Label,
+                    row.Text
+                );
+            }
+
+            if (instance.Note is { } note)
+            {
+                log.Warning("[{Instance:l}] Not synced: {Note:l}", instance.Instance, note);
             }
         }
     }

@@ -20,12 +20,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and Kubernetes CronJobs that do not keep a server running
 - Helm: `controller.kind: CronJob` syncs on a schedule without keeping a server running
 - Server: `--help` and `--version` options
+- CLI: Sync output lists, per instance, the custom formats, quality profiles, and other settings
+  that did not sync, both on screen and with `--log`
 - Helm: Alert rules, a Grafana dashboard, StatefulSet support, pod scheduling gates, and restoring
   new storage from a volume snapshot or backup
 - Helm: Settings for web UI sign-in and an optional Ingress or HTTPRoute that opens the web UI
 - API: Add, change, and delete instances and test their connections
 - API: Error responses give each problem a stable code, so clients can word messages themselves
 - API: Read the server's version
+- API: Quality size and media naming errors in sync results name the quality or naming field that
+  did not sync
 
 ### Changed
 
