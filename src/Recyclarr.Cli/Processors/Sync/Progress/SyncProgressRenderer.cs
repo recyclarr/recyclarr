@@ -16,18 +16,14 @@ internal class SyncProgressRenderer(IAnsiConsole console)
     /// than snapshots arrive so the spinner keeps animating between polls. The live table clears
     /// when the job ends; the caller replaces it with the results table. A non-interactive console
     /// only waits for the final snapshot, because live-display cursor operations can fail on a
-    /// redirected stream.
+    /// redirected stream. The legend prints either way, since the results table uses the same
+    /// symbols.
     /// </summary>
     public async Task<GetSyncJobResponse> RenderProgressAsync(
         Func<Action<GetSyncJobResponse>, Task<GetSyncJobResponse>> poll,
         CancellationToken ct
     )
     {
-        if (!console.Profile.Capabilities.Interactive)
-        {
-            return await poll(_ => { });
-        }
-
         console.MarkupLine(
             "[grey]Legend:[/] "
                 + $"{StatusMarkup.Ok} ok [grey]·[/] "
@@ -36,6 +32,11 @@ internal class SyncProgressRenderer(IAnsiConsole console)
                 + $"{StatusMarkup.NotRun} not run"
                 + "\n"
         );
+
+        if (!console.Profile.Capabilities.Interactive)
+        {
+            return await poll(_ => { });
+        }
 
         return await console
             .Live(ProgressTableBuilder.BuildTable(_snapshot, _tableBuilder.GetNextSpinnerFrame()))

@@ -177,10 +177,11 @@ internal sealed class SyncCommandHandlerHttpTest : CliServerHttpFixture
 
     /// <summary>
     /// Live-display cursor operations can fail on a redirected stream (notably on Windows), so a
-    /// non-interactive console must reach the results without them.
+    /// non-interactive console must reach the results without them. The results table uses the
+    /// same status symbols, so the legend still explains them.
     /// </summary>
     [Test]
-    public async Task A_non_interactive_console_shows_results_without_live_progress()
+    public async Task A_non_interactive_console_shows_the_legend_and_results_without_live_progress()
     {
         AddInstanceConfig(InstanceName);
         CliConsole.EmitAnsiSequences = true;
@@ -190,7 +191,7 @@ internal sealed class SyncCommandHandlerHttpTest : CliServerHttpFixture
         result.Should().Be(ExitStatus.Succeeded);
         ConsoleOutput
             .Should()
-            .NotContain("Legend:")
+            .Contain("Legend:")
             .And.NotContain(EraseLine)
             .And.Contain(InstanceName);
     }
