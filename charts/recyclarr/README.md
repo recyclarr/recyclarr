@@ -25,11 +25,12 @@ UI. Add your configuration files with `configs.files` or `configs.existingConfig
 ## Scheduled syncs without a server
 
 With `controller.kind: CronJob`, the chart runs no server. On the `cronJob.schedule` (midnight by
-default), a Job runs `recyclarr sync` for every enabled instance in your configuration files and
-exits; the Job fails when the sync fails. No API key is needed, and settings that need the server
-(`apiKey`, `auth`, `ingress`, `httpRoute`, `serviceMonitor`, `prometheusRule`, `grafanaDashboard`)
-fail the install. Deployment and CronJob use the same storage claims, so switching between them
-keeps sync state.
+default), a Job runs `recyclarr sync --log` for every enabled instance in your configuration files
+and exits; the Job fails when the sync fails. Its pod log holds timestamped log lines rather than
+the tables a terminal shows. No API key is needed, and settings that need the server (`apiKey`,
+`auth`, `ingress`, `httpRoute`, `serviceMonitor`, `prometheusRule`, `grafanaDashboard`) fail the
+install. Deployment and CronJob use the same storage claims, so switching between them keeps sync
+state.
 
 ```bash
 helm install recyclarr oci://ghcr.io/recyclarr/charts/recyclarr \

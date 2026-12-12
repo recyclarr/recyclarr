@@ -513,8 +513,9 @@ controller:
   # persistence.state.existingClaim to the old state claim to keep its sync state. Deployment and
   # CronJob use the same claims, so changing between them keeps both.
   #
-  # CronJob runs no server. On the cronJob schedule, a Job runs `recyclarr sync` for every enabled
-  # instance in configs and exits; the Job fails when the sync fails. It has no web UI, HTTP API,
+  # CronJob runs no server. On the cronJob schedule, a Job runs `recyclarr sync --log` for every
+  # enabled instance in configs and exits; the Job fails when the sync fails. Its pod log holds
+  # timestamped log lines rather than the tables a terminal shows. It has no web UI, HTTP API,
   # sign-in, or metrics, so it creates no Service, and setting apiKey, auth, ingress, httpRoute,
   # serviceMonitor, prometheusRule, or grafanaDashboard fails rendering.
   # @schema

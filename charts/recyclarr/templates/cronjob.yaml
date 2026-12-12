@@ -32,9 +32,11 @@ spec:
       template:
         {{- /*
         The image runs container arguments as a command. `recyclarr sync` starts a temporary
-        server in the container, syncs, and exits with the sync's exit code.
+        server in the container, syncs, and exits with the sync's exit code. `--log` prints
+        timestamped log lines with a level instead of tables and panels, which pod log readers
+        can filter and which do not wrap.
         */}}
         {{- include "recyclarr.podTemplate" (dict "root" .
-          "container" "args: [recyclarr, sync]"
+          "container" "args: [recyclarr, sync, --log]"
           "pod" "restartPolicy: Never") | nindent 8 }}
 {{- end }}

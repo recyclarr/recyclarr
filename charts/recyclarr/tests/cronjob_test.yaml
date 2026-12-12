@@ -13,7 +13,7 @@ release:
 set:
   controller.kind: CronJob
 tests:
-  - it: runs recyclarr sync on a schedule, one run at a time, without retries
+  - it: runs recyclarr sync with log output on a schedule, one run at a time, without retries
     template: templates/cronjob.yaml
     asserts:
       - isKind:
@@ -41,7 +41,7 @@ tests:
           value: Never
       - equal:
           path: spec.jobTemplate.spec.template.spec.containers[0].args
-          value: [recyclarr, sync]
+          value: [recyclarr, sync, --log]
 
   - it: takes the schedule, time zone, suspend, retries, and history limits from cronJob
     template: templates/cronjob.yaml
