@@ -334,14 +334,13 @@ internal sealed class SyncCommandHandlerHttpTest : CliServerHttpFixture
 
         await RunSync();
 
-        ConsoleOutput.Should().MatchRegex(@"unreached\s+│\s*\n│\s+Not run; the sync stopped early");
+        ConsoleOutput
+            .Should()
+            .MatchRegex(@"unreached\s+│\s*\n│\s+Not run; the sync stopped early \(see Errors\)");
         LogEntries
             .Should()
             .Contain(
-                (
-                    LogEventLevel.Warning,
-                    "[unreached] Not synced: Not run; the sync stopped early (see Errors)"
-                )
+                (LogEventLevel.Warning, "[unreached] Not synced: Not run; the sync stopped early")
             );
     }
 
@@ -440,7 +439,7 @@ internal sealed class SyncCommandHandlerHttpTest : CliServerHttpFixture
         ConsoleOutput
             .Should()
             .Contain("Not Synced")
-            .And.MatchRegex(@"Custom Formats\s+None; blocked by Quality Profiles")
+            .And.MatchRegex(@"Custom Formats\s+All; blocked by Quality Profiles")
             .And.MatchRegex(@"Quality Profiles \(2\)\s+HD, UHD")
             .And.MatchRegex(@"Quality Sizes \(1\)\s+WEB")
             .And.MatchRegex(@"Media Naming \(1\)\s+standardMovieFormat")
@@ -458,12 +457,10 @@ internal sealed class SyncCommandHandlerHttpTest : CliServerHttpFixture
             .And.Contain(
                 (
                     LogEventLevel.Warning,
-                    "[real-instance] Not synced: Custom Formats: None; blocked by Quality Profiles"
+                    "[real-instance] Not synced: Custom Formats: All; blocked by Quality Profiles"
                 )
             )
-            .And.Contain(
-                (LogEventLevel.Warning, "[other-instance] Not synced: Nothing synced (see Errors)")
-            );
+            .And.Contain((LogEventLevel.Warning, "[other-instance] Not synced: Nothing synced"));
     }
 
     [Test]

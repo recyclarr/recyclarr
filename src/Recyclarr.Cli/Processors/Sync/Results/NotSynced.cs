@@ -5,17 +5,24 @@ namespace Recyclarr.Cli.Processors.Sync.Results;
 /// <summary>
 /// One pipeline's items that did not sync. <see cref="Names"/> lists the items errors name;
 /// <see cref="Note"/> replaces the list when the whole pipeline is affected or no error names its
-/// items.
+/// items. <see cref="SeeErrors"/> marks a note whose reason only the error messages give, so the
+/// console panel can point to its Errors section; log output has no such section.
 /// </summary>
-internal sealed record NotSyncedRow(string Pipeline, IReadOnlyList<string> Names, string? Note)
+internal sealed record NotSyncedRow(
+    string Pipeline,
+    IReadOnlyList<string> Names,
+    string? Note,
+    bool SeeErrors
+)
 {
     public string Label => Note is null ? $"{Pipeline} ({Names.Count})" : Pipeline;
     public string Text => Note ?? string.Join(", ", Names);
 }
 
 /// <summary>
-/// What did not sync on one instance. <see cref="Note"/> describes the instance as a whole: either
-/// nothing synced, or an unexpected error stopped the steps after <see cref="Rows"/>.
+/// What did not sync on one instance. <see cref="Note"/> describes the instance as a whole: nothing
+/// synced, the instance never ran, or an unexpected error stopped the steps after
+/// <see cref="Rows"/>. The error messages always give the reason for an instance note.
 /// </summary>
 internal sealed record NotSyncedInstance(
     string Instance,
@@ -30,8 +37,6 @@ internal sealed record NotSyncedInstance(
 /// </summary>
 internal static class NotSynced
 {
-    public const string NothingSynced = "Nothing synced (see Errors)";
-
     /// <summary>
     /// Lists instances in the order of <paramref name="instanceNames"/>, the results table's order.
     /// A name without results belongs to an instance a faulted run never reached.
@@ -45,11 +50,7 @@ internal static class NotSynced
                 .Select(name =>
                     results.TryGetValue(name, out var instance)
                         ? ForInstance(instance)
-                        : new NotSyncedInstance(
-                            name,
-                            [],
-                            "Not run; the sync stopped early (see Errors)"
-                        )
+                        : new NotSyncedInstance(name, [], "Not run; the sync stopped early")
                 )
                 .Where(x => x.Rows.Count > 0 || x.Note is not null),
         ];
@@ -63,7 +64,7 @@ internal static class NotSynced
             );
         if (stopped)
         {
-            return new NotSyncedInstance(instance.Name, [], NothingSynced);
+            return new NotSyncedInstance(instance.Name, [], "Nothing synced");
         }
 
         NotSyncedRow?[] rows =
@@ -102,7 +103,7 @@ internal static class NotSynced
 
         var note = instance.Fault is null
             ? null
-            : "Stopped by an unexpected error; later steps did not run (see Errors)";
+            : "Stopped by an unexpected error; later steps did not run";
 
         return new NotSyncedInstance(instance.Name, [.. rows.OfType<NotSyncedRow>()], note);
     }
@@ -121,7 +122,12 @@ internal static class NotSynced
 
         if (blockedBy is { } blocker)
         {
-            return new NotSyncedRow(pipeline, [], $"None; blocked by {PipelineNames.Of(blocker)}");
+            return new NotSyncedRow(
+                pipeline,
+                [],
+                $"All; blocked by {PipelineNames.Of(blocker)}",
+                SeeErrors: false
+            );
         }
 
         List<string> names =
@@ -135,13 +141,14 @@ internal static class NotSynced
 
         if (names.Count > 0)
         {
-            return new NotSyncedRow(pipeline, names, null);
+            return new NotSyncedRow(pipeline, names, null, SeeErrors: false);
         }
 
         return new NotSyncedRow(
             pipeline,
             [],
-            status == PipelineStatus.Failed ? "None (see Errors)" : "Some items (see Errors)"
+            status == PipelineStatus.Failed ? "All" : "Some items",
+            SeeErrors: true
         );
     }
 }

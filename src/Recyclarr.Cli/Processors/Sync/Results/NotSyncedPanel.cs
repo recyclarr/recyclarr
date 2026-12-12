@@ -53,7 +53,9 @@ internal static class NotSyncedPanel
 
             foreach (var row in instance.Rows)
             {
-                var wrapped = row.Note is null ? Pack(row.Names, textWidth) : [row.Note];
+                var wrapped = row.Note is null
+                    ? Pack(row.Names, textWidth)
+                    : [row.SeeErrors ? WithErrorsPointer(row.Note) : row.Note];
                 var label = row.Label.PadRight(labelColumn);
                 foreach (var (text, i) in wrapped.Select((x, i) => (x, i)))
                 {
@@ -68,7 +70,7 @@ internal static class NotSyncedPanel
 
             if (instance.Note is { } note)
             {
-                lines.Add(new Markup($"{Indent}{note.EscapeMarkup()}"));
+                lines.Add(new Markup($"{Indent}{WithErrorsPointer(note).EscapeMarkup()}"));
             }
         }
 
@@ -77,6 +79,9 @@ internal static class NotSyncedPanel
             .Border(BoxBorder.Rounded)
             .Expand();
     }
+
+    // The diagnostics panel below this one has the Errors section
+    private static string WithErrorsPointer(string note) => $"{note} (see Errors)";
 
     /// <summary>
     /// Joins names into lines no wider than <paramref name="width"/> plus the comma that ends a
