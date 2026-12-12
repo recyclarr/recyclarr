@@ -366,7 +366,7 @@ jobs:
         uses: jdx/packslip@512beebdbf8d4ecd2e60b4b4376909abcb49c609 # v1.12.0
         with:
           manifest: ci/packslip.toml
-          artifacts: archive/**/recyclarr-*.zip archive/**/recyclarr-*.tar.xz
+          artifacts: archive/recyclarr-*.zip archive/recyclarr-*.tar.xz
           attest: link
           upload: false
 
