@@ -345,6 +345,54 @@ internal sealed class SyncCommandHandlerHttpTest : CliServerHttpFixture
     }
 
     [Test]
+    public async Task Instances_left_out_of_syncs_are_listed_as_not_synced()
+    {
+        AddConfigWithLeftOutInstance();
+
+        await RunSync();
+
+        ConsoleOutput
+            .Should()
+            .MatchRegex(@"✗\s+broken(\s+--){5}")
+            .And.MatchRegex(
+                @"broken\s+│\s*\n│\s+Left out; its configuration has errors \(see Errors\)"
+            );
+        LogEntries
+            .Should()
+            .Contain(
+                (
+                    LogEventLevel.Warning,
+                    "[broken] Not synced: Left out; its configuration has errors"
+                )
+            );
+    }
+
+    [Test]
+    [Arguments(Recyclarr.Client.V1.SupportedServices.Radarr, true, true)]
+    [Arguments(Recyclarr.Client.V1.SupportedServices.Sonarr, true, false)]
+    [Arguments(null, false, false)]
+    public async Task Left_out_instances_are_listed_only_when_the_sync_would_include_them(
+        Recyclarr.Client.V1.SupportedServices? service,
+        bool enabled,
+        bool listed
+    )
+    {
+        AddConfigWithLeftOutInstance(enabled);
+
+        var result = await RunSync(new CreateSyncJobRequest { Service = service });
+
+        result.Should().Be(ExitStatus.Succeeded);
+        if (listed)
+        {
+            ConsoleOutput.Should().MatchRegex(@"✗\s+broken").And.Contain("Left out");
+        }
+        else
+        {
+            ConsoleOutput.Should().NotMatchRegex(@"✗\s+broken").And.NotContain("Left out");
+        }
+    }
+
+    [Test]
     public async Task A_long_list_of_items_that_did_not_sync_wraps_between_names()
     {
         AddInstanceConfig(InstanceName);
@@ -1230,9 +1278,33 @@ internal sealed class SyncCommandHandlerHttpTest : CliServerHttpFixture
             .RunAsync(
                 Api,
                 diagnostics ?? Connection.Diagnostics,
+                Connection.Instances,
                 request ?? new CreateSyncJobRequest(),
                 Ct
             );
+    }
+
+    // An instance without an API key never passes validation, so the server leaves it out
+    private void AddConfigWithLeftOutInstance(bool enabled = true)
+    {
+        Fs.AddFile(
+            Paths.ConfigDirectory.File("recyclarr.yml"),
+            new MockFileData(
+                $"""
+                radarr:
+                  {InstanceName}:
+                    base_url: http://localhost:7878
+                    api_key: asdf
+                  broken:
+                    base_url: http://localhost:7879
+                    enabled: {(enabled ? "true" : "false")}
+                sonarr:
+                  series:
+                    base_url: http://localhost:8989
+                    api_key: asdf
+                """
+            )
+        );
     }
 
     private async Task<string> TerminalStatusOfTheOnlyJob()

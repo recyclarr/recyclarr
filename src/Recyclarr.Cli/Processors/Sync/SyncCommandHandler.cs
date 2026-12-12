@@ -19,6 +19,7 @@ internal class SyncCommandHandler(
     public async Task<ExitStatus> RunAsync(
         ISyncApi api,
         IDiagnosticsApi diagnosticsApi,
+        IInstancesApi instancesApi,
         CreateSyncJobRequest request,
         CancellationToken ct
     )
@@ -37,7 +38,14 @@ internal class SyncCommandHandler(
         using var response = await api.Results(jobId.Value, ct);
         var results = response.ContentOrThrow();
         var serverDiagnostics = await GetServerDiagnosticsAsync(diagnosticsApi, ct);
-        resultsPresenter.Present(results, serverDiagnostics, job.Progress, job.Preview);
+        var instances = await GetInstancesAsync(instancesApi, ct);
+        resultsPresenter.Present(
+            results,
+            serverDiagnostics,
+            job.Progress,
+            LeftOutInstances.Of(request, instances),
+            job.Preview
+        );
 
         // Only an outright failure earns a non-zero exit code. A partial sync applied everything
         // it could, which is the outcome the CLI has always reported as success.
@@ -68,6 +76,34 @@ internal class SyncCommandHandler(
         catch (Exception e) when (e is not OperationCanceledException)
         {
             log.Debug(e, "Server diagnostics unavailable");
+        }
+
+        return [];
+    }
+
+    /// <summary>
+    /// The server's instances, used to list those left out of syncs. Like server diagnostics, they
+    /// add context to a finished sync, so a failed request shows nothing rather than failing the
+    /// command.
+    /// </summary>
+    private async Task<IReadOnlyList<InstanceResponse>> GetInstancesAsync(
+        IInstancesApi api,
+        CancellationToken ct
+    )
+    {
+        try
+        {
+            using var response = await api.InstancesGet(ct);
+            if (response is { IsSuccessful: true, Content: { } content })
+            {
+                return content.Instances;
+            }
+
+            log.Debug("Instance list unavailable: {Error}", response.Error?.Message);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            log.Debug(e, "Instance list unavailable");
         }
 
         return [];

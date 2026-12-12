@@ -39,18 +39,21 @@ internal static class NotSynced
 {
     /// <summary>
     /// Lists instances in the order of <paramref name="instanceNames"/>, the results table's order.
-    /// A name without results belongs to an instance a faulted run never reached.
+    /// A name without results is either left out of syncs or belongs to an instance a faulted run
+    /// never reached.
     /// </summary>
     public static IReadOnlyList<NotSyncedInstance> Build(
         IEnumerable<string> instanceNames,
-        IReadOnlyDictionary<string, InstanceResults> results
+        IReadOnlyDictionary<string, InstanceResults> results,
+        IReadOnlySet<string> leftOut
     ) =>
         [
             .. instanceNames
                 .Select(name =>
-                    results.TryGetValue(name, out var instance)
-                        ? ForInstance(instance)
-                        : new NotSyncedInstance(name, [], "Not run; the sync stopped early")
+                    results.TryGetValue(name, out var instance) ? ForInstance(instance)
+                    : leftOut.Contains(name)
+                        ? new NotSyncedInstance(name, [], "Left out; its configuration has errors")
+                    : new NotSyncedInstance(name, [], "Not run; the sync stopped early")
                 )
                 .Where(x => x.Rows.Count > 0 || x.Note is not null),
         ];

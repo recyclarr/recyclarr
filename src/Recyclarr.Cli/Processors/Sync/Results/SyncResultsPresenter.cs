@@ -15,19 +15,23 @@ internal class SyncResultsPresenter(IAnsiConsole console, ILogger log, PreviewRe
         SyncJobResultsResponse results,
         IEnumerable<DiagnosticResponse> serverDiagnostics,
         IEnumerable<InstanceSnapshotResponse> progress,
+        IReadOnlyList<string> leftOut,
         bool isPreview
     )
     {
         var instances = results.Instances.Select(InstanceResults.From).ToList();
         var byName = instances.ToDictionary(x => x.Name, StringComparer.Ordinal);
 
-        // Instances a faulted run never reached have progress but no results
+        // Instances a faulted run never reached have progress but no results; left-out instances
+        // have neither
         var names = progress
             .Select(x => x.Name)
             .Union(byName.Keys, StringComparer.Ordinal)
+            .Union(leftOut, StringComparer.Ordinal)
             .ToList();
+        var leftOutSet = leftOut.ToHashSet(StringComparer.Ordinal);
 
-        console.Write(SyncResultsTable.Build(names, progress, byName));
+        console.Write(SyncResultsTable.Build(names, progress, byName, leftOutSet));
 
         if (isPreview)
         {
@@ -35,7 +39,7 @@ internal class SyncResultsPresenter(IAnsiConsole console, ILogger log, PreviewRe
         }
 
         var colors = new InstanceColors(names);
-        var notSynced = NotSynced.Build(names, byName);
+        var notSynced = NotSynced.Build(names, byName, leftOutSet);
         if (NotSyncedPanel.Build(notSynced, colors, console.Profile.Width, isPreview) is { } list)
         {
             console.WriteLine();
