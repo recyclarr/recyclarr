@@ -16,7 +16,7 @@ import {
   rejectedOutcomes,
   unreadableOutcomes,
   type SyncOutcome,
-} from "./sync-outcome"
+} from "@/lib/sync-outcome"
 
 const ACTIVE_JOB_STATUSES = new Set(["Pending", "Running"])
 

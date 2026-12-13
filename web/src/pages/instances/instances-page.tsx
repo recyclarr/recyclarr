@@ -25,6 +25,7 @@ import { InstanceStatusBadge } from "@/components/instance-status-badge"
 import { LoadFailedAlert } from "@/components/load-failed-alert"
 import { PageHeader } from "@/components/page-header"
 import { ProblemListAlert } from "@/components/problem-list-alert"
+import { SyncProblemsAlert } from "@/components/sync-problems-alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -43,8 +44,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 
-import { DeleteInstanceDialog } from "./delete-instance-dialog"
-import { InstanceFormSheet, type FormTarget } from "./instance-form-sheet"
+import { useSyncReports } from "@/hooks/use-sync-reports"
 import {
   errorMessage,
   instanceStatus,
@@ -53,8 +53,8 @@ import {
   SERVICE_NAMES,
 } from "@/lib/instance-display"
 
-import { ALL_INSTANCES, type SyncOutcome } from "./sync-outcome"
-import { useSyncTracking } from "./use-sync-tracking"
+import { DeleteInstanceDialog } from "./delete-instance-dialog"
+import { InstanceFormSheet, type FormTarget } from "./instance-form-sheet"
 
 /** A sync button's icon and label: a spinner and "Syncing" while busy. */
 function SyncLabel(props: { syncing: boolean; idle: string }) {
@@ -219,45 +219,6 @@ function NoInstances(props: { onAdd: () => void }) {
   )
 }
 
-/** Why an instance did not sync, and the sync whose results tell more, if it ran. */
-type SyncProblem = { reason: string; jobId?: string }
-
-/**
- * One alert for every instance whose latest sync, or refused start, did not sync, titled with
- * their count so no name repeats. Each line gives the one-line reason, which the card's badge
- * cannot say; a line for a sync that ran links to its results, with that instance first.
- */
-function SyncProblems(props: {
-  problems: ReadonlyMap<string, SyncProblem>
-  onDismiss: () => void
-}) {
-  const problems = [...props.problems].map(([name, { reason, jobId }]) => ({
-    id: name,
-    subject: name,
-    message: reason,
-    link: jobId
-      ? {
-          label: "Details",
-          to: "/syncs/$jobId" as const,
-          params: { jobId },
-          search: { instance: name },
-        }
-      : undefined,
-  }))
-  const instances = problems.filter((p) => p.subject !== ALL_INSTANCES).length
-  return (
-    <ProblemListAlert
-      title={
-        instances === 0
-          ? "No instances synced"
-          : `${instances} ${instances === 1 ? "instance" : "instances"} did not sync`
-      }
-      problems={problems}
-      onDismiss={props.onDismiss}
-    />
-  )
-}
-
 const sameTarget = (a: FormTarget, b: FormTarget) =>
   a.mode === b.mode &&
   (a.mode === "add" || (b.mode !== "add" && a.instance === b.instance))
@@ -285,10 +246,8 @@ export function InstancesPage(props: {
   onOpenInstanceChange: (name?: string) => void
 }) {
   const queryClient = useQueryClient()
-  const [syncProblems, setSyncProblems] = useState<
-    ReadonlyMap<string, SyncProblem>
-  >(new Map())
-  const { list, start, isBusy } = useSyncTracking(showOutcomes)
+  const sync = useSyncReports()
+  const { list, isBusy } = sync
   const diagnostics = useDiagnosticsList()
   const [adding, setAdding] = useState(false)
   const [deleteName, setDeleteName] = useState("")
@@ -308,32 +267,6 @@ export function InstancesPage(props: {
   const [formTarget, setFormTarget] = useState<FormTarget>({ mode: "add" })
   if (openTarget && !sameTarget(openTarget, formTarget)) {
     setFormTarget(openTarget)
-  }
-
-  function showOutcomes(outcomes: SyncOutcome[]) {
-    const synced = outcomes.filter((o) => o.synced).map((o) => o.name)
-    if (synced.length === 1) toast.success(`${synced[0]}: synced`)
-    if (synced.length > 1) toast.success(`${synced.length} instances synced`)
-    setSyncProblems((current) => {
-      const next = new Map(current)
-      for (const o of outcomes) {
-        if (o.synced) next.delete(o.name)
-        else next.set(o.name, { reason: o.reason, jobId: o.jobId })
-      }
-      return next
-    })
-  }
-
-  function startSync(names?: string[]) {
-    // A new Sync all request replaces the line of one the server refused
-    if (!names) {
-      setSyncProblems((current) => {
-        const next = new Map(current)
-        next.delete(ALL_INSTANCES)
-        return next
-      })
-    }
-    void start(names)
   }
 
   // A write can change other instances' status and the server's diagnostics too
@@ -373,7 +306,7 @@ export function InstancesPage(props: {
             <Button
               variant="outline"
               disabled={anySyncing || instances.every(isSkippedBySyncAll)}
-              onClick={() => startSync()}
+              onClick={() => sync.start()}
             >
               <SyncLabel syncing={anySyncing} idle="Sync all" />
             </Button>
@@ -398,9 +331,9 @@ export function InstancesPage(props: {
           onDismiss={() => props.onOpenInstanceChange(undefined)}
         />
       )}
-      <SyncProblems
-        problems={syncProblems}
-        onDismiss={() => setSyncProblems(new Map())}
+      <SyncProblemsAlert
+        problems={sync.problems}
+        onDismiss={sync.dismissProblems}
       />
       {list.isError && (
         <LoadFailedAlert
@@ -429,7 +362,7 @@ export function InstancesPage(props: {
                   key={i.name}
                   instance={i}
                   syncing={isBusy(i)}
-                  onSync={() => startSync([i.name])}
+                  onSync={() => sync.start([i.name])}
                   onOpen={() => props.onOpenInstanceChange(i.name)}
                   onDelete={() => {
                     setDeleteName(i.name)
