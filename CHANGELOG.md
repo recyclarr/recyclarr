@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Web UI: Text uses the Recursive typeface
+
 ## [9.1.0] - 2026-12-12
 
 ### Added

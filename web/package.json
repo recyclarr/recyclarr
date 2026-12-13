@@ -15,7 +15,7 @@
     "build-storybook": "bun run generate && storybook build"
   },
   "dependencies": {
-    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "@fontsource-variable/recursive": "^5.3.1",
     "@hookform/resolvers": "^7.0.12",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.108.6",
