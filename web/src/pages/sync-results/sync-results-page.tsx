@@ -9,8 +9,7 @@ import {
   type GetSyncJobResponse,
 } from "@/api/generated/recyclarr"
 import { LoadFailedAlert } from "@/components/load-failed-alert"
-import { PageHeader } from "@/components/page-header"
-import { PageStats, type PageStat } from "@/components/page-stats"
+import { PageHeader, type PageFact } from "@/components/page-header"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -44,20 +43,27 @@ const TITLE = "Sync results"
 /** How often the page checks a waiting or running sync. */
 const FOLLOW_MS = 1000
 
-function stats(view?: SyncResultsView): PageStat[] {
-  const result = view?.result && SYNC_RESULTS[view.result]
+const LOADING_FACTS: PageFact[] = [
+  { loading: true },
+  { loading: true },
+  { loading: true },
+]
+
+/**
+ * The sync's result, when it started or finished, what started it, and how many instances it
+ * includes. A time the server did not record is left out.
+ */
+function facts(view: SyncResultsView): PageFact[] {
+  const result = view.result && SYNC_RESULTS[view.result]
+  const count = view.instances.length
+  const { when } = view
   return [
-    {
-      label: "Result",
-      value: view && (result ? result.label : "Running"),
-      tone: result?.tone,
-    },
-    {
-      label: view?.when.label ?? "Finished",
-      value: view && (view.when.at ? timeAgo(view.when.at) : "Unknown"),
-    },
-    { label: "Started by", value: view?.startedBy },
-    { label: "Instances", value: view?.instances.length },
+    result ? { text: result.label, tone: result.tone } : { text: "Running" },
+    ...(when.at
+      ? [{ text: `${when.label.toLowerCase()} ${timeAgo(when.at)}` }]
+      : []),
+    { text: view.startedBy },
+    { text: count === 1 ? "1 instance" : `${count} instances` },
   ]
 }
 
@@ -242,7 +248,7 @@ export function SyncResultsPage(props: { jobId: string; focus?: string }) {
   if (job.data && isJobActive(job.data)) {
     const view = runningView(job.data, props.focus)
     return (
-      <Page stats={stats(view)} preview={view.preview}>
+      <Page facts={facts(view)} preview={view.preview}>
         <Results key="running" view={view} />
       </Page>
     )
@@ -263,7 +269,7 @@ export function SyncResultsPage(props: { jobId: string; focus?: string }) {
 
   if (!job.data || !results.data) {
     return (
-      <Page stats={stats()}>
+      <Page facts={LOADING_FACTS}>
         <Loading />
       </Page>
     )
@@ -271,7 +277,7 @@ export function SyncResultsPage(props: { jobId: string; focus?: string }) {
 
   const view = finishedView(job.data, results.data, props.focus)
   return (
-    <Page stats={stats(view)} preview={view.preview}>
+    <Page facts={facts(view)} preview={view.preview}>
       <Results key="finished" view={view} />
     </Page>
   )
@@ -280,7 +286,7 @@ export function SyncResultsPage(props: { jobId: string; focus?: string }) {
 const PREVIEW_LABEL = { text: "Preview", icon: Eye }
 
 function Page(props: {
-  stats?: PageStat[]
+  facts?: PageFact[]
   preview?: boolean
   children: ReactNode
 }) {
@@ -288,10 +294,9 @@ function Page(props: {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={TITLE}
+        facts={props.facts}
         label={props.preview ? PREVIEW_LABEL : undefined}
-      >
-        {props.stats && <PageStats stats={props.stats} />}
-      </PageHeader>
+      />
       {props.children}
     </div>
   )

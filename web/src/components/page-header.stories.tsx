@@ -1,15 +1,14 @@
-import { Clock, Eye, Plus, RefreshCw, Server } from "lucide-react"
+import { Eye, Plus, RefreshCw } from "lucide-react"
 import { expect } from "storybook/test"
 
 import preview from "../../.storybook/preview"
 import { Button } from "./ui/button"
 import { PageHeader } from "./page-header"
-import { PageStats } from "./page-stats"
 
 const meta = preview.meta({
   component: PageHeader,
   args: { title: "Overview" },
-  // Buttons and stats cannot be edited as raw data
+  // Buttons cannot be edited as raw data
   argTypes: { actions: { control: false }, children: { control: false } },
 })
 
@@ -22,27 +21,24 @@ export const Default = meta.story({
   },
 })
 
-/** Stats sit under the title, above the line. */
-export const WithStats = meta.story({
+/** Facts sit in one line under the title; a status fact takes its badge's color and icon. */
+export const WithFacts = meta.story({
   args: {
-    children: (
-      <PageStats
-        stats={[
-          { label: "Instances", value: 4, icon: Server },
-          { label: "Need attention", value: 2, tone: "bad" },
-          {
-            label: "Next sync",
-            value: "6:00 PM",
-            note: "last 3 hours ago",
-            icon: Clock,
-          },
-        ]}
-      />
-    ),
+    facts: [
+      { text: "4 instances" },
+      { text: "Nothing needs attention", tone: "good" },
+      { text: "next sync", value: "5:00 PM" },
+    ],
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText("Need attention")).toBeVisible()
+    await expect(canvas.getByText("Nothing needs attention")).toBeVisible()
+    await expect(canvas.getByText("5:00 PM")).toBeVisible()
   },
+})
+
+/** While their data loads: a placeholder shape for each fact. */
+export const FactsLoading = meta.story({
+  args: { facts: [{ loading: true }, { loading: true }] },
 })
 
 /** A page's main actions sit on the right and wrap below the title on narrow screens. */

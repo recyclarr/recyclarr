@@ -80,6 +80,7 @@ export type SyncResultsView = {
   /** How the whole sync went; absent while it waits or runs. */
   result?: SyncJobResultsResponse["status"]
   when: { label: "Started" | "Finished"; at?: string }
+  /** What started the sync, as a phrase such as "started by schedule". */
   startedBy: string
   preview: boolean
   /**
@@ -376,9 +377,12 @@ function ordered(instances: InstanceResultView[], focus?: string) {
 }
 
 const STARTED_BY: Record<string, string> = {
-  Scheduled: "Schedule",
-  Manual: "Manual",
+  Scheduled: "started by schedule",
+  Manual: "started manually",
 }
+
+const startedBy = (trigger: string) =>
+  STARTED_BY[trigger] ?? `started by ${trigger.toLowerCase()}`
 
 /** Whether the job waits or runs; its results exist only once it ends. */
 export const isJobActive = (job: GetSyncJobResponse) =>
@@ -394,7 +398,7 @@ export function runningView(
   return {
     running: true,
     when: { label: "Started", at: job.startedAt ?? job.createdAt },
-    startedBy: STARTED_BY[job.trigger] ?? job.trigger,
+    startedBy: startedBy(job.trigger),
     preview: job.preview,
     instances: ordered(job.progress.map(progressInstance), focus),
   }
@@ -418,7 +422,7 @@ export function finishedView(
     running: false,
     result: results.status,
     when: { label: "Finished", at: job.finishedAt ?? undefined },
-    startedBy: STARTED_BY[job.trigger] ?? job.trigger,
+    startedBy: startedBy(job.trigger),
     preview: job.preview,
     stoppedEarly:
       results.fault || job.status === "Interrupted"

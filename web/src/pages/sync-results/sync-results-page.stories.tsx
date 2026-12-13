@@ -124,7 +124,7 @@ export const Default = meta.story({
     const card = await instanceCard(canvas, "radarr-4k")
     await expectOpen(await rowBar(card, "Quality Profiles"), true)
     await expectOpen(await rowBar(card, "Custom Formats"), false)
-    await expect(canvas.getByText("Schedule")).toBeVisible()
+    await expect(canvas.getByText("started by schedule")).toBeVisible()
     await expectNoCurrentNav(canvas)
   },
 })
