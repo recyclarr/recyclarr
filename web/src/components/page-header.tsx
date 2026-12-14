@@ -61,8 +61,7 @@ function Facts(props: { facts: PageFact[] }) {
  * out a fact whose data cannot load; an alert on the page says why. Add a `description` only when
  * the title alone does not say what the page covers; never repeat the title in it. `label` is a
  * quiet gray tag beside the title for a mode that changes how to read the whole page, such as a
- * preview sync; never a status. `children` go under the title, above the line; use it only for
- * `PageStats`.
+ * preview sync; never a status.
  */
 export function PageHeader(props: {
   title: string
@@ -70,7 +69,6 @@ export function PageHeader(props: {
   description?: string
   label?: { text: string; icon: LucideIcon }
   actions?: ReactNode
-  children?: ReactNode
 }) {
   const { label } = props
   return (
@@ -99,7 +97,6 @@ export function PageHeader(props: {
           <div className="flex flex-wrap gap-2">{props.actions}</div>
         )}
       </div>
-      {props.children}
     </header>
   )
 }

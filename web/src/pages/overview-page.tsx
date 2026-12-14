@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { ChevronRight, Clock, Server } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 
 import { cn } from "cn"
 
@@ -14,14 +14,11 @@ import { useInstanceList } from "@/api/use-instance-list"
 import { InstanceDisabledBadge } from "@/components/instance-disabled-badge"
 import { InstanceStatusBadge } from "@/components/instance-status-badge"
 import { LoadFailedAlert } from "@/components/load-failed-alert"
-import { PageHeader } from "@/components/page-header"
-import { PageStats, type PageStat } from "@/components/page-stats"
+import { PageHeader, type PageFact } from "@/components/page-header"
 import { ProblemListAlert } from "@/components/problem-list-alert"
 import { Button } from "@/components/ui/button"
 import {
   Card,
-  CardAction,
-  CardContent,
   CardDescription,
   CardFooter,
   CardHeader,
@@ -33,7 +30,6 @@ import {
   instanceStatus,
   needsAttention,
   SERVICE_NAMES,
-  timeAgo,
   type InstanceStatus,
   type StatusKind,
 } from "@/lib/instance-display"
@@ -76,56 +72,49 @@ function clockTime(iso: string, now = new Date()) {
   })
 }
 
-/** The next scheduled sync and the last one, or that the schedule is off. */
-function nextSyncStat(
+/**
+ * The next scheduled sync, or that the schedule is off; left out when the schedule cannot load,
+ * and a placeholder while it loads.
+ */
+function nextSyncFact(
   schedule: SyncScheduleResponse | undefined,
   failed: boolean
-): PageStat {
-  const stat: PageStat = { label: "Next sync", icon: Clock }
-  if (failed) return { ...stat, value: "Unknown" }
-  if (!schedule) return stat
+): PageFact[] {
+  if (failed) return []
+  if (!schedule) return [{ loading: true }]
   if (!schedule.enabled || !schedule.nextOccurrence) {
-    return { ...stat, value: "Off" }
+    return [{ text: "sync schedule off" }]
   }
-  return {
-    ...stat,
-    value: clockTime(schedule.nextOccurrence),
-    note: schedule.previousOccurrence
-      ? `last ${timeAgo(schedule.previousOccurrence)}`
-      : "none yet",
-  }
+  return [{ text: "next sync", value: clockTime(schedule.nextOccurrence) }]
 }
 
-/** How many instances there are and need attention; unknown when the list cannot load. */
-function instanceStats(rows: Row[] | undefined, failed: boolean): PageStat[] {
-  if (failed || !rows) {
-    const value = failed ? "Unknown" : undefined
-    return [
-      { label: "Instances", value, icon: Server },
-      { label: "Need attention", value },
-    ]
+/**
+ * How many instances there are, and "Nothing needs attention" when none of them does; left out
+ * when the list cannot load, and a placeholder while it loads.
+ */
+function instanceFacts(rows: Row[] | undefined, failed: boolean): PageFact[] {
+  if (failed) return []
+  if (!rows) return [{ loading: true }]
+  const count: PageFact = {
+    text: rows.length === 1 ? "1 instance" : `${rows.length} instances`,
   }
-  const attention = rows.filter((r) =>
-    needsAttention(r.instance, r.status)
-  ).length
-  return [
-    { label: "Instances", value: rows.length, icon: Server },
-    {
-      label: "Need attention",
-      value: attention,
-      tone: attention > 0 ? "bad" : "good",
-    },
-  ]
+  const calm =
+    rows.length > 0 && !rows.some((r) => needsAttention(r.instance, r.status))
+  return calm
+    ? [count, { text: "Nothing needs attention", tone: "good" }]
+    : [count]
 }
 
 // The Disabled badge sits under the status badge, as on the instance cards
 function RowContent({ instance, status }: Row) {
   const service = SERVICE_NAMES[instance.service]
   return (
-    <span className="flex min-w-0 flex-1 items-start justify-between gap-2">
+    <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
       <span className="flex min-w-0 flex-col gap-1">
-        <span className="font-medium wrap-anywhere">{instance.name}</span>
-        <span className="text-muted-foreground">
+        <span className="text-base font-semibold wrap-anywhere">
+          {instance.name}
+        </span>
+        <span className="text-sm text-muted-foreground">
           {status.line ? `${service} · ${status.line}` : service}
         </span>
       </span>
@@ -137,11 +126,11 @@ function RowContent({ instance, status }: Row) {
   )
 }
 
-const ROW = "-mx-2 flex items-center gap-2 rounded-md px-2 py-3"
+const ROW = "flex items-center gap-4 rounded-lg bg-muted/60 p-4"
 
 const LINKED_ROW = cn(
   ROW,
-  "hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+  "hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
 )
 
 function RowChevron() {
@@ -196,45 +185,78 @@ function InstanceRow(row: Row) {
   )
 }
 
-function InstanceList(props: { rows: Row[] }) {
+function ManageLink() {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Instances</CardTitle>
-        <CardAction>
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/instances">
-              Manage instances <ChevronRight />
-            </Link>
-          </Button>
-        </CardAction>
-      </CardHeader>
-      <CardContent>
-        <ul className="divide-y" aria-label="Instances">
-          {props.rows.map((row) => (
-            <InstanceRow key={row.instance.name} {...row} />
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
+    <Button variant="ghost" size="sm" asChild>
+      <Link to="/instances">
+        Manage instances <ChevronRight />
+      </Link>
+    </Button>
+  )
+}
+
+/** A heading and its rows; the first section on the page also links to the Instances page. */
+function InstanceSection(props: {
+  title: string
+  rows: Row[]
+  manageLink?: boolean
+}) {
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <h2 className="font-heading text-lg font-semibold">{props.title}</h2>
+        {props.manageLink && <ManageLink />}
+      </div>
+      <ul className="flex flex-col gap-2" aria-label={props.title}>
+        {props.rows.map((row) => (
+          <InstanceRow key={row.instance.name} {...row} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/**
+ * Instances that need attention in their own section above the rest; when none does, one section
+ * with every instance.
+ */
+function InstanceSections(props: { rows: Row[] }) {
+  const attention = props.rows.filter((r) =>
+    needsAttention(r.instance, r.status)
+  )
+  if (attention.length === 0) {
+    return <InstanceSection title="Instances" rows={props.rows} manageLink />
+  }
+  const rest = props.rows.filter((r) => !attention.includes(r))
+  return (
+    <>
+      <InstanceSection
+        title={
+          attention.length === 1
+            ? "1 needs attention"
+            : `${attention.length} need attention`
+        }
+        rows={attention}
+        manageLink
+      />
+      {rest.length > 0 && (
+        <InstanceSection title="Everything else" rows={rest} />
+      )}
+    </>
   )
 }
 
 function Loading() {
   return (
-    <Card aria-busy>
-      <CardHeader aria-hidden>
-        <Skeleton className="h-5 w-24" />
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4" aria-hidden>
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="flex flex-col gap-2">
-            <Skeleton className="h-4 w-40" />
-            <Skeleton className="h-4 w-56" />
-          </div>
-        ))}
-      </CardContent>
-    </Card>
+    <div className="flex flex-col gap-3" aria-busy>
+      <Skeleton className="h-6 w-32" aria-hidden />
+      {[0, 1, 2].map((i) => (
+        <div key={i} className={cn(ROW, "flex-col items-start")} aria-hidden>
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="h-4 w-56" />
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -287,12 +309,11 @@ function ServerProblems(props: { diagnostics?: DiagnosticResponse[] }) {
 }
 
 /**
- * Whether syncs work and what needs attention, read-only: counts of instances and of those that
- * need attention and the next scheduled sync under the title, then the server's current problems,
- * then each instance's status with problems first. The counts always show; a value that cannot
- * load reads "Unknown", and an alert at the top says why and offers Try again. Rows follow every
- * sync the server runs, whatever started it, without a reload. The Instances page is where the
- * user changes things.
+ * Whether syncs work and what needs attention, read-only: the instance count and the next
+ * scheduled sync under the title, then the server's current problems, then the instances that
+ * need attention in their own section above the rest. A fact that cannot load is left out, and an
+ * alert at the top says why and offers Try again. Rows follow every sync the server runs,
+ * whatever started it, without a reload. The Instances page is where the user changes things.
  */
 export function OverviewPage() {
   const list = useInstanceList()
@@ -307,14 +328,13 @@ export function OverviewPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Overview">
-        <PageStats
-          stats={[
-            ...instanceStats(rows, list.isError),
-            nextSyncStat(schedule.data, schedule.isError),
-          ]}
-        />
-      </PageHeader>
+      <PageHeader
+        title="Overview"
+        facts={[
+          ...instanceFacts(rows, list.isError),
+          ...nextSyncFact(schedule.data, schedule.isError),
+        ]}
+      />
       {failed.length > 0 && (
         // One alert for every request that failed: they usually fail for the same reason
         <LoadFailedAlert
@@ -327,7 +347,7 @@ export function OverviewPage() {
       <ServerProblems diagnostics={diagnostics.data?.diagnostics} />
       {list.isPending && <Loading />}
       {rows?.length === 0 && <NoInstances />}
-      {rows && rows.length > 0 && <InstanceList rows={rows} />}
+      {rows && rows.length > 0 && <InstanceSections rows={rows} />}
     </div>
   )
 }

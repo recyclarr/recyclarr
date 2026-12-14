@@ -9,7 +9,7 @@ const meta = preview.meta({
   component: PageHeader,
   args: { title: "Overview" },
   // Buttons cannot be edited as raw data
-  argTypes: { actions: { control: false }, children: { control: false } },
+  argTypes: { actions: { control: false } },
 })
 
 /** Most pages: the title alone. */

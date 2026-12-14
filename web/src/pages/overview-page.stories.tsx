@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw"
-import { expect, userEvent, within } from "storybook/test"
+import { expect, userEvent, waitFor, within } from "storybook/test"
 
 import type {
   DiagnosticResponse,
@@ -93,36 +93,47 @@ const meta = preview.meta({
 
 const page = (context: PlayContext) => within(context.canvasElement)
 
-/** The card that lists the instances, once loaded. */
-async function instanceList(context: PlayContext) {
-  const list = await page(context).findByRole("list", { name: "Instances" })
-  return within(list)
+/** The page header, which holds the title and the line of facts under it. */
+function header(context: PlayContext) {
+  const title = page(context).getByRole("heading", { level: 1 })
+  const element = title.closest("header")
+  if (!element) throw new Error("No page header")
+  return element
 }
 
-/** The header stat with `label`, such as "Need attention", once its value has loaded. */
-async function stat(context: PlayContext, label: string) {
-  const term = await page(context).findByText(label, { selector: "dt" })
-  const group = term.parentElement
-  if (!group) throw new Error(`No stat named ${label}`)
-  return within(group)
+/** The rows of the section titled `name`, such as "2 need attention", once loaded. */
+async function section(context: PlayContext, name: string) {
+  const list = await page(context).findByRole("list", { name })
+  return within(list).getAllByRole("listitem")
+}
+
+/** Every instance row, in page order, once the instances have loaded. */
+async function allRows(context: PlayContext) {
+  await page(context).findAllByRole("heading", { level: 2 })
+  return page(context)
+    .getAllByRole("list")
+    .filter((list) => list.closest("section"))
+    .flatMap((list) => within(list).getAllByRole("listitem"))
 }
 
 /**
- * Each instance's status, problems first; the counts and the next scheduled sync above them. A
- * row with a last sync links to its results.
+ * Instances that need attention in their own section above the rest; the instance count and the
+ * next scheduled sync under the title. A row with a last sync links to its results.
  */
 export const Default = meta.story({
   play: async (context) => {
-    await expect(
-      await (await stat(context, "Instances")).findByText("4")
-    ).toBeVisible()
-    await expect(
-      (await stat(context, "Need attention")).getByText("2")
-    ).toBeVisible()
-    await expect(
-      await (await stat(context, "Next sync")).findByText("last 3 hours ago")
-    ).toBeVisible()
-    const rows = (await instanceList(context)).getAllByRole("listitem")
+    await expect(await section(context, "2 need attention")).toHaveLength(2)
+    await expect(header(context)).toHaveTextContent("4 instances")
+    await waitFor(() => expect(header(context)).toHaveTextContent("next sync"))
+    await expect(header(context)).not.toHaveTextContent(
+      "Nothing needs attention"
+    )
+    const everythingElse = await section(context, "Everything else")
+    await expect(everythingElse.map((r) => r.textContent)).toEqual([
+      expect.stringContaining("sonarr-main"),
+      expect.stringContaining("radarr-new"),
+    ])
+    const rows = await allRows(context)
     await expect(rows.map((r) => r.textContent)).toEqual([
       expect.stringContaining("radarr-4k"),
       expect.stringContaining("radarr-main"),
@@ -152,13 +163,18 @@ export const Default = meta.story({
   },
 })
 
-/** Nothing needs attention, and the server has no problems. */
+/**
+ * Nothing needs attention, and the server has no problems: one section lists every instance, and
+ * the facts say nothing needs attention.
+ */
 export const AllHealthy = meta.story({
   beforeEach: serving([SONARR_MAIN, RADARR_MAIN]),
   play: async (context) => {
+    await expect(await section(context, "Instances")).toHaveLength(2)
+    await expect(header(context)).toHaveTextContent("Nothing needs attention")
     await expect(
-      await (await stat(context, "Need attention")).findByText("0")
-    ).toBeVisible()
+      page(context).queryByRole("heading", { name: "Everything else" })
+    ).toBeNull()
     await expect(page(context).queryByRole("alert")).toBeNull()
   },
 })
@@ -171,7 +187,10 @@ export const Loading = meta.story({
   },
 })
 
-/** The instance list cannot load: its counts read Unknown, an alert replaces the rows, and Try again loads it. */
+/**
+ * The instance list cannot load: the instance count is left out, an alert replaces the rows, and
+ * Try again loads it.
+ */
 export const LoadFailed = meta.story({
   beforeEach: answering(
     http.get(INSTANCES, () => HttpResponse.error(), { once: true })
@@ -180,17 +199,16 @@ export const LoadFailed = meta.story({
     await expect(
       await page(context).findByText("Cannot load instances")
     ).toBeVisible()
-    await expect(
-      (await stat(context, "Need attention")).getByText("Unknown")
-    ).toBeVisible()
+    await waitFor(() => expect(header(context)).toHaveTextContent("next sync"))
+    await expect(header(context)).not.toHaveTextContent("instances")
     await userEvent.click(
       page(context).getByRole("button", { name: "Try again" })
     )
-    await instanceList(context)
+    await allRows(context)
   },
 })
 
-/** No instances yet: the counts read 0, with a sentence and a way to the page that adds them. */
+/** No instances yet: the count reads 0, with a sentence and a way to the page that adds them. */
 export const Empty = meta.story({
   beforeEach: serving([]),
   play: async (context) => {
@@ -200,9 +218,10 @@ export const Empty = meta.story({
     await expect(
       page(context).getByRole("link", { name: "Go to Instances" })
     ).toHaveAttribute("href", "/instances")
-    await expect(
-      (await stat(context, "Instances")).getByText("0")
-    ).toBeVisible()
+    await expect(header(context)).toHaveTextContent("0 instances")
+    await expect(header(context)).not.toHaveTextContent(
+      "Nothing needs attention"
+    )
   },
 })
 
@@ -239,6 +258,15 @@ export const ServerProblems = meta.story({
   },
 })
 
+/** The schedule has not run yet: the next sync still shows. */
+export const ScheduleNeverRan = meta.story({
+  beforeEach: serving(MIXED, { ...ON_SCHEDULE, previousOccurrence: null }),
+  play: async (context) => {
+    await allRows(context)
+    await waitFor(() => expect(header(context)).toHaveTextContent("next sync"))
+  },
+})
+
 /** The schedule is turned off. */
 export const ScheduleOff = meta.story({
   beforeEach: serving(MIXED, {
@@ -247,34 +275,27 @@ export const ScheduleOff = meta.story({
     nextOccurrence: null,
   }),
   play: async (context) => {
-    const next = await stat(context, "Next sync")
-    await expect(await next.findByText("Off")).toBeVisible()
-    // The label and "Off" alone: no note under it repeats that the schedule is off
-    const term = next.getByText("Next sync", { selector: "dt" })
-    await expect(term.parentElement).toHaveTextContent(/^Next sync\s*Off$/)
+    await allRows(context)
+    await expect(
+      await within(header(context)).findByText("sync schedule off")
+    ).toBeVisible()
+    await expect(header(context)).not.toHaveTextContent("next sync")
   },
 })
 
-/** The schedule has not run yet. */
-export const ScheduleNeverRan = meta.story({
-  beforeEach: serving(MIXED, { ...ON_SCHEDULE, previousOccurrence: null }),
-  play: async (context) => {
-    const next = await stat(context, "Next sync")
-    await expect(await next.findByText("none yet")).toBeVisible()
-  },
-})
-
-/** Only the schedule cannot load: an alert at the top says so, Next sync reads Unknown, and the rest shows. */
+/**
+ * Only the schedule cannot load: an alert at the top says so, the next sync is left out, and the
+ * rest shows.
+ */
 export const ScheduleLoadFailed = meta.story({
   beforeEach: answering(http.get(SCHEDULE, () => HttpResponse.error())),
   play: async (context) => {
     await expect(
       await page(context).findByText("Cannot load the schedule")
     ).toBeVisible()
-    await expect(
-      (await stat(context, "Next sync")).getByText("Unknown")
-    ).toBeVisible()
-    await instanceList(context)
+    await allRows(context)
+    await expect(header(context)).toHaveTextContent("4 instances")
+    await expect(header(context)).not.toHaveTextContent("sync")
   },
 })
 
@@ -304,7 +325,7 @@ export const ServerProblemsLoadFailed = meta.story({
     await expect(
       await page(context).findByText("Cannot load server problems")
     ).toBeVisible()
-    await instanceList(context)
+    await allRows(context)
   },
 })
 
@@ -318,8 +339,10 @@ export const Syncing = meta.story({
     },
   ]),
   play: async (context) => {
-    const list = await instanceList(context)
-    await expect(list.getByText("Syncing")).toBeVisible()
+    // A running sync sorts above settled instances
+    const rows = await section(context, "Instances")
+    await expect(rows[0]).toHaveTextContent("radarr-main")
+    await expect(within(rows[0]).getByText("Syncing")).toBeVisible()
   },
 })
 
@@ -327,7 +350,7 @@ let syncListRequests = 0
 
 /**
  * A sync started elsewhere ends while the page is open: the row turns from Syncing to its result
- * without a reload.
+ * without a reload, and moves into the section of instances that need attention.
  */
 export const SyncEnds = meta.story({
   beforeEach: [
@@ -348,12 +371,15 @@ export const SyncEnds = meta.story({
     ),
   ],
   play: async (context) => {
-    const list = await instanceList(context)
-    await expect(list.getByText("Syncing")).toBeVisible()
-    await expect(
-      await list.findByText("Partial", {}, { timeout: 5000 })
-    ).toBeVisible()
-    await expect(list.queryByText("Syncing")).toBeNull()
+    await section(context, "Instances")
+    await expect(page(context).getByText("Syncing")).toBeVisible()
+    const attention = await page(context).findByRole(
+      "list",
+      { name: "1 needs attention" },
+      { timeout: 5000 }
+    )
+    await expect(within(attention).getByText("Partial")).toBeVisible()
+    await expect(page(context).queryByText("Syncing")).toBeNull()
   },
 })
 
@@ -368,7 +394,8 @@ export const ConfigurationErrors = meta.story({
     RADARR_MAIN,
   ]),
   play: async (context) => {
-    const list = await instanceList(context)
+    await section(context, "2 need attention")
+    const list = page(context)
     const anime = list.getByRole("link", { name: /sonarr-anime/ })
     await expect(anime).toHaveAttribute(
       "href",
@@ -389,7 +416,7 @@ export const ConfigurationErrors = meta.story({
 
 /**
  * Disabled instances show a Disabled badge and follow every enabled instance. Their problems do
- * not count under Need attention until they are turned on.
+ * not need attention until they are turned on.
  */
 export const DisabledInstance = meta.story({
   beforeEach: serving([
@@ -398,10 +425,8 @@ export const DisabledInstance = meta.story({
     RADARR_MAIN,
   ]),
   play: async (context) => {
-    await expect(
-      await (await stat(context, "Need attention")).findByText("0")
-    ).toBeVisible()
-    const rows = (await instanceList(context)).getAllByRole("listitem")
+    const rows = await section(context, "Instances")
+    await expect(header(context)).toHaveTextContent("Nothing needs attention")
     await expect(rows.map((r) => r.textContent)).toEqual([
       expect.stringContaining("radarr-main"),
       expect.stringContaining("radarr-4k"),

@@ -32,7 +32,12 @@ up.
   never repeat the title in it. When the page has a main action for the whole page, such as "Add
   instance", it sits on the right of the header. On narrow screens the action wraps below the title.
   A gray label beside the title marks a mode that changes how to read the whole page, such as
-  "Preview" on a preview sync. It is never a status; statuses go in the page's stats.
+  "Preview" on a preview sync. It is never a status; statuses go in the page's facts.
+- What the user checks on every visit, such as counts and the next sync, goes in one line of facts
+  under the title, joined by middle dots ("4 instances · next sync 5:00 PM"). Pages pass the facts
+  as data to `PageHeader`, which decides how they look. A status fact, such as a sync's result,
+  takes the color and icon of its status badge. A fact that cannot load is left out; an alert on the
+  page says what did not load.
 - Form buttons (Save, Cancel) sit at the end of their form, whether the form is on a page, in a
   panel, or in a dialog. They never go in the page header.
 - Group related content in a `Card`. Arrange cards in a grid that starts at one column and adds
@@ -110,6 +115,9 @@ component's defaults. Remove a shortcut that a shadcn component brings with it.
 - An instance's current sync status always shows as `InstanceStatusBadge`, on every page. Lists
   meant for checking health, such as the Overview, add when the instance last synced; instance cards
   show the badge alone. Pages never derive or word instance status themselves.
+- A list meant for checking health puts the instances that need attention (enabled, with Error or
+  Partial) in their own section above the rest, headed with their count ("2 need attention"). When
+  none does, one section lists every instance.
 - A list row shows state, never the reason for it. The row links to the page that explains it: the
   sync results for a sync problem, the instance's panel for a configuration problem.
 - A card or row shows each state once. A disabled instance shows the Disabled badge under its status
