@@ -4,6 +4,8 @@ import { expect, userEvent, waitFor, within } from "storybook/test"
 import type {
   DiagnosticResponse,
   InstanceResponse,
+  SyncInstanceResultsResponse,
+  SyncJobResultsResponse,
   SyncScheduleResponse,
 } from "@/api/generated/recyclarr"
 import { AppFrame } from "@/components/app-frame"
@@ -22,6 +24,7 @@ import {
   RADARR_MAIN,
   SONARR_ANIME_INVALID,
   SONARR_MAIN,
+  shown,
   SONARR_MAIN_REJECTED,
   type PlayContext,
 } from "./instances/story-fixtures"
@@ -208,7 +211,10 @@ export const LoadFailed = meta.story({
   },
 })
 
-/** No instances yet: the count reads 0, with a sentence and a way to the page that adds them. */
+/**
+ * No instances yet: the count reads 0, Sync all is disabled, and a sentence leads to the page
+ * that adds them.
+ */
 export const Empty = meta.story({
   beforeEach: serving([]),
   play: async (context) => {
@@ -222,6 +228,9 @@ export const Empty = meta.story({
     await expect(header(context)).not.toHaveTextContent(
       "Nothing needs attention"
     )
+    await expect(
+      page(context).getByRole("button", { name: "Sync all" })
+    ).toBeDisabled()
   },
 })
 
@@ -371,15 +380,17 @@ export const SyncEnds = meta.story({
     ),
   ],
   play: async (context) => {
-    await section(context, "Instances")
-    await expect(page(context).getByText("Syncing")).toBeVisible()
+    const rows = await section(context, "Instances")
+    await expect(within(rows[0]).getByText("Syncing")).toBeVisible()
     const attention = await page(context).findByRole(
       "list",
       { name: "1 needs attention" },
-      { timeout: 5000 }
+      SYNC_WAIT
     )
     await expect(within(attention).getByText("Partial")).toBeVisible()
-    await expect(page(context).queryByText("Syncing")).toBeNull()
+    await expect(
+      page(context).getByRole("button", { name: "Sync all" })
+    ).toBeEnabled()
   },
 })
 
@@ -435,5 +446,175 @@ export const DisabledInstance = meta.story({
     await expect(within(rows[0]).queryByText("Disabled")).toBeNull()
     await expect(within(rows[1]).getByText("Disabled")).toBeVisible()
     await expect(within(rows[2]).getByText("Disabled")).toBeVisible()
+  },
+})
+
+// Sync all
+
+const SYNC_JOBS = "/api/v1/sync/jobs"
+const SYNC_JOB = "/api/v1/sync/jobs/:id"
+const SYNC_RESULTS = "/api/v1/sync/jobs/:id/results"
+
+/** Instance list requests since Sync all started; none before it. */
+let listsSinceSyncAll: number | undefined
+
+const result = (
+  instance: InstanceResponse,
+  status: SyncInstanceResultsResponse["status"],
+  fields: Partial<SyncInstanceResultsResponse> = {}
+) =>
+  ({
+    name: instance.name,
+    service: instance.service,
+    status,
+    pipelines: {},
+    ...fields,
+  }) as SyncInstanceResultsResponse
+
+/**
+ * A server whose Sync all includes every instance: the list request right after the start shows
+ * it running, and the one after that shows its `results` as each instance's last sync. With
+ * `running`, the sync never ends.
+ */
+function syncAllServing(
+  instances: InstanceResponse[],
+  results: SyncInstanceResultsResponse[],
+  options: { running?: boolean } = {}
+) {
+  const ended = () =>
+    !options.running && listsSinceSyncAll !== undefined && listsSinceSyncAll > 1
+  const listed = () =>
+    instances.map((instance): InstanceResponse => {
+      if (listsSinceSyncAll === undefined) return instance
+      if (!ended()) return { ...instance, activeSync: { jobId: SYNC_JOB_ID } }
+      const done = results.find((r) => r.name === instance.name)
+      if (!done) return instance
+      return {
+        ...instance,
+        lastSync: {
+          jobId: SYNC_JOB_ID,
+          finishedAt: new Date().toISOString(),
+          status: done.status,
+          failure: done.failure,
+        },
+      }
+    })
+  return [
+    () => {
+      listsSinceSyncAll = undefined
+    },
+    answering(
+      http.get(INSTANCES, () => {
+        if (listsSinceSyncAll !== undefined) listsSinceSyncAll += 1
+        return HttpResponse.json({ instances: listed() })
+      }),
+      http.post(SYNC_JOBS, () => {
+        listsSinceSyncAll = 0
+        return HttpResponse.json(
+          {
+            id: SYNC_JOB_ID,
+            status: "Pending",
+            createdAt: new Date().toISOString(),
+          },
+          { status: 202 }
+        )
+      }),
+      http.get(SYNC_JOB, () =>
+        HttpResponse.json({
+          id: SYNC_JOB_ID,
+          status: ended() ? "Succeeded" : "Running",
+        })
+      ),
+      http.get(SYNC_RESULTS, () => {
+        const body: SyncJobResultsResponse = {
+          id: SYNC_JOB_ID,
+          status: results.every((r) => r.status === "succeeded")
+            ? "succeeded"
+            : "failed",
+          instances: results,
+        }
+        return HttpResponse.json(body)
+      })
+    ),
+  ]
+}
+
+/** A sync ends after the next poll, a second later; its result can take a few polls to show. */
+const SYNC_WAIT = { timeout: 5000 }
+
+async function syncAll(context: PlayContext) {
+  await allRows(context)
+  await userEvent.click(page(context).getByRole("button", { name: "Sync all" }))
+}
+
+/** Sync all runs: the button shows a spinner and is disabled, and every row shows Syncing. */
+export const SyncAllRunning = meta.story({
+  beforeEach: syncAllServing([SONARR_MAIN, RADARR_MAIN], [], {
+    running: true,
+  }),
+  play: async (context) => {
+    await syncAll(context)
+    await expect(
+      await page(context).findByRole("button", { name: "Syncing" })
+    ).toBeDisabled()
+    const rows = await section(context, "Instances")
+    for (const row of rows) {
+      await expect(within(row).getByText("Syncing")).toBeVisible()
+    }
+  },
+})
+
+/** Sync all ends and every instance synced: a pop-up says so, and no alert shows. */
+export const SyncAllSucceeded = meta.story({
+  beforeEach: syncAllServing(
+    [SONARR_MAIN, RADARR_MAIN],
+    [result(SONARR_MAIN, "succeeded"), result(RADARR_MAIN, "succeeded")]
+  ),
+  play: async (context) => {
+    await syncAll(context)
+    await shown(page(context).findByText("2 instances synced", {}, SYNC_WAIT))
+    await expect(
+      await page(context).findByRole("button", { name: "Sync all" })
+    ).toBeEnabled()
+    await expect(page(context).queryByRole("alert")).toBeNull()
+  },
+})
+
+/**
+ * Sync all ends with a failure: a pop-up for the instance that synced, an alert with the reason
+ * and a link to the results for the one that did not, and that row moves under need attention.
+ */
+export const SyncAllFailed = meta.story({
+  beforeEach: syncAllServing(
+    [SONARR_MAIN, RADARR_MAIN],
+    [
+      result(SONARR_MAIN, "succeeded"),
+      result(RADARR_MAIN, "failed", { failure: "serviceUnavailable" }),
+    ]
+  ),
+  play: async (context) => {
+    await syncAll(context)
+    await shown(page(context).findByText("sonarr-main: synced", {}, SYNC_WAIT))
+    const alert = await page(context).findByRole("alert", {}, SYNC_WAIT)
+    await expect(alert).toHaveTextContent("1 instance did not sync")
+    await expect(
+      within(alert).getByRole("link", { name: "Details for radarr-main" })
+    ).toHaveAttribute("href", `/syncs/${SYNC_JOB_ID}?instance=radarr-main`)
+    const attention = await section(context, "1 needs attention")
+    await expect(attention[0]).toHaveTextContent("radarr-main")
+  },
+})
+
+/** The server cannot start Sync all: one alert line for all instances says why. */
+export const SyncAllRefused = meta.story({
+  beforeEach: answering(http.post(SYNC_JOBS, () => HttpResponse.error())),
+  play: async (context) => {
+    await syncAll(context)
+    const alert = await page(context).findByRole("alert", {}, SYNC_WAIT)
+    await expect(alert).toHaveTextContent("No instances synced")
+    await expect(alert).toHaveTextContent("Cannot reach the Recyclarr server")
+    await expect(
+      page(context).getByRole("button", { name: "Sync all" })
+    ).toBeEnabled()
   },
 })

@@ -10,12 +10,13 @@ import {
   type InstanceResponse,
   type SyncScheduleResponse,
 } from "@/api/generated/recyclarr"
-import { useInstanceList } from "@/api/use-instance-list"
 import { InstanceDisabledBadge } from "@/components/instance-disabled-badge"
 import { InstanceStatusBadge } from "@/components/instance-status-badge"
 import { LoadFailedAlert } from "@/components/load-failed-alert"
 import { PageHeader, type PageFact } from "@/components/page-header"
 import { ProblemListAlert } from "@/components/problem-list-alert"
+import { SyncLabel } from "@/components/sync-label"
+import { SyncProblemsAlert } from "@/components/sync-problems-alert"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -25,9 +26,11 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useSyncReports } from "@/hooks/use-sync-reports"
 import {
   errorMessage,
   instanceStatus,
+  isSkippedBySyncAll,
   needsAttention,
   SERVICE_NAMES,
   type InstanceStatus,
@@ -46,9 +49,15 @@ const KIND_ORDER: Record<StatusKind, number> = {
 type Row = { instance: InstanceResponse; status: InstanceStatus }
 
 // Disabled instances wait until the user is ready, so they follow every enabled one
-function sortedRows(instances: InstanceResponse[]): Row[] {
+function sortedRows(
+  instances: InstanceResponse[],
+  isBusy: (instance: InstanceResponse) => boolean
+): Row[] {
   return instances
-    .map((instance) => ({ instance, status: instanceStatus(instance) }))
+    .map((instance) => ({
+      instance,
+      status: instanceStatus(instance, isBusy(instance)),
+    }))
     .sort(
       (a, b) =>
         Number(b.instance.enabled) - Number(a.instance.enabled) ||
@@ -309,17 +318,21 @@ function ServerProblems(props: { diagnostics?: DiagnosticResponse[] }) {
 }
 
 /**
- * Whether syncs work and what needs attention, read-only: the instance count and the next
- * scheduled sync under the title, then the server's current problems, then the instances that
- * need attention in their own section above the rest. A fact that cannot load is left out, and an
- * alert at the top says why and offers Try again. Rows follow every sync the server runs,
- * whatever started it, without a reload. The Instances page is where the user changes things.
+ * Whether syncs work and what needs attention: the instance count and the next scheduled sync
+ * under the title, then the server's current problems, then the instances that need attention in
+ * their own section above the rest. A fact that cannot load is left out, and an alert at the top
+ * says why and offers Try again. Sync all starts a sync of every instance it covers; rows follow
+ * every sync the server runs, whatever started it, without a reload, and each sync's result shows
+ * as `useSyncReports` describes. The Instances page is where the user changes instances.
  */
 export function OverviewPage() {
-  const list = useInstanceList()
+  const sync = useSyncReports()
+  const { list, isBusy } = sync
   const schedule = useSyncGetSchedule()
   const diagnostics = useDiagnosticsList()
-  const rows = list.data && sortedRows(list.data.instances)
+  const instances = list.data?.instances ?? []
+  const rows = list.data && sortedRows(instances, isBusy)
+  const anySyncing = instances.some(isBusy)
   const failed = [
     { name: "instances", query: list },
     { name: "the schedule", query: schedule },
@@ -334,6 +347,14 @@ export function OverviewPage() {
           ...instanceFacts(rows, list.isError),
           ...nextSyncFact(schedule.data, schedule.isError),
         ]}
+        actions={
+          <Button
+            disabled={anySyncing || instances.every(isSkippedBySyncAll)}
+            onClick={() => sync.start()}
+          >
+            <SyncLabel syncing={anySyncing} idle="Sync all" />
+          </Button>
+        }
       />
       {failed.length > 0 && (
         // One alert for every request that failed: they usually fail for the same reason
@@ -344,6 +365,10 @@ export function OverviewPage() {
           onRetry={() => failed.forEach((f) => void f.query.refetch())}
         />
       )}
+      <SyncProblemsAlert
+        problems={sync.problems}
+        onDismiss={sync.dismissProblems}
+      />
       <ServerProblems diagnostics={diagnostics.data?.diagnostics} />
       {list.isPending && <Loading />}
       {rows?.length === 0 && <NoInstances />}

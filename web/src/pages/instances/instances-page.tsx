@@ -1,14 +1,6 @@
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import {
-  Eye,
-  LoaderCircle,
-  Lock,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Trash2,
-} from "lucide-react"
+import { Eye, Lock, Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -25,6 +17,7 @@ import { InstanceStatusBadge } from "@/components/instance-status-badge"
 import { LoadFailedAlert } from "@/components/load-failed-alert"
 import { PageHeader } from "@/components/page-header"
 import { ProblemListAlert } from "@/components/problem-list-alert"
+import { SyncLabel } from "@/components/sync-label"
 import { SyncProblemsAlert } from "@/components/sync-problems-alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -55,19 +48,6 @@ import {
 
 import { DeleteInstanceDialog } from "./delete-instance-dialog"
 import { InstanceFormSheet, type FormTarget } from "./instance-form-sheet"
-
-/** A sync button's icon and label: a spinner and "Syncing" while busy. */
-function SyncLabel(props: { syncing: boolean; idle: string }) {
-  return props.syncing ? (
-    <>
-      <LoaderCircle className="animate-spin" /> Syncing
-    </>
-  ) : (
-    <>
-      <RefreshCw /> {props.idle}
-    </>
-  )
-}
 
 /**
  * One instance: its name, service, status badge, and a Disabled badge under the status when it is
