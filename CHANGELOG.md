@@ -9,6 +9,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Web UI: Overview lists instances that need attention above the rest and can sync all instances.
+  Overview and Sync results sum up the page in one line under the title
 - Web UI: Text uses the Recursive typeface
 
 ## [9.1.0] - 2026-12-12
