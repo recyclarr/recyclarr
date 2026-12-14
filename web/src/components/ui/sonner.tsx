@@ -11,10 +11,10 @@ import {
 /**
  * Shows the pop-up messages sent with `toast()` from "sonner": short messages for a success, such
  * as a finished save or sync, that fade out on their own. Call `toast.success()`; `AppFrame`
- * already renders the `Toaster`, once per app. Name the item and the outcome. Failures use an
- * `Alert` on the page instead. Colors come from the theme tokens, so it follows light and dark
- * mode without its own theme setting. Sonner's Alt+T shortcut to the messages is off; shortcuts
- * are designed, not inherited (UX rules).
+ * already renders the `Toaster`, once per app. Name the item and the outcome. Failures use a
+ * `MessageAlert` on the page instead. Colors come from the theme tokens, so it follows light and
+ * dark mode without its own theme setting. Sonner's Alt+T shortcut to the messages is off;
+ * shortcuts are designed, not inherited (UX rules).
  */
 const Toaster = ({ ...props }: ToasterProps) => {
   return (

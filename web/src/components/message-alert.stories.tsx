@@ -3,17 +3,17 @@ import { expect, fn } from "storybook/test"
 import { withStoryRouter } from "@/lib/story-router"
 
 import preview from "../../.storybook/preview"
-import { ProblemListAlert } from "./problem-list-alert"
+import { MessageAlert } from "./message-alert"
 
 const meta = preview.meta({
-  component: ProblemListAlert,
+  component: MessageAlert,
 })
 
 /** Problems that stay until fixed: no Dismiss button. */
 export const Default = meta.story({
   args: {
     title: "Cannot read 2 configuration files",
-    problems: [
+    messages: [
       {
         id: "broken",
         subject: "configs/broken.yml",
@@ -28,12 +28,22 @@ export const Default = meta.story({
   },
 })
 
-/** Sync results the user can dismiss, with each kind of reason. */
+/** One failure, told in one sentence. */
+export const SingleMessage = meta.story({
+  args: {
+    title: "radarr-4k: delete failed",
+    messages: [
+      "Cannot reach the Recyclarr server. Check that it runs, then try again.",
+    ],
+  },
+})
+
+/** A result the user can dismiss, with each kind of reason. */
 export const Dismissible = meta.story({
   args: {
     title: "4 instances did not sync",
     onDismiss: fn(),
-    problems: [
+    messages: [
       {
         id: "sonarr-main",
         subject: "sonarr-main",
@@ -50,18 +60,16 @@ export const Dismissible = meta.story({
         message: "Did not finish.",
       },
       {
-        id: "sonarr-anime",
-        subject: "sonarr-anime",
-        message:
-          "Fix its configuration first: Shares its base URL with radarr-main",
-      },
-      {
         id: "all",
         subject: "All instances",
         message:
           "Cannot reach the Recyclarr server. Check that it runs, then try again.",
       },
     ],
+  },
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Dismiss" }))
+    await expect(args.onDismiss).toHaveBeenCalled()
   },
 })
 
@@ -71,7 +79,7 @@ export const WithLinks = meta.story({
   args: {
     title: "2 instances did not sync",
     onDismiss: fn(),
-    problems: [
+    messages: [
       {
         id: "sonarr-main",
         subject: "sonarr-main",
@@ -99,12 +107,42 @@ export const WithLinks = meta.story({
   },
 })
 
-/** Problems that need a look but break nothing, each a whole sentence with no item to name. */
+const LOAD_FAILED = {
+  title: "Cannot load instances",
+  messages: [
+    "Cannot reach the Recyclarr server. Check that it runs, then try again.",
+  ],
+  onRetry: fn(),
+}
+
+/** A request that failed: Try again asks once more. */
+export const Retry = meta.story({
+  args: LOAD_FAILED,
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Try again" }))
+    await expect(args.onRetry).toHaveBeenCalled()
+  },
+})
+
+/** While the retry runs, its button is disabled and spins. */
+export const Retrying = meta.story({
+  args: { ...LOAD_FAILED, retrying: true },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("button", { name: "Try again" })
+    ).toBeDisabled()
+  },
+})
+
+/**
+ * Problems that need a look but break nothing, each a whole sentence with no item to name. A link
+ * reads as its title, never a raw URL.
+ */
 export const Warning = meta.story({
   args: {
     title: "2 server warnings",
     severity: "warning",
-    problems: [
+    messages: [
       {
         id: "setting",
         message:
@@ -113,8 +151,25 @@ export const Warning = meta.story({
       {
         id: "env",
         message:
-          "CRON_SCHEDULE is no longer used; set `server.schedule.cron` in settings.yml instead. See https://recyclarr.dev/guide/upgrade-guide/v9.0/#cron-schedule",
+          "CRON_SCHEDULE is no longer used; set `server.schedule.cron` in settings.yml instead. See the [v9.0 upgrade guide](https://recyclarr.dev/guide/upgrade-guide/v9.0/#cron-schedule).",
       },
     ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("link", { name: "v9.0 upgrade guide" })
+    ).toHaveAttribute(
+      "href",
+      "https://recyclarr.dev/guide/upgrade-guide/v9.0/#cron-schedule"
+    )
+  },
+})
+
+/** A notice that is not a problem. */
+export const Info = meta.story({
+  args: {
+    title: "Your session ended",
+    severity: "info",
+    messages: ["Sign in again to continue."],
   },
 })

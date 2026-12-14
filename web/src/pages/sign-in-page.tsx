@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
-import { CircleAlert, Info, LoaderCircle, RefreshCw } from "lucide-react"
+import { LoaderCircle } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
@@ -13,7 +13,7 @@ import {
 } from "@/api/generated/recyclarr"
 import logo from "@/assets/recyclarr.svg"
 import { errorMessage } from "@/lib/instance-display"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { MessageAlert } from "@/components/message-alert"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -73,26 +73,12 @@ function LoadFailedCard(props: {
 }) {
   return (
     <CardContent>
-      <Alert variant="destructive">
-        <CircleAlert />
-        <AlertTitle>Cannot load sign-in</AlertTitle>
-        <AlertDescription>
-          <p>{props.reason}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={props.retrying}
-            onClick={props.onRetry}
-          >
-            {props.retrying ? (
-              <LoaderCircle className="animate-spin" />
-            ) : (
-              <RefreshCw />
-            )}
-            Retry
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <MessageAlert
+        title="Cannot load sign-in"
+        messages={[props.reason]}
+        retrying={props.retrying}
+        onRetry={props.onRetry}
+      />
     </CardContent>
   )
 }
@@ -218,11 +204,10 @@ function callbackErrorMessage(reason: string): Message {
 
 function FailureAlert(props: { message: Message }) {
   return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{props.message.title}</AlertTitle>
-      <AlertDescription>{props.message.detail}</AlertDescription>
-    </Alert>
+    <MessageAlert
+      title={props.message.title}
+      messages={[props.message.detail]}
+    />
   )
 }
 
@@ -280,11 +265,11 @@ function SignInCard(props: {
     )
   } else if (props.sessionEnded) {
     message = (
-      <Alert>
-        <Info />
-        <AlertTitle>Your session ended</AlertTitle>
-        <AlertDescription>Sign in again to continue.</AlertDescription>
-      </Alert>
+      <MessageAlert
+        title="Your session ended"
+        severity="info"
+        messages={["Sign in again to continue."]}
+      />
     )
   }
 

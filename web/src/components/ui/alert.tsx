@@ -19,9 +19,8 @@ const alertVariants = cva(
 )
 
 /**
- * A message about the whole page or section, shown above its content. Use `default` for
- * information the user should notice, and `destructive` for errors that stop the page from
- * working. Errors about one field go under that field instead.
+ * The box `MessageAlert` is built from. Pages and other components use `MessageAlert`, never this
+ * directly (lint enforces it), so every alert looks the same.
  */
 function Alert({
   className,

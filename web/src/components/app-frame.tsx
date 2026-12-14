@@ -1,21 +1,10 @@
 import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import {
-  CircleAlert,
-  LoaderCircle,
-  LogOut,
-  X,
-  type LucideIcon,
-} from "lucide-react"
+import { LoaderCircle, LogOut, type LucideIcon } from "lucide-react"
 
 import logo from "@/assets/recyclarr.svg"
 import { BackLink, type BackLinkProps } from "@/components/back-link"
-import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert"
+import { MessageAlert } from "@/components/message-alert"
 import { Button } from "@/components/ui/button"
 import {
   Sidebar,
@@ -77,24 +66,15 @@ function UserFooter({ user }: { user: SignedInUser }) {
 
 function SignOutFailedAlert({ user }: { user: SignedInUser }) {
   return (
-    <Alert variant="destructive" className="mb-6">
-      <CircleAlert />
-      <AlertTitle>Sign-out failed</AlertTitle>
-      <AlertDescription>
-        Cannot reach the Recyclarr server, so you are still signed in. Check
-        that the server runs, then sign out again.
-      </AlertDescription>
-      <AlertAction>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Dismiss"
-          onClick={user.onDismissSignOutFailure}
-        >
-          <X />
-        </Button>
-      </AlertAction>
-    </Alert>
+    <div className="mb-6">
+      <MessageAlert
+        title="Sign-out failed"
+        messages={[
+          "Cannot reach the Recyclarr server, so you are still signed in. Check that the server runs, then sign out again.",
+        ]}
+        onDismiss={user.onDismissSignOutFailure}
+      />
+    </div>
   )
 }
 

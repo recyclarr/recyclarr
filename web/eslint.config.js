@@ -43,6 +43,24 @@ export default defineConfig([
     },
   },
   {
+    files: ["**/*.{ts,tsx}"],
+    ignores: ["src/components/ui/**", "src/components/message-alert.tsx"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "(^|/)ui/alert(\\.tsx?)?$",
+              message:
+                "Use MessageAlert so every alert looks the same; when it lacks something a case needs, add a parameter to it.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // shadcn component source styles its own internals
     files: ["src/components/ui/**"],
     rules: {

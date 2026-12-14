@@ -1,6 +1,6 @@
-import { useState, type FormEvent, type ReactNode } from "react"
+import { useState, type FormEvent } from "react"
 import { useMutation } from "@tanstack/react-query"
-import { CircleAlert, LoaderCircle, PlugZap, X } from "lucide-react"
+import { LoaderCircle, PlugZap } from "lucide-react"
 import { toast } from "sonner"
 
 import { ApiError } from "@/api/fetch"
@@ -14,12 +14,7 @@ import {
   type SupportedServices,
   type TestSavedInstanceRequest,
 } from "@/api/generated/recyclarr"
-import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-  AlertTitle,
-} from "@/components/ui/alert"
+import { MessageAlert } from "@/components/message-alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -175,20 +170,8 @@ function saveErrors(error: unknown): ServerErrors {
 /** Why the server does not use the instance's latest settings, and what syncs do meanwhile. */
 function ProblemAlert(props: { instance: InstanceResponse; errors: string[] }) {
   const effect = problemEffect(props.instance)
-  if (!effect || props.errors.length === 0) return null
-  return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{effect}</AlertTitle>
-      <AlertDescription>
-        <ul className="list-disc pl-4">
-          {props.errors.map((e) => (
-            <li key={e}>{e}</li>
-          ))}
-        </ul>
-      </AlertDescription>
-    </Alert>
-  )
+  if (!effect) return null
+  return <MessageAlert title={effect} messages={props.errors} />
 }
 
 function FieldError(props: { field: CheckedField; error?: string }) {
@@ -212,31 +195,6 @@ function describeProps(field: CheckedField, error?: string, hintId?: string) {
     "aria-invalid": error ? true : undefined,
     "aria-describedby": describedBy || undefined,
   }
-}
-
-function ResultAlert(props: {
-  title: string
-  children: ReactNode
-  onDismiss: () => void
-}) {
-  return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>{props.title}</AlertTitle>
-      <AlertDescription>{props.children}</AlertDescription>
-      <AlertAction>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Dismiss"
-          onClick={props.onDismiss}
-        >
-          <X />
-        </Button>
-      </AlertAction>
-    </Alert>
-  )
 }
 
 /** A connection test; success shows a pop-up, and a failure stays on the mutation for an alert. */
@@ -443,20 +401,18 @@ function InstanceForm({ instance, takenNames, onSaved }: InstanceFormProps) {
 
       <SheetFooter className="flex-col gap-3">
         {test.isError && (
-          <ResultAlert
+          <MessageAlert
             title={`Cannot connect to ${test.variables.label}`}
+            messages={[errorMessage(test.error)]}
             onDismiss={test.reset}
-          >
-            {errorMessage(test.error)}
-          </ResultAlert>
+          />
         )}
-        {write.isError && generalSaveErrors.length > 0 && (
-          <ResultAlert
+        {write.isError && (
+          <MessageAlert
             title={`${originalName ?? write.variables.name}: save failed`}
+            messages={generalSaveErrors}
             onDismiss={write.reset}
-          >
-            {generalSaveErrors.join(" ")}
-          </ResultAlert>
+          />
         )}
         {/* One row when the panel fits all three buttons; otherwise Test connection spans the
             top and Cancel and Save share the row below */}

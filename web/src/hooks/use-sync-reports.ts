@@ -1,17 +1,52 @@
 import { useState } from "react"
 import { toast } from "sonner"
 
-import type { SyncProblem } from "@/components/sync-problems-alert"
+import type { AlertLine } from "@/components/message-alert"
 import { useSyncTracking } from "@/hooks/use-sync-tracking"
 import { ALL_INSTANCES, type SyncOutcome } from "@/lib/sync-outcome"
+
+/** Why an instance did not sync, and the sync whose results tell more, if it ran. */
+type SyncProblem = { reason: string; jobId?: string }
+
+/**
+ * The alert for instances whose latest sync, or refused start, did not sync, titled with their
+ * count so no name repeats. Each line gives the one-line reason, which a status badge cannot say;
+ * a line for a sync that ran links to its results, with that instance first. A refused Sync all
+ * shows as one line for all instances.
+ */
+function problemsAlert(problems: ReadonlyMap<string, SyncProblem>) {
+  const messages = [...problems].map(
+    ([name, { reason, jobId }]): AlertLine => ({
+      id: name,
+      subject: name,
+      message: reason,
+      link: jobId
+        ? {
+            label: "Details",
+            to: "/syncs/$jobId",
+            params: { jobId },
+            search: { instance: name },
+          }
+        : undefined,
+    })
+  )
+  const count = messages.filter((m) => m.subject !== ALL_INSTANCES).length
+  return {
+    title:
+      count === 0
+        ? "No instances synced"
+        : `${count} ${count === 1 ? "instance" : "instances"} did not sync`,
+    messages,
+  }
+}
 
 /**
  * Starts syncs and reports how every sync the server runs ends, whatever started it, for a page
  * that shows them (`useSyncTracking` describes how syncs are followed). Instances that synced get
- * a pop-up message; each that did not gets an entry in `problems` for `SyncProblemsAlert`, kept
- * until a later sync of that instance succeeds or the user dismisses the alert. A new Sync all
- * request replaces the entry of one the server refused. State lives in the page that calls it, so
- * each page reports only the syncs that end while it is open.
+ * a pop-up message; each that did not gets a line in `problemsAlert`, the props of a
+ * `MessageAlert`, kept until a later sync of that instance succeeds or the user dismisses the
+ * alert. A new Sync all request replaces the line of one the server refused. State lives in the
+ * page that calls it, so each page reports only the syncs that end while it is open.
  */
 export function useSyncReports() {
   const [problems, setProblems] = useState<ReadonlyMap<string, SyncProblem>>(
@@ -49,7 +84,9 @@ export function useSyncReports() {
     list,
     start: startSync,
     isBusy,
-    problems,
-    dismissProblems: () => setProblems(new Map()),
+    problemsAlert: {
+      ...problemsAlert(problems),
+      onDismiss: () => setProblems(new Map()),
+    },
   }
 }

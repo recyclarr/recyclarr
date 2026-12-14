@@ -1,7 +1,7 @@
 import { useState } from "react"
-import { CircleAlert, LoaderCircle } from "lucide-react"
+import { LoaderCircle } from "lucide-react"
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { MessageAlert } from "@/components/message-alert"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -58,11 +58,10 @@ export function DeleteInstanceDialog(props: {
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && (
-          <Alert variant="destructive">
-            <CircleAlert />
-            <AlertTitle>{props.name}: delete failed</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+          <MessageAlert
+            title={`${props.name}: delete failed`}
+            messages={[error]}
+          />
         )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>

@@ -129,8 +129,8 @@ component's defaults. Remove a shortcut that a shadcn component brings with it.
 ## Result messages
 
 - Success (saved, sync finished): a short pop-up message that fades out on its own.
-- Failure: an `Alert` on the page that stays until the problem is fixed or the user dismisses it.
-  Errors about one field show under that field instead.
+- Failure: a `MessageAlert` on the page that stays until the problem is fixed or the user dismisses
+  it. Errors about one field show under that field instead.
 - Messages name the item and the outcome, for example "radarr-4k: sync failed".
 
 ## Destructive actions
@@ -143,8 +143,8 @@ component's defaults. Remove a shortcut that a shadcn component brings with it.
 
 ## Errors
 
-- If a page cannot load its data, it shows a `destructive` `Alert` in place of the content, with the
-  reason and a way to retry.
+- If a page cannot load its data, it shows a `MessageAlert` in place of the content, with the reason
+  and Try again.
 - The exception: the Settings page shows no error alerts. A value it cannot load from the server,
   such as the server's version, reads "unknown" in place of the value.
 - Never show raw error codes or stack traces alone. Add a plain sentence about what happened and

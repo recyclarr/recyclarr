@@ -12,11 +12,9 @@ import {
 } from "@/api/generated/recyclarr"
 import { InstanceDisabledBadge } from "@/components/instance-disabled-badge"
 import { InstanceStatusBadge } from "@/components/instance-status-badge"
-import { LoadFailedAlert } from "@/components/load-failed-alert"
+import { MessageAlert } from "@/components/message-alert"
 import { PageHeader, type PageFact } from "@/components/page-header"
-import { ProblemListAlert } from "@/components/problem-list-alert"
 import { SyncLabel } from "@/components/sync-label"
-import { SyncProblemsAlert } from "@/components/sync-problems-alert"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -296,22 +294,22 @@ function ServerProblems(props: { diagnostics?: DiagnosticResponse[] }) {
   const warnings = all.filter((d) => d.severity !== "error")
   return (
     <>
-      <ProblemListAlert
+      <MessageAlert
         title={
           errors.length === 1
             ? "1 server problem"
             : `${errors.length} server problems`
         }
-        problems={lines(errors)}
+        messages={lines(errors)}
       />
-      <ProblemListAlert
+      <MessageAlert
         severity="warning"
         title={
           warnings.length === 1
             ? "1 server warning"
             : `${warnings.length} server warnings`
         }
-        problems={lines(warnings)}
+        messages={lines(warnings)}
       />
     </>
   )
@@ -358,17 +356,14 @@ export function OverviewPage() {
       />
       {failed.length > 0 && (
         // One alert for every request that failed: they usually fail for the same reason
-        <LoadFailedAlert
+        <MessageAlert
           title={`Cannot load ${listed(failed.map((f) => f.name))}`}
-          reason={errorMessage(failed[0].query.error)}
+          messages={[errorMessage(failed[0].query.error)]}
           retrying={failed.some((f) => f.query.isFetching)}
           onRetry={() => failed.forEach((f) => void f.query.refetch())}
         />
       )}
-      <SyncProblemsAlert
-        problems={sync.problems}
-        onDismiss={sync.dismissProblems}
-      />
+      <MessageAlert {...sync.problemsAlert} />
       <ServerProblems diagnostics={diagnostics.data?.diagnostics} />
       {list.isPending && <Loading />}
       {rows?.length === 0 && <NoInstances />}

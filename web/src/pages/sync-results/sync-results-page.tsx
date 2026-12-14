@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { CircleAlert, Eye } from "lucide-react"
+import { Eye } from "lucide-react"
 
 import { ApiError, UnexpectedResponseError } from "@/api/fetch"
 import {
@@ -8,9 +8,8 @@ import {
   useSyncGetResults,
   type GetSyncJobResponse,
 } from "@/api/generated/recyclarr"
-import { LoadFailedAlert } from "@/components/load-failed-alert"
+import { MessageAlert } from "@/components/message-alert"
 import { PageHeader, type PageFact } from "@/components/page-header"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -138,15 +137,14 @@ function DidNotRun(props: { job: GetSyncJobResponse }) {
 /** The one place the page says the sync stopped early, and why when the server logged it. */
 function StoppedEarly(props: { reference?: string }) {
   return (
-    <Alert variant="destructive">
-      <CircleAlert />
-      <AlertTitle>The sync did not finish</AlertTitle>
-      <AlertDescription>
-        {props.reference
-          ? `Unexpected error. Server log reference: ${props.reference}.`
-          : "The server stopped during the sync."}
-      </AlertDescription>
-    </Alert>
+    <MessageAlert
+      title="The sync did not finish"
+      messages={[
+        props.reference
+          ? `Unexpected error. Server log reference: \`${props.reference}\`.`
+          : "The server stopped during the sync.",
+      ]}
+    />
   )
 }
 
@@ -226,9 +224,9 @@ export function SyncResultsPage(props: { jobId: string; focus?: string }) {
         {isGone(job.error) ? (
           <NoLongerAvailable />
         ) : (
-          <LoadFailedAlert
+          <MessageAlert
             title="Cannot load this sync"
-            reason={errorMessage(job.error)}
+            messages={[errorMessage(job.error)]}
             retrying={job.isFetching}
             onRetry={() => void job.refetch()}
           />
@@ -257,9 +255,9 @@ export function SyncResultsPage(props: { jobId: string; focus?: string }) {
   if (results.isError) {
     return (
       <Page>
-        <LoadFailedAlert
+        <MessageAlert
           title="Cannot load the sync results"
-          reason={errorMessage(results.error)}
+          messages={[errorMessage(results.error)]}
           retrying={results.isFetching}
           onRetry={() => void results.refetch()}
         />

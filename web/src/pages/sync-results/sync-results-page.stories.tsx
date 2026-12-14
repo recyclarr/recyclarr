@@ -313,11 +313,13 @@ export const Interrupted = meta.story({
 export const Faulted = meta.story({
   beforeEach: serving(FAULTED_JOB, FAULTED_RESULTS),
   play: async ({ canvas }) => {
-    const alert = within(await canvas.findByRole("alert"))
-    await expect(alert.getByText("The sync did not finish")).toBeVisible()
+    const alert = await canvas.findByRole("alert")
     await expect(
-      alert.getByText("Unexpected error. Server log reference: 7f3a9c2e.")
+      within(alert).getByText("The sync did not finish")
     ).toBeVisible()
+    await expect(alert).toHaveTextContent(
+      "Unexpected error. Server log reference: 7f3a9c2e."
+    )
     await expectStoppedInstances(canvas)
   },
 })

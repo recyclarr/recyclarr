@@ -71,14 +71,16 @@ export const Checking = meta.story({
   },
 })
 
-/** The server cannot be reached: an alert replaces the form, with Retry. */
+/** The server cannot be reached: an alert replaces the form, with Try again. */
 export const LoadFailed = meta.story({
   beforeEach: ({ msw }) => {
     msw.use(http.get(OPTIONS, () => HttpResponse.error()))
   },
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("Cannot load sign-in")).toBeVisible()
-    await expect(canvas.getByRole("button", { name: "Retry" })).toBeEnabled()
+    await expect(
+      canvas.getByRole("button", { name: "Try again" })
+    ).toBeEnabled()
   },
 })
 

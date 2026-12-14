@@ -14,11 +14,9 @@ import {
 } from "@/api/generated/recyclarr"
 import { InstanceDisabledBadge } from "@/components/instance-disabled-badge"
 import { InstanceStatusBadge } from "@/components/instance-status-badge"
-import { LoadFailedAlert } from "@/components/load-failed-alert"
+import { MessageAlert } from "@/components/message-alert"
 import { PageHeader } from "@/components/page-header"
-import { ProblemListAlert } from "@/components/problem-list-alert"
 import { SyncLabel } from "@/components/sync-label"
-import { SyncProblemsAlert } from "@/components/sync-problems-alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -166,13 +164,13 @@ function unreadableFiles(diagnostics: DiagnosticResponse[] = []) {
 function FilesUnreadable(props: { files: ReturnType<typeof unreadableFiles> }) {
   const count = props.files.length
   return (
-    <ProblemListAlert
+    <MessageAlert
       title={
         count === 1
           ? "Cannot read a configuration file"
           : `Cannot read ${count} configuration files`
       }
-      problems={props.files.map((f) => ({
+      messages={props.files.map((f) => ({
         id: f.id,
         subject: f.file ?? "All configuration files",
         message: f.error,
@@ -299,26 +297,18 @@ export function InstancesPage(props: {
 
       <FilesUnreadable files={unreadableFiles(diagnostics.data?.diagnostics)} />
       {unknownName && (
-        <ProblemListAlert
+        <MessageAlert
           title="Instance not found"
           severity="warning"
-          problems={[
-            {
-              id: unknownName,
-              message: `No instance named \`${unknownName}\` is configured.`,
-            },
-          ]}
+          messages={[`No instance named \`${unknownName}\` is configured.`]}
           onDismiss={() => props.onOpenInstanceChange(undefined)}
         />
       )}
-      <SyncProblemsAlert
-        problems={sync.problems}
-        onDismiss={sync.dismissProblems}
-      />
+      <MessageAlert {...sync.problemsAlert} />
       {list.isError && (
-        <LoadFailedAlert
+        <MessageAlert
           title="Cannot load instances"
-          reason={errorMessage(list.error)}
+          messages={[errorMessage(list.error)]}
           retrying={list.isFetching}
           onRetry={() => void list.refetch()}
         />
