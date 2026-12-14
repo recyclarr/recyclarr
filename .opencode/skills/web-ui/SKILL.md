@@ -50,10 +50,17 @@ so later work adds behavior without changing what the user saw.
 1. Update the catalog first: add or change each component the spec needs, with its stories,
    before any page uses it. Choose components with Storybook's `docs show`. Never defer a spec
    state because the catalog lacks a component.
-   - Before adding a UI piece, search the catalog and the existing pages for the same pattern.
-     When a page already has it, move it into the catalog and use it in both places.
+   - Before adding a UI piece, search the catalog and the existing pages for pieces with the same
+     role (an alert, a list row, a header), even when content, controls, or severity differ.
+     Extend the closest with a data parameter. Add a new component only when extending would
+     change a look the user reviewed, and give that reason in the review stop. When a page holds
+     the piece, move it into the catalog and use it in both places.
    - Catalog components take data, not markup or styling, so every use looks the same. When
      merging variants, keep the look the user already reviewed; ask when it is unclear which.
+   - A function that only turns data into another component's props is not a component; keep it
+     beside the data, in the hook or helper that owns it.
+   - When the catalog owns a role, add a lint rule that stops pages from building it from the
+     primitive directly (`eslint.config.js`).
    - Describe what each component with stories is for and when to use it in a JSDoc comment on
      the component, shadcn files included; re-add it when the shadcn CLI overwrites a file. The
      Storybook docs tools read neither `parameters.docs.description` nor a comment above a CSF 4
