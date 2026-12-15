@@ -22,7 +22,7 @@ RECYCLARR_AUTH_OIDC_REDIRECT_URL = "http://localhost:{{ env.WEB_PORT }}/api/v1/a
 
 [tools]
 # The Helm chart's values.schema.json is generated, so a helm-schema update can change it
-"aqua:dadav/helm-schema" = "0.24.0"
+"aqua:dadav/helm-schema" = "0.25.0"
 # CI installs bun from this file, so pin it; uv, pre-commit, and helm match the versions CI pins
 # in .github/ (Renovate groups each tool's updates into one PR)
 bun = "1.4.5"
