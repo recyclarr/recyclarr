@@ -101,7 +101,7 @@ jobs:
       # Same Bun as developers get from .config/mise.toml. No cache: this output ships in
       # releases, and a cache shared with other runs could poison it.
       - name: Setup Bun
-        uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.9
           install_args: bun
