@@ -39,8 +39,8 @@
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Exporter.Prometheus.AspNetCore" Version="1.21.0-beta.1" />
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
-    <PackageVersion Include="Refit.HttpClientFactory" Version="18.1.0" />
-    <PackageVersion Include="Refit.Reflection" Version="18.1.0" />
+    <PackageVersion Include="Refit.HttpClientFactory" Version="18.2.1" />
+    <PackageVersion Include="Refit.Reflection" Version="18.2.1" />
     <PackageVersion Include="Refitter.MSBuild" Version="2.4.5" />
     <PackageVersion Include="Quartz" Version="4.9.2" />
     <PackageVersion Include="Riok.Mapperly" Version="4.3.1" />
