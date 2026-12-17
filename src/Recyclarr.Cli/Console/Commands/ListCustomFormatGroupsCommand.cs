@@ -14,6 +14,7 @@ namespace Recyclarr.Cli.Console.Commands;
 internal class ListCustomFormatGroupsCommand(
     ILogger log,
     IAnsiConsole console,
+    StandardStreams streams,
     ServerConnectionFactory connections
 ) : AsyncCommand<ListCustomFormatGroupsCommand.CliSettings>
 {
@@ -57,9 +58,9 @@ internal class ListCustomFormatGroupsCommand(
         );
         log.Information("Custom format groups: {@Groups}", groups.Select(g => g.TrashId));
 
-        if (settings.Raw)
+        if (settings.IsTsv)
         {
-            OutputRaw(groups);
+            OutputTsv(groups);
         }
         else
         {
@@ -69,7 +70,7 @@ internal class ListCustomFormatGroupsCommand(
         return (int)ExitStatus.Succeeded;
     }
 
-    private void OutputRaw(IReadOnlyCollection<GuideCustomFormatGroupSummaryResponse> groups)
+    private void OutputTsv(IReadOnlyCollection<GuideCustomFormatGroupSummaryResponse> groups)
     {
         foreach (var group in groups)
         {
@@ -77,7 +78,7 @@ internal class ListCustomFormatGroupsCommand(
             {
                 var required = cf.Required.ToString().ToLowerInvariant();
                 var isDefault = cf.Default.ToString().ToLowerInvariant();
-                console.WriteRawLine(
+                streams.Out.WriteLine(
                     $"{group.TrashId}\t{group.Name}\t{cf.TrashId}\t{cf.Name}\t{required}\t{isDefault}"
                 );
             }

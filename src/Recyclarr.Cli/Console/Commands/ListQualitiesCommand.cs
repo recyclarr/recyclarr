@@ -13,6 +13,7 @@ namespace Recyclarr.Cli.Console.Commands;
 internal class ListQualitiesCommand(
     ILogger log,
     IAnsiConsole console,
+    StandardStreams streams,
     ServerConnectionFactory connections
 ) : AsyncCommand<ListQualitiesCommand.CliSettings>
 {
@@ -41,9 +42,9 @@ internal class ListQualitiesCommand(
         );
         log.Information("Quality definition types: {@Types}", qualitySizes.Select(q => q.Type));
 
-        if (settings.Raw)
+        if (settings.IsTsv)
         {
-            OutputRaw(qualitySizes);
+            OutputTsv(qualitySizes);
         }
         else
         {
@@ -53,11 +54,11 @@ internal class ListQualitiesCommand(
         return (int)ExitStatus.Succeeded;
     }
 
-    private void OutputRaw(IReadOnlyCollection<GuideQualitySummaryResponse> qualitySizes)
+    private void OutputTsv(IReadOnlyCollection<GuideQualitySummaryResponse> qualitySizes)
     {
         foreach (var q in qualitySizes)
         {
-            console.WriteRawLine(q.Type);
+            streams.Out.WriteLine(q.Type);
         }
     }
 

@@ -13,6 +13,7 @@ namespace Recyclarr.Cli.Console.Commands;
 internal class ListCustomFormatsCommand(
     ILogger log,
     IAnsiConsole console,
+    StandardStreams streams,
     ServerConnectionFactory connections
 ) : AsyncCommand<ListCustomFormatsCommand.CliSettings>
 {
@@ -50,9 +51,9 @@ internal class ListCustomFormatsCommand(
         log.Debug("Found {Count} custom formats for {Service}", items.Count, settings.Service);
         log.Information("Custom formats: {@CustomFormats}", items.Select(cf => cf.TrashId));
 
-        if (settings.Raw)
+        if (settings.IsTsv)
         {
-            OutputCustomFormatsRaw(items);
+            OutputCustomFormatsTsv(items);
         }
         else if (items.Count == 0)
         {
@@ -66,12 +67,12 @@ internal class ListCustomFormatsCommand(
         }
     }
 
-    private void OutputCustomFormatsRaw(IReadOnlyCollection<GuideCustomFormatSummaryResponse> items)
+    private void OutputCustomFormatsTsv(IReadOnlyCollection<GuideCustomFormatSummaryResponse> items)
     {
         foreach (var cf in items)
         {
             var category = cf.Category ?? "";
-            console.WriteRawLine($"{cf.TrashId}\t{cf.Name}\t{category}");
+            streams.Out.WriteLine($"{cf.TrashId}\t{cf.Name}\t{category}");
         }
     }
 

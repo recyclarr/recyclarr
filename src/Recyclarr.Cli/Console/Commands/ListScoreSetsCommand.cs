@@ -13,6 +13,7 @@ namespace Recyclarr.Cli.Console.Commands;
 internal class ListScoreSetsCommand(
     ILogger log,
     IAnsiConsole console,
+    StandardStreams streams,
     ServerConnectionFactory connections
 ) : AsyncCommand<ListScoreSetsCommand.CliSettings>
 {
@@ -37,9 +38,9 @@ internal class ListScoreSetsCommand(
         log.Debug("Found {Count} score sets for {Service}", scoreSets.Count, settings.Service);
         log.Information("Score sets: {@ScoreSets}", scoreSets);
 
-        if (settings.Raw)
+        if (settings.IsTsv)
         {
-            OutputRaw(scoreSets);
+            OutputTsv(scoreSets);
         }
         else
         {
@@ -49,11 +50,11 @@ internal class ListScoreSetsCommand(
         return (int)ExitStatus.Succeeded;
     }
 
-    private void OutputRaw(IReadOnlyCollection<string> scoreSets)
+    private void OutputTsv(IReadOnlyCollection<string> scoreSets)
     {
         foreach (var set in scoreSets)
         {
-            console.WriteRawLine(set);
+            streams.Out.WriteLine(set);
         }
     }
 

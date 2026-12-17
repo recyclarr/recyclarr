@@ -41,6 +41,8 @@ internal abstract class CliServerHttpFixture : ServerHttpFixture
 
     private readonly CliHost _cli;
     private readonly TestConsole _cliConsole = new TestConsole().Width(200);
+    private readonly StringWriter _stdout = new();
+    private readonly StringWriter _stderr = new();
     private readonly RecordingLogger _cliLog = new();
 
     private readonly Lazy<ServerConnection> _connection;
@@ -119,6 +121,18 @@ internal abstract class CliServerHttpFixture : ServerHttpFixture
     /// <c>--log</c> write nothing here.
     /// </summary>
     protected string ConsoleOutput => _cliConsole.Output;
+
+    /// <summary>
+    /// What the CLI wrote to the process's stdout directly: the data of machine-readable output
+    /// (<c>--format</c>).
+    /// </summary>
+    protected string StandardOutput => _stdout.ToString();
+
+    /// <summary>
+    /// What the CLI wrote to stderr. With machine-readable output, the console's messages (errors,
+    /// warnings) land here instead of in <see cref="ConsoleOutput"/>.
+    /// </summary>
+    protected string StandardError => _stderr.ToString();
 
     /// <summary>
     /// The CLI's console. It starts non-interactive and without ANSI control sequences in its
@@ -202,6 +216,8 @@ internal abstract class CliServerHttpFixture : ServerHttpFixture
     public void DisposeCli()
     {
         _cli.Dispose();
+        _stdout.Dispose();
+        _stderr.Dispose();
     }
 
     private void RegisterCliStubs(ContainerBuilder builder)
@@ -212,6 +228,7 @@ internal abstract class CliServerHttpFixture : ServerHttpFixture
             CreateDefaultClient(_cli.Resolve<HttpTrafficLogHandler>())
         );
         builder.RegisterInstance(_cliConsole).As<IAnsiConsole>();
+        builder.RegisterInstance(new StandardStreams(_stdout, _stderr));
         builder.RegisterInstance(_cliLog).As<ILogger>();
     }
 

@@ -3,7 +3,7 @@ using Spectre.Console;
 
 namespace Recyclarr.Cli.Console.Setup;
 
-internal class ConsoleSetupTask(IAnsiConsole console) : IGlobalSetupTask
+internal class ConsoleSetupTask(IAnsiConsole console, StandardStreams streams) : IGlobalSetupTask
 {
     public void OnStart(BaseCommandSettings cmd)
     {
@@ -15,9 +15,11 @@ internal class ConsoleSetupTask(IAnsiConsole console) : IGlobalSetupTask
             console.Profile.Capabilities.Interactive = false;
         }
 
-        // Raw mode: configure for clean TSV output
-        if (cmd is ListCommandSettings { Raw: true })
+        // Machine output: the command writes its data to stdout itself, so the console's messages
+        // (errors, warnings) move to stderr where they cannot corrupt that data.
+        if (cmd.IsMachineOutput)
         {
+            console.Profile.Out = new AnsiConsoleOutput(streams.Error);
             console.Profile.Capabilities.Interactive = false;
         }
     }

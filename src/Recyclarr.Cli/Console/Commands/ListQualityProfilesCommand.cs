@@ -14,6 +14,7 @@ namespace Recyclarr.Cli.Console.Commands;
 internal class ListQualityProfilesCommand(
     ILogger log,
     IAnsiConsole console,
+    StandardStreams streams,
     ServerConnectionFactory connections
 ) : AsyncCommand<ListQualityProfilesCommand.CliSettings>
 {
@@ -53,9 +54,9 @@ internal class ListQualityProfilesCommand(
         log.Debug("Found {Count} quality profiles for {Service}", profiles.Count, settings.Service);
         log.Information("Quality profiles: {@QualityProfiles}", profiles.Select(p => p.TrashId));
 
-        if (settings.Raw)
+        if (settings.IsTsv)
         {
-            OutputRaw(profiles);
+            OutputTsv(profiles);
         }
         else
         {
@@ -65,11 +66,11 @@ internal class ListQualityProfilesCommand(
         return (int)ExitStatus.Succeeded;
     }
 
-    private void OutputRaw(IReadOnlyCollection<GuideQualityProfileSummaryResponse> profiles)
+    private void OutputTsv(IReadOnlyCollection<GuideQualityProfileSummaryResponse> profiles)
     {
         foreach (var profile in profiles)
         {
-            console.WriteRawLine($"{profile.TrashId}\t{profile.Name}\t{profile.TrashUrl}");
+            streams.Out.WriteLine($"{profile.TrashId}\t{profile.Name}\t{profile.TrashUrl}");
         }
     }
 

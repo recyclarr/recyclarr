@@ -28,18 +28,30 @@ internal sealed class KebabCaseEnumTypeConverter<TEnum> : TypeConverter
             return base.ConvertFrom(context, culture, value);
         }
 
-        foreach (var enumValue in Enum.GetValues<TEnum>())
+        if (TryParse(stringValue, out var enumValue))
         {
-            if (ToKebabCase(enumValue).Equals(stringValue, StringComparison.OrdinalIgnoreCase))
-            {
-                return enumValue;
-            }
+            return enumValue;
         }
 
         throw new InvalidOperationException(
             $"'{stringValue}' is not a valid value for {typeof(TEnum).Name}. "
                 + $"Valid values: {string.Join(", ", KebabCaseNames())}"
         );
+    }
+
+    public static bool TryParse(string value, out TEnum result)
+    {
+        foreach (var enumValue in Enum.GetValues<TEnum>())
+        {
+            if (ToKebabCase(enumValue).Equals(value, StringComparison.OrdinalIgnoreCase))
+            {
+                result = enumValue;
+                return true;
+            }
+        }
+
+        result = default;
+        return false;
     }
 
     public override object? ConvertTo(

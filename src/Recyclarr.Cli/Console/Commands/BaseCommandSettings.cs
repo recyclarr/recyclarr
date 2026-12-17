@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Recyclarr.Cli.Console.Helpers;
+using Spectre.Console;
 using Spectre.Console.Cli;
 
 namespace Recyclarr.Cli.Console.Commands;
@@ -23,4 +24,29 @@ internal class BaseCommandSettings : CommandSettings
     /// silenced, so the level has no visible effect there.
     /// </summary>
     public CliLogLevel EffectiveLogLevel => LogLevel.IsSet ? LogLevel.Value : CliLogLevel.Info;
+
+    /// <summary>
+    /// True when the command prints machine-readable data instead of its human interface. Stdout
+    /// then carries only that data, and errors and warnings go to stderr.
+    /// </summary>
+    public virtual bool IsMachineOutput => false;
+
+    /// <summary>
+    /// Warnings for deprecated options on this command line, shown before the command runs.
+    /// </summary>
+    public virtual IReadOnlyList<string> Deprecations => [];
+
+    /// <summary>
+    /// Log mode replaces console output with log lines, so a script asking for machine-readable
+    /// data would silently get log lines instead.
+    /// </summary>
+    public override ValidationResult Validate()
+    {
+        return IsMachineOutput && IsLogMode
+            ? ValidationResult.Error(
+                "Cannot use --format with --log. "
+                    + "Use --format for machine-readable output or --log for diagnostics."
+            )
+            : ValidationResult.Success();
+    }
 }

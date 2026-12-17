@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
-using Recyclarr.Cli.Console.Helpers;
 using Recyclarr.Cli.Server;
 using Recyclarr.Client.V1;
 using Recyclarr.Platform;
@@ -14,6 +13,7 @@ namespace Recyclarr.Cli.Console.Commands;
 internal class ConfigListTemplatesCommand(
     ServerConnectionFactory connections,
     IAnsiConsole console,
+    StandardStreams streams,
     ILogger log
 ) : AsyncCommand<ConfigListTemplatesCommand.CliSettings>
 {
@@ -65,12 +65,13 @@ internal class ConfigListTemplatesCommand(
             log.Information("{Service} {Kind}: {@Ids}", group.Key, kind, group.Select(e => e.Id));
         }
 
-        if (settings.Raw)
+        if (settings.IsTsv)
         {
             foreach (var entry in entries)
             {
                 var fields = new[] { ServiceName(entry.Service), entry.Id, entry.Profile };
-                console.WriteRawLine(string.Join('\t', fields.OfType<string>()));
+                var row = string.Join('\t', fields.OfType<string>());
+                await streams.Out.WriteLineAsync(row.AsMemory(), ct);
             }
 
             return (int)ExitStatus.Succeeded;

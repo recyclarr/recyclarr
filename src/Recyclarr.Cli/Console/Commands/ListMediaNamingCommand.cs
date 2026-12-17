@@ -13,6 +13,7 @@ namespace Recyclarr.Cli.Console.Commands;
 internal class ListMediaNamingCommand(
     ILogger log,
     IAnsiConsole console,
+    StandardStreams streams,
     ServerConnectionFactory connections
 ) : AsyncCommand<ListMediaNamingCommand.CliSettings>
 {
@@ -65,15 +66,14 @@ internal class ListMediaNamingCommand(
             log.Information("Naming {Type} keys: {@Keys}", type, formats.Select(f => f.Key));
         }
 
-        if (settings.Raw)
+        if (settings.IsTsv)
         {
             foreach (var (type, _, formats) in lists)
             {
                 foreach (var format in formats)
                 {
-                    console.WriteRawLine(
-                        $"{type}\t{format.Key}\t{VersionLabel(format)}\t{format.Format}"
-                    );
+                    var row = $"{type}\t{format.Key}\t{VersionLabel(format)}\t{format.Format}";
+                    await streams.Out.WriteLineAsync(row.AsMemory(), ct);
                 }
             }
 

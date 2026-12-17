@@ -84,10 +84,86 @@ internal sealed class ServerBackedCommandsHttpTest : CliServerHttpFixture
     {
         AddGuide();
 
+        var exitCode = await RunCliAsync("list", "custom-formats", "radarr", "--format", "tsv");
+
+        exitCode.Should().Be(0);
+        StandardOutput.Should().Be("cf-hdr\tHDR\tHDR Formats" + Environment.NewLine);
+    }
+
+    /// <summary>
+    /// The console folds lines at its width; TSV rows must stay one line each whatever their
+    /// length.
+    /// </summary>
+    [Test]
+    public async Task Tsv_rows_longer_than_the_console_stay_on_one_line()
+    {
+        AddGuide();
+        var longName = new string('x', 300);
+        Fs.AddFile(
+            Fs.CurrentDirectory().SubDirectory("guide", "cf").File("long.json"),
+            new MockFileData(
+                $$"""{ "trash_id": "cf-long", "name": "{{longName}}", "specifications": [] }"""
+            )
+        );
+
+        var exitCode = await RunCliAsync("list", "custom-formats", "radarr", "--format", "tsv");
+
+        exitCode.Should().Be(0);
+        StandardOutput.Should().Contain($"cf-long\t{longName}\t");
+    }
+
+    [Test]
+    public async Task Raw_prints_the_same_data_as_tsv_and_warns_on_stderr_that_it_is_deprecated()
+    {
+        AddGuide();
+
         var exitCode = await RunCliAsync("list", "custom-formats", "radarr", "--raw");
 
         exitCode.Should().Be(0);
-        ConsoleOutput.Should().Contain("cf-hdr\tHDR");
+        StandardOutput.Should().Be("cf-hdr\tHDR\tHDR Formats" + Environment.NewLine);
+        StandardError.Should().Contain("--raw is deprecated").And.Contain("--format tsv");
+    }
+
+    [Test]
+    public async Task An_error_with_tsv_output_goes_to_stderr_and_leaves_stdout_empty()
+    {
+        AddGuide();
+        WriteCliSettings("server:\n  base_url: http://localhost\n  api_key: wrong-key\n");
+
+        var exitCode = await RunCliAsync("list", "custom-formats", "radarr", "--format", "tsv");
+
+        exitCode.Should().Be(1);
+        StandardOutput.Should().BeEmpty();
+        StandardError.Should().Contain("wrong API key");
+    }
+
+    [Test]
+    public async Task An_unsupported_format_names_the_formats_the_command_accepts()
+    {
+        AddGuide();
+
+        var exitCode = await RunCliAsync("list", "custom-formats", "radarr", "--format", "json");
+
+        exitCode.Should().Be(1);
+        StandardOutput.Should().BeEmpty();
+        LogOutput.Should().Contain("'json' is not a format").And.Contain("Valid values: tsv");
+    }
+
+    [Test]
+    [Arguments("--format", "json")]
+    [Arguments("--format", "tsv", "--log")]
+    [Arguments("--raw", "--log")]
+    [Arguments("--raw", "--format", "tsv")]
+    public async Task Unsupported_or_conflicting_output_options_fail_without_output(
+        params string[] options
+    )
+    {
+        AddGuide();
+
+        var exitCode = await RunCliAsync(["list", "custom-formats", "radarr", .. options]);
+
+        exitCode.Should().Be(1);
+        StandardOutput.Should().BeEmpty();
     }
 
     [Test]
@@ -102,14 +178,14 @@ internal sealed class ServerBackedCommandsHttpTest : CliServerHttpFixture
     }
 
     [Test]
-    public async Task List_naming_raw_output_has_separate_key_and_version_columns()
+    public async Task List_naming_tsv_output_has_separate_key_and_version_columns()
     {
         AddGuide();
 
-        var exitCode = await RunCliAsync("list", "naming", "radarr", "--raw");
+        var exitCode = await RunCliAsync("list", "naming", "radarr", "--format", "tsv");
 
         exitCode.Should().Be(0);
-        ConsoleOutput.Should().Contain("movie_folder\tplex\tv4\t{Movie Title}");
+        StandardOutput.Should().Contain("movie_folder\tplex\tv4\t{Movie Title}");
     }
 
     /// <summary>

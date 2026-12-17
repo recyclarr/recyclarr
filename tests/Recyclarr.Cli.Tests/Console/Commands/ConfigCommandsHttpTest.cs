@@ -205,7 +205,7 @@ internal sealed class ConfigCommandsHttpTest : CliServerHttpFixture
     [Test]
     [Arguments("radarr\thd-bluray-web\tHD Bluray + WEB", "radarr-inc")]
     [Arguments("radarr\tradarr-inc", "hd-bluray-web", "-i")]
-    public async Task List_templates_raw_prints_service_and_id(
+    public async Task List_templates_tsv_prints_service_and_id(
         string expectedLine,
         string unexpected,
         params string[] extraArgs
@@ -213,15 +213,22 @@ internal sealed class ConfigCommandsHttpTest : CliServerHttpFixture
     {
         AddGuide();
 
-        var exitCode = await RunCliAsync(["config", "list", "templates", "--raw", .. extraArgs]);
+        var exitCode = await RunCliAsync([
+            "config",
+            "list",
+            "templates",
+            "--format",
+            "tsv",
+            .. extraArgs,
+        ]);
 
         exitCode.Should().Be(0);
-        ConsoleOutput
+        StandardOutput
             .ReplaceLineEndings()
             .Split(Environment.NewLine)
             .Should()
             .Contain(expectedLine);
-        ConsoleOutput.Should().NotContain(unexpected);
+        StandardOutput.Should().NotContain(unexpected);
     }
 
     /// <summary>

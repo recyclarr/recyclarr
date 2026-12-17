@@ -68,6 +68,7 @@ internal static class CompositionRoot
     private static void CliRegistrations(ContainerBuilder builder)
     {
         builder.RegisterInstance(AnsiConsole.Console);
+        builder.RegisterInstance(new StandardStreams(System.Console.Out, System.Console.Error));
         builder.RegisterType<AutofacTypeRegistrar>().As<ITypeRegistrar>();
         builder.RegisterType<CommandApp>();
         builder.RegisterType<CommandSetupInterceptor>().As<ICommandInterceptor>();
@@ -77,7 +78,8 @@ internal static class CompositionRoot
             .RegisterTypes(
                 typeof(ConsoleSetupTask), // Must run before LoggerSetupTask (handles console redirect)
                 typeof(LoggerSetupTask),
-                typeof(ProgramInformationDisplayTask)
+                typeof(ProgramInformationDisplayTask),
+                typeof(DeprecatedOptionsSetupTask)
             )
             .As<IGlobalSetupTask>()
             .OrderByRegistration();
