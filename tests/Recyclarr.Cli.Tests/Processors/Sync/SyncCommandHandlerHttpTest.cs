@@ -1,4 +1,5 @@
 using System.IO.Abstractions;
+using System.Text.Json;
 using Autofac;
 using NSubstitute.ExceptionExtensions;
 using Recyclarr.Cli.Processors.Sync;
@@ -211,6 +212,81 @@ internal sealed class SyncCommandHandlerHttpTest : CliServerHttpFixture
         exitCode.Should().Be((int)ExitStatus.Succeeded);
         CliConsole.Profile.Capabilities.Interactive.Should().BeFalse();
         LogOutput.Should().Contain("Instance real-instance finished with status Succeeded");
+    }
+
+    /// <summary>
+    /// Scripts pipe <c>sync --format json</c> to tools like jq, so stdout must hold exactly the
+    /// API's results document and nothing of the human interface.
+    /// </summary>
+    [Test]
+    public async Task Json_format_prints_only_the_results_document_the_api_returns()
+    {
+        AddInstanceConfig(InstanceName);
+
+        var exitCode = await RunCliAsync("sync", "--format", "json");
+
+        exitCode.Should().Be((int)ExitStatus.Succeeded);
+        var jobId = (await ListJobs()).Should().ContainSingle().Subject.Id;
+        using var response = await Connection.SyncResultsDocument.Results(jobId, Ct);
+        StandardOutput.Should().Be(response.Content + Environment.NewLine);
+        (ConsoleOutput + StandardError).Should().NotContain("Legend:");
+    }
+
+    [Test]
+    public async Task Json_format_prints_the_results_of_a_failed_sync_and_exits_with_failure()
+    {
+        AddInstanceConfig(InstanceName);
+        SyncReturns(new SyncRunResult([Failed]));
+
+        var exitCode = await RunCliAsync("sync", "--format", "json");
+
+        exitCode.Should().Be((int)ExitStatus.Failed);
+        using var document = JsonDocument.Parse(StandardOutput);
+        document.RootElement.GetProperty("status").GetString().Should().Be("failed");
+    }
+
+    [Test]
+    public async Task Json_format_with_preview_prints_the_results_of_a_preview_job()
+    {
+        AddInstanceConfig(InstanceName);
+
+        var exitCode = await RunCliAsync("sync", "--preview", "--format", "json");
+
+        exitCode.Should().Be((int)ExitStatus.Succeeded);
+        var jobId = (await ListJobs()).Should().ContainSingle().Subject.Id;
+        using var job = await Api.JobsGet(jobId, Ct);
+        job.Content.Should().NotBeNull();
+        job.Content.Preview.Should().BeTrue();
+        using var document = JsonDocument.Parse(StandardOutput);
+        document.RootElement.GetProperty("id").GetGuid().Should().Be(jobId);
+    }
+
+    [Test]
+    public async Task Json_format_reports_a_refused_request_on_stderr_and_prints_no_data()
+    {
+        AddInstanceConfig(InstanceName);
+
+        var exitCode = await RunCliAsync("sync", "-i", "no-such-instance", "--format", "json");
+
+        exitCode.Should().Be((int)ExitStatus.Failed);
+        StandardOutput.Should().BeEmpty();
+        StandardError.Should().Contain("no-such-instance");
+    }
+
+    [Test]
+    [Arguments("--format", "tsv")]
+    [Arguments("--format", "json", "--log")]
+    public async Task Unsupported_or_conflicting_output_options_fail_without_a_sync(
+        params string[] options
+    )
+    {
+        AddInstanceConfig(InstanceName);
+
+        var exitCode = await RunCliAsync(["sync", .. options]);
+
+        exitCode.Should().Be((int)ExitStatus.Failed);
+        StandardOutput.Should().BeEmpty();
+        (await ListJobs()).Should().BeEmpty();
     }
 
     /// <summary>

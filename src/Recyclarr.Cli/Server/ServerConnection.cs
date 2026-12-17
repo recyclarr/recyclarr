@@ -20,20 +20,24 @@ internal sealed class ServerConnection(HttpClient client, IAsyncDisposable? owne
     /// non-nullable field, so unset fields are omitted. Responses get the same null rule, so a
     /// response that breaks the contract fails at deserialization instead of later.
     /// </summary>
+    public static JsonSerializerOptions JsonOptions { get; } =
+        new()
+        {
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+            RespectNullableAnnotations = true,
+            RespectRequiredConstructorParameters = true,
+            Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+        };
+
     private static readonly RefitSettings SelfApiRefitSettings = new()
     {
-        ContentSerializer = new SystemTextJsonContentSerializer(
-            new JsonSerializerOptions
-            {
-                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-                RespectNullableAnnotations = true,
-                RespectRequiredConstructorParameters = true,
-                Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
-            }
-        ),
+        ContentSerializer = new SystemTextJsonContentSerializer(JsonOptions),
     };
 
     public ISyncApi Sync { get; } = RestService.For<ISyncApi>(client, SelfApiRefitSettings);
+
+    public ISyncResultsDocumentApi SyncResultsDocument { get; } =
+        RestService.For<ISyncResultsDocumentApi>(client, SelfApiRefitSettings);
     public IGuideApi Guide { get; } = RestService.For<IGuideApi>(client, SelfApiRefitSettings);
 
     public IDiagnosticsApi Diagnostics { get; } =

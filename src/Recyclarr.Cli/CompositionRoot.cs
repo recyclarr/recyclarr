@@ -48,7 +48,9 @@ internal static class CompositionRoot
         RegisterErrorHandling(builder);
 
         // Sync runs server-side; these types only send the request and render what comes back.
+        builder.RegisterType<SyncJobCreator>();
         builder.RegisterType<SyncCommandHandler>();
+        builder.RegisterType<SyncJsonHandler>();
         builder.RegisterType<SyncProgressRenderer>();
         builder.RegisterType<SyncResultsPresenter>();
         builder.RegisterType<PreviewRenderer>();

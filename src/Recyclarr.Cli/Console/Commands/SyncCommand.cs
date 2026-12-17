@@ -4,13 +4,17 @@ using Recyclarr.Cli.Console.Helpers;
 using Recyclarr.Cli.Processors.Sync;
 using Recyclarr.Cli.Server;
 using Recyclarr.Client.V1;
+using Spectre.Console;
 using Spectre.Console.Cli;
 
 namespace Recyclarr.Cli.Console.Commands;
 
 [Description("Sync the guide to services")]
-internal class SyncCommand(ServerConnectionFactory connections, SyncCommandHandler handler)
-    : AsyncCommand<SyncCommand.CliSettings>
+internal class SyncCommand(
+    ServerConnectionFactory connections,
+    SyncCommandHandler handler,
+    SyncJsonHandler jsonHandler
+) : AsyncCommand<SyncCommand.CliSettings>
 {
     [SuppressMessage(
         "Performance",
@@ -34,6 +38,22 @@ internal class SyncCommand(ServerConnectionFactory connections, SyncCommandHandl
             "One or more instance names to sync. If not specified, all instances will be synced."
         )]
         public string[] Instances { get; init; } = [];
+
+        [CommandOption("--format <FORMAT>")]
+        [EnumDescription<SyncOutputFormat>(
+            "Print the sync results document instead of tables (mutually exclusive with --log)."
+        )]
+        public string? FormatValue { get; init; }
+
+        public SyncOutputFormat? Format => OutputFormatOption.Parse<SyncOutputFormat>(FormatValue);
+
+        public override bool IsMachineOutput => Format is not null;
+
+        public override ValidationResult Validate()
+        {
+            var format = OutputFormatOption.Validate<SyncOutputFormat>(FormatValue);
+            return format.Successful ? base.Validate() : format;
+        }
     }
 
     public override async Task<int> ExecuteAsync(
@@ -51,6 +71,18 @@ internal class SyncCommand(ServerConnectionFactory connections, SyncCommandHandl
             Instances = [.. settings.Instances],
             Preview = settings.Preview,
         };
+
+        if (settings.Format is SyncOutputFormat.Json)
+        {
+            return (int)
+                await jsonHandler.RunAsync(
+                    connection.Sync,
+                    connection.SyncResultsDocument,
+                    request,
+                    ct
+                );
+        }
+
         return (int)
             await handler.RunAsync(
                 connection.Sync,
