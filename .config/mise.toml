@@ -25,7 +25,7 @@ RECYCLARR_AUTH_OIDC_REDIRECT_URL = "http://localhost:{{ env.WEB_PORT }}/api/v1/a
 "aqua:dadav/helm-schema" = "0.25.0"
 # CI installs bun from this file, so pin it; uv, pre-commit, and helm match the versions CI pins
 # in .github/ (Renovate groups each tool's updates into one PR)
-bun = "1.4.5"
+bun = "1.5.0"
 cloudflare-cf = "latest"
 dotnet = "11"
 ffmpeg = "latest"
