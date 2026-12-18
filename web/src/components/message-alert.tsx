@@ -1,3 +1,4 @@
+import { Fragment } from "react"
 import { Link, type LinkOptions } from "@tanstack/react-router"
 import {
   CircleAlert,
@@ -15,19 +16,28 @@ import {
   AlertTitle,
 } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { InlineCode, InlineMarkdown } from "@/components/ui/inline-markdown"
+import {
+  ExternalLink,
+  InlineCode,
+  InlineMarkdown,
+} from "@/components/ui/inline-markdown"
 
 /**
  * One line of an alert when a plain sentence is not enough: the item it is about, when the
- * message does not name one, and a link to a page that tells more, such as a sync's results. The
- * link's accessible name adds the subject, so several lines with the same label stay distinct.
+ * message does not name one; documentation pages about it, shown by title after the message; and
+ * a link to a page in the app that tells more, such as a sync's results. The app link's accessible
+ * name adds the subject, so several lines with the same label stay distinct.
  */
 export type AlertLine = {
   id: string
   subject?: string
   message: string
+  docs?: DocLink[]
   link?: { label: string } & LinkOptions
 }
+
+/** A documentation page outside the app: its title and address. */
+export type DocLink = { title: string; url: string }
 
 const SEVERITY = {
   error: { variant: "destructive", Icon: CircleAlert },
@@ -80,6 +90,9 @@ export function MessageAlert(props: {
                 </>
               )}
               <InlineMarkdown text={line.message} />
+              {line.docs && line.docs.length > 0 && (
+                <DocLinks docs={line.docs} />
+              )}
               {line.link && <LineLink subject={line.subject} {...line.link} />}
             </li>
           ))}
@@ -115,6 +128,21 @@ export function MessageAlert(props: {
         </AlertAction>
       )}
     </Alert>
+  )
+}
+
+function DocLinks({ docs }: { docs: DocLink[] }) {
+  return (
+    <>
+      {" See "}
+      {docs.map((doc, i) => (
+        <Fragment key={doc.url}>
+          {i > 0 && ", "}
+          <ExternalLink href={doc.url}>{doc.title}</ExternalLink>
+        </Fragment>
+      ))}
+      .
+    </>
   )
 }
 

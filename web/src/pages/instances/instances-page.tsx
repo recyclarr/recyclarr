@@ -157,7 +157,11 @@ function LoadingCards() {
 function unreadableFiles(diagnostics: DiagnosticResponse[] = []) {
   return diagnostics
     .filter((d) => d.code === "configFileUnreadable")
-    .map((d) => ({ id: d.id, ...(d.data as ConfigFileErrorDiagnosticData) }))
+    .map((d) => ({
+      id: d.id,
+      links: d.links,
+      ...(d.data as ConfigFileErrorDiagnosticData),
+    }))
 }
 
 /** One alert for every unreadable file. */
@@ -174,6 +178,7 @@ function FilesUnreadable(props: { files: ReturnType<typeof unreadableFiles> }) {
         id: f.id,
         subject: f.file ?? "All configuration files",
         message: f.error,
+        docs: f.links,
       }))}
     />
   )

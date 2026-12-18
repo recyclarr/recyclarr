@@ -1,6 +1,7 @@
 import { ApiError } from "@/api/fetch"
 import type {
   CreateSyncJobProblemDetails,
+  DocumentationLinkResponse,
   PipelineStatus,
   SyncInstanceResultsResponse,
   SyncJobResultsResponse,
@@ -18,11 +19,18 @@ export const ALL_INSTANCES = "All instances"
 
 /**
  * How one sync ended for one instance, or for a Sync all request the server refused. `jobId` is
- * the sync whose results tell more; a sync the server refused to start has none.
+ * the sync whose results tell more; a sync the server refused to start has none. `docs` are
+ * documentation pages about the reason.
  */
 export type SyncOutcome =
   | { name: string; synced: true }
-  | { name: string; synced: false; reason: string; jobId?: string }
+  | {
+      name: string
+      synced: false
+      reason: string
+      jobId?: string
+      docs?: DocumentationLinkResponse[]
+    }
 
 /** The words for a result with no more specific reason. */
 const OUTCOMES: Record<
@@ -133,6 +141,7 @@ export function rejectedOutcomes(
         name: i.name,
         synced: false as const,
         reason: `Fix its configuration first: ${i.errors.map((e) => e.detail).join(" ")}`,
+        docs: distinctLinks(i.errors.flatMap((e) => e.links)),
       })),
       ...unknown.map((name) => ({
         name,
@@ -147,4 +156,9 @@ export function rejectedOutcomes(
     synced: false,
     reason,
   }))
+}
+
+/** Each page once, in first-seen order, since several errors may point to the same page. */
+function distinctLinks(links: DocumentationLinkResponse[]) {
+  return links.filter((l, i) => links.findIndex((x) => x.url === l.url) === i)
 }

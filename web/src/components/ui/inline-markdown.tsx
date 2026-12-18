@@ -19,7 +19,8 @@ export function InlineCode({ className, ...props }: ComponentProps<"code">) {
   )
 }
 
-function Link({ className, ...props }: ComponentProps<"a">) {
+/** A link to a page outside the app, such as the documentation; it opens in a new tab. */
+export function ExternalLink({ className, ...props }: ComponentProps<"a">) {
   return (
     <a
       target="_blank"
@@ -44,7 +45,7 @@ export function InlineMarkdown(props: { text: string }) {
       options={{
         forceInline: true,
         disableParsingRawHTML: true,
-        overrides: { code: InlineCode, a: Link },
+        overrides: { code: InlineCode, a: ExternalLink },
       }}
     >
       {props.text}

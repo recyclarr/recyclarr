@@ -140,6 +140,37 @@ export const SONARR_MAIN_REJECTED: InstanceResponse = {
   errors: [BASE_URL_CLASH],
 }
 
+export const RENAMED_GUIDE = {
+  title: "v8.0 upgrade guide",
+  url: "https://recyclarr.dev/guide/upgrade-guide/v8.0/#assign-scores-to",
+}
+
+/** An included file uses a renamed setting, so the instance cannot load. */
+export const RENAMED_IN_INCLUDE = {
+  code: "invalidInstanceConfig",
+  detail:
+    "Failed to parse include file: configs/includes/radarr-scores.yml: The `quality_profiles` element under `custom_formats` has been renamed to `assign_scores_to`.",
+  links: [RENAMED_GUIDE],
+}
+
+/** A YAML instance whose included file uses a renamed setting: left out of syncs until fixed. */
+export const RADARR_MAIN_RENAMED: InstanceResponse = {
+  ...RADARR_MAIN,
+  status: "leftOut",
+  errors: [RENAMED_IN_INCLUDE],
+  lastSync: null,
+}
+
+/** The general problem of a sync request that names an instance left out of syncs. */
+export const LEFT_OUT_PROBLEM = {
+  field: "instances",
+  code: "instanceLeftOut",
+  detail:
+    "Instance radarr-main is left out of syncs until its errors are fixed.",
+  links: [],
+  data: { instance: "radarr-main" },
+}
+
 export function problem(status: number, body: object) {
   return HttpResponse.json(
     { status, ...body },
@@ -156,6 +187,7 @@ export const writeRejected = () =>
         field: "baseUrl",
         code: "baseUrlShared",
         detail: "Shares its base URL with sonarr-main",
+        links: [],
         data: { instances: ["sonarr-main"] },
       },
     ],

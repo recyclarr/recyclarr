@@ -237,8 +237,14 @@ export const Empty = meta.story({
 const diagnostic = (
   code: string,
   severity: DiagnosticResponse["severity"],
-  message: string
-): DiagnosticResponse => ({ id: code, code, severity, message, links: [] })
+  message: string,
+  links: DiagnosticResponse["links"] = []
+): DiagnosticResponse => ({ id: code, code, severity, message, links })
+
+const CRON_GUIDE = {
+  title: "v9.0 upgrade guide",
+  url: "https://recyclarr.dev/guide/upgrade-guide/v9.0/#cron-schedule",
+}
 
 /** The server's problems: errors in a red alert, warnings in a neutral one, above everything. */
 export const ServerProblems = meta.story({
@@ -256,7 +262,8 @@ export const ServerProblems = meta.story({
     diagnostic(
       "environmentVariableRemoved",
       "warning",
-      "CRON_SCHEDULE is no longer used; set `server.schedule.cron` in settings.yml instead. See https://recyclarr.dev/guide/upgrade-guide/v9.0/#cron-schedule"
+      "CRON_SCHEDULE is no longer used; set `server.schedule.cron` in settings.yml instead.",
+      [CRON_GUIDE]
     ),
   ]),
   play: async (context) => {
@@ -264,6 +271,10 @@ export const ServerProblems = meta.story({
     await expect(alerts).toHaveLength(2)
     await expect(alerts[0]).toHaveTextContent("1 server problem")
     await expect(alerts[1]).toHaveTextContent("2 server warnings")
+    await expect(
+      within(alerts[1]).getByRole("link", { name: CRON_GUIDE.title })
+    ).toHaveAttribute("href", CRON_GUIDE.url)
+    await expect(within(alerts[1]).queryByText(/https:/)).toBeNull()
   },
 })
 

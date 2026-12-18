@@ -134,9 +134,15 @@ export const Retrying = meta.story({
   },
 })
 
+const CRON_GUIDE = {
+  title: "v9.0 upgrade guide",
+  url: "https://recyclarr.dev/guide/upgrade-guide/v9.0/#cron-schedule",
+}
+
 /**
- * Problems that need a look but break nothing, each a whole sentence with no item to name. A link
- * reads as its title, never a raw URL.
+ * Problems that need a look but break nothing, each a whole sentence with no item to name. A
+ * documentation page reads as its title after the message, never as a raw URL, and opens in a new
+ * tab.
  */
 export const Warning = meta.story({
   args: {
@@ -151,17 +157,55 @@ export const Warning = meta.story({
       {
         id: "env",
         message:
-          "CRON_SCHEDULE is no longer used; set `server.schedule.cron` in settings.yml instead. See the [v9.0 upgrade guide](https://recyclarr.dev/guide/upgrade-guide/v9.0/#cron-schedule).",
+          "CRON_SCHEDULE is no longer used; set `server.schedule.cron` in settings.yml instead.",
+        docs: [CRON_GUIDE],
       },
     ],
   },
   play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole("link", { name: "v9.0 upgrade guide" })
-    ).toHaveAttribute(
-      "href",
-      "https://recyclarr.dev/guide/upgrade-guide/v9.0/#cron-schedule"
-    )
+    const link = canvas.getByRole("link", { name: CRON_GUIDE.title })
+    await expect(link).toHaveAttribute("href", CRON_GUIDE.url)
+    await expect(link).toHaveAttribute("target", "_blank")
+    await expect(canvas.queryByText(/https:/)).toBeNull()
+  },
+})
+
+/**
+ * A line with several documentation pages and a link to more detail in the app: the pages come
+ * first, then the app link.
+ */
+export const DocsAndDetails = meta.story({
+  decorators: [withStoryRouter],
+  args: {
+    title: "1 instance did not sync",
+    onDismiss: fn(),
+    messages: [
+      {
+        id: "sonarr-anime",
+        subject: "sonarr-anime",
+        message:
+          "The `quality_profiles` element under `custom_formats` has been renamed to `assign_scores_to`.",
+        docs: [
+          {
+            title: "v8.0 upgrade guide",
+            url: "https://recyclarr.dev/guide/upgrade-guide/v8.0/#assign-scores-to",
+          },
+          {
+            title: "Custom formats reference",
+            url: "https://recyclarr.dev/reference/configuration/custom-formats/",
+          },
+        ],
+        link: { label: "Details", to: "/instances" },
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const links = canvas.getAllByRole("link")
+    await expect(links.map((l) => l.textContent)).toEqual([
+      "v8.0 upgrade guide",
+      "Custom formats reference",
+      "Details",
+    ])
   },
 })
 

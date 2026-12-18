@@ -14,7 +14,7 @@ import {
   type SupportedServices,
   type TestSavedInstanceRequest,
 } from "@/api/generated/recyclarr"
-import { MessageAlert } from "@/components/message-alert"
+import { MessageAlert, type AlertLine } from "@/components/message-alert"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -136,7 +136,7 @@ function initialFields(instance?: InstanceResponse): Fields {
   return { name, service, baseUrl: baseUrl ?? "", apiKey: "", enabled }
 }
 
-type ServerErrors = { fields: FieldErrors; general: string[] }
+type ServerErrors = { fields: FieldErrors; general: (string | AlertLine)[] }
 
 const SERVER_FIELDS: readonly string[] = ["name", "baseUrl", "apiKey"]
 
@@ -146,17 +146,27 @@ const SERVER_FIELDS: readonly string[] = ["name", "baseUrl", "apiKey"]
  */
 function sortErrors(errors: ProblemResponse[]): ServerErrors {
   const sorted: ServerErrors = { fields: {}, general: [] }
-  for (const { field, detail } of errors) {
+  errors.forEach((problem, i) => {
+    const { field, detail } = problem
     if (field && SERVER_FIELDS.includes(field)) {
       const key = field as CheckedField
       sorted.fields[key] = [sorted.fields[key], detail]
         .filter(Boolean)
         .join(" ")
     } else {
-      sorted.general.push(detail)
+      sorted.general.push(problemLine(problem, i))
     }
-  }
+  })
   return sorted
+}
+
+/** A problem as an alert line, keyed by position since two can share the same text. */
+function problemLine(problem: ProblemResponse, index: number): AlertLine {
+  return {
+    id: `problem-${index}`,
+    message: problem.detail,
+    docs: problem.links,
+  }
 }
 
 /** A failed save's errors: Problem Details problems by field, or one plain reason. */
@@ -168,7 +178,10 @@ function saveErrors(error: unknown): ServerErrors {
 }
 
 /** Why the server does not use the instance's latest settings, and what syncs do meanwhile. */
-function ProblemAlert(props: { instance: InstanceResponse; errors: string[] }) {
+function ProblemAlert(props: {
+  instance: InstanceResponse
+  errors: (string | AlertLine)[]
+}) {
   const effect = problemEffect(props.instance)
   if (!effect) return null
   return <MessageAlert title={effect} messages={props.errors} />
@@ -468,7 +481,7 @@ function InstanceDetails({ instance }: { instance: InstanceResponse }) {
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4">
         <ProblemAlert
           instance={instance}
-          errors={instance.errors.map((e) => e.detail)}
+          errors={instance.errors.map(problemLine)}
         />
         <dl className="flex flex-col divide-y text-sm">
           {rows.map(([label, value]) => (

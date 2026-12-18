@@ -5,8 +5,14 @@ import type { AlertLine } from "@/components/message-alert"
 import { useSyncTracking } from "@/hooks/use-sync-tracking"
 import { ALL_INSTANCES, type SyncOutcome } from "@/lib/sync-outcome"
 
-/** Why an instance did not sync, and the sync whose results tell more, if it ran. */
-type SyncProblem = { reason: string; jobId?: string }
+/**
+ * Why an instance did not sync, documentation pages about it, and the sync whose results tell
+ * more, if it ran.
+ */
+type SyncProblem = Pick<
+  Extract<SyncOutcome, { synced: false }>,
+  "reason" | "docs" | "jobId"
+>
 
 /**
  * The alert for instances whose latest sync, or refused start, did not sync, titled with their
@@ -16,10 +22,11 @@ type SyncProblem = { reason: string; jobId?: string }
  */
 function problemsAlert(problems: ReadonlyMap<string, SyncProblem>) {
   const messages = [...problems].map(
-    ([name, { reason, jobId }]): AlertLine => ({
+    ([name, { reason, docs, jobId }]): AlertLine => ({
       id: name,
       subject: name,
       message: reason,
+      docs,
       link: jobId
         ? {
             label: "Details",
@@ -62,7 +69,8 @@ export function useSyncReports() {
       const next = new Map(current)
       for (const o of outcomes) {
         if (o.synced) next.delete(o.name)
-        else next.set(o.name, { reason: o.reason, jobId: o.jobId })
+        else
+          next.set(o.name, { reason: o.reason, docs: o.docs, jobId: o.jobId })
       }
       return next
     })

@@ -289,7 +289,7 @@ function NoInstances() {
 function ServerProblems(props: { diagnostics?: DiagnosticResponse[] }) {
   const all = props.diagnostics ?? []
   const lines = (list: DiagnosticResponse[]) =>
-    list.map((d) => ({ id: d.id, message: d.message }))
+    list.map((d) => ({ id: d.id, message: d.message, docs: d.links }))
   const errors = all.filter((d) => d.severity === "error")
   const warnings = all.filter((d) => d.severity !== "error")
   return (

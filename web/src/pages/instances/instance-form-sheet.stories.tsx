@@ -23,6 +23,8 @@ import {
   RADARR_4K,
   RADARR_4K_DISABLED,
   RADARR_4K_INVALID,
+  RADARR_MAIN_RENAMED,
+  RENAMED_GUIDE,
   SAMPLE_INSTANCES,
   shown,
   SONARR_ANIME_INVALID,
@@ -331,6 +333,21 @@ export const InvalidYaml = meta.story({
     await expect(panel.getByText("Not syncing until fixed.")).toBeVisible()
     await expect(panel.getByText("api_key must be set")).toBeVisible()
     await expect(panel.getByText("Not set in the file")).toBeVisible()
+  },
+})
+
+/**
+ * A YAML instance whose included file uses a renamed setting: the error names the upgrade guide
+ * by its title, never by its address.
+ */
+export const InvalidYamlWithDocs = meta.story({
+  args: viewing(RADARR_MAIN_RENAMED),
+  play: async (context) => {
+    const panel = await panelOf(context)
+    await expect(
+      panel.getByRole("link", { name: RENAMED_GUIDE.title })
+    ).toHaveAttribute("href", RENAMED_GUIDE.url)
+    await expect(panel.queryByText(/https:/)).toBeNull()
   },
 })
 

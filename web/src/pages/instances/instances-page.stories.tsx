@@ -25,6 +25,7 @@ import {
   fillNewInstance,
   INSTANCE,
   INSTANCES,
+  LEFT_OUT_PROBLEM,
   never,
   partial,
   problem,
@@ -33,6 +34,8 @@ import {
   RADARR_4K_INVALID,
   RADARR_MAIN,
   RADARR_MAIN_DISABLED,
+  RENAMED_GUIDE,
+  RENAMED_IN_INCLUDE,
   SAMPLE_INSTANCES,
   SAMPLE_VERSIONS,
   shown,
@@ -170,7 +173,7 @@ function listed(): InstanceResponse[] {
 }
 
 const notFound = (code: string, detail: string) =>
-  problem(404, { problems: [{ code, detail }] })
+  problem(404, { problems: [{ code, detail, links: [] }] })
 
 function findStored(name: unknown) {
   const key = String(name).toLowerCase()
@@ -210,6 +213,7 @@ const server: HttpHandler[] = [
           {
             code: "syncJobNotFinished",
             detail: "Sync job has not completed.",
+            links: [],
           },
         ],
       })
@@ -513,13 +517,17 @@ export const ChangeRejected = meta.story({
   },
 })
 
-function unreadable(file: string, error: string): DiagnosticResponse {
+function unreadable(
+  file: string,
+  error: string,
+  links: DiagnosticResponse["links"] = []
+): DiagnosticResponse {
   return {
     id: `configFileUnreadable:${file}`,
     code: "configFileUnreadable",
     severity: "error",
     message: `${file} cannot be read`,
-    links: [],
+    links,
     data: { file, error },
   }
 }
@@ -538,6 +546,27 @@ export const FileUnreadable = meta.story({
     await expect(alert).toHaveTextContent(
       "configs/broken.yml — Mapping values are not allowed here"
     )
+  },
+})
+
+/**
+ * A file that uses a renamed setting: its line names the upgrade guide by its title, never by its
+ * address.
+ */
+export const FileUnreadableWithDocs = meta.story({
+  beforeEach: seed(SAMPLE_INSTANCES, [
+    unreadable(
+      "configs/radarr.yml",
+      "The `quality_profiles` element under `custom_formats` has been renamed to `assign_scores_to`.",
+      [RENAMED_GUIDE]
+    ),
+  ]),
+  play: async (context) => {
+    const alert = await shown(page(context).findByRole("alert"))
+    await expect(
+      within(alert).getByRole("link", { name: RENAMED_GUIDE.title })
+    ).toHaveAttribute("href", RENAMED_GUIDE.url)
+    await expect(within(alert).queryByText(/https:/)).toBeNull()
   },
 })
 
@@ -986,19 +1015,12 @@ export const SyncRejected = meta.story({
                 field: "baseUrl",
                 code: "invalidUrl",
                 detail: "The base URL is not a valid URL.",
+                links: [],
               },
             ],
           },
         ],
-        problems: [
-          {
-            field: "instances",
-            code: "instanceLeftOut",
-            detail:
-              "Instance radarr-main is left out of syncs until its errors are fixed.",
-            data: { instance: "radarr-main" },
-          },
-        ],
+        problems: [LEFT_OUT_PROBLEM],
       })
     )
   ),
@@ -1016,6 +1038,35 @@ export const SyncRejected = meta.story({
     await expect(alert.queryByRole("link")).toBeNull()
     const radarr = await card(context, "radarr-main")
     await expect(radarr.getByRole("button", { name: "Sync now" })).toBeEnabled()
+  },
+})
+
+/**
+ * The server refuses a sync of an instance whose included file uses a renamed setting: the line
+ * names the upgrade guide by its title.
+ */
+export const SyncRejectedWithDocs = meta.story({
+  beforeEach: answering(
+    http.post(SYNC_JOBS, () =>
+      problem(400, {
+        title: "The sync request names instances that are left out of syncs",
+        invalidInstances: [
+          {
+            name: "radarr-main",
+            errors: [RENAMED_IN_INCLUDE],
+          },
+        ],
+        problems: [LEFT_OUT_PROBLEM],
+      })
+    )
+  ),
+  play: async (context) => {
+    await syncNow(context, "radarr-main")
+    const alert = await syncProblems(context, "1 instance did not sync")
+    await expect(
+      alert.getByRole("link", { name: RENAMED_GUIDE.title })
+    ).toHaveAttribute("href", RENAMED_GUIDE.url)
+    await expect(alert.queryByText(/https:/)).toBeNull()
   },
 })
 
