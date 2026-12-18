@@ -7,11 +7,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- CLI: `sync --format json` prints the sync results as JSON for scripts, and list commands accept
+  `--format tsv` (#1106)
+
 ### Changed
 
 - Web UI: Overview lists instances that need attention above the rest and can sync all instances.
   Overview and Sync results sum up the page in one line under the title
 - Web UI: Text uses the Recursive typeface
+- CLI: With `--raw`, errors and warnings print to stderr instead of mixing into the TSV output
+
+### Deprecated
+
+- CLI: `--raw` on list commands; use `--format tsv` instead. It will be removed in the next major
+  release
 
 ## [9.1.0] - 2026-12-12
 
