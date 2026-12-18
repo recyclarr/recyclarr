@@ -16,8 +16,13 @@ Every error response MUST be a Recyclarr-owned RFC 9457 Problem Details type tha
 with a code. No framework or library type, code, or text may reach a client.
 
 - `problems` holds one entry per problem: `field` (the wire name of the request input, absent when
-  the problem concerns no single input), `code`, `detail` (English fallback text), and optional
-  `data` (the values a client needs to word the problem itself).
+  the problem concerns no single input), `code`, `detail` (English fallback text), `links`, and
+  optional `data` (the values a client needs to word the problem itself).
+- `detail` MUST NOT contain a web address. Documentation pages about a problem go in `links`, a list
+  of title and address, always present and empty when there are none, so each client decides how to
+  show them (a titled link in the web UI, the full address in plain-text output). It is a list even
+  when one page suffices, because turning a single value into a list later needs a duplicate member
+  or a new API version.
 - Codes follow the contract rules of outcome codes (ADR-016): strings, published with their meanings
   and data schemas in the OpenAPI document, additive to add and breaking to remove or reshape.
 - A failure with no published code (model binding, a library rule default) MUST go out as a generic
@@ -40,6 +45,8 @@ Clients share the contract only through the OpenAPI document; each client owns i
   response.
 - A wording catalog shared by the CLI and the web UI: different languages and stacks; worth it only
   when more than one client translates.
+- Addresses inside `detail`, or Markdown links in it: every client must parse text to find them, and
+  a plain-text client cannot show a title without losing the address.
 
 ## Consequences
 
@@ -52,3 +59,4 @@ Clients share the contract only through the OpenAPI document; each client owns i
 ## History
 
 - 2026-12-02: Error responses use a Recyclarr-owned Problem Details type with coded problems.
+- 2026-12-17: Documentation links travel in each problem's `links` list, never in `detail`.

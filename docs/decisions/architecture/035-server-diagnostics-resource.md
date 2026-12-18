@@ -22,7 +22,8 @@ during one operation and specific to it stays an outcome of that operation (ADR-
 - The producer that checks a condition owns its entries and replaces its whole set each time it
   checks. A producer MUST NOT change another producer's entries.
 - Each entry has a stable ID that stays the same while the problem lasts, plus the outcome envelope
-  fields: string code, severity, server-rendered message, and per-code data.
+  fields: string code, severity, server-rendered message, and per-code data. Like a problem's
+  `detail`, the message holds no web address; documentation pages go in `links` (ADR-043).
 - A diagnostic appears once, in the diagnostics resource. It is not copied into sync results as an
   outcome. Sync notifications and CLI `sync` output show the current diagnostics with every sync, so
   the problem repeats until it is fixed.
@@ -50,3 +51,4 @@ during one operation and specific to it stays an outcome of that operation (ADR-
 ## History
 
 - 2026-11-15: Ongoing server problems are listed as server diagnostics until fixed.
+- 2026-12-17: Diagnostics carry documentation links in `links`, never in the message.
