@@ -125,17 +125,52 @@ internal sealed class NoAuthModeHttpTest : ServerHttpFixture
     }
 
     [Test]
-    [Arguments("cross-site", HttpStatusCode.Forbidden, DisplayName = "Another site is refused")]
     [Arguments(
+        false,
+        "Sec-Fetch-Site",
+        "cross-site",
+        HttpStatusCode.Forbidden,
+        DisplayName = "Another site over HTTPS is refused"
+    )]
+    [Arguments(
+        false,
+        "Sec-Fetch-Site",
         "same-site",
         HttpStatusCode.Forbidden,
-        DisplayName = "A sibling subdomain is refused"
+        DisplayName = "A sibling subdomain over HTTPS is refused"
     )]
-    [Arguments("same-origin", HttpStatusCode.Accepted, DisplayName = "The web UI is accepted")]
-    [Arguments("none", HttpStatusCode.Accepted, DisplayName = "A typed address is accepted")]
-    [Arguments(null, HttpStatusCode.Accepted, DisplayName = "A client that is not a browser")]
-    public async Task Browser_requests_that_change_state_must_not_come_from_another_site(
-        string? fetchSite,
+    [Arguments(
+        false,
+        "Origin",
+        "http://other.example",
+        HttpStatusCode.Forbidden,
+        DisplayName = "Another site over plain HTTP is refused"
+    )]
+    [Arguments(
+        true,
+        "Sec-Fetch-Site",
+        "same-origin",
+        HttpStatusCode.Accepted,
+        DisplayName = "The web UI over HTTPS is accepted"
+    )]
+    [Arguments(
+        true,
+        "Origin",
+        "http://recyclarr.lan",
+        HttpStatusCode.Accepted,
+        DisplayName = "The web UI over plain HTTP is accepted"
+    )]
+    [Arguments(
+        false,
+        null,
+        null,
+        HttpStatusCode.Accepted,
+        DisplayName = "A client that is not a browser is accepted"
+    )]
+    public async Task Browser_requests_that_change_state_must_come_from_the_web_ui(
+        bool fromWebUi,
+        string? browserHeader,
+        string? browserHeaderValue,
         HttpStatusCode expected
     )
     {
@@ -145,9 +180,13 @@ internal sealed class NoAuthModeHttpTest : ServerHttpFixture
         {
             Content = JsonContent.Create(new { Preview = true }),
         };
-        if (fetchSite is not null)
+        if (fromWebUi)
         {
-            request.Headers.Add("Sec-Fetch-Site", fetchSite);
+            request.Headers.Add(WebUiHeader, "true");
+        }
+        if (browserHeader is not null)
+        {
+            request.Headers.Add(browserHeader, browserHeaderValue);
         }
 
         var response = await client.SendAsync(request);

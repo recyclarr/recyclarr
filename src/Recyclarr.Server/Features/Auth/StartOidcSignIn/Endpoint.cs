@@ -51,7 +51,7 @@ internal sealed class Endpoint(
     public override async Task HandleAsync(StartOidcSignInRequest req, CancellationToken ct)
     {
         // A page on another site must not start a sign-in that the browser then finishes.
-        if (CrossSiteRequestGuard.IsFromAnotherSite(HttpContext.Request))
+        if (CrossSiteRequestGuard.IsFromBrowserOutsideWebUi(HttpContext.Request))
         {
             await CrossSiteRequestGuard.Reject(HttpContext);
             return;

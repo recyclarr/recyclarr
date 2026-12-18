@@ -26,8 +26,14 @@ session and decides how long it lives.
   maximum age. `RECYCLARR_AUTH_SESSION_DAYS` sets the lifetime in whole days (default 30, at least
   1). The lifetime applies to existing sessions.
 - `/api` accepts a session wherever it accepts the API key (ADR-027). A request that uses a session
-  and does anything other than read MUST carry `Sec-Fetch-Site: same-origin`; otherwise it gets
-  403. `SameSite=Lax` alone still lets sibling subdomains send the cookie.
+  and does anything other than read MUST carry the `X-Recyclarr-Web-UI` header, which the web UI
+  adds to every request; otherwise it gets 403. `SameSite=Lax` alone still lets sibling subdomains
+  send the cookie. A page can add a custom header only to requests to its own origin unless the
+  server allows it through CORS, which it never does, so the header proves the web UI sent the
+  request. It works over plain HTTP and behind any reverse proxy.
+- A request that a browser sent without that header, and that would sign the browser in or change
+  data without a session, gets 403. Browsers mark such requests with `Origin` or `Sec-Fetch-Site`;
+  clients that are not browsers send neither and pass.
 - Each session records the sign-in mode that created it, and each mode keeps a salted hash of the
   identity it signs users in as. A server that starts with a different identity for a mode, or with
   the mode off, ends that mode's sessions only.
@@ -49,7 +55,7 @@ session and decides how long it lives.
       it to the browser with a short-lived `HttpOnly` cookie scoped to the OIDC endpoints. An
       attempt works once. A restart drops attempts in progress.
     - The callback is a `GET`, because the provider controls that redirect: the one exception to
-      reads never changing data. The attempt cookie protects it instead of `Sec-Fetch-Site`. It
+      reads never changing data. The attempt cookie protects it instead of the web UI header. It
       always redirects to the web UI's sign-in page, never to an address from the request, and names
       the failure reason there.
     - The server checks the ID token (signature, issuer, audience, lifetime, nonce) and requires
@@ -62,9 +68,7 @@ session and decides how long it lives.
       only when OIDC is the only mode, and the page does not follow it after a failed sign-in or a
       sign-out.
   - No-auth: no sign-in for the UI or the API, turned on by `RECYCLARR_AUTH_DISABLED=true`. The
-    server ignores any API key or session a request carries, and logs a warning at every startup. A
-    request that changes data and that a browser marks as sent from another site, including a
-    sibling subdomain, gets 403; a request without `Sec-Fetch-Site` (not a browser) passes.
+    server ignores any API key or session a request carries, and logs a warning at every startup.
     `GET /api/v1/auth/sign-in-options` lists only `none`.
   - Local user and OIDC MAY both be on. No-auth excludes every other mode; setting both stops the
     server at startup.
@@ -85,6 +89,11 @@ session and decides how long it lives.
 
 ## Rejected Options
 
+- Requiring `Sec-Fetch-Site: same-origin` on browser requests that change data: browsers send that
+  header only to HTTPS and localhost addresses, so every write from a UI opened over plain HTTP
+  fails.
+- Comparing `Origin` with `Host` when `Sec-Fetch-Site` is missing: a reverse proxy that rewrites
+  `Host` makes every write fail, and fixing that needs a setting for the public address.
 - Access and refresh tokens held by the browser: page scripts can read them, and revoking one needs
   short expiry plus a refresh flow. A same-origin cookie session gets the same result with server
   revocation.
@@ -134,3 +143,4 @@ session and decides how long it lives.
 - 2026-12-06: No-auth mode: one variable, credentials ignored, cross-site requests refused.
 - 2026-12-06: OIDC sign-in; sessions belong to the sign-in mode that created them.
 - 2026-12-08: OIDC without an allowed user no longer logs a startup warning.
+- 2026-12-17: Browser writes need a web UI header instead of `Sec-Fetch-Site`, so plain HTTP works.

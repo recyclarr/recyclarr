@@ -24,6 +24,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - CLI: `--raw` on list commands; use `--format tsv` instead. It will be removed in the next major
   release
 
+### Fixed
+
+- Web UI: After signing in over plain HTTP at an address other than `localhost`, syncing and every
+  other change failed with "Browser requests that change data must come from the Recyclarr web UI"
+  (#1107)
+
+### Security
+
+- Server: Over plain HTTP, the check that stops pages on other sites from signing a visitor's
+  browser in, or from changing data through it in no-auth mode, did not apply
+
 ## [9.1.0] - 2026-12-12
 
 ### Added

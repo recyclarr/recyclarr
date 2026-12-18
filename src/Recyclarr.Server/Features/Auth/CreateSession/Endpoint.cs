@@ -47,7 +47,7 @@ internal sealed class Endpoint(
     public override async Task HandleAsync(CreateSessionRequest req, CancellationToken ct)
     {
         // A page on another site must not sign the browser in as someone else.
-        if (CrossSiteRequestGuard.IsFromAnotherSite(HttpContext.Request))
+        if (CrossSiteRequestGuard.IsFromBrowserOutsideWebUi(HttpContext.Request))
         {
             await CrossSiteRequestGuard.Reject(HttpContext);
             return;

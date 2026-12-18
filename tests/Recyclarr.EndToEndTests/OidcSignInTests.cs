@@ -172,8 +172,8 @@ internal sealed class OidcSignInTests(OidcSession session)
         using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
         request.Headers.Add("Cookie", $"{SessionCookie}={cookie}");
 
-        // A browser marks the web UI's own requests; the server refuses changes without it.
-        request.Headers.Add("Sec-Fetch-Site", "same-origin");
+        // The web UI marks its own requests; the server refuses session changes without the mark.
+        request.Headers.Add("X-Recyclarr-Web-UI", "true");
         return await http.SendAsync(request, ct);
     }
 

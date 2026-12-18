@@ -21,6 +21,12 @@ public abstract class ServerHttpFixture
     /// <inheritdoc cref="InProcessServer.ApiKey"/>
     public const string ApiKey = InProcessServer.ApiKey;
 
+    /// <summary>
+    /// The header the web UI adds to every request. Written out rather than taken from the server,
+    /// because the web UI depends on this exact name (ADR-040).
+    /// </summary>
+    protected const string WebUiHeader = "X-Recyclarr-Web-UI";
+
     private readonly InProcessServer _server = new();
 
     protected ServerHttpFixture()

@@ -61,10 +61,17 @@ export function shouldRetryQuery(failureCount: number, error: unknown) {
 /**
  * The request function every generated API call uses. URLs are relative, because the server
  * serves the UI at the same origin as the API (ADR-039), and the browser sends the session cookie
- * with every request.
+ * with every request. Every request carries the web UI header, without which the server refuses
+ * browser requests that change data (ADR-040).
  */
 export async function apiFetch<T>(url: string, init: RequestInit): Promise<T> {
-  const response = await fetch(url, { ...init, credentials: "same-origin" })
+  const headers = new Headers(init.headers)
+  headers.set("X-Recyclarr-Web-UI", "true")
+  const response = await fetch(url, {
+    ...init,
+    headers,
+    credentials: "same-origin",
+  })
   const text = await response.text()
   if (text && !isJson(response.headers.get("Content-Type"))) {
     throw new UnexpectedResponseError(response.status, response.headers)

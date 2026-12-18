@@ -159,7 +159,7 @@ internal sealed class BrowserSignInHttpTest : ServerHttpFixture
         WithCookie(client, cookie);
 
         using var request = new HttpRequestMessage(HttpMethod.Delete, SignInRoute);
-        request.Headers.Add("Sec-Fetch-Site", "same-origin");
+        request.Headers.Add(WebUiHeader, "true");
         var signOut = await client.SendAsync(request);
         var afterwards = await client.GetAsync(ReadRoute);
 
@@ -376,7 +376,7 @@ internal sealed class BrowserSignInHttpTest : ServerHttpFixture
         _time.Advance(TimeSpan.FromMinutes(5));
 
         using var signOut = new HttpRequestMessage(HttpMethod.Delete, SignInRoute);
-        signOut.Headers.Add("Sec-Fetch-Site", "same-origin");
+        signOut.Headers.Add(WebUiHeader, "true");
         var responses = await Task.WhenAll([.. Reads(client, 20), client.SendAsync(signOut)]);
 
         responses
@@ -389,15 +389,38 @@ internal sealed class BrowserSignInHttpTest : ServerHttpFixture
     }
 
     [Test]
-    [Arguments("cross-site", HttpStatusCode.Forbidden, DisplayName = "Another site is refused")]
     [Arguments(
-        "same-site",
-        HttpStatusCode.Forbidden,
-        DisplayName = "A sibling subdomain is refused"
+        true,
+        null,
+        HttpStatusCode.Accepted,
+        DisplayName = "The web UI over plain HTTP is accepted"
     )]
-    [Arguments(null, HttpStatusCode.Forbidden, DisplayName = "An unmarked request is refused")]
-    [Arguments("same-origin", HttpStatusCode.Accepted, DisplayName = "The web UI is accepted")]
+    [Arguments(
+        true,
+        "same-origin",
+        HttpStatusCode.Accepted,
+        DisplayName = "The web UI over HTTPS is accepted"
+    )]
+    [Arguments(
+        false,
+        "same-origin",
+        HttpStatusCode.Forbidden,
+        DisplayName = "A same-origin request without the web UI header is refused"
+    )]
+    [Arguments(
+        false,
+        "cross-site",
+        HttpStatusCode.Forbidden,
+        DisplayName = "Another site is refused"
+    )]
+    [Arguments(
+        false,
+        null,
+        HttpStatusCode.Forbidden,
+        DisplayName = "An unmarked request is refused"
+    )]
     public async Task Session_requests_that_change_state_must_come_from_the_web_ui(
+        bool fromWebUi,
         string? fetchSite,
         HttpStatusCode expected
     )
@@ -410,6 +433,10 @@ internal sealed class BrowserSignInHttpTest : ServerHttpFixture
         {
             Content = JsonContent.Create(new { Preview = true }),
         };
+        if (fromWebUi)
+        {
+            request.Headers.Add(WebUiHeader, "true");
+        }
         if (fetchSite is not null)
         {
             request.Headers.Add("Sec-Fetch-Site", fetchSite);
@@ -437,19 +464,37 @@ internal sealed class BrowserSignInHttpTest : ServerHttpFixture
     }
 
     [Test]
-    public async Task Sign_in_from_another_site_is_refused()
+    [Arguments("Sec-Fetch-Site", "cross-site", DisplayName = "Another site over HTTPS")]
+    [Arguments("Origin", "http://other.example", DisplayName = "Another site over plain HTTP")]
+    public async Task Sign_in_from_another_site_is_refused(string header, string value)
     {
         using var client = Anonymous(CreateClient());
         using var request = new HttpRequestMessage(HttpMethod.Post, SignInRoute)
         {
             Content = JsonContent.Create(new { Username, Password }),
         };
-        request.Headers.Add("Sec-Fetch-Site", "cross-site");
+        request.Headers.Add(header, value);
 
         var response = await client.SendAsync(request);
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await ProblemCode(response)).Should().Be("crossSiteRequest");
+    }
+
+    [Test]
+    public async Task Sign_in_from_the_web_ui_over_plain_http_is_accepted()
+    {
+        using var client = Anonymous(CreateClient());
+        using var request = new HttpRequestMessage(HttpMethod.Post, SignInRoute)
+        {
+            Content = JsonContent.Create(new { Username, Password }),
+        };
+        request.Headers.Add("Origin", "http://recyclarr.lan");
+        request.Headers.Add(WebUiHeader, "true");
+
+        var response = await client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Test]

@@ -47,6 +47,6 @@ GET {{baseUrl}}/api/v1/auth/session
   delete request.headers.Authorization;
 }}
 DELETE {{baseUrl}}/api/v1/auth/session
-Sec-Fetch-Site: same-origin
+X-Recyclarr-Web-UI: true
 
 ?? status == 204
