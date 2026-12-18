@@ -55,6 +55,8 @@ version (versioning rules: ADR-016).
 
 - Model a value set that can grow as a `string`, never an `enum`; generated clients may switch
   exhaustively, so a new enum member breaks them. Closed sets (`{service}`) may stay enums.
+- Model a value that could occur more than once as a collection, even when one is enough today;
+  turning a single value into a collection later needs a duplicate field or a new API version.
 - Make changes additive: new optional properties, collections, or discriminator values. Removing,
   renaming, or changing a field's meaning needs a new API version.
 - Polymorphic types fall back to their base type for unknown discriminators; consumers MUST handle
