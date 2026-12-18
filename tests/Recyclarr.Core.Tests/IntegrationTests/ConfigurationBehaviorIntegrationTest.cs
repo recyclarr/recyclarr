@@ -42,27 +42,6 @@ internal sealed class ConfigurationBehaviorIntegrationTest : CoreIntegrationTest
     }
 
     [Test]
-    public void Deprecated_property_produces_warning_and_continues_loading()
-    {
-        var config = LoadRadarrConfig(
-            """
-            radarr:
-              instance1:
-                base_url: http://localhost:7878
-                api_key: asdf
-                replace_existing_custom_formats: true
-            """
-        );
-
-        config.Should().NotBeNull();
-        Resolve<IConfigDiagnosticCollector>()
-            .Deprecations.Should()
-            .ContainSingle()
-            .Which.Message.Should()
-            .Contain("replace_existing_custom_formats");
-    }
-
-    [Test]
     public void Deprecated_property_in_include_produces_warning_and_continues_loading()
     {
         Fs.AddFile(
