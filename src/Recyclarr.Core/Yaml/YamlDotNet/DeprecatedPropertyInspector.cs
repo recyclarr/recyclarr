@@ -1,4 +1,5 @@
 using System.Runtime.Serialization;
+using Recyclarr.Common;
 using Recyclarr.Config.Parsing.ErrorHandling;
 using YamlDotNet.Serialization;
 
@@ -10,7 +11,11 @@ internal enum RemovedPropertySeverity
     Error,
 }
 
-internal record RemovedPropertyEntry(string Message, RemovedPropertySeverity Severity);
+internal record RemovedPropertyEntry(
+    string Message,
+    RemovedPropertySeverity Severity,
+    IReadOnlyList<DocumentationLink> Links
+);
 
 /// <summary>
 /// Intercepts property lookup during YAML deserialization. When a property isn't found on the
@@ -21,7 +26,7 @@ internal record RemovedPropertyEntry(string Message, RemovedPropertySeverity Sev
 internal sealed class DeprecatedPropertyInspector(
     ITypeInspector inner,
     IReadOnlyDictionary<string, RemovedPropertyEntry> removedProperties,
-    Action<string> reportDeprecation
+    Action<ConfigDeprecation> reportDeprecation
 ) : ITypeInspector
 {
     public IEnumerable<IPropertyDescriptor> GetProperties(Type type, object? container)
@@ -56,10 +61,13 @@ internal sealed class DeprecatedPropertyInspector(
 
             if (entry.Severity is RemovedPropertySeverity.Error)
             {
-                throw new ConfigParsingException(entry.Message, 0, new SerializationException());
+                throw new ConfigParsingException(entry.Message, 0, new SerializationException())
+                {
+                    Links = entry.Links,
+                };
             }
 
-            reportDeprecation(entry.Message);
+            reportDeprecation(new ConfigDeprecation(entry.Message, entry.Links));
             return null!;
         }
     }

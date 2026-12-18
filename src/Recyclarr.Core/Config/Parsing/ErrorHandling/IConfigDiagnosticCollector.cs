@@ -2,6 +2,6 @@ namespace Recyclarr.Config.Parsing.ErrorHandling;
 
 public interface IConfigDiagnosticCollector
 {
-    IReadOnlyList<string> Deprecations { get; }
-    void AddDeprecation(string message);
+    IReadOnlyList<ConfigDeprecation> Deprecations { get; }
+    void AddDeprecation(ConfigDeprecation deprecation);
 }

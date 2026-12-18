@@ -94,7 +94,7 @@ internal sealed class NotificationService(
     private void RenderServerDiagnostics(StringBuilder body)
     {
         var reports = serverDiagnostics
-            .Current.Select(x => ToReport(x.Severity, x.Message))
+            .Current.Select(x => ToReport(x.Severity, x.Links.AppendTo(x.Message)))
             .ToList();
 
         var section = new StringBuilder();

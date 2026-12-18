@@ -390,9 +390,12 @@ internal sealed class ResourceCoordinator(
             ConfigSource,
             load.Deprecations.Select(x =>
                 DiagnosticCodes.ConfigPropertyDeprecated.Create(
-                    $"{x.FileName}:{StableKey(x.Message)}",
-                    x.FileName is null ? x.Message : $"{x.FileName}: {x.Message}",
-                    new ConfigFileDiagnosticData(x.FileName)
+                    $"{x.FileName}:{StableKey(x.Deprecation.Message)}",
+                    x.FileName is null
+                        ? x.Deprecation.Message
+                        : $"{x.FileName}: {x.Deprecation.Message}",
+                    new ConfigFileDiagnosticData(x.FileName),
+                    x.Deprecation.Links.ToResponses()
                 )
             )
         );
@@ -400,7 +403,7 @@ internal sealed class ResourceCoordinator(
         var problems = InstanceProblems(load.FileFailures, merge).ToList();
         foreach (var problem in problems.Where(x => !_loggedProblems.Contains(x.Id + x.Message)))
         {
-            log.Error("{Message}", problem.Message);
+            log.Error("{Message}", problem.Links.AppendTo(problem.Message));
         }
 
         _loggedProblems = problems.Select(x => x.Id + x.Message).ToHashSet();
@@ -419,7 +422,8 @@ internal sealed class ResourceCoordinator(
                 file ?? "all",
                 $"Config file {file ?? "set"} could not be read, so its instances keep their last "
                     + $"working settings: {failure.Message}",
-                new ConfigFileErrorDiagnosticData(file, failure.Message)
+                new ConfigFileErrorDiagnosticData(file, failure.Message),
+                failure.Links.ToResponses()
             );
         }
 
@@ -430,18 +434,21 @@ internal sealed class ResourceCoordinator(
         foreach (var state in states)
         {
             var errors = string.Join("; ", state.Errors.Select(x => x.Message));
+            var links = LinksOf(state.Errors);
             yield return state.Status == InstanceStatus.LeftOut
                 ? DiagnosticCodes.InstanceLeftOut.Create(
                     state.Name,
                     $"Instance {state.Name} is left out of syncs until these errors are fixed: "
                         + errors,
-                    InstanceData(state.Name, state.Source, state.Errors)
+                    InstanceData(state.Name, state.Source, state.Errors),
+                    links
                 )
                 : DiagnosticCodes.InstanceChangeRejected.Create(
                     state.Name,
                     $"The latest change to instance {state.Name} was rejected, so syncs use its "
                         + $"previous settings until these errors are fixed: {errors}",
-                    InstanceData(state.Name, state.Source, state.Errors)
+                    InstanceData(state.Name, state.Source, state.Errors),
+                    links
                 );
         }
 
@@ -453,10 +460,16 @@ internal sealed class ResourceCoordinator(
                 $"{definition.Name}:{where}",
                 $"The definition of instance {definition.Name} in {where} was ignored: "
                     + ignored.Error.Message,
-                InstanceData(definition.Name, definition.Source, [ignored.Error])
+                InstanceData(definition.Name, definition.Source, [ignored.Error]),
+                LinksOf([ignored.Error])
             );
         }
     }
+
+    // An instance diagnostic sums up several errors; each page appears once, in first-seen order.
+    private static IReadOnlyList<DocumentationLinkResponse> LinksOf(
+        IReadOnlyList<InstanceError> errors
+    ) => errors.SelectMany(x => x.Links).Distinct().ToList().ToResponses();
 
     private InstanceDiagnosticData InstanceData(
         string name,

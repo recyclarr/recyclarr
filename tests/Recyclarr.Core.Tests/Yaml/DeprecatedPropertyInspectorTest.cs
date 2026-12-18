@@ -13,11 +13,13 @@ internal sealed class DeprecatedPropertyInspectorTest
     {
         ["deprecated_prop"] = new RemovedPropertyEntry(
             "The `deprecated_prop` option has been removed.",
-            RemovedPropertySeverity.Warning
+            RemovedPropertySeverity.Warning,
+            []
         ),
         ["errored_prop"] = new RemovedPropertyEntry(
             "The `errored_prop` option has been renamed to `new_prop`.",
-            RemovedPropertySeverity.Error
+            RemovedPropertySeverity.Error,
+            []
         ),
     };
 
@@ -25,7 +27,7 @@ internal sealed class DeprecatedPropertyInspectorTest
     public void Known_deprecated_property_records_warning_and_returns_null()
     {
         var inner = Substitute.For<ITypeInspector>();
-        var reported = new List<string>();
+        var reported = new List<ConfigDeprecation>();
         var sut = new DeprecatedPropertyInspector(inner, TestProperties, reported.Add);
 
         inner
@@ -43,14 +45,14 @@ internal sealed class DeprecatedPropertyInspectorTest
         );
 
         result.Should().BeNull();
-        reported.Should().ContainSingle().Which.Should().Contain("deprecated_prop");
+        reported.Should().ContainSingle().Which.Message.Should().Contain("deprecated_prop");
     }
 
     [Test]
     public void Known_errored_property_throws_config_parsing_exception()
     {
         var inner = Substitute.For<ITypeInspector>();
-        var reported = new List<string>();
+        var reported = new List<ConfigDeprecation>();
         var sut = new DeprecatedPropertyInspector(inner, TestProperties, reported.Add);
 
         inner
@@ -76,7 +78,7 @@ internal sealed class DeprecatedPropertyInspectorTest
     public void Known_property_on_type_delegates_normally()
     {
         var inner = Substitute.For<ITypeInspector>();
-        var reported = new List<string>();
+        var reported = new List<ConfigDeprecation>();
         var sut = new DeprecatedPropertyInspector(inner, TestProperties, reported.Add);
 
         var expectedProperty = Substitute.For<IPropertyDescriptor>();
@@ -100,7 +102,7 @@ internal sealed class DeprecatedPropertyInspectorTest
     public void Unknown_property_not_in_registry_throws()
     {
         var inner = Substitute.For<ITypeInspector>();
-        var reported = new List<string>();
+        var reported = new List<ConfigDeprecation>();
         var sut = new DeprecatedPropertyInspector(inner, TestProperties, reported.Add);
 
         inner

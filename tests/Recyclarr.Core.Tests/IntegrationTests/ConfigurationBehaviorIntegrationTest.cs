@@ -58,7 +58,7 @@ internal sealed class ConfigurationBehaviorIntegrationTest : CoreIntegrationTest
         Resolve<IConfigDiagnosticCollector>()
             .Deprecations.Should()
             .ContainSingle()
-            .Which.Should()
+            .Which.Message.Should()
             .Contain("replace_existing_custom_formats");
     }
 
@@ -92,7 +92,7 @@ internal sealed class ConfigurationBehaviorIntegrationTest : CoreIntegrationTest
         Resolve<IConfigDiagnosticCollector>()
             .Deprecations.Should()
             .ContainSingle()
-            .Which.Should()
+            .Which.Message.Should()
             .Contain("replace_existing_custom_formats");
     }
 

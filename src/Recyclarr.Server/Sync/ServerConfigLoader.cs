@@ -5,6 +5,7 @@ using Recyclarr.Config.Models;
 using Recyclarr.Config.Parsing;
 using Recyclarr.Config.Parsing.ErrorHandling;
 using Recyclarr.Server.Api;
+using Recyclarr.Server.Diagnostics;
 using Recyclarr.Server.Instances;
 
 namespace Recyclarr.Server.Sync;
@@ -16,11 +17,11 @@ namespace Recyclarr.Server.Sync;
 internal sealed record ServerConfigLoad(
     IReadOnlyList<InstanceCandidate> Candidates,
     IReadOnlyList<ConfigFileFailure> FileFailures,
-    IReadOnlyList<ConfigDeprecation> Deprecations
+    IReadOnlyList<FileDeprecation> Deprecations
 );
 
 /// <summary>A deprecated property and the configuration file it was found in, when known.</summary>
-internal sealed record ConfigDeprecation(string? FileName, string Message);
+internal sealed record FileDeprecation(string? FileName, ConfigDeprecation Deprecation);
 
 /// <summary>
 /// Loads the server's YAML configuration and resolves it against the guide data bound to the
@@ -41,7 +42,7 @@ internal sealed class ServerConfigLoader(
     {
         var loaded = new List<LoadedConfigYaml>();
         var failures = new List<ConfigFileFailure>();
-        var deprecations = new List<ConfigDeprecation>();
+        var deprecations = new List<FileDeprecation>();
         foreach (var file in FindConfigFiles(failures))
         {
             // The collector is shared by every file in this load, so the deprecations a file adds
@@ -55,7 +56,7 @@ internal sealed class ServerConfigLoader(
             deprecations.AddRange(
                 diagnosticCollector
                     .Deprecations.Skip(deprecationsBefore)
-                    .Select(x => new ConfigDeprecation(file.Name, x))
+                    .Select(x => new FileDeprecation(file.Name, x))
             );
         }
 
@@ -74,7 +75,7 @@ internal sealed class ServerConfigLoader(
         }
         catch (ConfigParsingException e)
         {
-            return new ConfigFileFailure(file, Describe(e));
+            return new ConfigFileFailure(file, Describe(e), e.Links);
         }
     }
 
@@ -90,7 +91,7 @@ internal sealed class ServerConfigLoader(
 
         if (loaded.Error is { } error)
         {
-            return Invalid([ConfigError(error)]);
+            return Invalid([ConfigError(error.Message) with { Links = error.Links }]);
         }
 
         // YAML section checks name YAML paths, not instance settings, so their errors have no field
@@ -153,7 +154,7 @@ internal sealed class ServerConfigLoader(
     private void Log(
         List<InstanceCandidate> candidates,
         List<ConfigFileFailure> failures,
-        List<ConfigDeprecation> deprecations
+        List<FileDeprecation> deprecations
     )
     {
         foreach (var failure in failures)
@@ -161,7 +162,7 @@ internal sealed class ServerConfigLoader(
             log.Error(
                 "Config file {File} could not be read: {Message}",
                 failure.File?.Name ?? "unknown",
-                failure.Message
+                failure.Links.AppendTo(failure.Message)
             );
         }
 
@@ -169,13 +170,17 @@ internal sealed class ServerConfigLoader(
         {
             foreach (var error in candidate.Errors)
             {
-                log.Error("Invalid instance {Instance}: {Message}", candidate.Name, error.Message);
+                log.Error(
+                    "Invalid instance {Instance}: {Message}",
+                    candidate.Name,
+                    error.Links.AppendTo(error.Message)
+                );
             }
         }
 
-        foreach (var deprecation in deprecations)
+        foreach (var (_, deprecation) in deprecations)
         {
-            log.Warning("[DEPRECATED] {Message}", deprecation.Message);
+            log.Warning("[DEPRECATED] {Message}", deprecation.Links.AppendTo(deprecation.Message));
         }
     }
 
@@ -192,7 +197,7 @@ internal sealed class ServerConfigLoader(
         }
         catch (ConflictingYamlFilesException e)
         {
-            failures.Add(new ConfigFileFailure(null, e.Message));
+            failures.Add(new ConfigFileFailure(null, e.Message, []));
             return [];
         }
     }

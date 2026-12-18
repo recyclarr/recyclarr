@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Recyclarr.Common;
 using Recyclarr.Migration;
 using Recyclarr.Server.Api.Auth;
 using Recyclarr.Server.Diagnostics;
@@ -35,7 +36,11 @@ internal sealed class ServerBootstrapService(
 {
     private const string DiagnosticSource = "startup";
 
-    private const string UpgradeGuide = "https://recyclarr.dev/guide/upgrade-guide/v9.0/";
+    private static DocumentationLink UpgradeGuide(string anchor) =>
+        new(
+            "v9.0 upgrade guide",
+            new Uri($"https://recyclarr.dev/guide/upgrade-guide/v9.0/#{anchor}")
+        );
 
     // Recyclarr 8 Docker variables that Recyclarr 9 ignores. Containers upgraded without reading
     // the upgrade guide often still set them, so each one gets a pointer to its replacement.
@@ -91,18 +96,15 @@ internal sealed class ServerBootstrapService(
                 continue;
             }
 
-            var url = $"{UpgradeGuide}#{anchor}";
-            log.Warning(
-                "[REMOVED] {Variable} is no longer used; {Replacement}. See {Url}",
-                variable,
-                replacement,
-                url
-            );
+            IReadOnlyList<DocumentationLink> links = [UpgradeGuide(anchor)];
+            var message = $"{variable} is no longer used; {replacement}.";
+            log.Warning("[REMOVED] {Message}", links.AppendTo(message));
             startupDiagnostics.Add(
                 DiagnosticCodes.EnvironmentVariableRemoved.Create(
                     variable,
-                    $"{variable} is no longer used; {replacement}. See {url}",
-                    new EnvironmentVariableDiagnosticData(variable)
+                    message,
+                    new EnvironmentVariableDiagnosticData(variable),
+                    links.ToResponses()
                 )
             );
         }

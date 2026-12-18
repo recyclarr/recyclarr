@@ -1,6 +1,8 @@
 using FluentValidation.Results;
+using Recyclarr.Common;
 using Recyclarr.Config.Models;
 using Recyclarr.Server.Api;
+using Recyclarr.Server.Diagnostics;
 using Recyclarr.Server.Sync.Results;
 
 namespace Recyclarr.Server.Instances;
@@ -20,17 +22,19 @@ internal enum InstanceField
 /// One reason an instance definition failed a check, as a published problem code with its data and
 /// an English <see cref="Message"/> (ADR-043). <see cref="Field"/> names the setting the error is
 /// about, so a client can show it beside that setting; it is null when the error is about no
-/// single setting (an unreadable file, a YAML section check).
+/// single setting (an unreadable file, a YAML section check). <see cref="Links"/> are
+/// documentation pages about the error.
 /// </summary>
 internal sealed record InstanceError(
     InstanceField? Field,
     IOutcomeCode Code,
     string Message,
-    object? Data
+    object? Data,
+    IReadOnlyList<DocumentationLink> Links
 )
 {
     public static InstanceError Of(ProblemCode code, string message, InstanceField? field = null) =>
-        new(field, code, message, null);
+        new(field, code, message, null, []);
 
     public static InstanceError Of<TData>(
         ProblemCode<TData> code,
@@ -38,7 +42,7 @@ internal sealed record InstanceError(
         TData data,
         InstanceField? field = null
     )
-        where TData : class => new(field, code, message, data);
+        where TData : class => new(field, code, message, data, []);
 
     /// <summary>
     /// A failure from the shared instance validator, with its field when it has one. The property
@@ -51,7 +55,8 @@ internal sealed record InstanceError(
             FieldOf(failure.PropertyName),
             ProblemCodes.Find(failure.ErrorCode) ?? ProblemCodes.InvalidInstanceConfig,
             failure.ErrorMessage,
-            null
+            null,
+            []
         );
 
     public ProblemResponse ToProblem() =>
@@ -60,7 +65,7 @@ internal sealed record InstanceError(
             Field = FieldName,
             Code = Code.Value,
             Detail = Message,
-            Links = [],
+            Links = Links.ToResponses(),
             Data = Data,
         };
 

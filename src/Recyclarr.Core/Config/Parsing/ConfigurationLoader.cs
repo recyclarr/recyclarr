@@ -1,4 +1,5 @@
 ﻿using System.IO.Abstractions;
+using Recyclarr.Common;
 using Recyclarr.Config.Parsing.ErrorHandling;
 using Recyclarr.Config.Parsing.PostProcessing;
 using Recyclarr.Config.Parsing.PostProcessing.ConfigMerging;
@@ -19,8 +20,11 @@ public record LoadedConfigYaml
     public required SupportedServices ServiceType { get; init; }
     public required ServiceConfigYaml Yaml { get; init; }
     public IFileInfo? YamlPath { get; init; }
-    public string? Error { get; init; }
+    public ConfigLoadError? Error { get; init; }
 }
+
+/// <summary>Why an instance section failed post-processing, and documentation pages about it.</summary>
+public sealed record ConfigLoadError(string Message, IReadOnlyList<DocumentationLink> Links);
 
 public class ConfigurationLoader(
     ILogger log,
@@ -133,8 +137,8 @@ public class ConfigurationLoader(
         }
     }
 
-    private static string Describe(YamlIncludeException e) =>
+    private static ConfigLoadError Describe(YamlIncludeException e) =>
         e.InnerException is ConfigParsingException parse
-            ? $"{e.Message}: {parse.Message}"
-            : e.Message;
+            ? new ConfigLoadError($"{e.Message}: {parse.Message}", parse.Links)
+            : new ConfigLoadError(e.Message, []);
 }

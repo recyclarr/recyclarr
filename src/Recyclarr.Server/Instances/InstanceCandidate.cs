@@ -1,4 +1,5 @@
 using System.IO.Abstractions;
+using Recyclarr.Common;
 using Recyclarr.Config.Models;
 using Recyclarr.TrashGuide;
 
@@ -24,8 +25,13 @@ internal sealed record InstanceCandidate(
 /// <summary>
 /// A YAML file that could not be read, so it yields no instance names. <see cref="File"/> is null
 /// when the failure covers every YAML file, for example when two main config files conflict.
+/// <see cref="Links"/> are documentation pages about the failure.
 /// </summary>
-internal sealed record ConfigFileFailure(IFileInfo? File, string Message)
+internal sealed record ConfigFileFailure(
+    IFileInfo? File,
+    string Message,
+    IReadOnlyList<DocumentationLink> Links
+)
 {
     public bool Covers(InstanceSource source) =>
         source is YamlInstanceSource yaml && (File is null || File.FullName == yaml.File.FullName);

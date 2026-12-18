@@ -1,5 +1,6 @@
 using Recyclarr.Pipelines.CustomFormat;
 using Recyclarr.Pipelines.QualityProfile;
+using Recyclarr.Server.Api;
 using Recyclarr.Server.Diagnostics;
 using Recyclarr.Server.Sync.Notifications;
 using Recyclarr.Server.Sync.Notifications.Apprise;
@@ -71,6 +72,39 @@ internal sealed class NotificationServiceTest
             .HaveCount(2)
             .And.AllSatisfy(x =>
                 x.Should().Contain("### Server").And.Contain("- CRON_SCHEDULE is no longer used")
+            );
+    }
+
+    [Test]
+    public async Task Server_diagnostic_shows_the_full_address_of_each_documentation_link()
+    {
+        var sut = CreateSut(VerbosityOptions.From(NotificationVerbosity.Minimal));
+        _serverDiagnostics.Replace(
+            "test",
+            [
+                DiagnosticCodes.EnvironmentVariableRemoved.Create(
+                    "CRON_SCHEDULE",
+                    "CRON_SCHEDULE is no longer used.",
+                    new EnvironmentVariableDiagnosticData("CRON_SCHEDULE"),
+                    [
+                        new DocumentationLinkResponse
+                        {
+                            Title = "v9.0 upgrade guide",
+                            Url = new Uri("https://recyclarr.dev/guide/upgrade-guide/v9.0/#x"),
+                        },
+                    ]
+                ),
+            ]
+        );
+
+        await sut.SendNotification(new SyncRunResult([]));
+
+        _capturedNotification.Should().NotBeNull();
+        _capturedNotification
+            .Body.Should()
+            .Contain(
+                "- CRON_SCHEDULE is no longer used. See v9.0 upgrade guide: "
+                    + "https://recyclarr.dev/guide/upgrade-guide/v9.0/#x"
             );
     }
 

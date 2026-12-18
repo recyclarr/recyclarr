@@ -2,12 +2,12 @@ namespace Recyclarr.Config.Parsing.ErrorHandling;
 
 internal class ConfigDiagnosticCollector : IConfigDiagnosticCollector
 {
-    private readonly List<string> _deprecations = [];
+    private readonly List<ConfigDeprecation> _deprecations = [];
 
-    public IReadOnlyList<string> Deprecations => _deprecations;
+    public IReadOnlyList<ConfigDeprecation> Deprecations => _deprecations;
 
-    public void AddDeprecation(string message)
+    public void AddDeprecation(ConfigDeprecation deprecation)
     {
-        _deprecations.Add(message);
+        _deprecations.Add(deprecation);
     }
 }

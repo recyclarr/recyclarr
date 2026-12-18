@@ -227,6 +227,53 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
     }
 
     [Test]
+    public async Task Renamed_property_in_an_include_links_its_upgrade_guide_from_the_error()
+    {
+        Fs.AddFile(
+            Paths.YamlIncludeDirectory.File("scores.yml"),
+            new MockFileData(
+                """
+                custom_formats:
+                  - trash_ids: [aabbccdd]
+                    quality_profiles:
+                      - name: HD
+                """
+            )
+        );
+        AddYaml(
+            """
+            radarr:
+              movies:
+                base_url: http://movies:7878
+                api_key: key
+                include:
+                  - config: scores.yml
+            """
+        );
+        using var client = CreateClient();
+
+        var error = (await List(client))
+            .Should()
+            .ContainSingle()
+            .Which.Errors.Should()
+            .ContainSingle()
+            .Which;
+
+        error.Detail.Should().Contain("assign_scores_to").And.NotContain("https://");
+        error
+            .Links.Should()
+            .BeEquivalentTo([
+                new
+                {
+                    Title = "v8.0 upgrade guide",
+                    Url = new Uri(
+                        "https://recyclarr.dev/guide/upgrade-guide/v8.0/#assign-scores-to"
+                    ),
+                },
+            ]);
+    }
+
+    [Test]
     public async Task Disabled_instances_count_in_clash_checks()
     {
         AddYaml(
