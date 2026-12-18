@@ -1,4 +1,5 @@
 using System.Net;
+using Recyclarr.Cli.Console;
 using Recyclarr.Client.V1;
 using Refit;
 using Spectre.Console;
@@ -71,12 +72,14 @@ internal class SyncJobCreator(ILogger log, IAnsiConsole console)
         foreach (var invalid in problem?.InvalidInstances ?? [])
         {
             console.MarkupLineInterpolated($"  Instance {invalid.Name} has errors:");
-            var details = invalid.Errors.Select(x => x.Detail).ToList();
-            foreach (var detail in details)
+            foreach (var instanceError in invalid.Errors)
             {
-                console.MarkupLineInterpolated($"    {detail}");
+                console.MarkupLine(
+                    $"    {instanceError.Links.AppendMarkupTo(instanceError.Detail)}"
+                );
             }
 
+            var details = invalid.Errors.Select(x => x.Links.AppendTo(x.Detail)).ToList();
             log.Error("Instance {Instance} has errors: {Errors}", invalid.Name, details);
         }
     }

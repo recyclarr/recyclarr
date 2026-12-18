@@ -12,12 +12,14 @@ internal enum DiagnosticSeverity
 
 /// <summary>
 /// One user-actionable message from a finished sync. <see cref="Instance"/> is null when the
-/// message belongs to the whole run rather than one instance.
+/// message belongs to the whole run rather than one instance. <see cref="Links"/> are
+/// documentation pages about the message.
 /// </summary>
 internal sealed record SyncDiagnostic(
     string? Instance,
     DiagnosticSeverity Severity,
-    string Message
+    string Message,
+    IReadOnlyCollection<DocumentationLinkResponse> Links
 );
 
 /// <summary>
@@ -40,14 +42,17 @@ internal static class SyncDiagnostics
 
         if (runFault is not null)
         {
-            diagnostics.Add(new SyncDiagnostic(null, DiagnosticSeverity.Error, Fault(runFault)));
+            diagnostics.Add(
+                new SyncDiagnostic(null, DiagnosticSeverity.Error, Fault(runFault), [])
+            );
         }
 
         diagnostics.AddRange(
             serverDiagnostics.Select(x => new SyncDiagnostic(
                 null,
                 ToSeverity(x.Severity),
-                x.Message
+                x.Message,
+                x.Links
             ))
         );
 
@@ -55,7 +60,7 @@ internal static class SyncDiagnostics
         {
             diagnostics.AddRange(
                 ForInstance(instance)
-                    .Select(x => new SyncDiagnostic(instance.Name, x.Severity, x.Message))
+                    .Select(x => new SyncDiagnostic(instance.Name, x.Severity, x.Message, []))
             );
         }
 

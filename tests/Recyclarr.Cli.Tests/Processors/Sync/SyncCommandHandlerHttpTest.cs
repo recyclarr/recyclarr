@@ -98,6 +98,23 @@ internal sealed class SyncCommandHandlerHttpTest : CliServerHttpFixture
     }
 
     [Test]
+    public async Task Server_diagnostic_documentation_links_show_their_full_address()
+    {
+        const string url = "https://recyclarr.dev/guide/upgrade-guide/v9.0/#cron-schedule";
+        Env.Set("CRON_SCHEDULE", "0 4 * * *");
+        AddInstanceConfig(InstanceName);
+
+        await RunSync();
+
+        ConsoleOutput.Should().Contain("v9.0 upgrade guide").And.Contain(url);
+        LogEntries
+            .Should()
+            .Contain(x =>
+                x.Message.EndsWith($"See v9.0 upgrade guide: {url}", StringComparison.Ordinal)
+            );
+    }
+
+    [Test]
     [Arguments(false, ExitStatus.Succeeded)]
     [Arguments(true, ExitStatus.Failed)]
     public async Task Unavailable_server_diagnostics_leave_results_and_exit_status_unchanged(

@@ -1,3 +1,4 @@
+using Recyclarr.Cli.Console;
 using Spectre.Console;
 using Spectre.Console.Rendering;
 
@@ -65,7 +66,7 @@ internal static class DiagnosticsPanel
 
                 grid.AddRow(
                     new Markup($"[{color}]•[/]"),
-                    new Markup(prefix + entry.Message.EscapeMarkup())
+                    new Markup(prefix + entry.Links.AppendMarkupTo(entry.Message))
                 );
             }
 

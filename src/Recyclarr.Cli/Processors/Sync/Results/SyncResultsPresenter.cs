@@ -1,3 +1,4 @@
+using Recyclarr.Cli.Console;
 using Recyclarr.Client.V1;
 using Spectre.Console;
 
@@ -69,9 +70,8 @@ internal class SyncResultsPresenter(IAnsiConsole console, ILogger log, PreviewRe
 
         foreach (var diagnostic in diagnostics)
         {
-            var message = diagnostic.Instance is null
-                ? diagnostic.Message
-                : $"[{diagnostic.Instance}] {diagnostic.Message}";
+            var text = diagnostic.Links.AppendTo(diagnostic.Message);
+            var message = diagnostic.Instance is null ? text : $"[{diagnostic.Instance}] {text}";
 
             switch (diagnostic.Severity)
             {
