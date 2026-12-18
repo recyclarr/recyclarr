@@ -17,6 +17,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Web UI: Overview lists instances that need attention above the rest and can sync all instances.
   Overview and Sync results sum up the page in one line under the title
 - Web UI: Text uses the Recursive typeface
+- Web UI: Links to the documentation in server warnings and errors show the page title, such as
+  "v9.0 upgrade guide", instead of a raw address
+- API: Diagnostics and problems list documentation pages in a new `links` member; message text no
+  longer contains their address
 - CLI: With `--raw`, errors and warnings print to stderr instead of mixing into the TSV output
 
 ### Deprecated
