@@ -90,8 +90,18 @@ export const SONARR_ANIME_INVALID: InstanceResponse = {
   enabled: true,
   status: "leftOut",
   errors: [
-    { field: "baseUrl", code: "valueRequired", detail: "base_url must be set" },
-    { field: "apiKey", code: "valueRequired", detail: "api_key must be set" },
+    {
+      field: "baseUrl",
+      code: "valueRequired",
+      detail: "base_url must be set",
+      links: [],
+    },
+    {
+      field: "apiKey",
+      code: "valueRequired",
+      detail: "api_key must be set",
+      links: [],
+    },
   ],
 }
 
@@ -111,6 +121,7 @@ export const BASE_URL_CLASH = {
   field: "baseUrl",
   code: "baseUrlShared",
   detail: "Shares its base URL with radarr-main",
+  links: [],
   data: { instances: ["radarr-main"] },
 }
 

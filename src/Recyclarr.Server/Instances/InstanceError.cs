@@ -60,6 +60,7 @@ internal sealed record InstanceError(
             Field = FieldName,
             Code = Code.Value,
             Detail = Message,
+            Links = [],
             Data = Data,
         };
 

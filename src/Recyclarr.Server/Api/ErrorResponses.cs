@@ -97,6 +97,7 @@ internal static class ErrorResponses
                 Field = field,
                 Code = code.Value,
                 Detail = failure.ErrorMessage,
+                Links = [],
                 Data = failure.CustomState,
             };
         }

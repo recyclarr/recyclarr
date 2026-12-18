@@ -3,3 +3,4 @@ GET {{baseUrl}}/api/v1/diagnostics
 
 ?? status == 200
 ?? body diagnostics isArray
+?? js response.parsedBody.diagnostics.every(d => Array.isArray(d.links)) == true

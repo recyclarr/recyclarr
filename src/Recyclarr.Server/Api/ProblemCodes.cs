@@ -23,6 +23,7 @@ internal sealed record ProblemCode(string Value, string Description) : IOutcomeC
             Field = field,
             Code = Value,
             Detail = detail,
+            Links = [],
         };
 }
 
@@ -46,6 +47,7 @@ internal sealed record ProblemCode<TData>(string Value, string Description) : IO
             Field = field,
             Code = Value,
             Detail = detail,
+            Links = [],
             Data = data,
         };
 }

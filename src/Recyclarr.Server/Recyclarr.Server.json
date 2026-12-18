@@ -2511,7 +2511,8 @@
           "id",
           "code",
           "severity",
-          "message"
+          "message",
+          "links"
         ],
         "type": "object",
         "properties": {
@@ -2528,7 +2529,13 @@
           },
           "message": {
             "type": "string",
-            "description": "A description of the problem for people to read."
+            "description": "A description of the problem for people to read. It never contains an address; `links`\nholds them."
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentationLinkResponse"
+            }
           },
           "data": {
             "description": "Facts specific to the code. Absent when the code has none. The `x-diagnostic-data`\nextension of this schema maps each code to the schema of its data."
@@ -2561,6 +2568,25 @@
             "$ref": "#/components/schemas/ProviderUpdateDiagnosticData"
           }
         }
+      },
+      "DocumentationLinkResponse": {
+        "required": [
+          "title",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "The page's name for people to read, for example `v9.0 upgrade guide`."
+          },
+          "url": {
+            "type": "string",
+            "description": "The absolute address of the page.",
+            "format": "uri"
+          }
+        },
+        "description": "A page of the Recyclarr documentation that tells more about a message."
       },
       "EnvironmentVariableDiagnosticData": {
         "required": [
@@ -3937,7 +3963,8 @@
       "ProblemResponse": {
         "required": [
           "code",
-          "detail"
+          "detail",
+          "links"
         ],
         "type": "object",
         "properties": {
@@ -3954,7 +3981,14 @@
           },
           "detail": {
             "type": "string",
-            "description": "A description of the problem in English."
+            "description": "A description of the problem in English. It never contains an address; `links` holds them."
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocumentationLinkResponse"
+            },
+            "description": "Documentation pages that tell more about the problem, in the order to show them. Empty when\nthere are none."
           },
           "data": {
             "description": "Facts specific to the code. Absent when the code has none. The `x-problem-data` extension\nof this schema maps each code to the schema of its data."

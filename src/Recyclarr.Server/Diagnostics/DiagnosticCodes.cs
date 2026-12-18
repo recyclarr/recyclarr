@@ -26,13 +26,19 @@ internal sealed record DiagnosticCode<TData>(
     /// the thing the problem is about, such as a variable or provider; the same problem must
     /// always produce the same key, because the ID must stay stable while the problem lasts.
     /// </summary>
-    public DiagnosticResponse Create(string key, string message, TData data) =>
+    public DiagnosticResponse Create(
+        string key,
+        string message,
+        TData data,
+        IReadOnlyList<DocumentationLinkResponse>? links = null
+    ) =>
         new()
         {
             Id = $"{Value}:{key}",
             Code = Value,
             Severity = Severity,
             Message = message,
+            Links = links ?? [],
             Data = data,
         };
 }

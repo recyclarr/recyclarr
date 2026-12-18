@@ -1,3 +1,4 @@
+using Recyclarr.Server.Api;
 using Recyclarr.Server.Features.Sync.GetResults;
 
 namespace Recyclarr.Server.Features.Diagnostics.List;
@@ -20,8 +21,14 @@ internal sealed record DiagnosticResponse
 
     public required OutcomeSeverity Severity { get; init; }
 
-    /// <summary>A description of the problem for people to read.</summary>
+    /// <summary>
+    /// A description of the problem for people to read. It never contains an address; `links`
+    /// holds them.
+    /// </summary>
     public required string Message { get; init; }
+
+    /// <inheritdoc cref="ProblemResponse.Links"/>
+    public required IReadOnlyList<DocumentationLinkResponse> Links { get; init; }
 
     /// <summary>
     /// Facts specific to the code. Absent when the code has none. The `x-diagnostic-data`

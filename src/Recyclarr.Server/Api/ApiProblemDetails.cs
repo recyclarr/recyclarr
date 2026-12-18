@@ -55,8 +55,16 @@ internal sealed record ProblemResponse
     /// <summary>Identifies the problem, for example `syncJobNotFound`.</summary>
     public required string Code { get; init; }
 
-    /// <summary>A description of the problem in English.</summary>
+    /// <summary>
+    /// A description of the problem in English. It never contains an address; `links` holds them.
+    /// </summary>
     public required string Detail { get; init; }
+
+    /// <summary>
+    /// Documentation pages that tell more about the problem, in the order to show them. Empty when
+    /// there are none.
+    /// </summary>
+    public required IReadOnlyList<DocumentationLinkResponse> Links { get; init; }
 
     /// <summary>
     /// Facts specific to the code. Absent when the code has none. The `x-problem-data` extension

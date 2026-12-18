@@ -519,6 +519,7 @@ function unreadable(file: string, error: string): DiagnosticResponse {
     code: "configFileUnreadable",
     severity: "error",
     message: `${file} cannot be read`,
+    links: [],
     data: { file, error },
   }
 }

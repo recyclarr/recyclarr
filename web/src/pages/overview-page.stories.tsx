@@ -238,7 +238,7 @@ const diagnostic = (
   code: string,
   severity: DiagnosticResponse["severity"],
   message: string
-): DiagnosticResponse => ({ id: code, code, severity, message })
+): DiagnosticResponse => ({ id: code, code, severity, message, links: [] })
 
 /** The server's problems: errors in a red alert, warnings in a neutral one, above everything. */
 export const ServerProblems = meta.story({
