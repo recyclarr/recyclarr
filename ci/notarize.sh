@@ -1,46 +1,30 @@
 #!/usr/bin/env bash
-set -e
+# Notarizes every binary in a directory. Credentials come from APPLE_ID, APPLE_PASSWORD, and
+# APPLE_TEAM_ID.
+# Usage: ci/notarize.sh <directory>
+set -euo pipefail
 
-user="$1"
-pass="$2"
-teamId="$3"
-archivePath="$4"
+dir="${1:?directory is required}"
+credentials=(--apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID")
 
-function submit() {
-  xcrun notarytool submit --wait --no-progress -f json \
-    --apple-id "$user" \
-    --password "$pass" \
-    --team-id "$teamId" \
-    recyclarr.zip | \
-    jq -r .id
-}
-
-function log() {
-  xcrun notarytool log \
-    --apple-id "$user" \
-    --password "$pass" \
-    --team-id "$teamId" \
-    "$1"
-}
-
-# archivePath may be a single file or a directory containing multiple binaries.
-# Apple notarization requires a zip; we tar first to preserve permissions.
-if [[ -d "$archivePath" ]]; then
-  tar -cvf recyclarr.tar -C "$archivePath" .
-else
-  tar -cvf recyclarr.tar -C "$(dirname "$archivePath")" "$(basename "$archivePath")"
-fi
+# Apple notarization requires a zip; tar first to preserve permissions.
+tar -cvf recyclarr.tar -C "$dir" .
 zip recyclarr.zip recyclarr.tar
-submissionId="$(submit)"
+result="$(xcrun notarytool submit --wait --no-progress -f json "${credentials[@]}" recyclarr.zip)"
 rm recyclarr.zip recyclarr.tar
 
-if [[ -z "$submissionId" ]]; then
-  exit 1
-fi
+submission_id="$(jq -r .id <<<"$result")"
+status="$(jq -r .status <<<"$result")"
+echo "Submission ID: $submission_id"
+echo "Status: $status"
 
-echo "Submission ID: $submissionId"
-
-until log "$submissionId"
-do
+# The log explains a rejection; it can lag behind the submission result.
+for _ in {1..30}; do
+  xcrun notarytool log "${credentials[@]}" "$submission_id" && break
   sleep 2
 done
+
+if [[ $status != Accepted ]]; then
+  echo "Notarization failed with status: $status" >&2
+  exit 1
+fi

@@ -223,18 +223,13 @@ jobs:
               "$binary"
           done
 
+      # Bare binaries cannot be stapled; Gatekeeper fetches their notarization ticket online.
       - name: Notarize
-        run: >-
-          ci/notarize.sh
-          "${{ secrets.MAC_DEV_USERNAME }}"
-          "${{ secrets.MAC_DEV_PASSWORD }}"
-          AVLRN599D8
-          publish
-
-      # Cannot staple directly to a binary:
-      # https://developer.apple.com/documentation/security/notarizing_macos_software_before_distribution/customizing_the_notarization_workflow?language=objc#3087720
-      # - name: Staple
-      #   run: xcrun stapler staple -v publish/<binary>
+        env:
+          APPLE_ID: ${{ secrets.MAC_DEV_USERNAME }}
+          APPLE_PASSWORD: ${{ secrets.MAC_DEV_PASSWORD }}
+          APPLE_TEAM_ID: AVLRN599D8
+        run: ci/notarize.sh publish
 
       - name: Upload Artifacts
         uses: $/.github/actions/upload-tar
