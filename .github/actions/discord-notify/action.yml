@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-action.json
+name: Discord Notify
+description: >-
+  Announce a published release in Discord, with its release notes and download links.
+author: Recyclarr
+
+inputs:
+  tag:
+    description: Tag of the published release
+    required: true
+  webhook-url:
+    description: Discord webhook URL
+    required: true
+  token:
+    description: Token that can read the release
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Setup uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: 0.14.0
+
+    - name: Send Discord notification
+      shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+        DISCORD_WEBHOOK: ${{ inputs.webhook-url }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: $GITHUB_ACTION_PATH/discord-notify.py

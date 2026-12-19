@@ -139,27 +139,14 @@ The GitHub workflows handle:
 
 ### Testing Discord Notifier
 
-1. Make a GET request to `https://api.github.com/repos/recyclarr/recyclarr/releases/tags/v8.0.0` (or
-   any version)
+The notifier reads a published release through `gh`, so log in with `gh auth login` first. To
+announce any release (`v9.2.0` here) to your test Discord webhook, run from the repository root:
 
-1. Save the response JSON to `ci/notify/release.json`
-
-1. In the `ci/notify` directory, run:
-
-   ```bash
-   jq -r '.assets[].browser_download_url' release.json > assets.txt
-   jq -r '.body' release.json > changelog.txt
-   ```
-
-1. Run the notifier with your test Discord webhook:
-
-   ```bash
-   ./discord_notify.py \
-     --version v8.0.0 \
-     --webhook-url https://discord.com/api/webhooks/your_webhook_url \
-     --changelog ./changelog.txt \
-     --assets ./assets.txt
-   ```
+```bash
+TAG=v9.2.0 GITHUB_REPOSITORY=recyclarr/recyclarr \
+  DISCORD_WEBHOOK=https://discord.com/api/webhooks/your_webhook_url \
+  .github/actions/discord-notify/discord-notify.py
+```
 
 [mise]: https://mise.jdx.dev/
 [Docker]: https://docs.docker.com/get-started/get-docker/

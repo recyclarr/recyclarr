@@ -87,25 +87,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Get Release Info
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api --method GET "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
-          jq -r '.assets[].browser_download_url' release.json > assets.txt
-          jq -r '.body' release.json > changelog.txt
-
-      - name: Setup uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: 0.14.0
-
       - name: Send Discord Notification
-        env:
-          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-        run: >
-          ./ci/notify/discord_notify.py
-          --version "$TAG"
-          --webhook-url "$DISCORD_WEBHOOK"
-          --changelog changelog.txt
-          --assets assets.txt
+        uses: $/.github/actions/discord-notify
+        with:
+          tag: ${{ env.TAG }}
+          webhook-url: ${{ secrets.DISCORD_WEBHOOK }}
+          token: ${{ github.token }}
