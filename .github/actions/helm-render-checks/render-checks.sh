@@ -23,7 +23,7 @@ source=(--set=persistence.state.dataSourceRef.apiGroup=snapshot.storage.k8s.io
 local_user=(--set=auth.local.username=admin --set=auth.local.password.existingSecret=login)
 oidc=(--set=auth.oidc.issuer=https://id.example.com
   --set=auth.oidc.clientId.existingSecret=oidc --set=auth.oidc.clientSecret.existingSecret=oidc
-  --set=auth.oidc.redirectUrl=https://r.example.com/api/v1/auth/oidc/callback)
+  --set=auth.oidc.redirectUrl=https://r.example.com/auth/oidc/callback)
 
 render "$key"
 render "$key" "${source[@]}"

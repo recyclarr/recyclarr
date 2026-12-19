@@ -52,8 +52,12 @@ session and decides how long it lives.
       use a client is the provider's job. The identity is the issuer, client ID, and allowed user,
       so rotating the client secret keeps sessions.
     - Starting sign-in records the attempt in memory for 10 minutes, at most 100 at once, and ties
-      it to the browser with a short-lived `HttpOnly` cookie scoped to the OIDC endpoints. An
+      it to the browser with a short-lived `HttpOnly` cookie scoped to the callback address. An
       attempt works once. A restart drops attempts in progress.
+    - The callback lives outside `/api`, because a browser opens it and the operator registers its
+      address with the provider, so an API version change must not move it (ADR-011). Its earlier
+      address inside `/api/v1` keeps working until the next major version; a redirect address that
+      still names it is a deprecation warning, not an error.
     - The callback is a `GET`, because the provider controls that redirect: the one exception to
       reads never changing data. The attempt cookie protects it instead of the web UI header. It
       always redirects to the web UI's sign-in page, never to an address from the request, and names
@@ -144,3 +148,4 @@ session and decides how long it lives.
 - 2026-12-06: OIDC sign-in; sessions belong to the sign-in mode that created them.
 - 2026-12-08: OIDC without an allowed user no longer logs a startup warning.
 - 2026-12-17: Browser writes need a web UI header instead of `Sec-Fetch-Site`, so plain HTTP works.
+- 2026-12-19: The OIDC callback moves outside `/api`; its `/api/v1` address is deprecated.

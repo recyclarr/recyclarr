@@ -245,7 +245,7 @@ internal sealed class BrowserSignInHttpTest : ServerHttpFixture
                     env.Set("RECYCLARR_AUTH_OIDC_CLIENT_SECRET", "oidc-client-secret");
                     env.Set(
                         "RECYCLARR_AUTH_OIDC_REDIRECT_URL",
-                        "https://recyclarr.example.com/api/v1/auth/oidc/callback"
+                        "https://recyclarr.example.com/auth/oidc/callback"
                     );
                 })
             ),

@@ -12,7 +12,8 @@ namespace Recyclarr.Server.Api;
 
 /// <summary>
 /// The HTTP API under <c>/api</c>: FastEndpoints, wire JSON, API key authentication (ADR-027), and
-/// the OpenAPI document with its Scalar reference page.
+/// the OpenAPI document with its Scalar reference page. Endpoints marked
+/// <see cref="BrowserEndpointAttribute"/> are served outside <c>/api</c> and the document.
 /// </summary>
 internal static class ServerApi
 {
@@ -63,7 +64,16 @@ internal static class ServerApi
                 ConfigureWireJson(c.Serializer.Options);
                 c.Endpoints.NameGenerator = OperationIds.Generate;
                 c.Endpoints.Configurator = ep =>
+                {
+                    if (BrowserEndpointAttribute.IsOn(ep.EndpointType))
+                    {
+                        ep.RoutePrefixOverride(string.Empty);
+                        ep.Description(b => b.ExcludeFromDescription());
+                        return;
+                    }
+
                     ep.EndpointVersion(ApiVersions.Of(ep.EndpointType));
+                };
             });
             app.MapOpenApi();
             app.MapScalarApiReference(o =>

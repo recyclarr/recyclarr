@@ -25,7 +25,7 @@ internal sealed class OidcSession : IAsyncInitializer, IAsyncDisposable
     /// Registered with the OIDC server, never opened: the tests carry the code to the Recyclarr
     /// server's real address themselves, because it listens on a port chosen at startup.
     /// </summary>
-    public static readonly Uri RedirectUrl = new("http://recyclarr.test/api/v1/auth/oidc/callback");
+    public static readonly Uri RedirectUrl = new("http://recyclarr.test/auth/oidc/callback");
 
     private const string ProviderConfig = """
         {

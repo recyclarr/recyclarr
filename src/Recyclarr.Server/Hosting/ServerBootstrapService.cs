@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Recyclarr.Common;
 using Recyclarr.Migration;
 using Recyclarr.Server.Api.Auth;
+using Recyclarr.Server.Api.Auth.Oidc;
 using Recyclarr.Server.Diagnostics;
 using Recyclarr.Server.Features.Diagnostics.List;
 using Recyclarr.Server.Logging;
@@ -27,6 +28,7 @@ internal sealed class ServerBootstrapService(
     IDbContextFactory<ServerDbContext> serverDb,
     ISyncJobStore jobs,
     SignInIdentityCheck signInIdentityCheck,
+    SignInSettings signInSettings,
     ApiAccess access,
     SettingsBindResult settings,
     IConfiguration configuration,
@@ -109,6 +111,11 @@ internal sealed class ServerBootstrapService(
             );
         }
 
+        if (signInSettings.Oidc is { UsesDeprecatedCallback: true })
+        {
+            startupDiagnostics.Add(DeprecatedOidcCallback());
+        }
+
         access.LogStartupWarnings();
         diagnostics.Replace(DiagnosticSource, startupDiagnostics);
 
@@ -131,6 +138,30 @@ internal sealed class ServerBootstrapService(
         // and any active job was cut off by the previous shutdown.
         jobs.InterruptActive();
         signInIdentityCheck.Run();
+    }
+
+    // The provider redirects only to addresses registered with it, so the operator changes both.
+    private DiagnosticResponse DeprecatedOidcCallback()
+    {
+        IReadOnlyList<DocumentationLink> links =
+        [
+            new(
+                "Environment variables",
+                new Uri("https://recyclarr.dev/reference/env-vars/#auth-oidc-redirect-url")
+            ),
+        ];
+        var message =
+            $"{OidcSettings.RedirectUrlVariable} ends in the deprecated callback path "
+            + $"{OidcSettings.DeprecatedCallbackPath}, which stops working in the next major "
+            + $"version. Change it to end in {OidcSettings.CallbackPath}, and register the new "
+            + "address with your identity provider.";
+        log.Warning("[DEPRECATED] {Message}", links.AppendTo(message));
+        return DiagnosticCodes.EnvironmentVariableDeprecated.Create(
+            OidcSettings.RedirectUrlVariable,
+            message,
+            new EnvironmentVariableDiagnosticData(OidcSettings.RedirectUrlVariable),
+            links.ToResponses()
+        );
     }
 
     public Task StartAsync(CancellationToken ct) => Task.CompletedTask;

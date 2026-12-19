@@ -57,7 +57,7 @@ internal sealed class Endpoint(
             return;
         }
 
-        if (settings.Value.Oidc is null)
+        if (settings.Value.Oidc is not { } oidc)
         {
             AddError(
                 ProblemCodes.SignInNotConfigured.Failure(
@@ -107,7 +107,7 @@ internal sealed class Endpoint(
             return;
         }
 
-        OidcAttemptCookie.Write(HttpContext.Response, browserToken);
+        OidcAttemptCookie.Write(HttpContext.Response, oidc, browserToken);
         await Send.ResponseAsync(
             new StartOidcSignInResponse { AuthorizationUrl = authorizationUrl },
             200,

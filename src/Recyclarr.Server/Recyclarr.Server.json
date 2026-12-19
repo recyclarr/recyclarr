@@ -11,7 +11,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Finish single sign-on",
+        "summary": "Finish single sign-on (deprecated address; use /auth/oidc/callback)",
         "description": "The address the identity provider sends the browser back to. It always redirects to the web UI's `/sign-in` page with the `returnTo` the sign-in started with. On success it sets the `recyclarr_session` cookie; on failure the redirect adds `error`: `denied` (the provider did not sign the user in), `expired` (the attempt is unknown, expired, or started in another browser), `notAllowed` (the user is not the one the server allows), or `failed` (any other failure; the server log says why). Clients must treat other `error` values as `failed`. Not for API clients.",
         "operationId": "AuthOidcCallback",
         "parameters": [
@@ -53,7 +53,8 @@
           "302": {
             "description": "Redirect to the web UI's sign-in page."
           }
-        }
+        },
+        "deprecated": true
       }
     },
     "/api/v1/auth/oidc/sign-in": {
@@ -2522,7 +2523,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Identifies the kind of problem, for example `environmentVariableRemoved`.\n\nKnown codes:\n\n- `environmentVariableRemoved`: A Recyclarr 8 environment variable is still set; it has no effect.\n- `settingDeprecated`: A settings file uses a deprecated setting.\n- `configPropertyDeprecated`: A configuration file uses a deprecated property.\n- `instanceLeftOut`: An instance has never been valid, so it is left out of syncs until its errors are fixed.\n- `instanceChangeRejected`: A change to an instance, or one of its definitions, was rejected, so syncs keep using its previous settings.\n- `configFileUnreadable`: A configuration file could not be read, so its instances keep their last working settings.\n- `guideUpdateRejected`: A guide update would break the configuration, so syncs keep using the guide data from before the update.\n- `resourceProviderUpdateFailed`: A resource provider could not be updated, so syncs use its last downloaded data."
+            "description": "Identifies the kind of problem, for example `environmentVariableRemoved`.\n\nKnown codes:\n\n- `environmentVariableRemoved`: A Recyclarr 8 environment variable is still set; it has no effect.\n- `environmentVariableDeprecated`: An environment variable has a value that still works but is deprecated.\n- `settingDeprecated`: A settings file uses a deprecated setting.\n- `configPropertyDeprecated`: A configuration file uses a deprecated property.\n- `instanceLeftOut`: An instance has never been valid, so it is left out of syncs until its errors are fixed.\n- `instanceChangeRejected`: A change to an instance, or one of its definitions, was rejected, so syncs keep using its previous settings.\n- `configFileUnreadable`: A configuration file could not be read, so its instances keep their last working settings.\n- `guideUpdateRejected`: A guide update would break the configuration, so syncs keep using the guide data from before the update.\n- `resourceProviderUpdateFailed`: A resource provider could not be updated, so syncs use its last downloaded data."
           },
           "severity": {
             "$ref": "#/components/schemas/OutcomeSeverity"
@@ -2544,6 +2545,9 @@
         "description": "One problem the server has now, such as a deprecated setting or a held-back guide update. It\nstays in the list while the problem lasts and leaves it once the server sees the problem is\nfixed. New codes may be added; a client that does not know a code can still show `message`.",
         "x-diagnostic-data": {
           "environmentVariableRemoved": {
+            "$ref": "#/components/schemas/EnvironmentVariableDiagnosticData"
+          },
+          "environmentVariableDeprecated": {
             "$ref": "#/components/schemas/EnvironmentVariableDiagnosticData"
           },
           "settingDeprecated": {

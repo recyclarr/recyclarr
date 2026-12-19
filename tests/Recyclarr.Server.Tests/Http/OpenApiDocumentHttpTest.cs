@@ -108,6 +108,20 @@ internal sealed class OpenApiDocumentHttpTest : ServerHttpFixture
             .AllSatisfy(x => x.Schemes.Should().BeEquivalentTo("ApiKey", "Session"));
     }
 
+    // The OIDC callback is an address the identity provider opens, not part of the API contract;
+    // its old address inside the API stays listed until removed.
+    [Test]
+    public async Task Oidc_callback_is_listed_only_at_its_deprecated_address()
+    {
+        var paths = (await GetDocument())!["paths"]!.AsObject();
+
+        paths.Should().NotContainKey("/auth/oidc/callback");
+        paths["/api/v1/auth/oidc/callback"]!["get"]!["deprecated"]!
+            .GetValue<bool>()
+            .Should()
+            .BeTrue();
+    }
+
     // Data records are referenced only through this map, so clients depend on it for typed data
     [Test]
     public async Task Outcome_codes_map_to_published_data_schemas()

@@ -21,6 +21,8 @@ internal sealed class OidcSignInHttpTest : ServerHttpFixture
     private const string ClientSecret = "oidc-client-secret-value";
     private const string AttemptCookie = "recyclarr_oidc";
     private const string SessionCookie = "recyclarr_session";
+    private const string CallbackPath = "/auth/oidc/callback";
+    private const string DeprecatedCallbackPath = "/api/v1/auth/oidc/callback";
 
     private static readonly Uri StartRoute = new("/api/v1/auth/oidc/sign-in", UriKind.Relative);
     private static readonly Uri SessionRoute = new("/api/v1/auth/session", UriKind.Relative);
@@ -50,10 +52,7 @@ internal sealed class OidcSignInHttpTest : ServerHttpFixture
         Env.Set("RECYCLARR_AUTH_OIDC_ISSUER", "https://id.example.com");
         Env.Set("RECYCLARR_AUTH_OIDC_CLIENT_ID", "recyclarr");
         Env.Set("RECYCLARR_AUTH_OIDC_CLIENT_SECRET", ClientSecret);
-        Env.Set(
-            "RECYCLARR_AUTH_OIDC_REDIRECT_URL",
-            "https://recyclarr.example.com/api/v1/auth/oidc/callback"
-        );
+        Env.Set("RECYCLARR_AUTH_OIDC_REDIRECT_URL", "https://recyclarr.example.com" + CallbackPath);
         Env.Set("RECYCLARR_AUTH_OIDC_ALLOWED_SUBJECT", AllowedUser.Subject);
 
         _provider
@@ -81,7 +80,7 @@ internal sealed class OidcSignInHttpTest : ServerHttpFixture
             .ContainSingle(c => c.StartsWith(AttemptCookie + "=", StringComparison.Ordinal))
             .Which.Should()
             .Contain("max-age=600")
-            .And.Contain("path=/api/v1/auth/oidc")
+            .And.Contain($"path={CallbackPath}")
             .And.Contain("samesite=lax")
             .And.Contain("httponly");
     }
@@ -185,6 +184,29 @@ internal sealed class OidcSignInHttpTest : ServerHttpFixture
         Cookie(callback, AttemptCookie).Should().BeEmpty();
         session?.Username.Should().Be("alice");
         read.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task Deprecated_callback_address_still_signs_the_browser_in()
+    {
+        Env.Set(
+            "RECYCLARR_AUTH_OIDC_REDIRECT_URL",
+            "https://recyclarr.example.com" + DeprecatedCallbackPath
+        );
+        using var client = Anonymous(CreateClient());
+        var start = await client.PostAsJsonAsync(StartRoute, new { ReturnTo = "/instances" });
+        var attempt = await Start(client, "/instances");
+
+        var callback = await Callback(client, attempt, path: DeprecatedCallbackPath);
+
+        start
+            .Headers.GetValues("Set-Cookie")
+            .Should()
+            .ContainSingle(c => c.StartsWith(AttemptCookie + "=", StringComparison.Ordinal))
+            .Which.Should()
+            .Contain($"path={DeprecatedCallbackPath}");
+        Location(callback).Should().Be("/sign-in?returnTo=%2Finstances");
+        Cookie(callback, SessionCookie).Should().NotBeNullOrEmpty();
     }
 
     [Test]
@@ -337,7 +359,7 @@ internal sealed class OidcSignInHttpTest : ServerHttpFixture
         using var client = Anonymous(CreateClient());
 
         var callback = await client.GetAsync(
-            new Uri("/api/v1/auth/oidc/callback?state=s&code=c", UriKind.Relative)
+            new Uri($"{CallbackPath}?state=s&code=c", UriKind.Relative)
         );
 
         Location(callback).Should().Be("/sign-in?error=failed");
@@ -403,14 +425,15 @@ internal sealed class OidcSignInHttpTest : ServerHttpFixture
     private static async Task<HttpResponseMessage> Callback(
         HttpClient client,
         Attempt attempt,
-        string? query = null
+        string? query = null,
+        string path = CallbackPath
     )
     {
         var parameters = query ?? "code=provider-code";
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
             new Uri(
-                $"/api/v1/auth/oidc/callback?state={Uri.EscapeDataString(attempt.State)}&{parameters}",
+                $"{path}?state={Uri.EscapeDataString(attempt.State)}&{parameters}",
                 UriKind.Relative
             )
         );

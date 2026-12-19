@@ -6,34 +6,33 @@ namespace Recyclarr.Server.Api.Auth.Oidc;
 /// </summary>
 /// <remarks>
 /// <c>SameSite=Lax</c> still sends it on the provider's top-level redirect back to the callback.
-/// The path limits it to the OIDC endpoints, and it lives no longer than the attempt. No
-/// <c>Secure</c> attribute, for the reason given on <see cref="BrowserSessionCookie"/>.
+/// Its path is the configured redirect address's path, the one address the provider sends the
+/// browser back to, so the cookie reaches whichever callback path the operator registered, behind
+/// any reverse proxy prefix. It lives no longer than the attempt. No <c>Secure</c> attribute, for
+/// the reason given on <see cref="BrowserSessionCookie"/>.
 /// </remarks>
 internal static class OidcAttemptCookie
 {
     public const string Name = "recyclarr_oidc";
-
-    private static readonly CookieOptions Options = new()
-    {
-        HttpOnly = true,
-        SameSite = SameSiteMode.Lax,
-        Path = "/api/v1/auth/oidc",
-        IsEssential = true,
-        MaxAge = PendingOidcSignIns.Lifetime,
-    };
 
     public static string? Read(HttpRequest request) =>
         request.Cookies.TryGetValue(Name, out var token) && !string.IsNullOrEmpty(token)
             ? token
             : null;
 
-    public static void Write(HttpResponse response, string token) =>
-        response.Cookies.Append(Name, token, Options);
+    public static void Write(HttpResponse response, OidcSettings oidc, string token) =>
+        response.Cookies.Append(Name, token, Options(oidc, PendingOidcSignIns.Lifetime));
 
-    public static void Clear(HttpResponse response) =>
-        response.Cookies.Append(
-            Name,
-            string.Empty,
-            new CookieOptions(Options) { MaxAge = TimeSpan.Zero }
-        );
+    public static void Clear(HttpResponse response, OidcSettings oidc) =>
+        response.Cookies.Append(Name, string.Empty, Options(oidc, TimeSpan.Zero));
+
+    private static CookieOptions Options(OidcSettings oidc, TimeSpan maxAge) =>
+        new()
+        {
+            HttpOnly = true,
+            SameSite = SameSiteMode.Lax,
+            Path = oidc.RedirectUrl.AbsolutePath,
+            IsEssential = true,
+            MaxAge = maxAge,
+        };
 }

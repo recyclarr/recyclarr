@@ -30,15 +30,19 @@ function regenerateTailwindOnNewFile(): Plugin {
   }
 }
 
+const serverUrl = process.env.RECYCLARR_SERVER_URL || "http://localhost:7982"
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), regenerateTailwindOnNewFile()],
   // The dev server stands in for the Recyclarr server's UI hosting: API calls stay same-origin,
   // so the session cookie works as it does in production. RECYCLARR_SERVER_URL is the server the
   // CLI targets; following it lets a sandbox server (mise run sandbox) back its own dev server.
+  // The OIDC callback lives outside /api, so it needs its own entry.
   server: {
     proxy: {
-      "/api": process.env.RECYCLARR_SERVER_URL || "http://localhost:7982",
+      "/api": serverUrl,
+      "/auth/oidc/callback": serverUrl,
     },
   },
   resolve: {

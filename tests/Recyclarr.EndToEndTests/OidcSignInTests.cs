@@ -44,6 +44,25 @@ internal sealed class OidcSignInTests(OidcSession session)
         afterSignOut.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
+    // Operators registered this address with their provider before the callback moved.
+    [Test]
+    [Timeout(180_000)]
+    public async Task Deprecated_callback_address_still_signs_the_browser_in(CancellationToken ct)
+    {
+        var deprecated = new Uri("http://recyclarr.test/api/v1/auth/oidc/callback");
+        var variables = new Dictionary<string, string?>(AllowedSubject)
+        {
+            ["RECYCLARR_AUTH_OIDC_REDIRECT_URL"] = deprecated.AbsoluteUri,
+        };
+        var server = await session.StartServerAsync(OidcSession.AllowedIssuer, variables, ct);
+        using var http = NewClient(server);
+
+        var callback = await SignInAsync(http, ct, deprecated);
+
+        callback.Headers.Location?.OriginalString.Should().Be("/sign-in?returnTo=%2Finstances");
+        Cookie(callback, SessionCookie).Should().NotBeNullOrEmpty();
+    }
+
     [Test]
     [Timeout(180_000)]
     public async Task User_other_than_the_allowed_one_gets_no_session(CancellationToken ct)
@@ -121,9 +140,11 @@ internal sealed class OidcSignInTests(OidcSession session)
     // Follows the browser's path: start, open the provider address, carry the code back.
     private static async Task<HttpResponseMessage> SignInAsync(
         HttpClient http,
-        CancellationToken ct
+        CancellationToken ct,
+        Uri? redirectUrl = null
     )
     {
+        redirectUrl ??= OidcSession.RedirectUrl;
         var start = await http.PostAsJsonAsync(
             "auth/oidc/sign-in",
             new { ReturnTo = "/instances" },
@@ -137,11 +158,11 @@ internal sealed class OidcSignInTests(OidcSession session)
         authorize.StatusCode.Should().Be(HttpStatusCode.Found);
         var redirect = authorize.Headers.Location;
         redirect.Should().NotBeNull();
-        redirect.GetLeftPart(UriPartial.Path).Should().Be(OidcSession.RedirectUrl.AbsoluteUri);
+        redirect.GetLeftPart(UriPartial.Path).Should().Be(redirectUrl.AbsoluteUri);
 
         using var callback = new HttpRequestMessage(
             HttpMethod.Get,
-            new Uri($"auth/oidc/callback{redirect.Query}", UriKind.Relative)
+            new Uri($"{redirect.AbsolutePath}{redirect.Query}", UriKind.Relative)
         );
         callback.Headers.Add("Cookie", $"{AttemptCookie}={Cookie(start, AttemptCookie)}");
         var response = await http.SendAsync(callback, ct);

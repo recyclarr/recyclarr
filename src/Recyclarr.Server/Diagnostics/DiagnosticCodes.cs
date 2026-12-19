@@ -57,6 +57,13 @@ internal static class DiagnosticCodes
             Warning
         );
 
+    public static readonly DiagnosticCode<EnvironmentVariableDiagnosticData> EnvironmentVariableDeprecated =
+        new(
+            "environmentVariableDeprecated",
+            "An environment variable has a value that still works but is deprecated.",
+            Warning
+        );
+
     public static readonly DiagnosticCode<SettingDiagnosticData> SettingDeprecated = new(
         "settingDeprecated",
         "A settings file uses a deprecated setting.",

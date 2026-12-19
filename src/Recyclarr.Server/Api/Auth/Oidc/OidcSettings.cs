@@ -31,14 +31,24 @@ internal sealed record OidcSettings(
     public const string AutoRedirectVariable = "RECYCLARR_AUTH_OIDC_AUTO_REDIRECT";
 
     /// <summary>
-    /// The callback's route within API version 1.
+    /// The callback's path on the API port, outside the versioned API so that no API version change
+    /// moves an address operators register with their provider (ADR-011). <see cref="RedirectUrl"/>
+    /// must end with it.
     /// </summary>
-    public const string CallbackRoute = "/auth/oidc/callback";
+    public const string CallbackPath = "/auth/oidc/callback";
 
     /// <summary>
-    /// The callback's path on the API port; <see cref="RedirectUrl"/> must end with it.
+    /// The callback's earlier path inside API version 1, still answered until the next major
+    /// version. It ends with <see cref="CallbackPath"/>, so a redirect address using it passes the
+    /// same check.
     /// </summary>
-    public const string CallbackPath = "/api/v1" + CallbackRoute;
+    public const string DeprecatedCallbackPath = "/api/v1" + CallbackPath;
+
+    /// <summary>
+    /// Whether <see cref="RedirectUrl"/> still names <see cref="DeprecatedCallbackPath"/>.
+    /// </summary>
+    public bool UsesDeprecatedCallback =>
+        RedirectUrl.AbsolutePath.EndsWith(DeprecatedCallbackPath, StringComparison.Ordinal);
 
     /// <summary>
     /// What OIDC sessions are issued for: the provider, the client, and who may sign in. The client

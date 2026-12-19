@@ -19,6 +19,8 @@ internal sealed class OidcSignInSettingsTest : ServerHttpFixture
         UriKind.Relative
     );
 
+    private static readonly Uri DiagnosticsRoute = new("/api/v1/diagnostics", UriKind.Relative);
+
     private readonly RecordingLogger _log = new();
 
     protected override void RegisterStubsAndMocks(ContainerBuilder builder)
@@ -34,9 +36,43 @@ internal sealed class OidcSignInSettingsTest : ServerHttpFixture
         Env.Set("RECYCLARR_AUTH_OIDC_CLIENT_SECRET", ClientSecret);
         Env.Set(
             "RECYCLARR_AUTH_OIDC_REDIRECT_URL",
-            "https://recyclarr.example.com/api/v1/auth/oidc/callback"
+            "https://recyclarr.example.com/auth/oidc/callback"
         );
         Env.Set("RECYCLARR_AUTH_OIDC_ALLOWED_SUBJECT", "user-1");
+    }
+
+    [Test]
+    public async Task Redirect_address_on_the_callback_path_lists_no_diagnostic()
+    {
+        using var client = CreateClient();
+
+        var diagnostics = await client.GetFromJsonAsync<DiagnosticsBody>(DiagnosticsRoute);
+
+        diagnostics?.Diagnostics.Should().BeEmpty();
+        _log.Events.Should().NotContain(e => e.Level == LogEventLevel.Warning);
+    }
+
+    [Test]
+    public async Task Redirect_address_on_the_deprecated_callback_path_starts_with_a_warning()
+    {
+        Env.Set(
+            "RECYCLARR_AUTH_OIDC_REDIRECT_URL",
+            "https://recyclarr.example.com/api/v1/auth/oidc/callback"
+        );
+        using var client = CreateClient();
+
+        var diagnostics = await client.GetFromJsonAsync<DiagnosticsBody>(DiagnosticsRoute);
+
+        var diagnostic = diagnostics?.Diagnostics.Should().ContainSingle().Which;
+        diagnostic?.Code.Should().Be("environmentVariableDeprecated");
+        diagnostic?.Message.Should().Contain("RECYCLARR_AUTH_OIDC_REDIRECT_URL");
+        diagnostic?.Message.Should().Contain("/auth/oidc/callback");
+        _log.Events.Should()
+            .ContainSingle(e => e.Level == LogEventLevel.Warning)
+            .Which.RenderMessage(CultureInfo.InvariantCulture)
+            .Should()
+            .Contain("[DEPRECATED]")
+            .And.Contain("RECYCLARR_AUTH_OIDC_REDIRECT_URL");
     }
 
     [Test]
@@ -60,14 +96,14 @@ internal sealed class OidcSignInSettingsTest : ServerHttpFixture
     )]
     [Arguments(
         "RECYCLARR_AUTH_OIDC_REDIRECT_URL",
-        "/api/v1/auth/oidc/callback",
+        "/auth/oidc/callback",
         "RECYCLARR_AUTH_OIDC_REDIRECT_URL must be an absolute http or https address",
         DisplayName = "Relative redirect address"
     )]
     [Arguments(
         "RECYCLARR_AUTH_OIDC_REDIRECT_URL",
         "https://recyclarr.example.com/callback",
-        "ending in /api/v1/auth/oidc/callback",
+        "ending in /auth/oidc/callback",
         DisplayName = "Redirect address with the wrong path"
     )]
     [Arguments(
@@ -252,4 +288,8 @@ internal sealed class OidcSignInSettingsTest : ServerHttpFixture
     }
 
     private sealed record OptionsBody(IReadOnlyList<string> Methods, bool AutoRedirect);
+
+    private sealed record DiagnosticsBody(IReadOnlyList<DiagnosticBody> Diagnostics);
+
+    private sealed record DiagnosticBody(string Code, string Message);
 }
