@@ -7,10 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Server: OIDC sign-in callback address `/auth/oidc/callback`, outside the versioned API, so a
+  future API version never changes the address you register with your identity provider
+
 ### Changed
 
-- Server: The OIDC sign-in callback is at `/auth/oidc/callback`, outside the versioned API, so a
-  future API version never changes the address you register with your identity provider
 - Web UI: Sync results lists the instances beside the results of the one you pick, with every
   resource type open
 
