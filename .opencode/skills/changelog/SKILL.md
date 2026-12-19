@@ -27,6 +27,10 @@ Before writing, read `[Unreleased]`:
   its own right.
 - If a user would not notice the change, add nothing. Examples: diagnostic or log detail, API
   reference wording that leaves behavior unchanged.
+- A change to how output looks (a screen's layout, console formatting) gets an entry only when a
+  user who knew the old version would look for something in the wrong place or do a task the old
+  way. Say what they now find or do. Polish gets no entry: spacing, alignment, colors, widths, or
+  text that now wraps or ends in an ellipsis.
 - Check older sections or `git grep <term> <last-tag>`: Added describes something the last release
   lacked; Changed, Deprecated, Removed, and Fixed describe behavior it had.
 
