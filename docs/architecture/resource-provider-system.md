@@ -1,8 +1,5 @@
 # Resource Provider System Architecture
 
-> For service dispatch pattern rationale, see
-> [ADR-001](../decisions/001-resource-query-service-dispatch.md).
-
 ## Executive Summary
 
 The Resource Provider System enables users to specify custom data sources for Recyclarr while
@@ -167,14 +164,19 @@ justified without base record.
 
 ### Single Query Per Resource Type
 
-Resource queries are NOT implemented once per service. A single query class serves all services with
-service-specific methods:
+Resource queries are NOT implemented once per service. A single query class serves all services and
+selects the service with a `switch` on `SupportedServices` inside the query. A query whose services
+return unrelated types exposes one method per service instead (`MediaNamingResourceQuery`).
 
-- **Pattern**: `CustomFormatResourceQuery.GetRadarr()`, `CustomFormatResourceQuery.GetSonarr()`
-- **Anti-Pattern**: `RadarrCustomFormatResourceQuery`, `SonarrCustomFormatResourceQuery`
+- **Pattern**: `CustomFormatResourceQuery.Get(SupportedServices)`
+- **Anti-Pattern**: `RadarrCustomFormatResourceQuery`, `SonarrCustomFormatResourceQuery`, or keyed
+  DI strategies per service
 
-**Rationale**: Query logic is identical across services (deduplication, loading, aggregation). DRY
-compliance eliminates duplicate implementations.
+**Rationale**: Query logic is identical across services (deduplication, loading, aggregation). The
+switch keeps call sites direct, and the compiler's exhaustiveness check finds every query to edit
+when a service is added. Keyed strategies or a generic resolver would add a type per service per
+query and hide the call target, for a change that needs far more work elsewhere (API client,
+resource types, pipelines) and has not happened since Recyclarr supported Radarr and Sonarr.
 
 ### Registry 1:1 Type Mapping
 
