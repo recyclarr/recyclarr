@@ -7,6 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Web UI: Sync results lists the instances beside the results of the one you pick, with every
+  resource type open
+
 ## [9.2.0] - 2026-12-19
 
 ### Added
