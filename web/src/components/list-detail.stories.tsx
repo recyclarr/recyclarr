@@ -42,6 +42,16 @@ function Split(props: { picked?: string }) {
   )
 }
 
+/** Expects `action` visible on the line of `back`: their vertical centers match. */
+async function expectSameLine(back: HTMLElement, action: HTMLElement) {
+  await expect(action).toBeVisible()
+  const center = (e: HTMLElement) => {
+    const box = e.getBoundingClientRect()
+    return box.top + box.height / 2
+  }
+  await expect(Math.abs(center(back) - center(action))).toBeLessThan(2)
+}
+
 const meta = preview.meta({
   component: Split,
   decorators: [withStoryRouter],
@@ -79,7 +89,12 @@ export const Phone = meta.story({
   args: { picked: "radarr-4k" },
   globals: { viewport: { value: "mobile1", isRotated: false } },
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "All instances" }))
+    const back = canvas.getByRole("button", { name: "All instances" })
+    await expectSameLine(
+      back,
+      canvas.getByRole("link", { name: /Go to instance/ })
+    )
+    await userEvent.click(back)
     await expect(
       canvas.getByRole("navigation", { name: "Instances" })
     ).toBeVisible()

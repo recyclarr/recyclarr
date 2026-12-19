@@ -445,10 +445,7 @@ export const Phone = meta.story({
   },
 })
 
-/**
- * On a phone, picking an instance replaces the list with its results; Go to instance shares the
- * back button's line, and the back button shows the list again.
- */
+/** On a phone, picking an instance replaces the list with its results; going back shows the list. */
 export const PhoneInstancePicked = meta.story({
   globals: PHONE,
   play: async ({ canvas }) => {
