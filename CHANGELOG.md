@@ -9,8 +9,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Server: The OIDC sign-in callback is at `/auth/oidc/callback`, outside the versioned API, so a
+  future API version never changes the address you register with your identity provider
 - Web UI: Sync results lists the instances beside the results of the one you pick, with every
   resource type open
+
+### Deprecated
+
+- Server: An OIDC redirect address ending in `/api/v1/auth/oidc/callback`; change
+  `RECYCLARR_AUTH_OIDC_REDIRECT_URL` and your identity provider's registered address to end in
+  `/auth/oidc/callback`. The old address will be removed in the next major release
 
 ## [9.2.0] - 2026-12-19
 
