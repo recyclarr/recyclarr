@@ -9,33 +9,35 @@ from discord_webhook import DiscordWebhook, DiscordEmbed
 import argparse
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--repo', required=True)
-parser.add_argument('--version', required=True)
-parser.add_argument('--webhook-url', required=True)
-parser.add_argument('--changelog', required=True)
-parser.add_argument('--assets', required=True)
+parser.add_argument("--repo", required=True)
+parser.add_argument("--version", required=True)
+parser.add_argument("--webhook-url", required=True)
+parser.add_argument("--changelog", required=True)
+parser.add_argument("--assets", required=True)
 args = parser.parse_args()
 
-with open(args.changelog, 'r') as f:
+with open(args.changelog, "r") as f:
     changelog_text = f.read()
 
-mkdown_desc = f'''
+mkdown_desc = f"""
 **Release Notes**
 ```
 {changelog_text}
 ```
-'''
+"""
 
 embed = DiscordEmbed(
-    title=f'New Release {args.version}',
+    title=f"New Release {args.version}",
     description=mkdown_desc,
-    url=f'https://github.com/recyclarr/recyclarr/releases/tag/{args.version}'
+    url=f"https://github.com/recyclarr/recyclarr/releases/tag/{args.version}",
 )
 
 embed.set_author(
-    name='Recyclarr',
-    url='https://github.com/recyclarr/recyclarr',
-    icon_url='https://github.com/recyclarr/recyclarr/blob/master/ci/notify/trash-icon.png?raw=true')
+    name="Recyclarr",
+    url="https://github.com/recyclarr/recyclarr",
+    icon_url="https://github.com/recyclarr/recyclarr/blob/master/ci/notify/trash-icon.png?raw=true",
+)
+
 
 def parse_assets():
     link_groups = defaultdict(list)
@@ -50,19 +52,17 @@ def parse_assets():
 
     return link_groups
 
+
 def add_links():
-    platform_display_name = {
-        'win': 'Windows',
-        'osx': 'macOS',
-        'linux': 'Linux'
-    }
+    platform_display_name = {"win": "Windows", "osx": "macOS", "linux": "Linux"}
 
     assets = parse_assets()
     for platform in assets.keys():
-        links = ', '.join(f'[{arch}]({link})' for (arch, link) in assets[platform])
+        links = ", ".join(f"[{arch}]({link})" for (arch, link) in assets[platform])
         if platform in platform_display_name:
-          os_name = platform_display_name[platform]
-          embed.add_embed_field(name=os_name, value=f'[{links}]')
+            os_name = platform_display_name[platform]
+            embed.add_embed_field(name=os_name, value=f"[{links}]")
+
 
 add_links()
 
