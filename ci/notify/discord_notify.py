@@ -53,6 +53,8 @@ def parse_assets():
 
 
 def add_links():
+    # Leaves out other platforms on purpose: the musl archives exist to build the Docker image and
+    # are not meant for direct download.
     platform_display_name = {"win": "Windows", "osx": "macOS", "linux": "Linux"}
 
     assets = parse_assets()
