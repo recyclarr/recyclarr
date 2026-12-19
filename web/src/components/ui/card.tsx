@@ -2,9 +2,10 @@ import * as React from "react"
 import { cn } from "cn"
 
 /**
- * Groups related content on a page. The header holds a title, an optional description, and an
- * optional `CardAction` (top right, for a status or a small action). Actions for the whole card go
- * in `CardFooter`.
+ * One item the user acts on as a whole, such as an instance and its actions, or a page's empty
+ * state; never a wrapper for a section, a list, or a table (UX rules, Page layout). The header
+ * holds a title, an optional description, and an optional `CardAction` (for a status or a small
+ * action). Actions for the whole card go in `CardFooter`.
  */
 function Card({
   className,

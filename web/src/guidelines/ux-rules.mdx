@@ -15,11 +15,12 @@ Every page and component works on phones, tablets, and desktops, from a screen w
 up.
 
 - Build for the narrow screen first, then add Tailwind breakpoint prefixes (`sm:`, `md:`, `lg:`) for
-  wider screens.
+  wider screens. A part whose layout depends on the width of its column rather than the screen, such
+  as a list and detail split, uses container query prefixes (`@container`, `@3xl:`).
 - Content never scrolls sideways at 360 pixels. Wide content, such as a table, scrolls inside its
   own container.
 - Navigation collapses into a menu button on narrow screens.
-- Buttons and other controls stay large enough to tap.
+- Controls stay large enough to tap (Links and buttons).
 - Check each change at phone, tablet, and desktop sizes with the viewport button in the Storybook
   toolbar.
 
@@ -40,13 +41,80 @@ up.
   page says what did not load.
 - Form buttons (Save, Cancel) sit at the end of their form, whether the form is on a page, in a
   panel, or in a dialog. They never go in the page header.
-- Group related content in a `Card`. Arrange cards in a grid that starts at one column and adds
-  columns as the screen widens.
+- Content sits on the page background, divided by section headings and space. A `Card` holds one
+  item the user acts on as a whole, such as an instance and its actions, never a section, a list, or
+  a table. Cards of one kind form a grid that starts at one column and adds columns as the screen
+  widens. In a card, the status badge takes the top right corner. A page's empty state is the one
+  card that is not an item (Empty states).
+- Boxes never nest. A card, an alert, or a tinted row sits directly on the page, in the details
+  under a row, or in a dialog or side panel, never inside another box.
 - Use one `default` (sea green) button per area for its main action. Other actions use `outline`,
   `secondary`, or `ghost`.
 - The Settings page is one column. Each section has a one-word heading ("Appearance"); a section of
   settings adds one line that says how its changes apply. About, with the server's version and links
   to the documentation, GitHub, and Discord, is always the last section and has only its heading.
+
+## Page shape
+
+Each page takes its shape from what the user comes to it for, never from a generic dashboard layout.
+
+- A page answers one question the user opens it with, such as "does anything need attention?" or
+  "what did this sync change?". The first content under the header answers it.
+- No dashboard parts: no row of number cards, no chart that only decorates, and no short copy of
+  another page's list with a "View all" link. Numbers go in the facts line or beside the item they
+  count; to reach a full list, link to the page that owns it.
+- Every page uses the same width: it fills the space beside the sidebar up to `max-w-5xl` (1024
+  pixels), so the page header's line and actions end at the same place on every page. `AppFrame`
+  sets the width; pages never set their own. A page fits its columns inside it.
+- A row's parts stay together: its status badge follows the name it describes, never pushed to the
+  far edge of the row.
+- A control never shares a line with text that can wrap, so it keeps its place at every width. An
+  item's own action, such as "Go to instance", sits at the top right of the item's header, beside a
+  column that holds the wrapping text. On a narrow page with a back button, it moves to the back
+  button's line, so the text keeps the full width. A control for a list, such as Collapse all, sits
+  directly above the list.
+
+## Lists
+
+- A list is a set of rows. Each row names its item, shows its state, and opens or links to its
+  details.
+- A row's first line holds its name and status. An optional second line adds what the user checks in
+  that list: counts ("2 warnings · 6 created"), or in a list for checking health, the service and
+  last sync. Use a table with column headings only when users compare one value down many rows, such
+  as sizes or scores.
+- Counts are words joined by middle dots, never icon-and-number chips. Problem counts take their
+  severity's color; other counts stay gray.
+- Rows of one list, and cards of one grid, keep one height. A name in a row or card title stays on
+  one line and ends in an ellipsis when too long, with the full name on hover. A heading shows the
+  full name and wraps.
+- Each level of a list looks different, so its structure shows at a glance. A page's top-level rows
+  each sit on a tinted surface, with space between them, whatever the page. Rows inside one item,
+  under an opened row or in the detail pane of a list and detail split, sit on the page background,
+  divided by thin lines. A tinted row holds only its own lines, never its details.
+- When users read a list's items one at a time, use a list and detail split: the list on the left
+  shows each item's name and status only, and the picked item's details fill the rest of the page
+  beside it, so the two never repeat each other. On a narrow page one pane shows at a time: the
+  list, then the picked item with a button back to the list. The picked item is part of the page's
+  address, so a link can open the page on one item. Picking an item replaces the history entry, so
+  the browser's Back button leaves the page instead of stepping through picks.
+- Expandable sections go one level deep. Content with more levels moves into a list and detail split
+  or onto its own page. Sections start open when the user comes to read them, such as a sync's
+  results, and closed when the user comes to scan them. Show details in place under the row that
+  opens them, indented and joined to it by a line on the left, not in a box. With two or more
+  sections, Collapse all sits directly above them; there is no Expand all.
+- A list ordered by time groups its rows under day headings ("Today", "Yesterday", "Mon 14 Dec"),
+  and each row shows its clock time.
+
+## Links and buttons
+
+- A link goes to another page; a button does something on this page. A link may look like a button
+  when it is the main next step of its area.
+- A text link outside a sentence, such as "Manage instances", stands out by its sea green color and
+  shows an underline on hover. Two kinds of link keep their own look: a sidebar item, and a row that
+  opens its item, which ends in a chevron (or an external link icon when it leaves the app).
+- Every control outside a sentence (link, button, toggle) can be tapped across at least 24 pixels of
+  height, and about 44 on touch screens, even when it looks like plain text. Padding grows the tap
+  area without changing the look.
 
 ## Text
 
@@ -59,6 +127,7 @@ up.
 
 - The main navigation is the sidebar in `AppFrame`. The item that owns the current page shows with
   sea green text on a tinted background. Settings is always the last item.
+- The sidebar holds only the navigation and the signed-in user. Statuses and counts go on pages.
 - Below 768 pixels the sidebar hides. A top bar shows the logo and a menu button that slides the
   sidebar in over the page.
 - Every page with its own address inside `AppFrame` belongs to one sidebar page, its owner, however
@@ -120,8 +189,9 @@ component's defaults. Remove a shortcut that a shadcn component brings with it.
   none does, one section lists every instance.
 - A list row shows state, never the reason for it. The row links to the page that explains it: the
   sync results for a sync problem, the instance's panel for a configuration problem.
-- A card or row shows each state once. A disabled instance shows the Disabled badge under its status
-  badge; the Enabled field lives in the instance's panel, not on the card.
+- A card or row shows each state once. A disabled instance shows the Disabled badge after its status
+  badge: under it in a card, beside it in a row. The Enabled field lives in the instance's panel,
+  not on the card.
 - The results of one sync, for an instance or a resource type, show as the sync result badge
   (Succeeded, Partial, Failed, Skipped, and Waiting or Syncing while it runs), never as
   `InstanceStatusBadge`: they describe that sync, not the instance today.
@@ -152,8 +222,9 @@ component's defaults. Remove a shortcut that a shadcn component brings with it.
 
 ## Empty states
 
-When a list or page has no data yet, show a short sentence that says why it is empty and a button
-for the first step, for example "No instances yet" with an "Add instance" button.
+When a list or page has no data yet, show a `Card` in its place with a short sentence that says why
+it is empty and a button for the first step, for example "No instances yet" with an "Add instance"
+button.
 
 ## Loading states
 
