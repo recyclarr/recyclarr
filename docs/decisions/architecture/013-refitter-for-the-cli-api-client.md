@@ -1,14 +1,13 @@
 # ADR-013: Refitter generates the CLI's server API client
 
-- **Scope:** `src/Recyclarr.Client`, `Refitter.MSBuild` in `Directory.Packages.props`
+- **Scope:** `src/Recyclarr.Client`
 
 ## Context
 
 The CLI consumes the server API through `Recyclarr.Client`, a C# client generated from the server's
-OpenAPI spec. Sonarr and Radarr contracts are hand-written (ADR-006). The spec is OpenAPI 3.1,
-committed at `src/Recyclarr.Server/Recyclarr.Server.json`. The CLI renders server responses
-directly, so required fields must stay non-nullable, and tests substitute Refit interfaces with
-NSubstitute.
+OpenAPI spec. Sonarr and Radarr contracts are hand-written (ADR-006). The spec is OpenAPI 3.1 and
+committed to the repository. The CLI renders server responses directly, so required fields must stay
+non-nullable, and tests substitute Refit interfaces with NSubstitute.
 
 Refitter reads specs through NSwag and its schema library NJsonSchema, which has caused load
 failures (object-valued `x-enumDescriptions` ([NJsonSchema#1943][njs-1943]), numeric bounds,
@@ -25,30 +24,18 @@ clients in other languages use a generator suited to that language (ADR-038).
 
 ### Versioning
 
-Each self-API version gets its own `.refitter` configuration, scoped by path regex and emitted into
-a version-specific namespace:
-
-```json
-{
-  "openApiPath": "../Recyclarr.Server/Recyclarr.Server.json",
-  "namespace": "Recyclarr.Client.V1",
-  "includePathMatches": ["^/api/v1/.*"],
-  "multipleInterfaces": "ByTag"
-}
-```
-
-A v2 client is a second configuration with `^/api/v2/.*` and `Recyclarr.Client.V2`. Consumers pick a
-version once, at import or DI registration, and the version segment stays in the Refit route
-attribute rather than appearing at every call site. This keeps versions distinguishable for external
-consumers without threading the version through every call.
+Each self-API version gets its own Refitter configuration, emitted into a version-specific
+namespace. Consumers pick a version once, at import or DI registration, and the version segment
+stays in the Refit route attribute rather than appearing at every call site. This keeps versions
+distinguishable for external consumers without threading the version through every call.
 
 ## Rejected Options
 
 - Kiota for all clients. Its 1.36.0 trial loaded the spec but showed lasting costs:
   - Every model property is nullable, including `required` ones, by design
     ([kiota#3846][kiota-3846]; fix planned for v2 with no date, [kiota#3911][kiota-3911]). Every CLI
-    renderer read would need a null guard; Refitter with `RespectNullableAnnotations` fails at
-    deserialization instead.
+    renderer read would need a null guard; Refitter's non-nullable required properties, read with
+    nullable annotations enforced, fail at deserialization instead.
   - No interfaces ([kiota#5560][kiota-5560]); tests must fake `IRequestAdapter` or the handler.
   - `anyOf` with a discriminator becomes an intersection wrapper, so the CLI cannot tell which
     polymorphic response it received.

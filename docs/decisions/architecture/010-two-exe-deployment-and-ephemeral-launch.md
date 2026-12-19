@@ -11,9 +11,8 @@ must not outlive it, even when the CLI crashes. ASP.NET Core types must not reac
 
 ## Decision
 
-The CLI and the server are separate executables. The CLI never links the server; its build-only
-project reference (`ReferenceOutputAssembly="false"`) only places the server binary beside it. The
-CLI finds the server binary in its own directory by a build-time name.
+The CLI and the server are separate executables. The CLI never links the server; its build only
+places the server binary beside the CLI, where the CLI finds it.
 
 ### Launch models
 
@@ -26,10 +25,8 @@ server elsewhere; `docker exec` or a host CLI covers that.
 
 **Ephemeral (attached)**: no address is configured. For each command:
 
-1. The CLI starts
-   `recyclarr-server --urls=http://127.0.0.1:0 --parent-pid={ownPid} --ephemeral=true` with stdin,
-   stdout, and stderr redirected. The literal loopback address is required because Kestrel rejects a
-   dynamic port on `localhost`.
+1. The CLI starts the server in ephemeral mode with the lifeline, on a loopback address with a port
+   the OS chooses, and with its standard streams redirected.
 2. The server binds, then writes `READY:{port}` to stdout.
 3. The CLI reads that line and uses the port for the rest of the command.
 4. When the CLI exits or crashes, the lifeline stops the server.
@@ -39,42 +36,28 @@ and only error log events to stderr, so a server that exits before `READY` (for 
 data) can tell the CLI why. The CLI does not forward server logs; the server's own log files hold
 them.
 
-### Lifeline and mode are separate flags
+### Lifeline and mode are separate options
 
-`--parent-pid={pid}` makes the server stop when the process that launched it ends.
-`--ephemeral=true` selects ephemeral mode: an in-memory database and no sync schedule. They vary
-independently:
+The lifeline (stop when the launching process ends) and ephemeral mode (an in-memory database and no
+sync schedule) are separate command-line options, because launchers need them independently:
+`recyclarr serve` wants the lifeline for a persistent server, and Docker or systemd want neither.
+Without the lifeline option no monitoring runs, so a container's closed or non-terminal stdin never
+causes a false shutdown.
 
-| Launcher                         | `--parent-pid` | `--ephemeral` |
-| -------------------------------- | -------------- | ------------- |
-| API commands, no server address  | yes            | yes           |
-| `recyclarr serve`                | yes            | no            |
-| Docker, systemd, direct launch   | no             | no            |
+With the lifeline, the server stops when either its stdin pipe closes (the OS closes it when the
+parent exits or crashes) or the parent process is gone, whichever it notices first.
 
-`recyclarr serve` is a foreground wrapper around a persistent server; the lifeline stops that server
-when the CLI ends any way other than Ctrl+C (SIGTERM, a crash, a `dotnet watch` restart). Without
-`--parent-pid` (Docker, systemd), no monitoring runs and the server stays up until SIGTERM, so a
-`/dev/null` or non-TTY stdin in a container never causes a false shutdown.
-
-With the flag, the server runs two watchdogs; either one calls
-`IHostApplicationLifetime.StopApplication()`:
-
-- **Stdin EOF**: the parent holds the child's stdin pipe open; the OS closes it when the parent
-  exits or crashes.
-- **Parent PID polling**: every 2 seconds, for cases where the pipe does not close cleanly.
-
-MUST NOT infer the lifeline from `Console.IsInputRedirected`: it gives false positives in Docker
-without `-t`, Git Bash on Windows, and CI runners. The explicit flag follows LSP servers
+MUST NOT infer the lifeline from whether stdin is redirected: that gives false positives in Docker
+without `-t`, Git Bash on Windows, and CI runners. The explicit option follows LSP servers
 (`--clientProcessId`) and HashiCorp go-plugin.
 
 ### Forced kill as a backstop
 
 The CLI launches the ephemeral server through CliWrap, which force-kills the child when the CLI
-process ends: the OS does it on Linux and Windows (`ProcessStartInfo.KillOnParentExit`), and a
-process-exit handler does it on every platform when the runtime shuts down (for example, on
-SIGTERM). On a normal exit the CLI closes the lifeline first and waits for the server to stop, so
-the kill finds nothing to do. A forced kill loses nothing, because an ephemeral server keeps its
-database in memory.
+process ends: through the OS on Linux and Windows, and on every platform when the runtime shuts down
+(for example, on SIGTERM). On a normal exit the CLI closes the lifeline first and waits for the
+server to stop, so the kill finds nothing to do. A forced kill loses nothing, because an ephemeral
+server keeps its database in memory.
 
 The lifeline stays the primary mechanism. The forced kill gives the server no graceful shutdown,
 does not run on macOS when the CLI crashes or is killed, and does not apply to `recyclarr serve`,

@@ -5,10 +5,11 @@
 
 ## Context
 
-Sync job history, routes, and CLI filters refer to instances by name; sync state is keyed by base
-URL. API instances (ADR-041) can be renamed, which would break every record that stores the old
-name. A YAML instance has no identity except its name in the file, so a YAML rename looks the same
-as deleting one instance and adding another.
+Routes and CLI filters refer to instances by name, and sync job history records which instance each
+job synced; sync state is kept per base URL, outside the database. API instances (ADR-041) can be
+renamed, which would break every record that stores the old name. A YAML instance has no identity
+except its name in the file, so a YAML rename looks the same as deleting one instance and adding
+another.
 
 ## Decision
 
@@ -37,7 +38,7 @@ it, and names are unique across both sources, ignoring case.
 
 ## Consequences
 
-- Records that store instance names today, such as sync job history, move to the ID.
+- A new instance that reuses a name inherits that name's sync job history.
 - When sync state moves into the database and links to the ID, a new instance that reuses a name
   inherits sync state, not only history. Revisit the take-back rule then; matching on name and base
   URL is one option.

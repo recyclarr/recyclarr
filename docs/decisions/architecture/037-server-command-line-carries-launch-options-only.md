@@ -39,7 +39,7 @@ raw arguments to host configuration.
 
 ## Consequences
 
-- A new launch option is a System.CommandLine option mapped onto `ServerLaunchOptions`.
+- A new launch option is a System.CommandLine option, never a configuration key.
 - `recyclarr-server --help` and `--version` work.
 - Generic host arguments such as `--environment` are not accepted; the matching environment variable
   (`ASPNETCORE_ENVIRONMENT`) sets them.

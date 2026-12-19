@@ -27,8 +27,9 @@ Routes MUST fit this grammar. The OpenAPI spec, not this record, lists the curre
   A value from a closed, server-defined set may follow a category to pick a variant (for example,
   `guide/{service}/`); it is not an item ID.
 - **Nouns** are things the server keeps that clients read or change later. A noun is a collection
-  when more than one can exist: plural, items addressed by a unique ID. Otherwise it is a singleton:
-  singular, with no ID. A noun may nest under an item (`/{noun}/{id}/{noun}`) when the item owns it.
+  when more than one can exist: plural, items addressed by a unique key (a server-assigned ID or a
+  unique name). Otherwise it is a singleton: singular, with no ID. A noun may nest under an item
+  (`/{noun}/{id}/{noun}`) when the item owns it.
 - **Naming** is kebab-case. Collections are plural nouns and actions are base-form verbs, so a word
   that is both (`test`, `tests`) is never ambiguous. An action and a nested noun under the same noun
   never share a name.

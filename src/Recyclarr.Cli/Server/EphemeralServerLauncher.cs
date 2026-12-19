@@ -19,6 +19,8 @@ namespace Recyclarr.Cli.Server;
 internal sealed class EphemeralServerLauncher(IFileSystem fs) : IAsyncDisposable
 {
     private const string ReadyPrefix = "READY:";
+
+    // A literal loopback address: Kestrel rejects an OS-chosen port on "localhost".
     private const string LoopbackUrl = "http://127.0.0.1:0";
 
     private readonly TaskCompletionSource _lifeline = new(

@@ -24,13 +24,11 @@ The CLI's and the client's build-only references to `Recyclarr.Server`
 (`ReferenceOutputAssembly="false"`) order the build and place the server binary beside the CLI
 (ADR-010); they link nothing.
 
-`Recyclarr.Platform` holds only code that describes the process or its environment: environment
-variables as configuration (`EnvironmentConfiguration`; code reads them only through
-`IConfiguration`), the OS special folders (`ISpecialFolders`), the configuration directory lookup
-(`ConfigDirectoryLocator`), the server API key lookup (`ServerApiKeyLocator`, ADR-027), exit codes
-(`ExitStatus`), and its Autofac module. Anything else stays out. Log templates are not platform
-code: the CLI owns its own, and the server's live in Core (`LogSetup`). The server's data layout
-(`AppPaths`) stays in Core.
+`Recyclarr.Platform` holds only code that describes the process or its environment and that both
+executables must resolve the same way: for example, environment access, the configuration directory
+lookup, the server API key lookup (ADR-027), and exit codes. Code that only one executable needs
+stays in that executable's projects, even when it is process-level; the server's data layout and log
+setup stay in Core, and the CLI's log setup stays in the CLI.
 
 ## Rejected Options
 

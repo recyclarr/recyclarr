@@ -14,16 +14,14 @@ version-agnostic (ADR-005), and each API generation needs its own client contrac
 Select gateways per instance by the detected server major version, with one client contract per API
 generation. A version mismatch MUST fail loudly; never fall back to another API generation.
 
-- `Recyclarr.Api.Sonarr` holds two client contracts, namespaces `Recyclarr.Api.Sonarr.V3` and
-  `Recyclarr.Api.Sonarr.V5`.
-- The capability check maps the detected version to a `ServiceApiTarget` (`SonarrV3`, `SonarrV5`,
-  `RadarrV3`). Gateways are keyed by target; the instance processor resolves ports from a child
-  scope that registers the detected service. Resolving a port before detection fails.
+- One service's API generations live as separate client contracts in that service's API project.
+- The capability check maps the detected version to an API target. Gateways are keyed by target;
+  ports resolve from a scope that knows the detected target, and resolving a port before detection
+  fails.
 - Service-owned quality profile fields (ADR-023) are keyed by target as well, so Sonarr v5
   per-profile quality sizes have their own component.
 - A sync operation that has no gateway on a target resolves that gateway lazily and is skipped by
-  its plan there (the quality definition operation on Sonarr v5, whose planner assigns sizes to
-  profiles instead).
+  its plan there (for example, quality definitions on Sonarr v5, where sizes live on profiles).
 - The version probe stays on `/api/v3/system/status`, which both majors serve.
 
 ## Rejected Options

@@ -14,13 +14,11 @@ and tests must drive time without the real clock.
 Recyclarr computes occurrences with Cronos in a background service and enqueues sync jobs (ADR-024).
 `settings.yml` is the only source of schedule state.
 
-- `SyncSchedule` parses `server.schedule` (`enabled`, `cron`) with Cronos at startup; an invalid
-  cron fails startup. Default: `0 0 * * *`.
-- Occurrences use the system time zone (`TZ`, then `/etc/localtime` on Linux and macOS) through
-  `TimeProvider.LocalTimeZone`. No time zone setting: the OS convention already covers containers
-  and native installs.
-- `SyncScheduler` waits on the server's `TimeProvider` until each occurrence, then
-  `ScheduledSyncTrigger` either queues a scheduled job or records a skipped one.
+- The schedule is parsed at startup; an invalid cron expression fails startup.
+- Occurrences use the system time zone. No time zone setting: the OS convention (`TZ`,
+  `/etc/localtime`) already covers containers and native installs.
+- The scheduler waits on the server's injectable clock until each occurrence, then either queues a
+  scheduled job or records a skipped one.
 - Each next occurrence is computed from the current time, so missed occurrences are never replayed.
 - The schedule endpoint's next occurrence uses the same calculation the scheduler waits on.
 - Ephemeral servers never schedule.
@@ -33,7 +31,7 @@ Recyclarr computes occurrences with Cronos in a background service and enqueues 
 ## Consequences
 
 - The schedule is plain configuration and fully visible through the API.
-- Tests advance a fake `TimeProvider` instead of waiting.
+- Tests advance a fake clock instead of waiting.
 - A clock jump past several occurrences in a running server produces one catch-up job.
 
 ## History

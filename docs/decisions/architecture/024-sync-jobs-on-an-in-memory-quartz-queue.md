@@ -15,12 +15,11 @@ and run Recyclarr from source without a license file.
 Recyclarr's own job records in EF Core are the only durable job data. Quartz.NET queues and runs
 jobs from an in-memory store.
 
-- `state/server.db` holds `ServerDbContext` (Recyclarr job records) and migrates at startup before
-  Kestrel binds. It is the one EF Core database for state that must persist.
-- Ephemeral servers use a shared-cache in-memory SQLite database: same code, no file.
+- One SQLite server database in the state directory holds Recyclarr's job records and migrates at
+  startup before the server listens. It is the one EF Core database for state that must persist.
+- Ephemeral servers use an in-memory SQLite database: same code, no file.
 - The queued payload is the job id; Recyclarr owns job identity, status, and results.
-- Status model: `Pending`, `Running`, `Succeeded`, `Partial`, `Failed`, `Interrupted`, `Skipped`.
-  Jobs active at startup become `Interrupted` (finished instances keep results) and MUST NOT re-run,
+- Jobs active at startup become interrupted (finished instances keep results) and MUST NOT re-run,
   automatically or on request: a re-run reads current guide data and config, so it equals a new sync
   request. A queued run whose job is missing or terminal does nothing.
 - The queue MUST NOT be persisted. Every entry left after a restart would be discarded by the rule
@@ -29,8 +28,7 @@ jobs from an in-memory store.
   time, so the earliest due trigger is the oldest job.
 - Each run is limited to `server.sync_timeout` minutes from when it starts; past the limit it is
   canceled and fails, freeing the worker.
-- Data access is LINQ only (no SQLite-specific SQL); `DateTimeOffset` is stored as binary so SQLite
-  can order it.
+- Data access is LINQ only, with no SQLite-specific SQL, so another provider needs no query rewrite.
 
 ## Rejected Options
 

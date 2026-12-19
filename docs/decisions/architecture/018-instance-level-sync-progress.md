@@ -13,17 +13,16 @@ from one small response, and progress must never decide terminal status.
 Core reports instance lifecycle changes; the server reduces them into a cumulative instance snapshot
 that clients poll.
 
-Core reports when an instance starts and when its terminal result is available. The Server reduces
-those callbacks into an ordered snapshot. Polling exposes only the instance name and one of these
-states: Pending, Running, Succeeded, Partial, Failed, Interrupted, or NotRun.
+Core reports when an instance starts and when its terminal result is available. The server reduces
+those callbacks into an ordered snapshot. Polling exposes only each instance's name and lifecycle
+state.
 
-Partial is a terminal instance status. It is never inferred while an instance is running. If a
-run-wide cancellation or fault stops execution, the active instance becomes Interrupted and
-instances that never started become NotRun. Completed instances keep the status derived from their
-terminal results.
+A terminal status is never inferred while an instance is running. If a run-wide cancellation or
+fault stops execution, the active instance is marked interrupted and instances that never started
+are marked as not run. Completed instances keep the status derived from their terminal results.
 
-Progress reporting is best effort and cannot alter execution or terminal results. The final
-`SyncRunResult` remains authoritative for faults, planning outcomes, pipeline outcomes, and planned
+Progress reporting is best effort and cannot alter execution or terminal results. The final run
+result remains authoritative for faults, planning outcomes, pipeline outcomes, and planned
 resources. The polled job resource carries no pipeline counts, item changes, or event history.
 
 Clients continue to poll. A client may miss a short Running state and move directly from Pending to

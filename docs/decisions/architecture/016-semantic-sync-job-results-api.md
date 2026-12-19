@@ -4,66 +4,30 @@
 
 ## Context
 
-Job progress is polled about every 500 ms for the 10-60 seconds a sync takes; terminal outcomes and
-planned resources are read once, after completion, and can be tens of KB per instance. Generated
-clients need explicit schemas, HTTP status must describe the request rather than the background
-sync, and server-owned configuration details must not leak through the sync API.
+Clients poll job progress many times while a sync runs; terminal outcomes and planned resources are
+read once, after completion, and can be tens of KB per instance. Generated clients need explicit
+schemas, HTTP status must describe the request rather than the background sync, and server-owned
+configuration details must not leak through the sync API.
 
 ## Decision
 
-Terminal results live on one sub-resource, `GET /api/v1/sync/jobs/{id}/results`, as semantic DTOs
-that the server maps from Core results. The polled job resource carries only status and progress.
+Terminal results live on one sub-resource of the job, as semantic DTOs that the server maps from
+Core results. The polled job resource carries only status and progress.
 
 ### Request and job lifecycle
 
-`POST /api/v1/sync/jobs` validates only the request against the loaded configuration (ADR-019).
+Job creation validates only the request against the loaded configuration (ADR-019); an invalid
+request creates no job. Planning, transaction, and persistence happen inside the background job.
 
-- Invalid request selectors return 400 and create no job
-- A valid request creates a pending job and returns 202 with its location
-- Planning, transaction, and persistence happen inside the background job
+HTTP status describes the current request, never the background sync: a failed sync's results are a
+successful read, and reading results before the job is terminal is a conflict, not an empty success.
+HTTP 500 is reserved for failure while handling the current request.
 
-### Resource status
+### Response shape
 
-```txt
-GET /api/v1/sync/jobs/{id}
-  200  known job in any lifecycle state
-  404  unknown or evicted job
-
-GET /api/v1/sync/jobs/{id}/results
-  200  terminal results, including partial and failed jobs
-  409  known job is not terminal, or was skipped
-  404  unknown or evicted job
-```
-
-A failed background sync still returns 200 when its result is retrieved successfully. HTTP 500 is
-reserved for failure while handling the current HTTP request.
-
-### Response hierarchy
-
-The terminal response contains:
-
-```txt
-SyncJobResultsResponse
-├── Id
-├── Status
-├── Fault
-└── Instances
-    ├── Name
-    ├── Service (discriminator)
-    ├── Status
-    ├── Failure
-    ├── Fault
-    ├── PlanningOutcomes
-    └── Pipelines
-```
-
-`Pipelines` is an object with named optional properties such as `customFormats`, `qualityProfiles`,
-and `qualitySizes`. Pipelines that are not configured or do not apply are omitted. A blocked
-pipeline includes its status and blocking dependency.
-
-An instance's `service` field is the discriminator for its Sonarr or Radarr response type. Both
-types use one `naming` pipeline property; its schema is selected by the instance type. The service
-is represented by that concrete type rather than by a second ordinary property on the DTO.
+Each instance carries its service as the discriminator of a Sonarr or Radarr response type, so a
+pipeline whose shape differs by service keeps one property name. Pipelines that are not configured
+or do not apply are omitted; a blocked pipeline names its blocking dependency.
 
 Each pipeline response lists every resource the sync manages once, changed or not, so a client can
 check the full planned state without reading Sonarr or Radarr. Each resource has an action
