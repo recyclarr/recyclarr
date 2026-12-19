@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [9.2.0] - 2026-12-19
+
 ### Added
 
 - CLI: `sync --format json` prints the sync results as JSON for scripts, and list commands accept
@@ -1589,7 +1591,8 @@ See the Python Migration Guide for details on how to update your YAML configurat
 - Nearly all command line options removed in favor of YAML equivalents.
 - Completely removed old python project & source code
 
-[Unreleased]: https://github.com/recyclarr/recyclarr/compare/v9.1.0...HEAD
+[Unreleased]: https://github.com/recyclarr/recyclarr/compare/v9.2.0...HEAD
+[9.2.0]: https://github.com/recyclarr/recyclarr/compare/v9.1.0...v9.2.0
 [9.1.0]: https://github.com/recyclarr/recyclarr/compare/v9.0.0...v9.1.0
 [9.0.0]: https://github.com/recyclarr/recyclarr/compare/v8.8.1...v9.0.0
 [8.8.1]: https://github.com/recyclarr/recyclarr/compare/v8.8.0...v8.8.1
