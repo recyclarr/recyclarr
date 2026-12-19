@@ -13,7 +13,14 @@ interfaces into Core, and return responses. No business logic in the server proj
 
 ## Route Conventions
 
-Rationale and the full resource model live in ADR-011; config representation in ADR-012. The rules:
+Rationale and the full resource model live in ADR-011; config representation in ADR-012.
+
+Place an endpoint before choosing its route; the server prefixes every endpoint with `/api/v{N}`
+unless told otherwise. `/api` holds only what programs call. A URL that a browser opens directly or
+that something outside Recyclarr stores (a redirect registered with another service, a link sent to
+a user) lives outside `/api` with no version: mark its endpoint `[BrowserEndpoint]`.
+
+Routes under `/api`:
 
 ```txt
 /api/{version}/{category?}/{noun}[/{id}][/{verb}]
@@ -33,8 +40,8 @@ Rationale and the full resource model live in ADR-011; config representation in 
   so an item named like an action stays reachable; never invent a noun to avoid a verb.
 - No DELETE with a request body; bulk deletes are per-item calls in a client loop.
 - Probes and metrics live only on the management port (ADR-029), excluded from the OpenAPI spec.
-  Everything under `/api` requires authentication except endpoints that start or complete it
-  (ADR-027); a new `AllowAnonymous()` needs an ADR-027 change first.
+  Every endpoint requires authentication except those that start or complete it (ADR-027); a new
+  `AllowAnonymous()` needs an ADR-027 change first.
 - GET and HEAD never change resources; the cross-site guard lets them through (ADR-040). Session
   last-use tracking is the only write they cause, except a GET that an external party's redirect
   must reach, which needs its own proof that the browser started the flow (ADR-040).
