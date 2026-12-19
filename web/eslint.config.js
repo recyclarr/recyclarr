@@ -7,6 +7,33 @@ import reactRefresh from "eslint-plugin-react-refresh"
 import tseslint from "typescript-eslint"
 import { defineConfig, globalIgnores } from "eslint/config"
 
+// Roles the catalog owns: pages import the catalog component, never the primitive it wraps.
+// Each owner may import its own primitive; flat config replaces a rule's options per file rather
+// than merging them, so every owner gets the patterns of the roles it does not own.
+const OWNED_PRIMITIVES = {
+  "src/components/message-alert.tsx": {
+    regex: "(^|/)ui/alert(\\.tsx?)?$",
+    message:
+      "Use MessageAlert so every alert looks the same; when it lacks something a case needs, add a parameter to it.",
+  },
+  "src/components/expandable-list.tsx": {
+    regex: "(^|/)ui/collapsible(\\.tsx?)?$",
+    message:
+      "Use ExpandableList so every expandable section looks and collapses the same (UX rules, Lists).",
+  },
+}
+
+const restrictPrimitives = (owner) => ({
+  "no-restricted-imports": [
+    "error",
+    {
+      patterns: Object.entries(OWNED_PRIMITIVES)
+        .filter(([file]) => file !== owner)
+        .map(([, pattern]) => pattern),
+    },
+  ],
+})
+
 export default defineConfig([
   globalIgnores([
     "dist",
@@ -44,19 +71,25 @@ export default defineConfig([
   },
   {
     files: ["**/*.{ts,tsx}"],
-    ignores: ["src/components/ui/**", "src/components/message-alert.tsx"],
+    ignores: ["src/components/ui/**"],
+    rules: restrictPrimitives(),
+  },
+  ...Object.keys(OWNED_PRIMITIVES).map((owner) => ({
+    files: [owner],
+    rules: restrictPrimitives(owner),
+  })),
+  {
+    // AppFrame sets the one page width (UX rules, Page shape); a part may still cap a narrow box
+    files: ["src/pages/**/*.tsx"],
+    ignores: ["**/*.stories.tsx"],
     rules: {
-      "no-restricted-imports": [
+      "no-restricted-syntax": [
         "error",
-        {
-          patterns: [
-            {
-              regex: "(^|/)ui/alert(\\.tsx?)?$",
-              message:
-                "Use MessageAlert so every alert looks the same; when it lacks something a case needs, add a parameter to it.",
-            },
-          ],
-        },
+        ...["Literal[value", "TemplateElement[value.raw"].map((node) => ({
+          selector: `${node}=/(^|\\s|:)max-w-(xl|[2-7]xl|full|screen)/]`,
+          message:
+            "Pages never set their own width; AppFrame gives every page the same one (UX rules, Page shape).",
+        })),
       ],
     },
   },
