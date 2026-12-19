@@ -19,9 +19,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Deprecated
 
-- Server: An OIDC redirect address ending in `/api/v1/auth/oidc/callback`; change
-  `RECYCLARR_AUTH_OIDC_REDIRECT_URL` and your identity provider's registered address to end in
-  `/auth/oidc/callback`. The old address will be removed in the next major release
+- Server: The OIDC callback address `/api/v1/auth/oidc/callback` is deprecated; use
+  `/auth/oidc/callback` instead
 
 ## [9.2.0] - 2026-12-19
 
