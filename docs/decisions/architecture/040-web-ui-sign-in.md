@@ -23,8 +23,7 @@ session and decides how long it lives.
   tokens, refresh tokens, or the API key.
 - A session ends when it goes unused for the session lifetime, when the user signs out, or when the
   identity it was issued for is no longer configured. Each use restarts the idle count; there is no
-  maximum age. `RECYCLARR_AUTH_SESSION_DAYS` sets the lifetime in whole days (default 30, at least
-  1). The lifetime applies to existing sessions.
+  maximum age. The operator sets the lifetime in whole days, and it applies to existing sessions.
 - `/api` accepts a session wherever it accepts the API key (ADR-027). A request that uses a session
   and does anything other than read MUST carry the `X-Recyclarr-Web-UI` header, which the web UI
   adds to every request; otherwise it gets 403. `SameSite=Lax` alone still lets sibling subdomains
@@ -38,9 +37,9 @@ session and decides how long it lives.
   identity it signs users in as. A server that starts with a different identity for a mode, or with
   the mode off, ends that mode's sessions only.
 - Sign-in modes:
-  - Local user: one username and password, read at startup. The password has 12 to 128 characters
-    and the username at most 64; the fixed maximums let sign-in refuse longer input without
-    revealing the configured lengths. Its identity is the username and password.
+  - Local user: one username and password, read at startup. Both have fixed maximum lengths, which
+    let sign-in refuse longer input without revealing the configured lengths. Its identity is the
+    username and password.
   - OIDC: the authorization code flow with PKCE against one identity provider, as a confidential
     client.
     - Setting any `RECYCLARR_AUTH_OIDC_` variable turns it on and requires the issuer, client ID,
@@ -51,7 +50,7 @@ session and decides how long it lives.
       marks it verified. With neither set, any user the provider accepts signs in: limiting who may
       use a client is the provider's job. The identity is the issuer, client ID, and allowed user,
       so rotating the client secret keeps sessions.
-    - Starting sign-in records the attempt in memory for 10 minutes, at most 100 at once, and ties
+    - Starting sign-in records the attempt in memory, for minutes and in a bounded number, and ties
       it to the browser with a short-lived `HttpOnly` cookie scoped to the callback address. An
       attempt works once. A restart drops attempts in progress.
     - The callback lives outside `/api`, because a browser opens it and the operator registers its
@@ -71,19 +70,18 @@ session and decides how long it lives.
     - An optional automatic redirect sends the sign-in page straight to the provider. It is allowed
       only when OIDC is the only mode, and the page does not follow it after a failed sign-in or a
       sign-out.
-  - No-auth: no sign-in for the UI or the API, turned on by `RECYCLARR_AUTH_DISABLED=true`. The
-    server ignores any API key or session a request carries, and logs a warning at every startup.
-    `GET /api/v1/auth/sign-in-options` lists only `none`.
+  - No-auth: no sign-in for the UI or the API, turned on by one variable. The server ignores any API
+    key or session a request carries, and logs a warning at every startup.
   - Local user and OIDC MAY both be on. No-auth excludes every other mode; setting both stops the
     server at startup.
   - With no mode configured, the server starts and the UI explains how to configure one.
-  - `GET /api/v1/auth/sign-in-options` lists the modes that are on; the sign-in page shows what that
-    list names. New modes and their options are additive values there.
+  - An anonymous endpoint lists the modes that are on; the sign-in page shows what that list names.
+    New modes and their options are additive values there.
 - The server MUST NOT accept a user identity from a request header that a proxy sets. Users behind a
   forward-auth proxy sign in through OIDC.
-- Failed sign-ins are limited across all clients, not per client: after 10 failures within one
-  minute, every sign-in attempt gets 429 until the minute passes. Each failure is logged as a
-  warning.
+- Failed sign-ins are limited across all clients, not per client: after a fixed number of failures
+  within a short window, every sign-in attempt is refused until the window passes. Each failure is
+  logged as a warning.
 - Sign-in settings are environment variables with the `RECYCLARR_AUTH_` prefix. A secret also has a
   `_FILE` variant with the rules of `RECYCLARR_API_KEY_FILE` (ADR-027). An invalid setting stops the
   server at startup with a fatal error.
@@ -137,7 +135,7 @@ session and decides how long it lives.
 - Changing the password or the session lifetime needs a restart.
 - Each new mode adds its variables under `RECYCLARR_AUTH_` and a value in the sign-in options.
 - With OIDC on, anyone who can reach the server can fill the attempt store and delay others' single
-  sign-on for up to 10 minutes.
+  sign-on until attempts expire.
 - A user removed at the identity provider keeps a Recyclarr session until it goes unused for the
   session lifetime or the operator changes the allowed user.
 
