@@ -88,7 +88,9 @@ every client would describe the change the same way. Use only these areas:
 - Summarize what the user observes; leave capability lists and details to the docs.
 - Include a GitHub issue reference `(#NNN)` at the end of the entry when an issue exists.
 - Sort entries within each section by user impact, breaking changes first.
-- Every Deprecated entry says what to use instead.
+- A Deprecated entry states what is deprecated and what to use instead, and nothing else. Switching
+  steps (which settings or external systems to update) and the removal release belong in the
+  upgrade guide.
 
 ## No Implementation Details
 
