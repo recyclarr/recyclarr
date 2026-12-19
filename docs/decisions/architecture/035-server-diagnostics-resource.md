@@ -8,8 +8,8 @@
 Some problems last across syncs: a deprecated setting, a configuration edit the server rejected, a
 guide update held back because it broke the configuration. When only the server log reported them,
 users rarely saw them; the log is read after something visibly fails, and these problems do not fail
-a sync. Who can fix a problem does not decide where it should be reported. Users read notifications
-and CLI output, and a future GUI needs the same data for banners.
+a sync. Who can fix a problem does not decide where it should be reported. Users read notifications,
+CLI output, and the web UI, which all need the same data.
 
 ## Decision
 
@@ -45,7 +45,8 @@ during one operation and specific to it stays an outcome of that operation (ADR-
 
 - A held-back guide update is not remembered across a restart; it shows again at the next guide
   check. If that gap matters, store the held-back state with the provider's refresh state.
-- Entries do not name instances yet, because deprecation messages carry no instance.
+- Deprecation entries name their file, not an instance, because deprecation messages carry no
+  instance.
 - A notification is sent for every sync while any diagnostic exists.
 
 ## History

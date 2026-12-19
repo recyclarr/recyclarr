@@ -4,13 +4,14 @@
 
 ## Context
 
-{2-5 sentences: the problem, the forces at play, and why a decision is needed.}
+{2-5 sentences: the problem, the premises the decision depends on (clients, use, constraints), and
+why a decision is needed.}
 
 ## Decision
 
 {The rule currently in force, stated imperatively (MUST / MUST NOT). Name the anti-pattern it
-prevents. Enough rationale to apply the rule to cases the text does not list. State criteria, not
-inventories of current cases.}
+prevents. Enough rationale to apply the rule to cases the text does not list. State principles and
+criteria; leave mechanisms and current cases to code.}
 
 ## Rejected Options
 

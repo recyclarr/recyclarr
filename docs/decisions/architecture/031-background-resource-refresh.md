@@ -13,14 +13,14 @@ resolved configuration depends on provider data too.
 
 ## Decision
 
-`ResourceCoordinator` MUST be the only writer of provider data, state files, and the published
+One resource coordinator MUST be the only writer of provider data, state files, and the published
 snapshot. A snapshot holds the guide index (the guide files of each resource type) and the
 configuration resolved against it.
 
 ### Refresh
 
-- Startup refreshes before the server reports ready. In persistent mode, `ResourceRefreshWorker`
-  asks for a refresh every minute. Readers MUST NOT refresh; no request or sync waits for a fetch.
+- Startup refreshes before the server reports ready. A persistent server asks for a refresh every
+  minute. Readers MUST NOT fetch provider data; no request or sync waits for the network.
 - A git provider is fetched when it has no state file, its source identity (clone URL plus requested
   references) changed, or its last successful fetch is 1 hour old. After a failed fetch it is not
   fetched again for 5 minutes. Both values are hardcoded.
@@ -29,9 +29,9 @@ configuration resolved against it.
 
 ### Locking
 
-- A reader-writer lock (DotNext `AsyncReaderWriterLock`) guards provider data. Every scope that
-  reads guide data MUST hold one read lease for its whole life and read only that lease's snapshot:
-  `GuideLeaseMiddleware` for guide requests, `SyncJobTickerFunction` for sync runs.
+- A reader-writer lock guards provider data. Every scope that reads guide data, such as a guide
+  request or a sync run, MUST hold one read lease for its whole life and read only that lease's
+  snapshot.
 - A refresh MUST NOT wait for the write lock. A waiting writer blocks new readers, which would stall
   guide requests behind a long sync. When readers hold the lock, the refresh is skipped and the next
   tick retries.
@@ -80,3 +80,4 @@ configuration resolved against it.
   lock, and revert updates that make the configuration invalid.
 - 2026-11-05: Check configuration inputs on each tick and attribute failures to changed inputs.
 - 2026-11-30: Check and revert each provider update on its own, against each instance (ADR-019).
+- 2026-12-19: Of the refresh work, only fetching provider data is barred from readers.

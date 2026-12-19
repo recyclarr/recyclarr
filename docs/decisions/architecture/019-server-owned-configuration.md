@@ -7,7 +7,9 @@
 Configuration problems can only be fixed where the server runs. Parsing on each sync request hid
 them until a client started a sync, and clients received only a generic error. Config paths in a
 request also meant different things for an ephemeral server, which shares the caller's filesystem,
-and a remote server, which does not.
+and a remote server, which does not. A persistent server runs for weeks while users edit its YAML
+files and start syncs from the web UI or the CLI, so an edit must apply without a restart. Content
+of the config directory may come from bind mounts or network shares.
 
 ## Decision
 
@@ -22,11 +24,11 @@ read) follows both the files and provider data, and only instances that validate
 - Configuration inputs are every file the configuration reads from outside provider data, for
   example local include files. A path that was read or looked up counts even when the file is
   missing, so creating it is a change.
-- A persistent server compares the contents of its configuration inputs on each resource refresh
-  tick (ADR-031). Content comparison works on bind mounts and network shares, where file change
-  notifications are unreliable. A change resolves the configuration again and publishes it under the
-  instance rules below. Errors are logged once; the server resolves again only after the inputs
-  change again.
+- A persistent server compares the contents of its configuration inputs on a schedule that does not
+  depend on syncs (the resource refresh tick, ADR-031), so problems surface whether or not a sync
+  runs. Content comparison works on bind mounts and network shares, where file change notifications
+  are unreliable. A change resolves the configuration again and publishes it under the instance
+  rules below. Errors are logged once; the server resolves again only after the inputs change again.
 - Each resource refresh that changes provider data resolves the configuration again; a provider
   update that makes a valid instance invalid is reverted (ADR-031).
 - `settings.yml` and environment variables require a restart: they select the providers and schedule
@@ -92,9 +94,9 @@ files. Instances that clients change through the API are API instances (ADR-041)
   server writes where the user cannot edit the file.
 - Restart-only configuration: an edit made without a restart looks applied but is silently ignored,
   unlike scheduled runs that read the configuration fresh.
-- Reloading before each scheduled sync: configuration errors surface only when a sync runs.
-- File system change notifications: unreliable on bind mounts and network shares, and editors save
-  in several steps.
+- Reloading only when a sync starts: configuration errors surface only when a sync runs.
+- File system change notifications as the only change signal: unreliable on bind mounts and network
+  shares, and editors save in several steps.
 - One invalid instance blocks all instances: an invalid API instance would keep the server, and the
   UI that can fix it, from starting.
 - Rejecting a whole change when any instance in it is invalid: the result would depend on how edits
@@ -103,7 +105,6 @@ files. Instances that clients change through the API are API instances (ADR-041)
 ## Consequences
 
 - Administrators see configuration problems as soon as the server starts or an edit is checked.
-- Sync requests never parse configuration.
 - A configuration edit applies within about one refresh tick when no reader holds provider data; a
   sync in progress keeps the configuration it started with.
 - An invalid instance affects only itself. Diagnostics do not change the exit code (ADR-035), so a
@@ -122,3 +123,5 @@ files. Instances that clients change through the API are API instances (ADR-041)
 - 2026-11-15: Deprecations and rejected changes are exposed to clients as server diagnostics.
 - 2026-11-30: Check each instance on its own; instance problems no longer stop startup. API
   instances become a second source (ADR-041).
+- 2026-12-19: Checking configuration inputs when a sync starts is allowed beside the scheduled
+  check.

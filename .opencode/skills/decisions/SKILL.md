@@ -28,9 +28,15 @@ past versions.
 **One decision per record.** Do not bundle multiple decisions into a single ADR/PDR. State each rule
 once, in the record that owns it, and link to it from other records instead of restating it.
 
-**Criteria, not inventories.** State the rule or criterion that decides each case. MUST NOT
-enumerate the current cases, types, values, or members it covers; that list changes with ordinary
-features and fixes and belongs in code. Label any example as an example.
+**Principles, not mechanisms.** State the principle or criterion that decides each case, so the
+record settles cases it does not name. MUST NOT restate what code, the OpenAPI spec, or doc comments
+own: current cases, routes, response shapes, type or member names, flags. That detail changes with
+ordinary work, and once written as a rule it blocks changes the principle allows. Name a mechanism
+or value only when choosing it is the decision. Label any example as an example.
+
+**Explicit premises.** Context states the facts the decision depends on (who the clients are, how
+they use the feature, which constraints apply), and each rejected option's reason names the premise
+it rests on. A reader must be able to tell when a premise stops holding.
 
 **Naming**: `NNN-kebab-case-title.md`, sequential per category. MUST NOT reuse a number, including
 numbers of deleted records; check `git log --diff-filter=D --name-only -- docs/decisions/` when the
@@ -52,6 +58,9 @@ decisions, verify against git history (`git log --format="%ai" <commit> -1`).
 
 - Decision modified: rewrite the affected sections in place and append a History line. Rename the
   file and title when the old title no longer describes the decision; keep the number.
+- Any change, including a new record: re-check the premises, rejected options, and consequences of
+  every record whose premises it changes, such as a new client, data source, or use case. Update
+  each one in the same change; find them by references and overlapping scope.
 - Decision replaced by a different approach: rewrite the same record to the new decision.
 - Decision dropped with no replacement: delete the record and update every reference to it
   (`rg -n 'ADR-NNN|NNN-' docs src tests .opencode AGENTS.md`).
