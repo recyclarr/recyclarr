@@ -70,7 +70,7 @@ export const WithBackLink = meta.story({
   args: {
     currentHref: `/syncs/${JOB_ID}`,
     back: { title: "Overview", href: "/overview", onBack: fn() },
-    children: <SyncResultsPage jobId={JOB_ID} />,
+    children: <SyncResultsPage jobId={JOB_ID} onInstanceChange={fn()} />,
   },
   play: async ({ canvas, args, userEvent }) => {
     await canvas.findAllByRole("heading", { level: 2 })

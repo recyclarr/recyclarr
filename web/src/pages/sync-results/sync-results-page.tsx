@@ -2,18 +2,27 @@ import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 import { Eye } from "lucide-react"
 
+import { cn } from "cn"
+
 import { ApiError, UnexpectedResponseError } from "@/api/fetch"
 import {
   useSyncGetJob,
   useSyncGetResults,
   type GetSyncJobResponse,
 } from "@/api/generated/recyclarr"
+import { CountLine, type Count } from "@/components/count-line"
+import {
+  ExpandableList,
+  type ExpandableItem,
+} from "@/components/expandable-list"
+import { ListDetail, type ListDetailItem } from "@/components/list-detail"
+import { ROW_SURFACE } from "@/components/list-row"
 import { MessageAlert } from "@/components/message-alert"
 import { PageHeader, type PageFact } from "@/components/page-header"
+import { TextLink } from "@/components/text-link"
 import { Button } from "@/components/ui/button"
 import {
   Card,
-  CardContent,
   CardDescription,
   CardFooter,
   CardHeader,
@@ -22,18 +31,20 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage, timeAgo } from "@/lib/instance-display"
 
-import { CollapseAll, useOpenness } from "./collapse-all"
+import { ChangeGroups } from "./change-groups"
+import { ProblemBoxes, SEVERITY_ORDER, SEVERITIES } from "./problem-boxes"
+import { SYNC_RESULTS, SyncResultBadge } from "./sync-result-badge"
 import {
-  errorRowKeys,
-  InstanceResultCard,
-  instanceKey,
-  rowKeys,
-} from "./instance-result-card"
-import { SYNC_RESULTS } from "./sync-result-badge"
-import {
+  actionCount,
+  CHANGE_ACTIONS,
+  counted,
   finishedView,
   isJobActive,
   runningView,
+  type Change,
+  type InstanceResultView,
+  type ResourceTypeView,
+  type ResultProblem,
   type SyncResultsView,
 } from "./sync-results-model"
 
@@ -66,20 +77,22 @@ function facts(view: SyncResultsView): PageFact[] {
   ]
 }
 
+/** Placeholder rows in the place of the instance list. */
 function Loading() {
   return (
-    <div className="flex flex-col gap-3" aria-busy>
-      {[0, 1, 2].map((i) => (
-        <Card key={i} aria-hidden>
-          <CardContent className="flex items-start justify-between gap-4">
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-5 w-36" />
-              <Skeleton className="h-4 w-56" />
-            </div>
+    <div className="@container">
+      <div className="flex flex-col gap-2 @3xl:w-72" aria-busy>
+        {[0, 1, 2].map((i) => (
+          <div
+            key={i}
+            className={cn(ROW_SURFACE, "flex items-center gap-2 p-3")}
+            aria-hidden
+          >
+            <Skeleton className="h-5 w-28" />
             <Skeleton className="h-5 w-20 rounded-4xl" />
-          </CardContent>
-        </Card>
-      ))}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -148,41 +161,152 @@ function StoppedEarly(props: { reference?: string }) {
   )
 }
 
+/** Problem counts by severity, errors first; errors and warnings take their status color. */
+function problemCounts(problems: ResultProblem[]): Count[] {
+  return SEVERITY_ORDER.flatMap((s) => {
+    const n = problems.filter((p) => p.severity === s).length
+    const { one, many, tone } = SEVERITIES[s]
+    return n > 0 ? [{ text: counted(n, one, many), tone }] : []
+  })
+}
+
+function changeCounts(changes: Change[], preview: boolean): Count[] {
+  return CHANGE_ACTIONS.flatMap((a) => {
+    const n = changes.filter((c) => c.action === a).length
+    return n > 0 ? [{ text: actionCount(a, n, preview) }] : []
+  })
+}
+
+/** The line of a resource type with nothing to list; a skipped one has none, its badge says it. */
+function quietText(r: ResourceTypeView) {
+  if (r.kind === "skipped") return undefined
+  return r.kind === "failed" ? "Nothing synced" : "No changes"
+}
+
 /**
- * The instances of a sync, with Collapse all above them, and any banner about the whole sync.
- * Every instance starts closed, so the page opens as a short list the user drills into; inside
- * each, the resource types with errors start open.
+ * One resource type: its counts, or a quiet line when it has nothing to list, and when it does,
+ * its problems, changes, and how many items already matched.
  */
-function Results(props: { view: SyncResultsView }) {
+function resourceTypeItem(
+  r: ResourceTypeView,
+  preview: boolean
+): ExpandableItem {
+  const counts = [
+    ...problemCounts(r.problems),
+    ...changeCounts(r.changes, preview),
+  ]
+  const quiet = quietText(r)
+  if (counts.length === 0) {
+    return {
+      key: r.key,
+      title: r.title,
+      status: <SyncResultBadge kind={r.kind} />,
+      line: quiet && <span className="text-muted-foreground">{quiet}</span>,
+    }
+  }
+  return {
+    key: r.key,
+    title: r.title,
+    status: <SyncResultBadge kind={r.kind} />,
+    line: <CountLine counts={counts} />,
+    details: (
+      <>
+        <ProblemBoxes problems={r.problems} level={4} />
+        <ChangeGroups title={r.title} changes={r.changes} preview={preview} />
+        {r.unchanged > 0 && (
+          <span className="text-muted-foreground">{r.unchanged} unchanged</span>
+        )}
+      </>
+    ),
+  }
+}
+
+/**
+ * Why an instance has no results to show: the sync still runs, stopped before or during it, or
+ * the instance has nothing to sync.
+ */
+function noResultsText(instance: InstanceResultView, running: boolean) {
+  // The server keeps every instance's results until the whole sync ends
+  if (running) return "Results show when every instance has finished syncing."
+  if (instance.stopped === "before")
+    return "The sync stopped before this instance."
+  if (instance.stopped === "during")
+    return "The sync stopped during this instance."
+  return "Nothing to sync."
+}
+
+const allProblems = (i: InstanceResultView) => [
+  ...i.problems,
+  ...i.resourceTypes.flatMap((r) => r.problems),
+]
+
+/**
+ * One instance in the split: its name and result in the list; in the detail, its service, how
+ * many items changed, and every problem count under the name, then problems about the whole
+ * instance, then each resource type, every one open (UX rules, Lists).
+ */
+function instanceItem(
+  instance: InstanceResultView,
+  view: SyncResultsView
+): ListDetailItem {
+  const lead = [instance.service, instance.line].filter(Boolean).join(" · ")
+  const counts = [
+    ...(lead ? [{ text: lead }] : []),
+    ...problemCounts(allProblems(instance)),
+  ]
+  const empty =
+    instance.problems.length === 0 && instance.resourceTypes.length === 0
+  return {
+    key: instance.name,
+    name: instance.name,
+    status: <SyncResultBadge kind={instance.kind} />,
+    line: <CountLine counts={counts} />,
+    action: (
+      <TextLink to="/instances" search={{ instance: instance.name }}>
+        Go to instance
+      </TextLink>
+    ),
+    content: empty ? (
+      <p className="text-muted-foreground">
+        {noResultsText(instance, view.running)}
+      </p>
+    ) : (
+      <>
+        <ProblemBoxes problems={instance.problems} level={3} />
+        {instance.resourceTypes.length > 0 && (
+          <ExpandableList
+            label={`${instance.name} resource types`}
+            level={3}
+            items={instance.resourceTypes.map((r) =>
+              resourceTypeItem(r, view.preview)
+            )}
+          />
+        )}
+      </>
+    ),
+  }
+}
+
+/**
+ * The instances of a sync as a list and detail split, and above it any alert about the whole
+ * sync. `picked` names the instance the detail shows.
+ */
+function Results(props: {
+  view: SyncResultsView
+  picked?: string
+  onPick: (name?: string) => void
+}) {
   const { view } = props
-  const openness = useOpenness(() => view.instances.flatMap(errorRowKeys))
-  const everything = view.instances.flatMap((i) => [
-    instanceKey(i),
-    ...rowKeys(i),
-  ])
   return (
     <>
       {view.stoppedEarly && <StoppedEarly {...view.stoppedEarly} />}
-      <div className="flex flex-col gap-3">
-        {!view.running && (
-          <div className="flex justify-end">
-            <CollapseAll
-              keys={everything}
-              openness={openness}
-              size="sm"
-              label="instances and resource types"
-            />
-          </div>
-        )}
-        {view.instances.map((i) => (
-          <InstanceResultCard
-            key={i.name}
-            instance={i}
-            preview={view.preview}
-            openness={openness}
-          />
-        ))}
-      </div>
+      <ListDetail
+        label="Instances"
+        backLabel="All instances"
+        items={view.instances.map((i) => instanceItem(i, view))}
+        picked={props.picked}
+        onPick={props.onPick}
+      />
     </>
   )
 }
@@ -195,11 +319,17 @@ const isGone = (error: unknown) =>
 
 /**
  * One sync's results: for each instance, the result of each resource type and the items it
- * changed or could not change, and why. `focus` names an instance to show first. A sync
- * that waits or runs shows each instance's progress. A sync the server no longer has, a skipped
- * scheduled sync, and a failed request each show their own message in place of the instances.
+ * changed or could not change, and why. The instances form a list and detail split; `instance`
+ * names the one the detail shows, and the page reports picking another, or going back to the
+ * list, through `onInstanceChange`. A sync that waits or runs shows each instance's progress. A
+ * sync the server no longer has, a skipped scheduled sync, and a failed request each show their
+ * own message in place of the instances.
  */
-export function SyncResultsPage(props: { jobId: string; focus?: string }) {
+export function SyncResultsPage(props: {
+  jobId: string
+  instance?: string
+  onInstanceChange: (name?: string) => void
+}) {
   const job = useSyncGetJob(props.jobId, {
     query: {
       // Same pace as the Instances page while a sync runs; a finished job never changes
@@ -244,10 +374,14 @@ export function SyncResultsPage(props: { jobId: string; focus?: string }) {
   }
 
   if (job.data && isJobActive(job.data)) {
-    const view = runningView(job.data, props.focus)
+    const view = runningView(job.data)
     return (
       <Page facts={facts(view)} preview={view.preview}>
-        <Results key="running" view={view} />
+        <Results
+          view={view}
+          picked={props.instance}
+          onPick={props.onInstanceChange}
+        />
       </Page>
     )
   }
@@ -273,10 +407,14 @@ export function SyncResultsPage(props: { jobId: string; focus?: string }) {
     )
   }
 
-  const view = finishedView(job.data, results.data, props.focus)
+  const view = finishedView(job.data, results.data)
   return (
     <Page facts={facts(view)} preview={view.preview}>
-      <Results key="finished" view={view} />
+      <Results
+        view={view}
+        picked={props.instance}
+        onPick={props.onInstanceChange}
+      />
     </Page>
   )
 }

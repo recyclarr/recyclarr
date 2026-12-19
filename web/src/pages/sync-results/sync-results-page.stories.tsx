@@ -1,3 +1,4 @@
+import { useState } from "react"
 import type { StoryContext } from "@storybook/react-vite"
 import { expect, userEvent, waitFor, within } from "storybook/test"
 
@@ -31,36 +32,43 @@ import { SyncResultsPage } from "./sync-results-page"
 
 type Canvas = StoryContext["canvas"]
 
-/** The heading at `level` whose text starts with `start`, once the page shows it. */
-async function headingStarting(scope: Canvas, level: 2 | 3, start: string) {
-  const headings = await scope.findAllByRole("heading", { level })
-  const found = headings.find((h) => h.textContent.startsWith(start))
-  if (!found) throw new Error(`No heading starts with ${start}`)
-  return found
+/** The list of instances, once the page shows it. */
+const instanceList = async (canvas: Canvas) =>
+  within(await canvas.findByRole("navigation", { name: "Instances" }))
+
+/** The list's button for the instance `name`. */
+const instanceButton = async (canvas: Canvas, name: string) =>
+  (await instanceList(canvas)).getByRole("button", {
+    name: new RegExp(`^${name}\\b`),
+  })
+
+/** The detail of the shown instance `name`, to find its rows, counts, and links. */
+async function detail(canvas: Canvas, name: string) {
+  const heading = await canvas.findByRole("heading", { level: 2, name })
+  const section = heading.closest("section")
+  if (!section) throw new Error(`No detail around ${name}`)
+  return within(section)
 }
 
-/** The bar that opens and closes the instance `name`. */
-const instanceBar = async (canvas: Canvas, name: string) =>
-  within(await headingStarting(canvas, 2, name)).getByRole("button")
-
-/** The card of the instance `name`, to find its rows and buttons. */
-async function instanceCard(canvas: Canvas, name: string) {
-  const heading = await headingStarting(canvas, 2, name)
-  // The open card's own slot name gives way to the Collapsible's, so scope to its content
-  const card = heading.closest<HTMLElement>('[data-slot="card-content"]')
-  if (!card) throw new Error(`No card around ${name}`)
-  return within(card)
+/** Picks the instance `name` in the list and returns its detail. */
+async function pick(canvas: Canvas, name: string) {
+  await userEvent.click(await instanceButton(canvas, name))
+  return detail(canvas, name)
 }
 
-/** The bar that opens and closes the resource type `title` inside `card`. */
-const rowBar = async (card: Canvas, title: string) =>
-  within(await headingStarting(card, 3, title)).getByRole("button")
+/** The bar that opens and closes the resource type `title` inside `scope`. */
+async function rowBar(scope: Canvas, title: string) {
+  const headings = await scope.findAllByRole("heading", { level: 3 })
+  const found = headings.find((h) => h.textContent.startsWith(title))
+  if (!found) throw new Error(`No resource type ${title}`)
+  return within(found).getByRole("button")
+}
 
-/** Expects the instance cards in the order of `names`. */
+/** Expects the list's instances in the order of `names`. */
 async function expectOrder(canvas: Canvas, names: string[]) {
-  const headings = await canvas.findAllByRole("heading", { level: 2 })
+  const buttons = (await instanceList(canvas)).getAllByRole("button")
   await expect(
-    headings.map((h) => names.find((n) => h.textContent.startsWith(n)))
+    buttons.map((b) => names.find((n) => b.textContent.startsWith(n)))
   ).toEqual(names)
 }
 
@@ -79,8 +87,23 @@ const ATTENTION_FIRST = [
   "sonarr-main",
 ]
 
+/**
+ * The page with its picked instance held in state, as the route holds it in `?instance=`.
+ * `instance` is the address the story opens with.
+ */
+function PageWithAddress(props: { jobId: string; instance?: string }) {
+  const [instance, setInstance] = useState(props.instance)
+  return (
+    <SyncResultsPage
+      jobId={props.jobId}
+      instance={instance}
+      onInstanceChange={setInstance}
+    />
+  )
+}
+
 const meta = preview.meta({
-  component: SyncResultsPage,
+  component: PageWithAddress,
   parameters: {
     layout: "fullscreen",
     docs: {
@@ -103,33 +126,33 @@ const meta = preview.meta({
 })
 
 /**
- * A finished scheduled sync of five instances. Instances that need a look come first, and every
- * instance starts closed. Each bar shows its badge and change count, never words that repeat the
- * badge. Opening one shows its resource types with errors already open.
+ * A finished scheduled sync of five instances, as a list and detail split. Instances that need a
+ * look come first; each list row shows only the name and result. Picking one shows its service,
+ * change count, and problem counts under its name, never words that repeat the badge, and every
+ * resource type open.
  */
 export const Default = meta.story({
   play: async ({ canvas }) => {
     await expectOrder(canvas, ATTENTION_FIRST)
-    for (const name of ATTENTION_FIRST) {
-      await expectOpen(await instanceBar(canvas, name), false)
-    }
-    const failed = await headingStarting(canvas, 2, "radarr-old")
-    await expect(failed).toHaveTextContent("Failed")
-    await expect(failed).toHaveTextContent("No changes")
-    const partial = await headingStarting(canvas, 2, "radarr-4k")
-    await expect(partial).toHaveTextContent("Partial")
-    await expect(partial).toHaveTextContent(/\d+ changes/)
+    await expect(await instanceButton(canvas, "radarr-old")).toHaveTextContent(
+      "Failed"
+    )
+    const radarr4k = await pick(canvas, "radarr-4k")
+    await expect(radarr4k.getByText(/Radarr · \d+ changes/)).toBeVisible()
+    // The count under the name; the error's own box repeats the words as its title
+    await expect(radarr4k.getAllByText("1 error").at(0)).toBeVisible()
     await expect(canvas.queryByText(/applied/)).toBeNull()
-    await userEvent.click(await instanceBar(canvas, "radarr-4k"))
-    const card = await instanceCard(canvas, "radarr-4k")
-    await expectOpen(await rowBar(card, "Quality Profiles"), true)
-    await expectOpen(await rowBar(card, "Custom Formats"), false)
+    await expectOpen(await rowBar(radarr4k, "Quality Profiles"), true)
+    await expectOpen(await rowBar(radarr4k, "Custom Formats"), true)
+    await expect(
+      radarr4k.getByRole("link", { name: "Go to instance" })
+    ).toHaveAttribute("href", "/instances?instance=radarr-4k")
     await expect(canvas.getByText("started by schedule")).toBeVisible()
     await expectNoCurrentNav(canvas)
   },
 })
 
-/** Placeholder cards while the sync loads. */
+/** Placeholder rows while the sync loads. */
 export const Loading = meta.story({
   beforeEach: loadingJob,
   play: async ({ canvas, canvasElement }) => {
@@ -209,24 +232,34 @@ export const ResultsUnreadable = meta.story({
 export const Waiting = meta.story({
   beforeEach: serving(WAITING_JOB),
   play: async ({ canvas }) => {
-    await expect(await canvas.findAllByText("Waiting")).toHaveLength(3)
+    const list = await instanceList(canvas)
+    await expect(list.getAllByText("Waiting")).toHaveLength(3)
     await expect(canvas.getByText("Running")).toBeVisible()
   },
 })
 
-/** The sync runs: each instance shows whether it waits, syncs, or finished. */
+/**
+ * The sync runs: each instance shows whether it waits, syncs, or finished. A picked instance
+ * says its results show when the whole sync finishes.
+ */
 export const Running = meta.story({
   beforeEach: serving(RUNNING_JOB),
   play: async ({ canvas }) => {
+    await expect(await instanceButton(canvas, "radarr-4k")).toHaveTextContent(
+      "Syncing"
+    )
+    await expect(await instanceButton(canvas, "sonarr-main")).toHaveTextContent(
+      "Waiting"
+    )
     await expect(
-      await headingStarting(canvas, 2, "radarr-4k")
-    ).toHaveTextContent("Syncing")
-    await expect(
-      await headingStarting(canvas, 2, "sonarr-main")
-    ).toHaveTextContent("Waiting")
-    await expect(
-      await headingStarting(canvas, 2, "sonarr-anime")
+      await instanceButton(canvas, "sonarr-anime")
     ).toHaveTextContent("Succeeded")
+    const radarr4k = await pick(canvas, "radarr-4k")
+    await expect(
+      radarr4k.getByText(
+        "Results show when every instance has finished syncing."
+      )
+    ).toBeVisible()
     await expect(
       canvas.queryByRole("button", { name: /Collapse all/ })
     ).toBeNull()
@@ -237,26 +270,27 @@ export const Running = meta.story({
 export const RunningThenFinished = meta.story({
   beforeEach: runningThenFinished,
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText("Syncing")).toBeVisible()
-    await waitFor(() => expect(canvas.queryByText("Syncing")).toBeNull(), {
-      timeout: 5000,
-    })
+    await expect(
+      await (await instanceList(canvas)).findByText("Syncing")
+    ).toBeVisible()
+    await waitFor(
+      () => expect(canvas.queryAllByText("Syncing")).toHaveLength(0),
+      {
+        timeout: 5000,
+      }
+    )
     await expectOrder(canvas, ATTENTION_FIRST)
   },
 })
 
-/** Opened from one instance: that instance comes first, closed like the rest. */
-export const FocusedInstance = meta.story({
-  args: { focus: "sonarr-main" },
+/** Opened from one instance, as Overview links to it: the detail shows that instance at once. */
+export const PickedInstance = meta.story({
+  args: { instance: "sonarr-main" },
   play: async ({ canvas }) => {
-    await expectOrder(canvas, [
-      "sonarr-main",
-      "radarr-old",
-      "radarr-4k",
-      "sonarr-anime",
-      "radarr-kids",
-    ])
-    await expectOpen(await instanceBar(canvas, "sonarr-main"), false)
+    const sonarrMain = await detail(canvas, "sonarr-main")
+    await expect(
+      sonarrMain.getByRole("link", { name: "Go to instance" })
+    ).toHaveAttribute("href", "/instances?instance=sonarr-main")
   },
 })
 
@@ -272,29 +306,41 @@ export const Preview = meta.story({
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("Preview")).toBeVisible()
     await expect(canvas.queryByRole("alert")).toBeNull()
-    await userEvent.click(await instanceBar(canvas, "radarr-4k"))
-    const card = await instanceCard(canvas, "radarr-4k")
-    await expect(card.getByLabelText("Would create 6")).toBeVisible()
+    const radarr4k = await pick(canvas, "radarr-4k")
+    await expect(radarr4k.getByText("Would create 6")).toBeVisible()
     await expect(
-      card.getByRole("heading", { level: 4, name: /Would update/ })
-    ).toBeVisible()
+      radarr4k.getAllByRole("heading", { level: 4, name: /Would update/ })
+    ).not.toHaveLength(0)
   },
 })
 
-/** Expects the instance the sync stopped during as Failed and the one it never reached as Skipped. */
+/**
+ * Expects the instance the sync stopped during as Failed and the one it never reached as Skipped,
+ * each saying where the sync stopped.
+ */
 async function expectStoppedInstances(canvas: Canvas) {
-  const failed = await headingStarting(canvas, 2, "radarr-4k")
-  await expect(failed).toHaveTextContent("Failed")
-  await expect(failed).not.toHaveTextContent("stopped")
-  const skipped = await headingStarting(canvas, 2, "sonarr-main")
-  await expect(skipped).toHaveTextContent("Skipped")
-  await expect(skipped).not.toHaveTextContent("stopped")
+  await expect(await instanceButton(canvas, "radarr-4k")).toHaveTextContent(
+    "Failed"
+  )
+  await expect(await instanceButton(canvas, "sonarr-main")).toHaveTextContent(
+    "Skipped"
+  )
+  const during = await pick(canvas, "radarr-4k")
+  await expect(
+    during.getByText("The sync stopped during this instance.")
+  ).toBeVisible()
+  // A narrow page shows the list again only after going back to it
+  const back = canvas.queryByRole("button", { name: "All instances" })
+  if (back) await userEvent.click(back)
+  const before = await pick(canvas, "sonarr-main")
+  await expect(
+    before.getByText("The sync stopped before this instance.")
+  ).toBeVisible()
 }
 
 /**
- * The server stopped during the sync: one alert says so, and nothing else on the page repeats
- * it. The instance it was syncing failed and the one it never reached is skipped, each shown by
- * its badge alone.
+ * The server stopped during the sync: one alert says so for the whole sync. The instance it was
+ * syncing failed and the one it never reached is skipped; each one's detail says which.
  */
 export const Interrupted = meta.story({
   beforeEach: serving(INTERRUPTED_JOB, INTERRUPTED_RESULTS),
@@ -325,8 +371,8 @@ export const Faulted = meta.story({
 })
 
 /**
- * Every instance succeeded with nothing to change. A closed bar still counts the problems inside
- * it.
+ * Every instance succeeded with nothing to change. The detail still counts the problems found,
+ * and resource types with nothing to list read "No changes" and do not open.
  */
 export const NothingChanged = meta.story({
   beforeEach: serving(
@@ -334,62 +380,80 @@ export const NothingChanged = meta.story({
     NOTHING_CHANGED_RESULTS
   ),
   play: async ({ canvas }) => {
-    for (const name of ["radarr-kids", "radarr-main", "sonarr-main"]) {
-      await expectOpen(await instanceBar(canvas, name), false)
-    }
-    const noted = within(await instanceBar(canvas, "sonarr-main"))
-    await expect(noted.getByLabelText("1 warning")).toBeVisible()
-    await expect(noted.getByLabelText("1 note")).toBeVisible()
+    const sonarrMain = await pick(canvas, "sonarr-main")
+    await expect(sonarrMain.getAllByText("1 warning").at(0)).toBeVisible()
+    await expect(sonarrMain.getAllByText("1 note").at(0)).toBeVisible()
+    const back = canvas.queryByRole("button", { name: "All instances" })
+    if (back) await userEvent.click(back)
+    const radarrKids = await pick(canvas, "radarr-kids")
+    await expect(radarrKids.queryByText(/warning|note|error/)).toBeNull()
+    await expect(radarrKids.getAllByText("No changes")).toHaveLength(3)
     await expect(
-      within(await instanceBar(canvas, "radarr-kids")).queryByLabelText(
-        /warning|note|error/
-      )
+      radarrKids.queryByRole("button", { name: /Collapse all/ })
     ).toBeNull()
-    await expect(
-      canvas.getByRole("button", { name: /^Collapse all instances/ })
-    ).toBeDisabled()
-    await userEvent.click(await instanceBar(canvas, "radarr-kids"))
-    const card = await instanceCard(canvas, "radarr-kids")
-    await expect(card.getAllByText("No changes")).toHaveLength(3)
+  },
+})
+
+/** Collapse all closes every resource type of the instance, then is dimmed. */
+export const CollapseAll = meta.story({
+  play: async ({ canvas }) => {
+    const radarr4k = await pick(canvas, "radarr-4k")
+    const collapse = radarr4k.getByRole("button", {
+      name: "Collapse all radarr-4k resource types",
+    })
+    await userEvent.click(collapse)
+    await expectOpen(await rowBar(radarr4k, "Quality Profiles"), false)
+    await expectOpen(await rowBar(radarr4k, "Custom Formats"), false)
+    await expect(collapse).toBeDisabled()
+  },
+})
+
+const LONG_NAME =
+  "radarr-4k-hdr-remux-living-room-media-server-primary-library-001"
+
+const LONG_NAME_RESULTS = {
+  ...PARTIAL_RESULTS,
+  instances: PARTIAL_RESULTS.instances.map((i) =>
+    i.name === "radarr-4k" ? { ...i, name: LONG_NAME } : i
+  ),
+}
+
+/**
+ * A 64-character instance name: its list row ends in an ellipsis and keeps the height of every
+ * other row; the detail heading shows the full name.
+ */
+export const LongName = meta.story({
+  beforeEach: serving(finishedJob(LONG_NAME_RESULTS), LONG_NAME_RESULTS),
+  play: async ({ canvas }) => {
+    const list = await instanceList(canvas)
+    const heights = list
+      .getAllByRole("button")
+      .map((b) => b.getBoundingClientRect().height)
+    await expect(new Set(heights).size).toBe(1)
+    await pick(canvas, LONG_NAME)
+  },
+})
+
+const PHONE = { viewport: { value: "mobile1", isRotated: false } }
+
+/** On a phone the list shows first, with nothing selected. */
+export const Phone = meta.story({
+  globals: PHONE,
+  play: async ({ canvas }) => {
+    await expectOrder(canvas, ATTENTION_FIRST)
+    await expect(canvas.queryByRole("heading", { level: 2 })).toBeNull()
   },
 })
 
 /**
- * Collapse all closes its level and everything below it, then is dimmed because nothing below
- * is open.
+ * On a phone, picking an instance replaces the list with its results; Go to instance shares the
+ * back button's line, and the back button shows the list again.
  */
-export const CollapseAll = meta.story({
+export const PhoneInstancePicked = meta.story({
+  globals: PHONE,
   play: async ({ canvas }) => {
-    await userEvent.click(await instanceBar(canvas, "radarr-old"))
-    await userEvent.click(await instanceBar(canvas, "radarr-4k"))
-    const card = await instanceCard(canvas, "radarr-4k")
-    const rows = card.getByRole("button", {
-      name: "Collapse all radarr-4k resource types",
-    })
-    await userEvent.click(rows)
-    await expectOpen(await rowBar(card, "Quality Profiles"), false)
-    await expect(rows).toBeDisabled()
-    await expectOpen(await instanceBar(canvas, "radarr-4k"), true)
-
-    const page = canvas.getByRole("button", {
-      name: "Collapse all instances and resource types",
-    })
-    await userEvent.click(page)
-    for (const name of ATTENTION_FIRST) {
-      await expectOpen(await instanceBar(canvas, name), false)
-    }
-    await expect(page).toBeDisabled()
-  },
-})
-
-/** Hovering a count names it. */
-export const ChipTooltips = meta.story({
-  play: async ({ canvas }) => {
-    await userEvent.click(await instanceBar(canvas, "radarr-4k"))
-    const card = await instanceCard(canvas, "radarr-4k")
-    await userEvent.hover(card.getByLabelText("2 warnings"))
-    await expect(
-      await within(document.body).findByRole("tooltip")
-    ).toHaveTextContent("2 warnings")
+    await pick(canvas, "radarr-4k")
+    await userEvent.click(canvas.getByRole("button", { name: "All instances" }))
+    await expectOrder(canvas, ATTENTION_FIRST)
   },
 })

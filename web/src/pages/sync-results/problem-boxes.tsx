@@ -3,18 +3,22 @@ import { CircleAlert, Info, TriangleAlert, type LucideIcon } from "lucide-react"
 import { cn } from "cn"
 
 import type { OutcomeSeverity } from "@/api/generated/recyclarr"
+import type { StatusTone } from "@/components/status-badge"
 import { InlineMarkdown } from "@/components/ui/inline-markdown"
 
 import { counted, type ResultProblem } from "./sync-results-model"
 
-/** Words, icon, and colors of each severity; chips and boxes share them. */
+/**
+ * Words, icon, and colors of each severity; counts and boxes share them. `tone` colors a count of
+ * errors or warnings; notes stay gray.
+ */
 export const SEVERITIES: Record<
   OutcomeSeverity,
   {
     one: string
     many: string
     icon: LucideIcon
-    chip: "destructive" | "warning" | "secondary"
+    tone?: StatusTone
     box: string
     title: string
   }
@@ -23,7 +27,7 @@ export const SEVERITIES: Record<
     one: "error",
     many: "errors",
     icon: CircleAlert,
-    chip: "destructive",
+    tone: "bad",
     box: "border-destructive/30 bg-destructive/5",
     title: "text-destructive-text",
   },
@@ -31,7 +35,7 @@ export const SEVERITIES: Record<
     one: "warning",
     many: "warnings",
     icon: TriangleAlert,
-    chip: "warning",
+    tone: "attention",
     box: "border-warning/30 bg-warning/5",
     title: "text-warning-text",
   },
@@ -39,7 +43,6 @@ export const SEVERITIES: Record<
     one: "note",
     many: "notes",
     icon: Info,
-    chip: "secondary",
     box: "bg-background",
     title: "text-foreground",
   },

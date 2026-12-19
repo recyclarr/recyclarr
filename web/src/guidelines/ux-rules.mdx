@@ -82,26 +82,27 @@ Each page takes its shape from what the user comes to it for, never from a gener
   that list: counts ("2 warnings · 6 created"), or in a list for checking health, the service and
   last sync. Use a table with column headings only when users compare one value down many rows, such
   as sizes or scores.
-- Counts are words joined by middle dots, never icon-and-number chips. Problem counts take their
-  severity's color; other counts stay gray.
+- Counts are words joined by middle dots (`CountLine`), never icon-and-number chips. Error and
+  warning counts take their status color; other counts stay gray.
 - Rows of one list, and cards of one grid, keep one height. A name in a row or card title stays on
   one line and ends in an ellipsis when too long, with the full name on hover. A heading shows the
   full name and wraps.
 - Each level of a list looks different, so its structure shows at a glance. A page's top-level rows
-  each sit on a tinted surface, with space between them, whatever the page. Rows inside one item,
-  under an opened row or in the detail pane of a list and detail split, sit on the page background,
-  divided by thin lines. A tinted row holds only its own lines, never its details.
-- When users read a list's items one at a time, use a list and detail split: the list on the left
-  shows each item's name and status only, and the picked item's details fill the rest of the page
-  beside it, so the two never repeat each other. On a narrow page one pane shows at a time: the
-  list, then the picked item with a button back to the list. The picked item is part of the page's
-  address, so a link can open the page on one item. Picking an item replaces the history entry, so
-  the browser's Back button leaves the page instead of stepping through picks.
-- Expandable sections go one level deep. Content with more levels moves into a list and detail split
-  or onto its own page. Sections start open when the user comes to read them, such as a sync's
-  results, and closed when the user comes to scan them. Show details in place under the row that
-  opens them, indented and joined to it by a line on the left, not in a box. With two or more
-  sections, Collapse all sits directly above them; there is no Expand all.
+  each sit on a tinted surface, with space between them, whatever the page (`RowList` with `ListRow`
+  or `ListRowLink`). Rows inside one item, under an opened row or in the detail pane of a list and
+  detail split, sit on the page background, divided by thin lines. A tinted row holds only its own
+  lines, never its details.
+- When users read a list's items one at a time, use a list and detail split (`ListDetail`): the list
+  on the left shows each item's name and status only, and the picked item's details fill the rest of
+  the page beside it, so the two never repeat each other. On a narrow page one pane shows at a time:
+  the list, then the picked item with a button back to the list. The picked item is part of the
+  page's address, so a link can open the page on one item. Picking an item replaces the history
+  entry, so the browser's Back button leaves the page instead of stepping through picks.
+- Expandable sections (`ExpandableList`) go one level deep. Content with more levels moves into a
+  list and detail split or onto its own page. Sections start open when the user comes to read them,
+  such as a sync's results, and closed when the user comes to scan them. Show details in place under
+  the row that opens them, indented and joined to it by a line on the left, not in a box. With two
+  or more sections, Collapse all sits directly above them; there is no Expand all.
 - A list ordered by time groups its rows under day headings ("Today", "Yesterday", "Mon 14 Dec"),
   and each row shows its clock time.
 
@@ -110,8 +111,9 @@ Each page takes its shape from what the user comes to it for, never from a gener
 - A link goes to another page; a button does something on this page. A link may look like a button
   when it is the main next step of its area.
 - A text link outside a sentence, such as "Manage instances", stands out by its sea green color and
-  shows an underline on hover. Two kinds of link keep their own look: a sidebar item, and a row that
-  opens its item, which ends in a chevron (or an external link icon when it leaves the app).
+  shows an underline on hover (`TextLink`). Two kinds of link keep their own look: a sidebar item,
+  and a row that opens its item, which ends in a chevron (or an external link icon when it leaves
+  the app).
 - Every control outside a sentence (link, button, toggle) can be tapped across at least 24 pixels of
   height, and about 44 on touch screens, even when it looks like plain text. Padding grows the tap
   area without changing the look.
@@ -151,7 +153,8 @@ Every interactive component follows the same state model:
 - Not selected: muted text.
 - Hover: a weaker form of the selected look (brighter text, a gray hint of the selected shape). A
   hover is never as strong as the selection.
-- Selected: sea green, and no change on hover.
+- Selected: sea green, and no change on hover. A selected row that holds status badges keeps its
+  tint and shows a sea green outline and name, since badges lose contrast on a green background.
 - Keyboard focus: the soft sea green focus outline, shown only after keyboard use.
 - Disabled: dimmed and not clickable.
 

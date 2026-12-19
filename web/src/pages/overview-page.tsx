@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router"
-import { ChevronRight } from "lucide-react"
 
 import { cn } from "cn"
 
@@ -12,9 +11,16 @@ import {
 } from "@/api/generated/recyclarr"
 import { InstanceDisabledBadge } from "@/components/instance-disabled-badge"
 import { InstanceStatusBadge } from "@/components/instance-status-badge"
+import {
+  ListRow,
+  ListRowLink,
+  ROW_SURFACE,
+  RowList,
+} from "@/components/list-row"
 import { MessageAlert } from "@/components/message-alert"
 import { PageHeader, type PageFact } from "@/components/page-header"
 import { SyncLabel } from "@/components/sync-label"
+import { TextLink } from "@/components/text-link"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -112,97 +118,55 @@ function instanceFacts(rows: Row[] | undefined, failed: boolean): PageFact[] {
     : [count]
 }
 
-// The Disabled badge sits under the status badge, as on the instance cards
-function RowContent({ instance, status }: Row) {
+/** The name, its status and Disabled badges, then the service and last sync. */
+function rowContent({ instance, status }: Row) {
   const service = SERVICE_NAMES[instance.service]
-  return (
-    <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
-      <span className="flex min-w-0 flex-col gap-1">
-        <span className="text-base font-semibold wrap-anywhere">
-          {instance.name}
-        </span>
-        <span className="text-sm text-muted-foreground">
-          {status.line ? `${service} · ${status.line}` : service}
-        </span>
-      </span>
-      <span className="flex shrink-0 flex-col items-end gap-1">
+  return {
+    name: instance.name,
+    status: (
+      <>
         <InstanceStatusBadge kind={status.kind} />
         <InstanceDisabledBadge enabled={instance.enabled} />
-      </span>
-    </span>
-  )
-}
-
-const ROW = "flex items-center gap-4 rounded-lg bg-muted/60 p-4"
-
-const LINKED_ROW = cn(
-  ROW,
-  "hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-)
-
-function RowChevron() {
-  return (
-    <ChevronRight
-      aria-hidden
-      className="size-4 shrink-0 text-muted-foreground"
-    />
-  )
+      </>
+    ),
+    line: status.line ? `${service} · ${status.line}` : service,
+  }
 }
 
 /**
  * One instance and its status. The whole row links to the page that explains the status: the
- * last sync's results with the instance first, or the instance's panel for configuration errors.
+ * last sync's results with the instance picked, or the instance's panel for configuration errors.
  * An instance with neither is a plain row.
  */
 function InstanceRow(row: Row) {
   const details = row.status.details
   const name = row.instance.name
-  if (!details) {
-    return (
-      <li className={ROW}>
-        <RowContent {...row} />
-        {/* Keeps the badge in line with the badges of linked rows */}
-        <span aria-hidden className="size-4 shrink-0" />
-      </li>
-    )
-  }
   return (
     <li>
-      {details.page === "syncResults" ? (
-        <Link
+      {!details && <ListRow {...rowContent(row)} aligned />}
+      {details?.page === "syncResults" && (
+        <ListRowLink
           to="/syncs/$jobId"
           params={{ jobId: details.jobId }}
           search={{ instance: name }}
-          className={LINKED_ROW}
-        >
-          <RowContent {...row} />
-          <RowChevron />
-        </Link>
-      ) : (
-        <Link
+          {...rowContent(row)}
+        />
+      )}
+      {details?.page === "instance" && (
+        <ListRowLink
           to="/instances"
           search={{ instance: name }}
-          className={LINKED_ROW}
-        >
-          <RowContent {...row} />
-          <RowChevron />
-        </Link>
+          {...rowContent(row)}
+        />
       )}
     </li>
   )
 }
 
-function ManageLink() {
-  return (
-    <Button variant="ghost" size="sm" asChild>
-      <Link to="/instances">
-        Manage instances <ChevronRight />
-      </Link>
-    </Button>
-  )
-}
-
-/** A heading and its rows; the first section on the page also links to the Instances page. */
+/**
+ * A heading and its rows; the first section on the page also links to the Instances page. The
+ * heading wraps in its own column, so Manage instances keeps the top right.
+ */
 function InstanceSection(props: {
   title: string
   rows: Row[]
@@ -210,15 +174,21 @@ function InstanceSection(props: {
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <h2 className="font-heading text-lg font-semibold">{props.title}</h2>
-        {props.manageLink && <ManageLink />}
+      <div className="flex items-start gap-4">
+        <h2 className="min-w-0 flex-1 font-heading text-lg font-semibold">
+          {props.title}
+        </h2>
+        {props.manageLink && (
+          <TextLink to="/instances" className="mt-1">
+            Manage instances
+          </TextLink>
+        )}
       </div>
-      <ul className="flex flex-col gap-2" aria-label={props.title}>
+      <RowList label={props.title}>
         {props.rows.map((row) => (
           <InstanceRow key={row.instance.name} {...row} />
         ))}
-      </ul>
+      </RowList>
     </section>
   )
 }
@@ -258,7 +228,11 @@ function Loading() {
     <div className="flex flex-col gap-3" aria-busy>
       <Skeleton className="h-6 w-32" aria-hidden />
       {[0, 1, 2].map((i) => (
-        <div key={i} className={cn(ROW, "flex-col items-start")} aria-hidden>
+        <div
+          key={i}
+          className={cn(ROW_SURFACE, "flex flex-col gap-1 p-4")}
+          aria-hidden
+        >
           <Skeleton className="h-5 w-40" />
           <Skeleton className="h-4 w-56" />
         </div>

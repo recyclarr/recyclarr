@@ -269,12 +269,28 @@ const syncResultsRoute = createRoute({
   component: SyncResultsRoute,
 })
 
-/** One sync's results; `?instance=` names the instance to show first. */
+/**
+ * One sync's results; `?instance=` names the instance its detail shows. Picking an instance
+ * replaces the history entry, so Back leaves the page instead of stepping through picks.
+ */
 function SyncResultsRoute() {
   const { jobId } = syncResultsRoute.useParams()
   const { instance } = syncResultsRoute.useSearch()
-  // A new sync starts with fresh open sections
-  return <SyncResultsPage key={jobId} jobId={jobId} focus={instance} />
+  const navigate = syncResultsRoute.useNavigate()
+  return (
+    // A new sync starts with fresh open sections
+    <SyncResultsPage
+      key={jobId}
+      jobId={jobId}
+      instance={instance}
+      onInstanceChange={(name) =>
+        void navigate({
+          search: name === undefined ? {} : { instance: name },
+          replace: true,
+        })
+      }
+    />
+  )
 }
 
 const settingsRoute = createRoute({

@@ -132,8 +132,10 @@ function ownerOf(nav: NavItem[], href: string) {
 
 /**
  * The frame around every page: a sidebar with the main navigation, and the page content beside
- * it. Pages render inside it and never build their own navigation. Below 768 pixels the sidebar
- * hides; a top bar shows the logo and a menu button that slides the sidebar in over the page.
+ * it. Pages render inside it and never build their own navigation. The content is at most 1024
+ * pixels wide, so every page shares one width and pages never set their own. Below 768 pixels
+ * the sidebar hides; a top bar shows the logo and a menu button that slides the sidebar in over
+ * the page.
  * The sidebar marks the item that owns the page at `currentHref` (UX rules, Navigation). The
  * Recyclarr logo, in the sidebar and in the top bar, links to `home`. With
  * `back`, a link back to the page the user came from sits above the page title. The frame also
@@ -189,15 +191,18 @@ export function AppFrame(props: {
             <Brand home={props.home} />
           </header>
           <div className="flex-1 px-4 py-6 md:px-8">
-            {props.user?.signOutFailed && (
-              <SignOutFailedAlert user={props.user} />
-            )}
-            {props.back && (
-              <div className="mb-2">
-                <BackLink {...props.back} />
-              </div>
-            )}
-            {props.children}
+            {/* One width for every page, so the page header ends at the same place on each */}
+            <div className="max-w-5xl">
+              {props.user?.signOutFailed && (
+                <SignOutFailedAlert user={props.user} />
+              )}
+              {props.back && (
+                <div className="mb-2">
+                  <BackLink {...props.back} />
+                </div>
+              )}
+              {props.children}
+            </div>
           </div>
         </SidebarInset>
       </SidebarProvider>

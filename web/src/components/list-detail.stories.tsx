@@ -1,0 +1,87 @@
+import { useState } from "react"
+import { expect, userEvent } from "storybook/test"
+
+import { withStoryRouter } from "@/lib/story-router"
+
+import preview from "../../.storybook/preview"
+import { CountLine } from "./count-line"
+import { InstanceStatusBadge } from "./instance-status-badge"
+import { ListDetail, type ListDetailItem } from "./list-detail"
+import { TextLink } from "./text-link"
+
+const item = (name: string, kind: "error" | "healthy"): ListDetailItem => ({
+  key: name,
+  name,
+  status: <InstanceStatusBadge kind={kind} />,
+  line: <CountLine counts={[{ text: "Radarr" }, { text: "3 changes" }]} />,
+  action: (
+    <TextLink to="/instances" search={{ instance: name }}>
+      Go to instance
+    </TextLink>
+  ),
+  content: <p>The details of {name}.</p>,
+})
+
+const ITEMS = [
+  item("radarr-4k", "error"),
+  item("radarr-main", "healthy"),
+  item("sonarr-main", "healthy"),
+]
+
+/** The split with its picked item held in state, as a page holds it in its address. */
+function Split(props: { picked?: string }) {
+  const [picked, setPicked] = useState(props.picked)
+  return (
+    <ListDetail
+      label="Instances"
+      backLabel="All instances"
+      items={ITEMS}
+      picked={picked}
+      onPick={setPicked}
+    />
+  )
+}
+
+const meta = preview.meta({
+  component: Split,
+  decorators: [withStoryRouter],
+})
+
+/**
+ * Before a pick: a wide split shows the first item beside the list; a narrow one shows the list
+ * alone. Picking an item shows its details.
+ */
+export const Default = meta.story({
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^radarr-main/ }))
+    await expect(
+      await canvas.findByRole("heading", { level: 2, name: "radarr-main" })
+    ).toBeVisible()
+    await expect(canvas.getByText("The details of radarr-main.")).toBeVisible()
+  },
+})
+
+/** An item picked from the address shows at once, its list row selected. */
+export const Picked = meta.story({
+  args: { picked: "sonarr-main" },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("heading", { level: 2, name: "sonarr-main" })
+    ).toBeVisible()
+  },
+})
+
+/**
+ * On a phone, the picked item replaces the list; its action shares the back button's line, and
+ * the back button shows the list again.
+ */
+export const Phone = meta.story({
+  args: { picked: "radarr-4k" },
+  globals: { viewport: { value: "mobile1", isRotated: false } },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "All instances" }))
+    await expect(
+      canvas.getByRole("navigation", { name: "Instances" })
+    ).toBeVisible()
+  },
+})

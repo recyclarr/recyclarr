@@ -69,6 +69,11 @@ export type InstanceResultView = {
   /** Problems about the whole instance, shown above its resource types. */
   problems: ResultProblem[]
   resourceTypes: ResourceTypeView[]
+  /**
+   * Set for an instance with no results in a sync that ended: the sync stopped `before` reaching
+   * it or `during` it.
+   */
+  stopped?: "before" | "during"
 }
 
 /**
@@ -349,6 +354,13 @@ const PROGRESS: Record<InstanceSnapshotResponse["status"], SyncResultKind> = {
   notRun: "skipped",
 }
 
+const STOPPED: Partial<
+  Record<InstanceSnapshotResponse["status"], InstanceResultView["stopped"]>
+> = {
+  notRun: "before",
+  interrupted: "during",
+}
+
 const progressInstance = (
   snapshot: InstanceSnapshotResponse
 ): InstanceResultView => ({
@@ -356,6 +368,7 @@ const progressInstance = (
   kind: PROGRESS[snapshot.status],
   problems: [],
   resourceTypes: [],
+  stopped: STOPPED[snapshot.status],
 })
 
 const KIND_ORDER: Record<SyncResultKind, number> = {
@@ -367,14 +380,12 @@ const KIND_ORDER: Record<SyncResultKind, number> = {
   skipped: 3,
 }
 
-/** The focused instance first, then the ones that need a look, then the rest by name. */
-function ordered(instances: InstanceResultView[], focus?: string) {
-  const rank = (i: InstanceResultView) =>
-    i.name.toLowerCase() === focus?.toLowerCase() ? -1 : KIND_ORDER[i.kind]
-  return instances.sort(
-    (a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)
+/** The ones that need a look first, then the rest by name. */
+const ordered = (instances: InstanceResultView[]) =>
+  instances.sort(
+    (a, b) =>
+      KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.name.localeCompare(b.name)
   )
-}
 
 const STARTED_BY: Record<string, string> = {
   Scheduled: "started by schedule",
@@ -391,16 +402,13 @@ export const isJobActive = (job: GetSyncJobResponse) =>
 /**
  * The page for a sync that waits or runs: each instance's progress, from the job record alone.
  */
-export function runningView(
-  job: GetSyncJobResponse,
-  focus?: string
-): SyncResultsView {
+export function runningView(job: GetSyncJobResponse): SyncResultsView {
   return {
     running: true,
     when: { label: "Started", at: job.startedAt ?? job.createdAt },
     startedBy: startedBy(job.trigger),
     preview: job.preview,
-    instances: ordered(job.progress.map(progressInstance), focus),
+    instances: ordered(job.progress.map(progressInstance)),
   }
 }
 
@@ -410,8 +418,7 @@ export function runningView(
  */
 export function finishedView(
   job: GetSyncJobResponse,
-  results: SyncJobResultsResponse,
-  focus?: string
+  results: SyncJobResultsResponse
 ): SyncResultsView {
   const finished = results.instances.map(finishedInstance)
   const names = new Set(finished.map((i) => i.name.toLowerCase()))
@@ -428,6 +435,6 @@ export function finishedView(
       results.fault || job.status === "Interrupted"
         ? { reference: results.fault?.reference }
         : undefined,
-    instances: ordered([...finished, ...unfinished], focus),
+    instances: ordered([...finished, ...unfinished]),
   }
 }

@@ -1,10 +1,10 @@
 import type { ReactNode } from "react"
-import { BookOpen, ExternalLink, type LucideIcon } from "lucide-react"
+import { BookOpen, type LucideIcon } from "lucide-react"
 
 import { useServerGet } from "@/api/generated/recyclarr"
 import logo from "@/assets/recyclarr.svg"
+import { ListRow, ListRowAnchor, RowList } from "@/components/list-row"
 import { PageHeader } from "@/components/page-header"
-import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useSystemTheme, useTheme, type Theme } from "@/lib/theme-provider"
@@ -48,31 +48,28 @@ function ThemeSetting() {
   const { theme, setTheme } = useTheme()
   const systemTheme = useSystemTheme()
   return (
-    <Card className="flex-row flex-wrap items-center justify-between gap-4 px-4">
-      <div>
-        <p id="theme-label" className="font-medium">
-          Theme
-        </p>
-        <p className="text-muted-foreground">
-          System follows your device, which is set to {systemTheme} now.
-        </p>
-      </div>
-      <ToggleGroup
-        type="single"
-        variant="outline"
-        spacing={0}
-        aria-labelledby="theme-label"
-        value={theme}
-        // Clicking the current choice reports an empty value; the theme stays as it is
-        onValueChange={(value) => isTheme(value) && setTheme(value)}
-      >
-        {THEMES.map((option) => (
-          <ToggleGroupItem key={option.theme} value={option.theme}>
-            {option.label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-    </Card>
+    <ListRow
+      name="Theme"
+      nameId="theme-label"
+      line={`System follows your device, which is set to ${systemTheme} now.`}
+      control={
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          spacing={0}
+          aria-labelledby="theme-label"
+          value={theme}
+          // Clicking the current choice reports an empty value; the theme stays as it is
+          onValueChange={(value) => isTheme(value) && setTheme(value)}
+        >
+          {THEMES.map((option) => (
+            <ToggleGroupItem key={option.theme} value={option.theme}>
+              {option.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      }
+    />
   )
 }
 
@@ -125,65 +122,38 @@ function versionParts(version: string) {
  * The server's version, a placeholder while it loads, or "unknown" when it cannot load, with no
  * error alert (UX rules, Errors).
  */
-function ServerVersion(props: {
-  version: string | undefined
-  loading: boolean
-}) {
-  const parts =
-    props.version === undefined ? undefined : versionParts(props.version)
-  return (
-    <div className="flex items-center gap-3 px-4 py-3">
-      <img src={logo} alt="" className="size-5 shrink-0" />
-      <div className="min-w-0 flex-1">
-        <p className="font-medium">Recyclarr server</p>
-        {props.loading ? (
-          <Skeleton className="mt-1 h-4 w-40" />
-        ) : (
-          <p className="break-all text-muted-foreground">
-            {parts ? `Version ${parts.release}` : "Version unknown"}
-            {parts?.build && ` (build ${parts.build})`}
-          </p>
-        )}
-      </div>
-    </div>
-  )
+function versionLine(version: string | undefined, loading: boolean) {
+  if (loading) return <Skeleton className="h-4 w-40" />
+  if (version === undefined) return "Version unknown"
+  const { release, build } = versionParts(version)
+  return build ? `Version ${release} (build ${build})` : `Version ${release}`
 }
 
+/** The server's version, then one row per link, each opening in a new tab. */
 function About() {
   const server = useServerGet()
   return (
-    <Card className="gap-0 divide-y py-0">
-      <ServerVersion
-        version={server.data?.version}
-        loading={server.isPending}
-      />
-      <AboutLinks />
-    </Card>
-  )
-}
-
-function AboutLinks() {
-  return (
-    <ul className="divide-y">
+    <RowList>
+      <li>
+        <ListRow
+          icon={<img src={logo} alt="" className="size-5 shrink-0" />}
+          name="Recyclarr server"
+          line={versionLine(server.data?.version, server.isPending)}
+        />
+      </li>
       {LINKS.map((link) => (
         <li key={link.href}>
-          <a
+          <ListRowAnchor
             href={link.href}
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center gap-3 px-4 py-3 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <link.icon className="size-5 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 font-medium">{link.title}</span>
-            <ExternalLink
-              aria-hidden
-              className="size-4 shrink-0 text-muted-foreground"
-            />
-            <span className="sr-only">(opens in a new tab)</span>
-          </a>
+            external
+            icon={
+              <link.icon className="size-5 shrink-0 text-muted-foreground" />
+            }
+            name={link.title}
+          />
         </li>
       ))}
-    </ul>
+    </RowList>
   )
 }
 
@@ -194,7 +164,7 @@ function AboutLinks() {
  */
 export function SettingsPage() {
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
+    <div className="flex flex-col gap-8">
       <PageHeader title="Settings" />
       <SettingsSection
         title="Appearance"

@@ -72,7 +72,9 @@ function InstanceCard(props: {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{instance.name}</CardTitle>
+        <CardTitle title={instance.name} className="truncate">
+          {instance.name}
+        </CardTitle>
         <CardDescription>
           {version ? `${service} v${version}` : service}
         </CardDescription>
@@ -85,11 +87,16 @@ function InstanceCard(props: {
       {/* Always rendered and one badge tall, so cards with and without a file share one shape */}
       <CardContent className="min-h-6 text-sm text-muted-foreground">
         {fromYaml && (
-          <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="flex min-w-0 items-center gap-2">
             <Badge variant="outline">
               <Lock /> YAML
             </Badge>
-            <span className="wrap-anywhere">{instance.file}</span>
+            <span
+              title={instance.file ?? undefined}
+              className="min-w-0 truncate"
+            >
+              {instance.file}
+            </span>
           </span>
         )}
       </CardContent>
