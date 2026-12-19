@@ -24,8 +24,9 @@ workstream deletes them. The spec sets the scope. Per screen, panel, or dialog, 
 
 - For a new page: its address, the sidebar page that owns it (UX rules, Navigation), and every
   page that links to it.
-- A text layout sketch (`txt` block) of each distinct layout, showing its fields, controls, and
-  actions in place.
+- The question the screen answers, and a text layout sketch (`txt` block) of each distinct
+  layout that answers it first, showing its fields, controls, and actions in place (UX rules,
+  Page shape).
 - Every state in scope, including each action's own states: running, succeeded, failed, and any
   confirmation step. Ask the user, before submitting the plan, about each state the UX rules
   require that the request omits, and about actions users of that screen would likely expect
