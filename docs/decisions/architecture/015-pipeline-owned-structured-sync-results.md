@@ -17,77 +17,34 @@ Core returns pipeline-owned semantic results: typed outcomes and planned resourc
 pipeline defines. Producers keep the facts every adapter needs, and no adapter's presentation shapes
 them.
 
-### Lifecycle
+### Stages
 
-The stages remain distinct:
+Planning reads only configuration and cached guide data; it never contacts the service. Each
+pipeline then fetches service state and calculates its outcomes and planned resources, and only
+apply mode persists them. Preview stops before persistence, so preview and apply report the same
+calculated result. A dependent pipeline starts only after the pipelines it depends on have
+persisted, because it may need what they created.
 
-```txt
-Plan
-  configuration + cached guide data
-  no Sonarr or Radarr interaction
+### Result shape
 
-Transaction
-  fetch current service state
-  calculate outcomes and planned resources
+Core returns one self-contained result per run, with one result per instance and, inside it, one per
+pipeline. Results carry no transport identity such as a job ID; the server associates them with its
+job. Each pipeline owns its concrete result, outcome, and planned resource types; shared types carry
+only what every pipeline has, such as status.
 
-Persistence
-  apply calculated changes
-```
-
-Preview runs Plan and Transaction but skips Persistence. In apply mode, each pipeline runs its
-Transaction and Persistence before a dependent pipeline starts. This preserves Custom Format ID
-hydration before Quality Profile processing.
-
-Planning and execution happen inside the background sync job; job creation checks only the request
-(ADR-019).
-
-### Result hierarchy
-
-Core returns one self-contained aggregate:
-
-```txt
-SyncRunResult
-├── Fault
-└── SyncInstanceResult
-    ├── Fault
-    ├── PlanningOutcomes
-    └── PipelineResult
-        ├── Outcomes
-        └── Planned resources
-```
-
-`SyncInstanceResult` includes the instance name and service type. Core results do not contain an
-HTTP job ID. The server owns the job and associates the returned run result with it.
-
-Planning outcomes belong to the instance because planning validates relationships across pipelines
-before any pipeline executes. Blocking planning outcomes fail the instance; non-blocking planning
-outcomes retain semantic context without changing terminal status.
-
-Instances and pipeline results use ordered, self-identifying lists. Dictionaries are private lookup
-indexes only. Each pipeline owns concrete result, outcome, and planned resource types. A minimal
-`PipelineResult` base carries common status; generic result abstractions are not required.
+Planning outcomes belong to the instance, because planning checks relationships across pipelines
+before any of them runs.
 
 ### Status and dependencies
 
-Terminal pipeline status has four values:
-
-- `Succeeded`: every intended resource completed its required stage
-- `Partial`: at least one intended resource completed and at least one did not
-- `Failed`: no resource completed, or a pipeline-wide failure prevented a usable result
-- `Blocked`: the pipeline did not run because a dependency was not `Succeeded`
-
-An intended resource is incomplete when its planned change did not apply, so the service still holds
-stale or wrong data for it. A planned target that does not exist in the service (for example, a
-guide quality an older service version lacks) has no data to be wrong and is not incomplete.
-
-No resources and fully up-to-date resources are no-op successes. Pipelines that are not configured
-or do not apply to the service are absent from the terminal result.
-
-Only `Succeeded` satisfies a dependency. `Partial`, `Failed`, and `Blocked` block dependents.
-Independent pipelines continue unless an instance-wide failure stops the instance.
-
-Instance and run status derive from child terminal results. Progress never determines terminal
-status.
+- A resource is incomplete when its planned change did not apply, so the service still holds stale
+  or wrong data for it. A planned target the service does not have (for example, a quality an older
+  service version lacks) holds no wrong data and is not incomplete.
+- Status derives from completeness: nothing to do, or everything up to date, is success. Pipelines
+  that are not configured or do not apply to the service are absent from the result.
+- Only full success satisfies a dependency; a partial, failed, or blocked pipeline blocks its
+  dependents, while independent pipelines continue.
+- Instance and run status derive from their children's terminal results.
 
 ### Semantic model
 
@@ -117,61 +74,20 @@ Every pipeline follows the same rules:
 5. Sync state records only acknowledged successful writes and deletions.
 6. Handled partial persistence saves acknowledged state before returning.
 7. Sync-state persistence failure propagates as an operational failure.
-8. Failed or partial pipelines block dependents; independent pipelines may continue.
-9. Logs and progress never affect terminal status.
+8. Logs and progress never affect terminal status.
 
-Quality Profiles may continue after one profile is rejected. Custom Formats may also end partial if
-some formats completed, but Quality Profiles remain blocked because the dependency was not fully
-successful. Batch and singleton pipelines follow their API request granularity.
+Batch and singleton pipelines fail or succeed at the granularity of their service requests.
 
-### Pipeline contracts
+### Planned resources and outcomes
 
-#### Planning
-
-- Planning outcomes belong to the instance rather than an individual pipeline
 - A planning outcome blocks the instance when the configuration it describes cannot be resolved
-  unambiguously, because dependent pipelines would then sync an incomplete or wrong selection
-- A planning outcome that leaves the resolved selection intact is non-blocking
-- Outcomes retain the configuration context needed to locate and fix the problem
-
-#### Custom Formats
-
-- Managed identity is Trash ID; name is descriptive context
-- Every configured format is one planned resource; a format skipped by an outcome has none
-- Deletes are a separate list of identities; disabled deletion produces none
-- Conditions are listed by name with their change, not as full specification contents
-- Selection provenance may explain configuration, profile, or group selection
-
-#### Quality Profiles
-
-- Guide-backed identity reuses `MappingKey` for Trash ID and configured name
-- User-defined identity contains only the configured name
-- Every valid configured profile is one planned resource with every field the sync writes
-- Fields that can hold an unmanaged value carry a reason: set (managed) or unmanaged (kept from the
-  service)
-- Every Custom Format score in the profile is present, with a reason: set by configuration or guide,
-  reset by `reset_unmatched_scores`, or unmanaged (kept from the service)
-- Quality Profile resources are independent, so recognized per-profile failures may continue
-- Full service resource snapshots are omitted
-
-#### Quality Sizes
-
-- Reuse the domain `QualitySizeValue` numeric and unlimited variants
-- Every planned quality the service has is one planned resource; other qualities are not managed
-- Service limits and magic unlimited values are omitted
-
-#### Media Naming
-
-- Sonarr and Radarr have separate result and planned resource types
-- One naming settings resource holds only configured fields; unconfigured fields are not managed
-- Unknown guide format keys are reference mismatch outcomes
-- Full current and desired naming resources are omitted
-
-#### Media Management
-
-- One settings resource is one optional planned resource
-- Reuse the domain `PropersAndRepacksMode`
-- No outcomes collection exists until a real outcome is identified
+  unambiguously, because dependent pipelines would then sync an incomplete or wrong selection. One
+  that leaves the resolved selection intact does not block.
+- A resource's identity is its guide ID when it has one, otherwise its configured name; names are
+  descriptive context.
+- A value the sync could manage but leaves to the service carries that reason.
+- Values the sync never manages, and full service snapshots, stay out of results.
+- Every outcome keeps the configuration context needed to locate and fix its cause.
 
 ### Operational failures
 

@@ -13,19 +13,19 @@ unregistered pipelines. Adding a pipeline meant editing the shared plan and the 
 ## Decision
 
 Register each pipeline once with its identity, its dependencies, its planner, its plan type, and its
-sync operation (`PipelineAutofacModule.RegisterPipeline`).
+sync operation.
 
 - One dependency list orders planning and execution. A dependency's plan is available to the
   dependent planner, and a dependency that does not succeed blocks the dependent operation.
-- A planner reads another pipeline's plan only through `PlanningContext.Require`, and only from a
-  declared dependency. Reading any other plan fails.
+- A planner reads another pipeline's plan only from a declared dependency. Reading any other plan
+  fails.
 - A planning dependency exists when a planner refers to resources that another pipeline syncs, such
   as quality profile scores referring to custom formats. Guide data or config that no other pipeline
   syncs is injected directly, not read from another plan.
 - Each pipeline's sync outcomes reach only its own operation. Planning outcomes belong to the
   instance (ADR-015), and an instance-blocking error from any pipeline fails the instance.
 - A planner that returns no plan skips its pipeline. Its outcomes still count.
-- `PipelineGraph` rejects duplicate pipelines, duplicate plan types, dependencies on unregistered
+- The graph rejects duplicate pipelines, duplicate plan types, dependencies on unregistered
   pipelines, and cycles before any planner runs.
 
 ## Rejected Options

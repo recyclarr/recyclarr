@@ -5,6 +5,12 @@ namespace Recyclarr.Migration.Steps;
 /// at each server startup, so <see cref="Run"/> must do nothing when the old layout is absent and
 /// log only the changes it makes.
 /// </summary>
+/// <remarks>
+/// A step changes only files and subdirectories inside the already-resolved config and data
+/// directories, never the directories themselves: their paths are resolved once when the container
+/// is built, so the rest of the process would keep the old ones. Relocating a root directory needs
+/// a user-facing diagnostic outside the migration system instead.
+/// </remarks>
 internal interface IMigrationStep
 {
     /// <summary>

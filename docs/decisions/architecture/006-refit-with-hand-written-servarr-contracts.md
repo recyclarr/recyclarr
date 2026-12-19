@@ -17,18 +17,18 @@ when users upgraded their server.
 
 All outbound HTTP uses Refit interfaces on `HttpClient`.
 
-- Sonarr and Radarr clients are hand-written Refit contracts (`Recyclarr.Api.Radarr`,
-  `Recyclarr.Api.Sonarr.V3`, `Recyclarr.Api.Sonarr.V5`) that model only the endpoints and fields
-  production reads or writes. Test-only endpoints live in test projects.
-- Every DTO derives from a per-namespace `ExtensibleResource` whose `[JsonExtensionData]` dictionary
-  keeps unmodeled fields at every nesting level, so stashed DTOs (ADR-005) round-trip them.
+- Sonarr and Radarr clients are hand-written Refit contracts, one per service API target, that model
+  only the endpoints and fields production reads or writes. Test-only endpoints live in test
+  projects.
+- Every DTO keeps the fields it does not model, at every nesting level, so stashed DTOs (ADR-005)
+  round-trip them.
 - DTOs MUST NOT model enums. A service value Recyclarr maps to its own enum (propers and repacks
   mode) is a string; unknown values map to "not set" and are sent back unchanged.
 - MUST NOT vendor specs or add generation tooling for these services. When a feature needs a new
   field or endpoint, read the upstream source or spec and add it by hand.
-- Apprise also uses a hand-written Refit interface (`IAppriseApi`).
-- Cross-cutting HTTP concerns are `DelegatingHandler` subclasses (for example `HttpLoggingHandler`),
-  not per-call code.
+- Other third-party HTTP APIs, such as Apprise, also get hand-written Refit interfaces.
+- Cross-cutting HTTP concerns, such as logging, are `DelegatingHandler` subclasses, not per-call
+  code.
 
 Generation fits only where Recyclarr owns both the server and its spec; ADR-013 covers that client.
 

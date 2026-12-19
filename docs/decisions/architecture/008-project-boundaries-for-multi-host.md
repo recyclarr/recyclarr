@@ -10,14 +10,13 @@ ephemeral server behind the CLI. Sync orchestration first lived in the CLI and w
 
 ## Decision
 
-`Recyclarr.Core` holds all domain logic, sync orchestration (`Pipelines/`, `Sync/`), configuration,
-guide integration, and Sonarr/Radarr gateways. `Recyclarr.Server` is a thin host: endpoints,
-Kestrel, persistence, scheduling, and its composition root.
+`Recyclarr.Core` holds all domain logic, sync orchestration, configuration, guide integration, and
+Sonarr/Radarr gateways. `Recyclarr.Server` is a thin host: endpoints, hosting, persistence,
+scheduling, and its composition root.
 
-- Core MUST NOT reference a host-specific package (no `Spectre.Console`, ASP.NET Core, or Kestrel).
-  The missing package reference makes the compiler enforce this.
-- Core provides Autofac modules (`CoreAutofacModule`, `PipelineAutofacModule`); each host registers
-  them and adds its own host module.
+- Core MUST NOT reference a host-specific package (console UI, ASP.NET Core, web server). The
+  missing package reference makes the compiler enforce this.
+- Core provides its own Autofac modules; each host registers them and adds its own.
 - MUST NOT add an application-layer project between hosts and Core.
 
 ADR-020 owns the CLI's dependency boundary.

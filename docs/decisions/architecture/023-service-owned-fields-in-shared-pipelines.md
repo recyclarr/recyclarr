@@ -33,7 +33,7 @@ components.
   one operation for a pipeline identity.
 - The operation owns the flow shared by both services. Behavior that depends on service-owned fields
   lives in per-service components behind one interface, resolved by the instance's API target
-  through DI (`RegisterServiceGateway`, ADR-028).
+  through DI (ADR-028).
 - Shared logic that service components need lives in helpers both components depend on, not in a
   base class.
 

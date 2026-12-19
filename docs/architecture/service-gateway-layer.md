@@ -50,7 +50,7 @@ Infrastructure class in `src/Recyclarr.Core/ServarrApi/{Feature}/` implementing 
 specific service. Responsibilities:
 
 - Owns the HTTP client
-- Contains to/from-domain mapping as **private methods** (no separate translator class)
+- Owns the to/from-domain mapping, usually a Mapperly mapper class (`*Mapper`) only it uses
 - Manages read-modify-write state via the hydrated resource pattern (when applicable)
 
 Named `*Gateway` (not `*Adapter`) to avoid confusion with the GoF Adapter pattern.
@@ -64,12 +64,9 @@ and namespace names:
 - `ServiceSystemStatus` (DTO) vs `SystemServiceResult` (domain)
 - `ServiceMediaManagementData` (DTO) vs `MediaManagementData` (domain)
 
-### Why no separate translator classes
+### Mapping stays behind the gateway
 
-The mapping logic is private to one gateway, called from one place, and tested through the gateway's
-public surface. Extracting it to a separate class adds a file and indirection with no benefit to
-testability, reuse, or readability. Even for complex cases (nested DTO graphs, many input shape
-variations), the test setup cost of going through the gateway is negligible.
+A mapper serves one gateway and is tested through the gateway's public surface, not directly.
 
 ## Hydrated Resource Pattern
 

@@ -13,17 +13,14 @@ error and silently lost data on PUT.
 
 Pipelines talk to services only through ports; each port has one gateway per service API target.
 
-- **Port**: a domain interface that speaks only domain types (for example `IQualityProfileService`).
-  Pipeline code injects ports, never API clients.
-- **Gateway**: implements a port for one service API target (for example
-  `SonarrV5QualityProfileGateway`). It owns the API client and maps between API DTOs and domain
-  types in private methods. MUST NOT extract the mapping into a separate translator class; it has
-  one caller and is tested through the gateway.
-- **Hydrated resource**: for read-modify-write resources, the gateway stashes each fetched DTO by
-  resource ID, applies domain changes to the stashed DTO on persist, and PUTs the complete object.
-  Domain types carry no `[JsonExtensionData]`.
-- Gateways are registered per lifetime scope (`RegisterServiceGateway`), so stashed state lives for
-  one instance sync and is never shared.
+- **Port**: a domain interface that speaks only domain types. Pipeline code injects ports, never API
+  clients.
+- **Gateway**: implements a port for one service API target. It owns the API client and the mapping
+  between API DTOs and domain types; nothing outside the gateway uses that mapping.
+- **Hydrated resource**: for read-modify-write resources, the gateway keeps each fetched DTO,
+  applies domain changes to it on persist, and sends the complete object back, so fields Recyclarr
+  does not model survive. Domain types carry no unmodeled service fields.
+- Gateway state lives for one instance sync and is never shared.
 
 ADR-023 owns which fields live on shared versus service-specific types. ADR-028 owns how the API
 target is selected.
@@ -46,4 +43,5 @@ target is selected.
 
 - 2026-02-26: Introduce ports and per-service gateways with hydrated resources.
 - 2026-02-27: Keep mapping private to the gateway; no translator class.
+- 2026-03-01: Gateways may keep their mapping in a generated mapper class they alone use.
 - 2026-10-03: Pipeline shape rules move to ADR-023.

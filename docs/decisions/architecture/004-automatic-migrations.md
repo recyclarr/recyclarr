@@ -1,7 +1,6 @@
 # ADR-004: Automatic migrations at startup
 
-- **Scope:** `src/Recyclarr.Core` migration steps,
-  `src/Recyclarr.Server/Hosting/ServerBootstrapService.cs`
+- **Scope:** `src/Recyclarr.Core` migration steps, server startup
 
 ## Context
 
@@ -11,15 +10,12 @@ server owns the data directory, so it is the process that must find the data in 
 
 ## Decision
 
-The server runs every migration step at startup (`ServerBootstrapService`), before it loads
-configuration and before Kestrel binds. A failed migration stops startup with a non-zero exit and
-remediation steps. There is no migration command and no optional migration.
+The server runs every migration step at startup, before it loads configuration or serves a request.
+A failed migration stops startup with a non-zero exit and remediation steps. There is no migration
+command and no optional migration.
 
-Migrations MUST only change files and subdirectories inside the already-resolved paths. They MUST
-NOT move or rename the root config or data directories: `IAppPaths` is resolved once when the DI
-container is built (`DefaultAppDataSetup`) and would hold stale paths for the rest of the process. A
-root relocation needs a user-facing diagnostic outside the migration system instead, as done for
-`RECYCLARR_APP_DATA` (`ConfigDirectoryLocator`).
+Migrations work only inside directories whose paths are already resolved; relocating a root
+directory is not a migration (the step contract states why).
 
 ## Rejected Options
 
@@ -28,7 +24,7 @@ root relocation needs a user-facing diagnostic outside the migration system inst
 ## Consequences
 
 - Users never run a migration step.
-- Root path changes cannot be migrations.
+- A root directory move needs its own diagnostic and user action.
 
 ## History
 
