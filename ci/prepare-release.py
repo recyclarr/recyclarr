@@ -12,65 +12,43 @@ import subprocess
 import sys
 from datetime import date
 from pathlib import Path
+from typing import NoReturn
 
 REPO_ROOT = Path(__file__).parent.parent.resolve()
 CHANGELOG_PATH = REPO_ROOT / "CHANGELOG.md"
-
-# ANSI colors (no third-party deps)
-RED = "\033[31m"
-CYAN = "\033[36m"
-BOLD = "\033[1m"
-DIM = "\033[2m"
-RESET = "\033[0m"
+MAINLINE = "master"
 
 UNRELEASED_HEADING = "## [Unreleased]"
 VERSION_HEADING_RE = re.compile(r"^## \[(\d+\.\d+\.\d+)]")
 UNRELEASED_LINK_RE = re.compile(r"^\[Unreleased]:\s+(.+)/compare/v.+\.\.\.HEAD$")
-VERSION_LINK_RE = re.compile(r"^\[(\d+\.\d+\.\d+)]:\s+")
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 
 
-def error(msg: str) -> None:
-    print(f"{RED}{BOLD}error:{RESET} {msg}", file=sys.stderr)
+def fail(msg: str) -> NoReturn:
+    print(f"error: {msg}", file=sys.stderr)
+    sys.exit(1)
 
 
-def info(label: str, value: str) -> None:
-    print(f"  {CYAN}{label}{RESET} {value}")
+def succeeds(args: list[str]) -> bool:
+    return subprocess.run(args, capture_output=True, cwd=REPO_ROOT).returncode == 0
 
 
-def run_quiet(
-    args: list[str], *, cwd: Path = REPO_ROOT
-) -> subprocess.CompletedProcess[str]:
-    """Run a subprocess, capturing all output."""
-    return subprocess.run(args, capture_output=True, text=True, cwd=cwd)
-
-
-def run_or_die(
-    args: list[str], msg: str, *, cwd: Path = REPO_ROOT
-) -> subprocess.CompletedProcess[str]:
-    """Run a subprocess; exit with an error message if it fails."""
-    result = run_quiet(args, cwd=cwd)
+def run(args: list[str], msg: str) -> str:
+    """Run a subprocess and return its stripped stdout; exit with msg if it fails."""
+    result = subprocess.run(args, capture_output=True, text=True, cwd=REPO_ROOT)
     if result.returncode != 0:
-        error(msg)
-        stderr = result.stderr.strip()
-        if stderr:
-            print(f"  {DIM}{stderr}{RESET}", file=sys.stderr)
-        sys.exit(1)
-    return result
+        fail(f"{msg}\n  {result.stderr.strip()}")
+    return result.stdout.strip()
 
 
 def resolve_version() -> str:
     """Return the release version from gitversion."""
-    result = run_or_die(
+    version = run(
         ["dotnet", "gitversion", "--show-variable", "MajorMinorPatch"],
         "dotnet gitversion failed",
     )
-
-    version = result.stdout.strip()
-    if not version or not SEMVER_RE.match(version):
-        error(f"gitversion returned unexpected value: {version!r}")
-        sys.exit(1)
-
+    if not SEMVER_RE.match(version):
+        fail(f"gitversion returned unexpected value: {version!r}")
     return version
 
 
@@ -97,8 +75,7 @@ def parse_changelog(lines: list[str]) -> tuple[int, int, str | None]:
                 break
 
     if unreleased_idx is None:
-        error("CHANGELOG.md has no ## [Unreleased] section")
-        sys.exit(1)
+        fail("CHANGELOG.md has no ## [Unreleased] section")
 
     if next_heading_idx is None:
         next_heading_idx = len(lines)
@@ -106,31 +83,9 @@ def parse_changelog(lines: list[str]) -> tuple[int, int, str | None]:
     return unreleased_idx, next_heading_idx, prev_version
 
 
-def parse_version_section(
-    lines: list[str], version: str
-) -> tuple[int, int, str | None] | None:
-    """Find a specific version's section boundaries and its predecessor.
-
-    Returns (heading_index, next_heading_index, previous_version) or None if not found.
-    """
-    version_idx: int | None = None
-
-    for i, line in enumerate(lines):
-        m = VERSION_HEADING_RE.match(line)
-        if not m:
-            continue
-
-        if version_idx is not None:
-            # This is the next version heading after the one we found
-            return version_idx, i, m.group(1)
-
-        if m.group(1) == version:
-            version_idx = i
-
-    if version_idx is not None:
-        return version_idx, len(lines), None
-
-    return None
+def released_versions(lines: list[str]) -> list[str]:
+    """Return the changelog's released versions, newest first."""
+    return [m.group(1) for line in lines if (m := VERSION_HEADING_RE.match(line))]
 
 
 def unreleased_has_content(lines: list[str], start: int, end: int) -> bool:
@@ -152,240 +107,179 @@ def extract_repo_url(lines: list[str]) -> str | None:
 
 
 def transform_changelog(
-    lines: list[str], version: str, prev_version: str | None, repo_url: str
+    lines: list[str],
+    unreleased_idx: int,
+    version: str,
+    prev_version: str,
+    repo_url: str,
 ) -> list[str]:
-    """Produce the updated changelog lines."""
-    unreleased_idx, next_heading_idx, _ = parse_changelog(lines)
-    today = date.today().isoformat()
-
-    # Build the replacement for the Unreleased heading area:
-    # - Fresh empty Unreleased section
-    # - New versioned heading
+    """Open a fresh Unreleased section above the new version and update the link references."""
     new_heading_block = [
         UNRELEASED_HEADING,
         "",
-        f"## [{version}] - {today}",
+        f"## [{version}] - {date.today().isoformat()}",
     ]
-
     result = lines[:unreleased_idx] + new_heading_block + lines[unreleased_idx + 1 :]
 
-    # Update link references at the bottom of the file
-    result = update_link_references(result, version, prev_version, repo_url)
-
-    # Ensure single trailing newline
-    while result and result[-1].strip() == "":
-        result.pop()
-    result.append("")
-
-    return result
-
-
-def update_link_references(
-    lines: list[str], version: str, prev_version: str | None, repo_url: str
-) -> list[str]:
-    """Update the [Unreleased] link and insert the new version link."""
-    new_unreleased_link = f"[Unreleased]: {repo_url}/compare/v{version}...HEAD"
-    new_version_link = (
-        f"[{version}]: {repo_url}/compare/v{prev_version}...v{version}"
-        if prev_version
-        else f"[{version}]: {repo_url}/releases/tag/v{version}"
-    )
-
-    result: list[str] = []
-    inserted_version_link = False
-
-    for line in lines:
-        stripped = line.rstrip()
-
-        if UNRELEASED_LINK_RE.match(stripped):
-            # Replace existing Unreleased link
-            result.append(new_unreleased_link)
-
-            # Insert new version link immediately after
-            if not inserted_version_link:
-                result.append(new_version_link)
-                inserted_version_link = True
+    linked: list[str] = []
+    for line in result:
+        if not UNRELEASED_LINK_RE.match(line.rstrip()):
+            linked.append(line)
             continue
+        linked.append(f"[Unreleased]: {repo_url}/compare/v{version}...HEAD")
+        linked.append(f"[{version}]: {repo_url}/compare/v{prev_version}...v{version}")
 
-        result.append(line)
-
-    return result
-
-
-def detect_mainline() -> str:
-    """Detect the mainline branch name from the remote (main or master)."""
-    for candidate in ("main", "master"):
-        result = run_quiet(["git", "rev-parse", "--verify", f"origin/{candidate}"])
-        if result.returncode == 0:
-            return candidate
-    error(
-        "could not detect mainline branch (neither origin/main nor origin/master exists)"
-    )
-    sys.exit(1)
+    while linked and not linked[-1].strip():
+        linked.pop()
+    linked.append("")
+    return linked
 
 
-def require_mainline_branch(mainline: str) -> None:
-    """Exit if the current branch is not the mainline."""
-    result = run_quiet(["git", "branch", "--show-current"])
-    current = result.stdout.strip()
-    if current != mainline:
-        error(f"must be on {mainline} branch to release (currently on {current})")
-        sys.exit(1)
-
-
-def list_pending_runs(mainline: str, current_run_id: str | None) -> list[dict]:
+def list_pending_runs(current_run_id: str) -> list[dict]:
     """Return in-progress or queued mainline runs, excluding the calling workflow run."""
     pending = []
     for status in ("in_progress", "queued"):
-        result = run_or_die(
-            [
-                "gh",
-                "run",
-                "list",
-                "--branch",
-                mainline,
-                "--status",
-                status,
-                "--json",
-                "databaseId,name,status",
-            ],
+        output = run(
+            ["gh", "run", "list", "--branch", MAINLINE, "--status", status]
+            + ["--json", "databaseId,name"],
             "failed to query GitHub workflow runs",
         )
-        pending += json.loads(result.stdout)
+        pending += json.loads(output)
 
-    return [run for run in pending if str(run["databaseId"]) != current_run_id]
+    return [r for r in pending if str(r["databaseId"]) != current_run_id]
 
 
-def require_workflows_healthy(mainline: str) -> None:
-    """Exit if the latest run of any workflow on the mainline branch failed.
+def check_workflows() -> None:
+    """Exit if the latest run of any workflow on the mainline failed.
 
-    In CI, pending runs are awaited first. Their individual outcome is not checked: a run can be
+    Pending runs are awaited first. Their individual outcome is not checked: a run can be
     cancelled because a newer push superseded it, and only the newest run of each workflow
     reflects the state of the mainline. Awaiting can start new runs (pushes landing meanwhile),
-    so pending runs are re-queried until none remain. Locally, pending runs are an error.
+    so pending runs are re-queried until none remain.
     """
-    current_run_id = os.environ.get("GITHUB_RUN_ID")
-    while pending := list_pending_runs(mainline, current_run_id):
-        if not current_run_id:
-            error(f"there are pending workflow runs on {mainline}:")
-            for run in pending:
-                print(
-                    f"  {DIM}- {run['name']} ({run['status']}){RESET}", file=sys.stderr
-                )
-            sys.exit(1)
-
-        for run in pending:
-            run_or_die(
-                ["gh", "run", "watch", str(run["databaseId"])],
-                f"failed to watch {run['name']} workflow run",
+    current_run_id = os.environ["GITHUB_RUN_ID"]
+    while pending := list_pending_runs(current_run_id):
+        for r in pending:
+            run(
+                ["gh", "run", "watch", str(r["databaseId"])],
+                f"failed to watch {r['name']} workflow run",
             )
 
-    # Check that the latest run for each workflow has not failed
-    result = run_or_die(
-        [
-            "gh",
-            "run",
-            "list",
-            "--branch",
-            mainline,
-            "--json",
-            "databaseId,name,conclusion,workflowName",
-            "--limit",
-            "20",
-        ],
+    output = run(
+        ["gh", "run", "list", "--branch", MAINLINE, "--limit", "20"]
+        + ["--json", "conclusion,workflowName"],
         "failed to query GitHub workflow runs",
     )
 
-    runs = json.loads(result.stdout)
-
-    # Group by workflow name; the first occurrence is the latest
+    # Runs are newest first, so the first run of each workflow is its latest.
     latest_by_workflow: dict[str, dict] = {}
-    for run in runs:
-        wf = run["workflowName"]
-        if wf not in latest_by_workflow:
-            latest_by_workflow[wf] = run
+    for r in json.loads(output):
+        latest_by_workflow.setdefault(r["workflowName"], r)
 
     failed = [
-        r
+        f"  - {r['workflowName']} ({r['conclusion']})"
         for r in latest_by_workflow.values()
         if r["conclusion"] in ("failure", "timed_out", "cancelled")
     ]
-
     if failed:
-        error(f"latest workflow runs on {mainline} have failures:")
-        for run in failed:
-            print(
-                f"  {DIM}- {run['workflowName']} ({run['conclusion']}){RESET}",
-                file=sys.stderr,
-            )
-        sys.exit(1)
+        fail(f"latest workflow runs on {MAINLINE} have failures:\n" + "\n".join(failed))
 
 
-def require_clean_worktree() -> None:
-    """Exit if the working copy has uncommitted changes."""
-    unstaged = run_quiet(["git", "diff", "--quiet"])
-    staged = run_quiet(["git", "diff", "--cached", "--quiet"])
-    if unstaged.returncode != 0 or staged.returncode != 0:
-        error("working copy has uncommitted changes; commit or stash them first")
-        sys.exit(1)
+def update_changelog() -> None:
+    """Move the Unreleased entries under the version GitVersion resolves, then print it."""
+    version = resolve_version()
+    lines = CHANGELOG_PATH.read_text().splitlines()
+    unreleased_idx, next_heading_idx, prev_version = parse_changelog(lines)
+
+    if not unreleased_has_content(lines, unreleased_idx, next_heading_idx):
+        fail("## [Unreleased] section has no entries")
+
+    if prev_version is None:
+        fail("CHANGELOG.md has no previous release to compare against")
+
+    if version in released_versions(lines):
+        fail(f"version {version} already exists in CHANGELOG.md")
+
+    repo_url = extract_repo_url(lines)
+    if not repo_url:
+        fail("could not determine repository URL from [Unreleased] link reference")
+
+    new_lines = transform_changelog(
+        lines, unreleased_idx, version, prev_version, repo_url
+    )
+    CHANGELOG_PATH.write_text("\n".join(new_lines))
+    print(version)
 
 
-def recovery_info(mainline: str) -> dict[str, str]:
-    """Return the only release tag eligible to move to the mainline HEAD."""
-    require_mainline_branch(mainline)
+def verify_release_pr() -> None:
+    """Check that a merged release pull request is safe to tag, then print its version.
+
+    Reads HEAD_REF, PR_TITLE, and PR_NUMBER from the environment. The pull request must come from
+    Prepare Release unchanged apart from CHANGELOG.md, and its version must not be tagged yet.
+    """
+    head_ref = os.environ["HEAD_REF"]
+    version = head_ref.removeprefix("release/v")
+    if not SEMVER_RE.match(version):
+        fail(f"invalid release branch: {head_ref}")
+
+    if os.environ["PR_TITLE"] != f"release: v{version}":
+        fail(f"release title does not match v{version}")
+
+    changed_files = run(
+        ["gh", "pr", "diff", os.environ["PR_NUMBER"], "--name-only"],
+        "failed to list release pull request files",
+    ).splitlines()
+    if changed_files != ["CHANGELOG.md"]:
+        fail("a release pull request may only change CHANGELOG.md")
+
+    resolved_version = resolve_version()
+    if resolved_version != version:
+        fail(
+            f"GitVersion resolved {resolved_version}, but the release expects {version}"
+        )
 
     lines = CHANGELOG_PATH.read_text().splitlines()
-    unreleased_idx, next_heading_idx, version = parse_changelog(lines)
+    unreleased_idx, next_heading_idx, changelog_version = parse_changelog(lines)
     if unreleased_has_content(lines, unreleased_idx, next_heading_idx):
-        error("## [Unreleased] must be empty to recover a release")
-        sys.exit(1)
+        fail("## [Unreleased] must be empty after preparing a release")
 
-    if version is None:
-        error("CHANGELOG.md has no released version to recover")
-        sys.exit(1)
+    if changelog_version != version:
+        fail(f"latest changelog version is {changelog_version!r}, expected {version}")
 
-    section = parse_version_section(lines, version)
-    if section is None or section[2] is None:
-        error(f"could not determine the version before {version}")
-        sys.exit(1)
+    if succeeds(["git", "rev-parse", "--verify", "--quiet", f"refs/tags/v{version}"]):
+        fail(f"tag v{version} already exists")
 
-    previous_version = section[2]
+    print(version)
+
+
+def recovery_info() -> dict[str, str]:
+    """Return the only release tag eligible to move to the mainline HEAD."""
+    lines = CHANGELOG_PATH.read_text().splitlines()
+    unreleased_idx, next_heading_idx, _ = parse_changelog(lines)
+    if unreleased_has_content(lines, unreleased_idx, next_heading_idx):
+        fail("## [Unreleased] must be empty to recover a release")
+
+    versions = released_versions(lines)
+    if len(versions) < 2:
+        fail("CHANGELOG.md needs a released version and its predecessor to recover")
+
+    version, previous_version = versions[0], versions[1]
     tag = f"v{version}"
-    tags = run_or_die(["git", "tag", "--list", "v*"], "failed to list tags")
-    stable_tags = [
-        candidate
-        for candidate in tags.stdout.splitlines()
-        if SEMVER_RE.match(candidate.removeprefix("v"))
-    ]
-    if tag not in stable_tags:
-        error(f"recovery tag {tag} does not exist")
-        sys.exit(1)
-
-    newest_tag = max(
-        stable_tags,
-        key=lambda candidate: tuple(
-            int(part) for part in candidate.removeprefix("v").split(".")
-        ),
-    )
+    tags = run(
+        ["git", "tag", "--list", "v*", "--sort=-version:refname"], "failed to list tags"
+    ).splitlines()
+    newest_tag = tags[0] if tags else "none"
     if tag != newest_tag:
-        error(f"latest changelog version {tag} is not the newest tag ({newest_tag})")
-        sys.exit(1)
+        fail(f"latest changelog version {tag} is not the newest tag ({newest_tag})")
 
-    tag_sha = run_or_die(
-        ["git", "rev-parse", f"{tag}^{{commit}}"],
-        f"failed to resolve {tag}",
-    ).stdout.strip()
-    head_sha = run_or_die(["git", "rev-parse", "HEAD"], "failed to resolve HEAD")
-    head_sha = head_sha.stdout.strip()
+    tag_sha = run(["git", "rev-parse", f"{tag}^{{commit}}"], f"failed to resolve {tag}")
+    head_sha = run(["git", "rev-parse", "HEAD"], "failed to resolve HEAD")
 
     if tag_sha == head_sha:
-        error(f"{tag} already points to the current {mainline} commit")
-        sys.exit(1)
+        fail(f"{tag} already points to the current {MAINLINE} commit")
 
-    ancestor = run_quiet(["git", "merge-base", "--is-ancestor", tag_sha, head_sha])
-    if ancestor.returncode != 0:
-        error(f"{tag} does not point to an ancestor of {mainline}")
-        sys.exit(1)
+    if not succeeds(["git", "merge-base", "--is-ancestor", tag_sha, head_sha]):
+        fail(f"{tag} does not point to an ancestor of {MAINLINE}")
 
     return {
         "version": version,
@@ -395,85 +289,26 @@ def recovery_info(mainline: str) -> dict[str, str]:
     }
 
 
-def format_version_label(version: str, prev_version: str | None) -> str:
-    """Format the version line, e.g. 'v8.2.1 -> v8.3.0'."""
-    if prev_version:
-        return f"v{prev_version} -> v{version}"
-    return f"v{version}"
-
-
-SEPARATOR = f"{DIM}{'─' * 60}{RESET}"
-
-
-def print_changelog_preview(
-    lines: list[str],
-    version: str,
-    prev_version: str | None,
-    start: int | None = None,
-    end: int | None = None,
-) -> None:
-    """Print the release content as it will appear in the changelog.
-
-    When start/end are provided, use those section boundaries directly (retroactive mode).
-    Otherwise, locate the Unreleased section.
-    """
-    if start is None or end is None:
-        start, end, _ = parse_changelog(lines)
-    today = date.today().isoformat()
-
-    print(SEPARATOR)
-    print(f"{CYAN}## [{version}] - {today}{RESET}")
-    for line in lines[start + 1 : end]:
-        print(line)
-    print(f"{DIM}Links:{RESET}")
-    print(f"  {DIM}[Unreleased]: ...compare/v{version}...HEAD{RESET}")
-    if prev_version:
-        print(f"  {DIM}[{version}]: ...compare/v{prev_version}...v{version}{RESET}")
-    else:
-        print(f"  {DIM}[{version}]: ...releases/tag/v{version}{RESET}")
-    print(SEPARATOR)
-
-
-def print_dry_run(
-    lines: list[str],
-    version: str,
-    prev_version: str | None,
-    start: int | None = None,
-    end: int | None = None,
-) -> None:
-    """Show a preview of the release that would be created."""
-    print(f"{BOLD}Dry run: {format_version_label(version, prev_version)}{RESET}")
-    print()
-    print_changelog_preview(lines, version, prev_version, start, end)
-    print()
-    print(f"{DIM}No files were modified.{RESET}")
-
-
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Prepare a Recyclarr release.")
+    parser = argparse.ArgumentParser(
+        description="Release helpers for the release workflows."
+    )
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument(
-        "--dry-run",
-        nargs="?",
-        const=True,
-        default=False,
-        metavar="VERSION",
-        help="preview without writing; optionally replay a previous release (e.g. --dry-run 8.6.0)",
+        "--check-workflows",
+        action="store_true",
+        help="wait for mainline workflow runs, then fail if the latest run of any failed",
     )
     modes.add_argument(
         "--update-changelog",
         action="store_true",
-        help="update CHANGELOG.md without committing or tagging; print the version",
+        help="move Unreleased entries under the next version; print the version",
     )
     modes.add_argument(
-        "--verify",
-        metavar="VERSION",
-        help="verify that CHANGELOG.md and GitVersion match a prepared release",
-    )
-    modes.add_argument(
-        "--check-workflows",
+        "--verify-release-pr",
         action="store_true",
-        help="verify that mainline workflows are complete and successful",
+        help="validate the merged release PR named by HEAD_REF, PR_TITLE, and PR_NUMBER; "
+        "print the version",
     )
     modes.add_argument(
         "--recovery-info",
@@ -482,108 +317,15 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    mainline = detect_mainline()
-
     if args.check_workflows:
-        require_workflows_healthy(mainline)
-        return
-
-    if args.recovery_info:
-        print(json.dumps(recovery_info(mainline)))
-        return
-
-    if args.verify is not None:
-        version = args.verify
-        if not SEMVER_RE.match(version):
-            error(f"invalid version format: {version} (expected X.Y.Z)")
-            sys.exit(1)
-
-        resolved_version = resolve_version()
-        if resolved_version != version:
-            error(
-                f"GitVersion resolved {resolved_version}, but the release expects {version}"
-            )
-            sys.exit(1)
-
-        lines = CHANGELOG_PATH.read_text().splitlines()
-        unreleased_idx, next_heading_idx, changelog_version = parse_changelog(lines)
-        if unreleased_has_content(lines, unreleased_idx, next_heading_idx):
-            error("## [Unreleased] must be empty after preparing a release")
-            sys.exit(1)
-
-        if changelog_version != version:
-            error(
-                f"latest changelog version is {changelog_version!r}, expected {version}"
-            )
-            sys.exit(1)
-
-        return
-
-    # --dry-run VERSION replays a previous release retroactively
-    if args.dry_run and args.dry_run is not True:
-        replay_version = args.dry_run
-        if not SEMVER_RE.match(replay_version):
-            error(f"invalid version format: {replay_version} (expected X.Y.Z)")
-            sys.exit(1)
-
-        text = CHANGELOG_PATH.read_text()
-        lines = text.splitlines()
-
-        existing = parse_version_section(lines, replay_version)
-        if not existing:
-            error(f"version {replay_version} not found in CHANGELOG.md")
-            sys.exit(1)
-
-        heading_idx, next_idx, prev_version = existing
-        print_dry_run(lines, replay_version, prev_version, heading_idx, next_idx)
-        require_workflows_healthy(mainline)
-        return
-
-    require_mainline_branch(mainline)
-
-    version = resolve_version()
-
-    text = CHANGELOG_PATH.read_text()
-    lines = text.splitlines()
-
-    # Validate
-    unreleased_idx, next_heading_idx, prev_version = parse_changelog(lines)
-
-    if not unreleased_has_content(lines, unreleased_idx, next_heading_idx):
-        error("## [Unreleased] section has no entries")
-        sys.exit(1)
-
-    # Check for duplicate version
-    for line in lines:
-        if VERSION_HEADING_RE.match(line) and line.startswith(f"## [{version}]"):
-            error(f"version {version} already exists in CHANGELOG.md")
-            sys.exit(1)
-
-    repo_url = extract_repo_url(lines)
-    if not repo_url:
-        error("could not determine repository URL from [Unreleased] link reference")
-        sys.exit(1)
-
-    # Transform
-    new_lines = transform_changelog(lines, version, prev_version, repo_url)
-    new_text = "\n".join(new_lines)
-
-    if args.dry_run:
-        print_dry_run(lines, version, prev_version)
-        require_workflows_healthy(mainline)
-        return
-
-    require_clean_worktree()
-    CHANGELOG_PATH.write_text(new_text)
-    print(version)
+        check_workflows()
+    elif args.update_changelog:
+        update_changelog()
+    elif args.verify_release_pr:
+        verify_release_pr()
+    else:
+        print(json.dumps(recovery_info()))
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except KeyboardInterrupt:
-        print()
-        sys.exit(130)
-    except Exception as exc:
-        error(str(exc))
-        sys.exit(1)
+    main()

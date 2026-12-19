@@ -156,7 +156,6 @@ The GitHub workflows handle:
    ```bash
    ./discord_notify.py \
      --version v8.0.0 \
-     --repo recyclarr/recyclarr \
      --webhook-url https://discord.com/api/webhooks/your_webhook_url \
      --changelog ./changelog.txt \
      --assets ./assets.txt

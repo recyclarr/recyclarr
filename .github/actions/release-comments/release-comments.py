@@ -17,8 +17,6 @@ import subprocess
 import sys
 from typing import Any
 
-SKIP_LABEL = "no-release-comment"
-
 # GitHub's closing keywords, with an optional owner/repo before the issue number.
 CLOSING_KEYWORD_RE = re.compile(
     r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:([\w.-]+/[\w.-]+))?#(\d+)",
@@ -36,7 +34,6 @@ query($owner: String!, $name: String!, $oid: GitObjectID!) {
             number
             mergeCommit { oid }
             author { __typename }
-            labels(first: 50) { nodes { name } }
             closingIssuesReferences(first: 50) {
               nodes { number repository { nameWithOwner } }
             }
@@ -126,10 +123,6 @@ class Commenter:
         if "pull_request" in issue:
             return
 
-        if any(label["name"] == SKIP_LABEL for label in issue["labels"]):
-            print(f"#{number}: has {SKIP_LABEL}")
-            return
-
         self.comment_once(number)
 
     def comment_once(self, number: int) -> None:
@@ -194,9 +187,7 @@ def main() -> None:
         commenter.comment_on_issue(number)
 
     for pr in sorted(prs, key=lambda pr: pr["number"]):
-        is_bot = (pr["author"] or {}).get("__typename") == "Bot"
-        skipped = any(label["name"] == SKIP_LABEL for label in pr["labels"]["nodes"])
-        if not is_bot and not skipped:
+        if (pr["author"] or {}).get("__typename") != "Bot":
             commenter.comment_once(pr["number"])
 
     if commenter.failures:

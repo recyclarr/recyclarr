@@ -9,7 +9,6 @@ from discord_webhook import DiscordWebhook, DiscordEmbed
 import argparse
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--repo", required=True)
 parser.add_argument("--version", required=True)
 parser.add_argument("--webhook-url", required=True)
 parser.add_argument("--changelog", required=True)

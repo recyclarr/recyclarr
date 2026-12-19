@@ -26,7 +26,7 @@ jobs:
 
   update-homebrew:
     name: Update Homebrew Tap
-    if: github.event_name == 'release' && github.event.release.prerelease == false
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
     steps:
       - name: Generate Homebrew Tap Token
@@ -106,7 +106,6 @@ jobs:
         run: >
           ./ci/notify/discord_notify.py
           --version "$TAG"
-          --repo "$GITHUB_REPOSITORY"
           --webhook-url "$DISCORD_WEBHOOK"
           --changelog changelog.txt
           --assets assets.txt

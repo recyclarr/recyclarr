@@ -86,7 +86,6 @@ jobs:
             build publishes the artifacts and creates the GitHub release using the notes above.
 
             [Preparation workflow](${{ steps.release.outputs.run-url }})
-          labels: no-release-comment
 
       - name: Annotate release pull request
         if: steps.pr.outputs.pull-request-url
