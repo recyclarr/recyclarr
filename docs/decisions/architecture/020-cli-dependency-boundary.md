@@ -20,9 +20,8 @@ Recyclarr.Cli    -> Recyclarr.Client, Recyclarr.Platform
 Recyclarr.Server -> Recyclarr.Core -> Recyclarr.Platform
 ```
 
-The CLI's and the client's build-only references to `Recyclarr.Server`
-(`ReferenceOutputAssembly="false"`) order the build and place the server binary beside the CLI
-(ADR-010); they link nothing.
+The CLI and the client may depend on `Recyclarr.Server` at build time only, to order the build and
+place the server binary beside the CLI (ADR-010); they link nothing from it.
 
 `Recyclarr.Platform` holds only code that describes the process or its environment and that both
 executables must resolve the same way: for example, environment access, the configuration directory

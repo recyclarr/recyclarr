@@ -66,9 +66,9 @@ instances start disabled and stay out of syncs until the API covers that section
 
 ## Consequences
 
-- Connection checks and clash checks run on the domain model. Checks of the other configuration
-  sections still run on the YAML form, because only YAML can set those sections today; move each one
-  to the domain model when the API can set its section.
+- Connection checks and clash checks run on the domain model. Checks of a configuration section that
+  only YAML can set run on the YAML form; each moves to the domain model when the API can set its
+  section.
 - Every configuration section the API adds must define what an unset value does.
 - A user who adds instances in the UI needs a persistent server. `recyclarr sync` without a server
   address starts an ephemeral server and does not see them.

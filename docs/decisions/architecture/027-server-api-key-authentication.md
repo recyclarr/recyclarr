@@ -37,13 +37,12 @@ environment, either directly or through a file the environment names.
   once (ADR-040). Web UI files on the API port are anonymous (ADR-039). Management endpoints are
   anonymous and live on a separate port (ADR-029).
 - A rejected request gets 401 with `WWW-Authenticate: Bearer` and a Problem Details body.
-- The CLI resolves the environment the same way, once per command, and falls back to
-  `server.api_key` in `cli.yml` only when neither variable is set (ADR-021). Because the server
-  reads the same variables, a container that sets one serves both the server and `docker exec` CLI
-  commands.
-- For an ephemeral server, the CLI generates a random 256-bit key for each command, passes it in the
-  child's environment as `RECYCLARR_API_KEY` with `RECYCLARR_API_KEY_FILE` removed, and sends it on
-  every request. The key exists only in memory.
+- The CLI resolves the environment the same way, once per command, and falls back to its own
+  settings file only when neither variable is set (ADR-021). Because the server reads the same
+  variables, a container that sets one serves both the server and `docker exec` CLI commands.
+- For an ephemeral server, the CLI generates a random key for each command, passes it in the child's
+  environment in place of any inherited key source, and sends it on every request. The key exists
+  only in memory.
 
 ## Rejected Options
 

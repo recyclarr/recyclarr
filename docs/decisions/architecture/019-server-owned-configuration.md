@@ -29,13 +29,14 @@ read) follows both the files and provider data, and only instances that validate
   runs. Content comparison works on bind mounts and network shares, where file change notifications
   are unreliable. A change resolves the configuration again and publishes it under the instance
   rules below. Errors are logged once; the server resolves again only after the inputs change again.
+- A sync MAY also check the configuration inputs when it starts, in addition to the scheduled check,
+  so it runs with the latest edits.
 - Each resource refresh that changes provider data resolves the configuration again; a provider
   update that makes a valid instance invalid is reverted (ADR-031).
 - `settings.yml` and environment variables require a restart: they select the providers and schedule
   that the running server is built from.
-- Clients cannot name configuration files. The `configs` request field and the CLI `--config` option
-  are removed in Recyclarr 9. `RECYCLARR_CONFIG_DIR` selects a different config directory for either
-  launch model.
+- Clients cannot name configuration files. An environment variable selects a different config
+  directory for either launch model (ADR-036).
 
 ### Instance problems
 
@@ -62,17 +63,17 @@ timing and grouping of edits never decide which instances run.
 - Deprecations are logged as warnings at startup and on each reload, and listed as server
   diagnostics (ADR-035).
 - A server with no instances starts. Guide and template resources remain available, and sync job
-  creation returns 409.
+  creation is refused.
 - If a git resource provider cannot refresh but data from an earlier run exists, the server logs a
   warning and uses the cached data. Startup fails only when no provider data exists.
 
 ### Request-time failures
 
-- A sync request that names unknown instances returns 400 with the unknown names and the available
-  names. It creates no job.
+- A sync request that names unknown instances is rejected with the unknown and the available names.
+  It creates no job.
 - Sonarr and Radarr failures can happen at any time, so only requests detect them. Every endpoint
-  that calls a service reports the same typed failure categories used by sync results. Endpoints
-  outside sync jobs return them as 502 Problem Details with a `failure` extension.
+  that calls a service reports the same typed failure categories used by sync results; endpoints
+  outside sync jobs return them in their error response (ADR-043).
 
 ### Configuration authoring
 

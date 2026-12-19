@@ -18,11 +18,12 @@ generation. A version mismatch MUST fail loudly; never fall back to another API 
 - The capability check maps the detected version to an API target. Gateways are keyed by target;
   ports resolve from a scope that knows the detected target, and resolving a port before detection
   fails.
-- Service-owned quality profile fields (ADR-023) are keyed by target as well, so Sonarr v5
-  per-profile quality sizes have their own component.
+- Service-owned quality profile fields (ADR-023) are keyed by target as well, so a generation that
+  adds profile fields gets its own component.
 - A sync operation that has no gateway on a target resolves that gateway lazily and is skipped by
   its plan there (for example, quality definitions on Sonarr v5, where sizes live on profiles).
-- The version probe stays on `/api/v3/system/status`, which both majors serve.
+- Version detection uses an endpoint that every supported major serves, so detection never depends
+  on the version it detects.
 
 ## Rejected Options
 

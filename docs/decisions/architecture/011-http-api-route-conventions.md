@@ -13,7 +13,9 @@ API mistake, and fixing it later breaks clients.
 
 ## Decision
 
-Routes MUST fit this grammar. The OpenAPI spec, not this record, lists the current routes.
+Routes under `/api` MUST fit this grammar and the rules below; URLs placed outside `/api` (see
+Supporting rules) follow the protocol that opens them instead. The OpenAPI spec, not this record,
+lists the current routes.
 
 ```txt
 /api/{version}/{category?}/{noun}[/{id}][/{verb}]
@@ -57,9 +59,8 @@ that stores nothing just to avoid a verb in the URL; such a noun has no state to
 
 ### Supporting rules
 
-- **No DELETE with a request body.** Bulk deletion happens per-item
-  (`DELETE .../custom-formats/{id}`); the client loops. RFC 9110 gives DELETE bodies no defined
-  semantics and intermediaries may drop them.
+- **No DELETE with a request body.** Bulk deletion happens per item; the client sends one DELETE per
+  item. RFC 9110 gives DELETE bodies no defined semantics and intermediaries may drop them.
 - **Placement follows the consumer.** `/api` holds the versioned contract that programs call (JSON
   requests and responses, generated clients, API version rules). URLs a browser opens directly (UI
   pages, the API reference, sign-in redirect targets) live on the API port outside `/api`: they stay

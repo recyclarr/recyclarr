@@ -48,7 +48,8 @@ Severity belongs to the outcome code, not to a renderer. Renderers MUST NOT reas
 - Each new outcome code needs a severity decision against these criteria, and its producer must mark
   the item incomplete when the severity is error.
 - A test can check that every error outcome affects status and no warning or info outcome does.
-- Some configurations that synced with warnings now end `partial`.
+- A run with a mistyped reference ends `partial`, not `succeeded` with a warning, so automation
+  notices it.
 
 ## History
 

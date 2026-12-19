@@ -15,11 +15,10 @@ wire, including C# type names, which ADR-016 forbids for results.
 Every error response MUST be a Recyclarr-owned RFC 9457 Problem Details type that lists each problem
 with a code. No framework or library type, code, or text may reach a client.
 
-- `problems` holds one entry per problem: `field` (the wire name of the request input, absent when
-  the problem concerns no single input), `code`, `detail` (English fallback text), `links`, and
-  optional `data` (the values a client needs to word the problem itself).
-- `detail` MUST NOT contain a web address. Documentation pages about a problem go in `links`, a list
-  of title and address, always present and empty when there are none, so each client decides how to
+- Each problem carries its code, English fallback text, documentation links, the wire name of the
+  request input it concerns (when it concerns one), and the values a client needs to word it itself.
+- Fallback text MUST NOT contain a web address. Documentation pages about a problem go in a list of
+  title and address, always present and empty when there are none, so each client decides how to
   show them (a titled link in the web UI, the full address in plain-text output). It is a list even
   when one page suffices, because turning a single value into a list later needs a duplicate member
   or a new API version.

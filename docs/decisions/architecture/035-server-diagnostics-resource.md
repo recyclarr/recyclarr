@@ -1,6 +1,6 @@
 # ADR-035: Server diagnostics resource
 
-- **Scope:** `src/Recyclarr.Server/Diagnostics/`, `GET /api/v1/diagnostics`, sync notifications, CLI
+- **Scope:** `src/Recyclarr.Server/Diagnostics/`, the diagnostics endpoint, sync notifications, CLI
   `sync` output
 
 ## Context

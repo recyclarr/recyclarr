@@ -22,8 +22,8 @@ All outbound HTTP uses Refit interfaces on `HttpClient`.
   projects.
 - Every DTO keeps the fields it does not model, at every nesting level, so stashed DTOs (ADR-005)
   round-trip them.
-- DTOs MUST NOT model enums. A service value Recyclarr maps to its own enum (propers and repacks
-  mode) is a string; unknown values map to "not set" and are sent back unchanged.
+- DTOs MUST NOT model enums. A service value Recyclarr maps to its own enum is a string in the DTO;
+  an unknown value maps to "not set" and is sent back unchanged.
 - MUST NOT vendor specs or add generation tooling for these services. When a feature needs a new
   field or endpoint, read the upstream source or spec and add it by hand.
 - Other third-party HTTP APIs, such as Apprise, also get hand-written Refit interfaces.

@@ -13,15 +13,15 @@ diagnostics on request.
 
 The CLI MUST NOT write log files; it logs only to the console. The server keeps the durable record.
 
-- Without `--log`, `ILogger` is silent and `IAnsiConsole` carries all user output. An errors-only
-  console logger stays active until command setup, so early failures still show.
-- With `--log [level]`, log events go to the console and `IAnsiConsole` output is hidden.
-- Only `--log` selects log output. Redirected output (pipes, files, `docker exec` without `-t`) MUST
-  NOT switch to it, because users would lose command output they asked for; the console detects a
-  non-interactive stream and drops colors and live displays itself.
-- Each server request logs its method, URL, status, and duration at Debug. Request and response
-  bodies log at Verbose (`--log verbose`). Headers are never logged, because they carry the API key.
-- `log_janitor` in `settings.yml` applies to server logs only.
+- By default, log events are silent and formatted command output carries everything the user sees.
+  Errors still log until command setup finishes, so early failures show.
+- A log option sends log events, at the level it names, to the console and hides formatted output.
+- Only that option selects log output. Redirected output (pipes, files, `docker exec` without `-t`)
+  MUST NOT switch to it, because users would lose command output they asked for; the console detects
+  a non-interactive stream and drops colors and live displays itself.
+- Each server request logs its method, URL, status, and duration; request and response bodies log
+  only at the most detailed level. Headers are never logged, because they carry the API key.
+- The server's log retention setting applies to server logs only.
 
 ## Rejected Options
 
@@ -32,8 +32,8 @@ The CLI MUST NOT write log files; it logs only to the console. The server keeps 
 ## Consequences
 
 - The CLI has no log directory or retention setting.
-- A user captures a full exchange with `--log verbose` and a redirect.
-- A failed CLI run leaves no log unless the user reruns it with `--log`.
+- A user captures a full exchange with the most detailed log level and a redirect.
+- A failed CLI run leaves no log unless the user reruns it with the log option.
 
 ## History
 

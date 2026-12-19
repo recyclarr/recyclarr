@@ -16,12 +16,11 @@ places the server binary beside the CLI, where the CLI finds it.
 
 ### Launch models
 
-**Centralized**: a server address is configured (`cli.yml` or `RECYCLARR_SERVER_URL`, ADR-021). The
-CLI connects to it and manages no process. The Docker image sets `RECYCLARR_SERVER_URL` to its own
-server, so `docker exec` commands never start an ephemeral server. A container started with a
-command other than the server has no server at that address, so its entrypoint clears the variable
-and a one-off `recyclarr` command there launches ephemerally. One-off containers do not target a
-server elsewhere; `docker exec` or a host CLI covers that.
+**Centralized**: a server address is configured (ADR-021). The CLI connects to it and manages no
+process. The Docker image points the CLI at its own server, so `docker exec` commands never start an
+ephemeral server. A container started with a command other than the server has no server at that
+address, so the image drops the address there and a one-off command launches ephemerally. One-off
+containers do not target a server elsewhere; `docker exec` or a host CLI covers that.
 
 **Ephemeral (attached)**: no address is configured. For each command:
 

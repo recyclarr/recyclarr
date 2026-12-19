@@ -16,19 +16,17 @@ keys to `settings.yml` or server keys to `cli.yml`.
 
 - `cli.yml` lives in the configuration directory (ADR-020). If it is absent, every default applies
   and commands use an ephemeral server.
-- `server.base_url` selects centralized mode (ADR-010); `server.api_key` holds the server API key
+- The file holds the server address that selects centralized mode (ADR-010) and the server API key
   (ADR-027).
-- A non-empty `RECYCLARR_SERVER_URL` overrides `server.base_url`, so a container image can target
-  its own server without a file in the user's volume. An empty value falls back to the file.
-- Parsing is strict. An unknown key or a base URL that is not absolute http or https stops the
-  command with a message that names the file.
+- A non-empty environment variable overrides the server address, so a container image can target its
+  own server without a file in the user's volume. An empty value falls back to the file.
+- Parsing is strict. An unknown key or an invalid address stops the command with a message that
+  names the file.
 - The CLI reads the file only when a command connects to a server.
-- `schemas/cli-schema.json` describes the file.
 
 ## Rejected Options
 
-- One shared `settings.yml` with a section per process: one schema describes keys two processes
-  own.
+- One shared `settings.yml` with a section per process: one schema describes keys two processes own.
 - Rename both files (`settings.server.yml`, `settings.cli.yml`): breaks released server settings.
 
 ## Consequences

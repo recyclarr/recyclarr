@@ -11,8 +11,8 @@ the service ID that each trash_id owns, and IDs do not change when a CF is renam
 
 ## Decision
 
-Match by the service ID stored in sync state first; use names only to find a CF that state does
-not know. Name comparison is case-insensitive.
+Match by the service ID stored in sync state first; use names only to find a CF that state does not
+know. Name comparison is case-insensitive.
 
 1. Stored ID exists in the service: update that CF, whatever its name.
 2. Stored ID is gone, or no state entry exists: look up the name.
@@ -34,7 +34,6 @@ Recyclarr. MUST NOT reintroduce a manual adoption step.
 
 - Renames in the service do not break ownership.
 - Ambiguous names need manual cleanup in the service before that CF syncs.
-- `replace_existing_custom_formats` is removed and reported as an ignored deprecated property.
 
 ## History
 

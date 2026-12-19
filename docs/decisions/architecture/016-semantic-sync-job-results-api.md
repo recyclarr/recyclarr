@@ -30,37 +30,37 @@ pipeline whose shape differs by service keeps one property name. Pipelines that 
 or do not apply are omitted; a blocked pipeline names its blocking dependency.
 
 Each pipeline response lists every resource the sync manages once, changed or not, so a client can
-check the full planned state without reading Sonarr or Radarr. Each resource has an action
-(`create`, `update`, `unchanged`) and its managed values; settings pipelines (naming, media
-management) have one optional settings object instead of a list. Custom format deletes are a
-separate list of identities.
+check the full planned state without reading Sonarr or Radarr. Each resource has its planned action
+and its managed values; a pipeline that manages settings rather than resources has one optional
+settings object instead of a list. Custom format deletes are a separate list of identities.
 
-Each value carries `desired` (the value after the sync), `current` (the service value, null on
-create), and `changed`. Clients use `changed` rather than comparing values, because the server
-compares some values semantically.
+Each value carries its value after the sync, its current service value (none on create), and whether
+it changes. Clients read the change flag rather than comparing values, because the server compares
+some values semantically.
 
 A value object holds only that plan state, so clients read every value the same way. What identifies
 a value, and why it has its desired value, sit beside the value object on the entry that owns it,
 never inside it. Example: a custom format score entry has `name`, `trashId`, and `reason` next to
-its `value`. A `reason` appears only where a value can be either managed or unmanaged (glossary); a
+its `value`. A reason appears only where a value can be either managed or unmanaged (glossary); a
 resource whose values are always managed has none.
 
 ### Outcomes
 
-Planning and pipeline outcomes share one envelope, mapped once on the server from Core outcomes:
+Planning and pipeline outcomes share one envelope, mapped once on the server from Core outcomes. It
+carries:
 
-- `code`: a string, never an enum, so a new code does not break generated clients
-- `severity` and `blocking`: fixed per code (ADR-033)
-- `message`: English text rendered by the server, the fallback for a code a client does not word
-- `subject`: the resource the outcome is about, as a kind plus a trash ID, a name, or both
-- `data`: the facts specific to the code, as named values
+- A code that is a string, never an enum, so a new code does not break generated clients
+- Severity and whether the outcome blocks, both fixed per code (ADR-033)
+- English text rendered by the server, the fallback for a code a client does not word
+- The resource the outcome is about
+- The facts specific to the code, as named values
 
-Clients MAY word an outcome themselves from `code` and `data` (ADR-043), show `message` for a code
-they do not word, and MUST handle an unknown code without failing. Each code's data shape is a
-server record; the OpenAPI document publishes those schemas and maps each code to its schema. The
-description of the envelope's `code` property lists every published code with one sentence on when a
-client receives it, generated from a description each code MUST declare. Clients learn the cases to
-handle from that list, since `code` has no enum.
+Clients MAY word an outcome themselves from its code and facts (ADR-043), show the server's text for
+a code they do not word, and MUST handle an unknown code without failing. Each code's data shape is
+a server record; the OpenAPI document publishes those schemas and maps each code to its schema. The
+document lists every published code with one sentence on when a client receives it, generated from a
+description each code MUST declare. Clients learn the cases to handle from that list, since the code
+has no enum.
 
 An outcome appears under each resource it affects, even when that repeats it. A response never
 refers to a resource elsewhere in the response by identity. One instance-level source of a problem

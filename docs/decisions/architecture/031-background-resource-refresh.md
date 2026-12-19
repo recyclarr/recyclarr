@@ -19,13 +19,13 @@ configuration resolved against it.
 
 ### Refresh
 
-- Startup refreshes before the server reports ready. A persistent server asks for a refresh every
-  minute. Readers MUST NOT fetch provider data; no request or sync waits for the network.
-- A git provider is fetched when it has no state file, its source identity (clone URL plus requested
-  references) changed, or its last successful fetch is 1 hour old. After a failed fetch it is not
-  fetched again for 5 minutes. Both values are hardcoded.
-- The state lives in `<type>/git/<name>.state.json` beside the cache directory, outside the data
-  that resource loading reads and outside what a cache rebuild deletes.
+- Startup refreshes before the server reports ready. A persistent server asks for a refresh on a
+  short fixed tick. Readers MUST NOT fetch provider data; no request or sync waits for the network.
+- A git provider is fetched when it has no fetch state, its source identity (clone URL plus
+  requested references) changed, or its last successful fetch is older than a fixed age. A failed
+  fetch is retried only after a shorter fixed delay. Neither interval is a setting.
+- Fetch state lives beside the cache directory, outside the data that resource loading reads and
+  outside what a cache rebuild deletes.
 
 ### Locking
 
@@ -42,7 +42,7 @@ configuration resolved against it.
 ### Validation and rollback
 
 - Each source implements update, mark good, and revert to last good. Git marks the good commit with
-  `refs/recyclarr/last-good`, which also keeps its objects alive across shallow fetches.
+  a ref, which also keeps its objects alive across shallow fetches.
 - Each updated provider is checked on its own: the configuration is resolved against its new data.
   An update that makes a valid instance invalid is reverted; updates from other providers in the
   same tick are kept, marked good, and published. Guide data is shared by every instance, so a
@@ -66,7 +66,7 @@ configuration resolved against it.
 
 ## Consequences
 
-- Guide data in a persistent server is at most about 1 hour and 1 minute old while the network is
+- Guide data in a persistent server is at most one fetch age plus one tick old while the network is
   reachable.
 - An ephemeral server fetches only when the cache is stale.
 - Edits to local provider directories appear only after the next git refresh or a restart.

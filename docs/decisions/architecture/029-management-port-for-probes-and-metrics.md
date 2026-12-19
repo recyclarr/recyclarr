@@ -12,22 +12,21 @@ directly and need no Service or Ingress route.
 
 ## Decision
 
-The persistent server MUST serve probes (`/livez`, `/readyz`) and metrics (`/metrics`) only on a
-separate management port, and MUST NOT serve them on the API port.
+The persistent server MUST serve health probes and Prometheus metrics only on a separate management
+port, and MUST NOT serve them on the API port.
 
-- One management port serves every management endpoint. Its default (7983) is fixed and independent
-  of `server.port`; changing the API port does not move it.
-- `server.management.port` in `settings.yml` sets it. The Docker image fixes it with
-  `ASPNETCORE_MANAGEMENTPORT`, the same way it fixes the API port with `ASPNETCORE_URLS`; users
+- One management port serves every management endpoint. Its default is fixed and independent of the
+  API port; changing the API port does not move it.
+- `settings.yml` can set it. The Docker image fixes it the same way it fixes the API port; users
   remap ports in Docker or Kubernetes.
-- Routing checks the port a connection arrived on (`HttpContext.Connection.LocalPort`), never the
-  `Host` header, which clients can forge. Management routes return 404 on the API port; every other
-  route returns 404 on the management port.
+- Routing checks the port a connection arrived on, never the `Host` header, which clients can forge.
+  Management routes return 404 on the API port; every other route returns 404 on the management
+  port.
 - The management port binds the same host as the API endpoint; restricting who reaches it is the
   operator's job (ADR-032).
 - A management port equal to the API port fails startup.
 - The ephemeral server opens no management port; it lives only as long as one CLI command.
-- `server.management.metrics` turns Prometheus metrics off without affecting probes.
+- A setting turns Prometheus metrics off without affecting probes.
 - API documentation (OpenAPI document, API reference UI) stays on the API port for API consumers.
 
 ## Rejected Options
@@ -38,14 +37,14 @@ separate management port, and MUST NOT serve them on the API port.
   deprecated its equivalent option ([management interface][keycloak]).
 - An IP allowlist in the app: every network layout (Tailscale ranges, cluster CIDRs) becomes app
   configuration that the network already expresses.
-- A port derived from `server.port`: changing one port silently moves the other, and probe manifests
+- A port derived from the API port: changing one port silently moves the other, and probe manifests
   break.
 
 ## Consequences
 
 - Kubernetes Services and Ingresses publish only the API port; probes and scrapers use the pod IP.
-- Docker users map 7983 only when an external system needs probes or metrics; the image's own
-  `HEALTHCHECK` uses it internally.
+- Docker users map the management port only when an external system needs probes or metrics; the
+  image's own `HEALTHCHECK` uses it internally.
 - Microsoft documents the same port filtering for container health checks
   ([health checks: filter by port][aspnet]).
 

@@ -25,11 +25,11 @@ session and decides how long it lives.
   identity it was issued for is no longer configured. Each use restarts the idle count; there is no
   maximum age. The operator sets the lifetime in whole days, and it applies to existing sessions.
 - `/api` accepts a session wherever it accepts the API key (ADR-027). A request that uses a session
-  and does anything other than read MUST carry the `X-Recyclarr-Web-UI` header, which the web UI
-  adds to every request; otherwise it gets 403. `SameSite=Lax` alone still lets sibling subdomains
-  send the cookie. A page can add a custom header only to requests to its own origin unless the
-  server allows it through CORS, which it never does, so the header proves the web UI sent the
-  request. It works over plain HTTP and behind any reverse proxy.
+  and does anything other than read MUST carry a custom header that the web UI adds to every
+  request; otherwise it gets 403. `SameSite=Lax` alone still lets sibling subdomains send the
+  cookie. A page can add a custom header only to requests to its own origin unless the server allows
+  it through CORS, which it never does, so the header proves the web UI sent the request. It works
+  over plain HTTP and behind any reverse proxy.
 - A request that a browser sent without that header, and that would sign the browser in or change
   data without a session, gets 403. Browsers mark such requests with `Origin` or `Sec-Fetch-Site`;
   clients that are not browsers send neither and pass.
@@ -42,10 +42,10 @@ session and decides how long it lives.
     username and password.
   - OIDC: the authorization code flow with PKCE against one identity provider, as a confidential
     client.
-    - Setting any `RECYCLARR_AUTH_OIDC_` variable turns it on and requires the issuer, client ID,
-      client secret, and redirect address. The redirect address is the callback's public address,
-      because behind a reverse proxy the server cannot know it; it must end in the callback path. A
-      plain `http` issuer is allowed.
+    - Setting any OIDC variable turns it on and requires the issuer, client ID, client secret, and
+      redirect address. The redirect address is the callback's public address, because behind a
+      reverse proxy the server cannot know it; it must end in the callback path. A plain `http`
+      issuer is allowed.
     - At most one allowed user, by subject or by email; an email matches only when the provider
       marks it verified. With neither set, any user the provider accepts signs in: limiting who may
       use a client is the provider's job. The identity is the issuer, client ID, and allowed user,
@@ -54,13 +54,13 @@ session and decides how long it lives.
       it to the browser with a short-lived `HttpOnly` cookie scoped to the callback address. An
       attempt works once. A restart drops attempts in progress.
     - The callback lives outside `/api`, because a browser opens it and the operator registers its
-      address with the provider, so an API version change must not move it (ADR-011). Its earlier
-      address inside `/api/v1` keeps working until the next major version; a redirect address that
-      still names it is a deprecation warning, not an error.
-    - The callback is a `GET`, because the provider controls that redirect: the one exception to
-      reads never changing data. The attempt cookie protects it instead of the web UI header. It
-      always redirects to the web UI's sign-in page, never to an address from the request, and names
-      the failure reason there.
+      address with the provider, so an API version change must not move it (ADR-011). The server
+      also answers at a deprecated address inside `/api/v1` until the next major version; a redirect
+      address that names it is a deprecation warning, not an error.
+    - The callback is a `GET` that creates a session, because the provider controls that redirect;
+      it sits outside `/api`, so the API's method rules (ADR-011) do not bind it. The attempt cookie
+      protects it instead of the web UI header. It always redirects to the web UI's sign-in page,
+      never to an address from the request, and names the failure reason there.
     - The server checks the ID token (signature, issuer, audience, lifetime, nonce) and requires
       user info, when the provider has it, to describe the same subject. The session takes the
       user's display name from the provider; no provider token reaches the browser or the database.
