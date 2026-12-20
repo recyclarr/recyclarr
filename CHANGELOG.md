@@ -9,6 +9,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Web UI: Sync history page in the sidebar that lists past syncs, including scheduled and CLI syncs,
+  and opens each one's results
+- API: The sync job list reports each job's result, whether it is a preview, and the result of each
+  instance
 - Server: OIDC sign-in callback address `/auth/oidc/callback`, outside the versioned API, so a
   future API version never changes the address you register with your identity provider
 
