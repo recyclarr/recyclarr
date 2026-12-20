@@ -2,37 +2,50 @@ import type { ReactNode } from "react"
 
 import { cn } from "cn"
 
+import type { OutcomeCountsResponse } from "@/api/generated/recyclarr"
+
 import { LabelTag, type Label } from "./label-tag"
+import { OutcomeIcon } from "./outcome-icon"
 import { STATUS_TONES, type StatusTone } from "./status-badge"
 import { Skeleton } from "./ui/skeleton"
 
 /**
  * One fact in the line under a page title, such as "4 instances" or "next sync 5:00 PM". `value`
  * follows `text` in bold. `tone` shows the fact in the color and icon of that status, the same as
- * its status badge. `loading` stands in for a fact whose data has not arrived.
+ * its status badge. `outcomes` adds an `OutcomeIcon` after a status fact, such as a sync's result.
+ * `loading` stands in for a fact whose data has not arrived.
  */
 export type PageFact =
-  { text: string; value?: string; tone?: StatusTone } | { loading: true }
+  | {
+      text: string
+      value?: string
+      tone?: StatusTone
+      outcomes?: OutcomeCountsResponse
+    }
+  | { loading: true }
 
 function Fact(props: { fact: PageFact }) {
   const { fact } = props
   if ("loading" in fact) return <Skeleton className="h-4 w-20" />
   const tone = fact.tone && STATUS_TONES[fact.tone]
   return (
-    <span className={cn("flex items-center gap-1", tone?.text)}>
-      {tone && (
-        <tone.icon
-          aria-hidden
-          className={cn(
-            "size-4 shrink-0",
-            fact.tone === "running" && "animate-spin"
-          )}
-        />
-      )}
-      {fact.text}
-      {fact.value && (
-        <span className="font-medium text-foreground">{fact.value}</span>
-      )}
+    <span className="flex items-center gap-2">
+      <span className={cn("flex items-center gap-1", tone?.text)}>
+        {tone && (
+          <tone.icon
+            aria-hidden
+            className={cn(
+              "size-4 shrink-0",
+              fact.tone === "running" && "animate-spin"
+            )}
+          />
+        )}
+        {fact.text}
+        {fact.value && (
+          <span className="font-medium text-foreground">{fact.value}</span>
+        )}
+      </span>
+      <OutcomeIcon outcomes={fact.outcomes} />
     </span>
   )
 }

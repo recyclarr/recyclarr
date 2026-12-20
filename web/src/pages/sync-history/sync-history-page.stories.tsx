@@ -2,6 +2,7 @@ import { http, HttpResponse } from "msw"
 import { expect, waitFor, within } from "storybook/test"
 
 import type {
+  OutcomeCountsResponse,
   SyncJobSummaryResponse,
   SyncScheduleResponse,
 } from "@/api/generated/recyclarr"
@@ -34,7 +35,12 @@ const ALL = [
 
 let nextId = 0
 
-/** A sync as the job list reports it; every instance shares the job's result. */
+const NONE: OutcomeCountsResponse = { error: 0, warning: 0, info: 0 }
+
+/**
+ * A sync as the job list reports it; every instance shares the job's result. Each instance with
+ * a result counts its outcomes, `outcomes` for the first and none for the rest.
+ */
 function job(
   createdAt: string,
   status: string,
@@ -43,6 +49,7 @@ function job(
     trigger?: "Scheduled" | "Manual"
     preview?: boolean
     instances?: string[]
+    outcomes?: OutcomeCountsResponse
   } = {}
 ): SyncJobSummaryResponse {
   nextId += 1
@@ -53,16 +60,24 @@ function job(
     createdAt,
     result: options.result,
     preview: options.preview ?? false,
-    instanceResults: (options.instances ?? ALL).map((name) => ({
+    instanceResults: (options.instances ?? ALL).map((name, i) => ({
       name,
       result: options.result,
+      outcomeCounts: options.result
+        ? i === 0
+          ? (options.outcomes ?? NONE)
+          : NONE
+        : undefined,
     })),
   }
 }
 
 // Every sample sync before the running one, oldest first
 const EARLIER: SyncJobSummaryResponse[] = [
-  job(at(3, 18), "Succeeded", { result: "succeeded" }),
+  job(at(3, 18), "Succeeded", {
+    result: "succeeded",
+    outcomes: { error: 0, warning: 2, info: 1 },
+  }),
   job(at(1, 12), "Interrupted", { result: "partial" }),
   job(at(1, 17, 58), "Failed", {
     result: "failed",
@@ -71,14 +86,20 @@ const EARLIER: SyncJobSummaryResponse[] = [
     instances: ["radarr-kids", "sonarr-anime"],
   }),
   job(at(1, 18), "Skipped"),
-  job(at(0, 6), "Succeeded", { result: "succeeded" }),
+  job(at(0, 6), "Succeeded", {
+    result: "succeeded",
+    outcomes: { error: 0, warning: 0, info: 3 },
+  }),
   job(at(0, 9, 41), "Succeeded", {
     result: "succeeded",
     trigger: "Manual",
     preview: true,
     instances: ["radarr-4k"],
   }),
-  job(at(0, 12), "Partial", { result: "partial" }),
+  job(at(0, 12), "Partial", {
+    result: "partial",
+    outcomes: { error: 1, warning: 1, info: 0 },
+  }),
 ]
 
 const RUNNING = job(at(0, 14, 2), "Running", {

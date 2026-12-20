@@ -31,15 +31,20 @@ import {
 } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage, timeAgo } from "@/lib/instance-display"
+import {
+  SEVERITIES,
+  SEVERITY_ORDER,
+  severityCount,
+} from "@/lib/outcome-severity"
 import { isJobActive, POLL_SYNCING_MS } from "@/lib/sync-polling"
 
 import { ChangeGroups } from "./change-groups"
-import { ProblemBoxes, SEVERITY_ORDER, SEVERITIES } from "./problem-boxes"
+import { ProblemBoxes } from "./problem-boxes"
 import {
   actionCount,
   CHANGE_ACTIONS,
-  counted,
   finishedView,
+  problemTotal,
   runningView,
   type Change,
   type InstanceResultView,
@@ -65,7 +70,9 @@ function facts(view: SyncResultsView): PageFact[] {
   const count = view.instances.length
   const { when } = view
   return [
-    result ? { text: result.label, tone: result.tone } : { text: "Running" },
+    result
+      ? { text: result.label, tone: result.tone, outcomes: view.outcomes }
+      : { text: "Running" },
     ...(when.at
       ? [{ text: `${when.label.toLowerCase()} ${timeAgo(when.at)}` }]
       : []),
@@ -158,12 +165,16 @@ function StoppedEarly(props: { reference?: string }) {
   )
 }
 
-/** Problem counts by severity, errors first; errors and warnings take their status color. */
+/**
+ * Problem counts by severity, errors first, counting each outcome a grouped line stands for;
+ * errors and warnings take their status color.
+ */
 function problemCounts(problems: ResultProblem[]): Count[] {
   return SEVERITY_ORDER.flatMap((s) => {
-    const n = problems.filter((p) => p.severity === s).length
-    const { one, many, tone } = SEVERITIES[s]
-    return n > 0 ? [{ text: counted(n, one, many), tone }] : []
+    const n = problemTotal(problems.filter((p) => p.severity === s))
+    return n > 0
+      ? [{ text: severityCount(s, n), tone: SEVERITIES[s].tone }]
+      : []
   })
 }
 
@@ -174,9 +185,12 @@ function changeCounts(changes: Change[], preview: boolean): Count[] {
   })
 }
 
-/** The line of a resource type with nothing to list; a skipped one has none, its badge says it. */
+/**
+ * The line of a resource type with nothing to list. A skipped one says why when another resource
+ * type blocked it, and otherwise has none: its badge says it.
+ */
 function quietText(r: ResourceTypeView) {
-  if (r.kind === "skipped") return undefined
+  if (r.kind === "skipped") return r.skippedBecause
   return r.kind === "failed" ? "Nothing synced" : "No changes"
 }
 
@@ -208,6 +222,9 @@ function resourceTypeItem(
     line: <CountLine counts={counts} />,
     details: (
       <>
+        {r.skippedBecause && (
+          <span className="text-muted-foreground">{r.skippedBecause}</span>
+        )}
         <ProblemBoxes problems={r.problems} level={4} />
         <ChangeGroups title={r.title} changes={r.changes} preview={preview} />
         {r.unchanged > 0 && (
@@ -257,6 +274,7 @@ function instanceItem(
     key: instance.name,
     name: instance.name,
     status: <SyncResultBadge kind={instance.kind} />,
+    outcomes: instance.outcomes,
     line: <CountLine counts={counts} />,
     action: (
       <TextLink to="/instances" search={{ instance: instance.name }}>

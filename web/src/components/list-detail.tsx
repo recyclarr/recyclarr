@@ -3,19 +3,24 @@ import { ChevronLeft, ChevronRight } from "lucide-react"
 
 import { cn } from "cn"
 
+import type { OutcomeCountsResponse } from "@/api/generated/recyclarr"
+
 import { RowContent, ROW_INTERACTIVE, ROW_SURFACE } from "./list-row"
+import { OutcomeIcon } from "./outcome-icon"
 import { Button } from "./ui/button"
 
 /**
- * One item of a list and detail split. The list shows only its `name` and `status`. The detail
- * pane shows the name as a heading with the status, then `line` (such as counts), then
- * `content`. `action`, such as a link to the item's own page, keeps a fixed place: the header's
- * top right on a wide page, the back button's line on a narrow one.
+ * One item of a list and detail split. The list shows only its `name`, `status`, and an
+ * `OutcomeIcon` for its `outcomes`. The detail pane shows the name as a heading with the status,
+ * then `line` (such as counts, which say what the icon marks), then `content`. `action`, such as a
+ * link to the item's own page, keeps a fixed place: the header's top right on a wide page, the
+ * back button's line on a narrow one.
  */
 export type ListDetailItem = {
   key: string
   name: string
   status: ReactNode
+  outcomes?: OutcomeCountsResponse
   line?: ReactNode
   action?: ReactNode
   content: ReactNode
@@ -52,7 +57,15 @@ function ItemButton(props: {
             "@3xl:text-primary @3xl:ring-1 @3xl:ring-primary @3xl:ring-inset @3xl:hover:bg-muted/60"
         )}
       >
-        <RowContent name={item.name} status={item.status} />
+        <RowContent
+          name={item.name}
+          status={
+            <>
+              {item.status}
+              <OutcomeIcon outcomes={item.outcomes} />
+            </>
+          }
+        />
         {/* A narrow page opens a separate view; a wide one shows the detail beside the list */}
         <ChevronRight
           aria-hidden

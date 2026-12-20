@@ -1,5 +1,9 @@
-import type { SyncJobSummaryResponse } from "@/api/generated/recyclarr"
+import type {
+  OutcomeCountsResponse,
+  SyncJobSummaryResponse,
+} from "@/api/generated/recyclarr"
 import type { SyncResultKind } from "@/components/sync-result-badge"
+import { addOutcomes, NO_OUTCOMES } from "@/lib/outcome-severity"
 import { timeOfDay } from "@/lib/sync-schedule"
 
 /** One sync as its row shows it. */
@@ -9,6 +13,8 @@ export type SyncRow = {
   time: string
   /** Absent for a status this version of the web UI does not know. */
   kind?: SyncResultKind
+  /** The outcomes of every instance together; absent until the sync has a result. */
+  outcomes?: OutcomeCountsResponse
   preview: boolean
   /** What started the sync and how many instances it includes: "Manual · 2 instances". */
   line: string
@@ -31,6 +37,13 @@ function row(job: SyncJobSummaryResponse): SyncRow {
     id: job.id,
     time: timeOfDay(job.createdAt),
     kind: job.result ?? WITHOUT_RESULT[job.status],
+    // Until a sync finishes, its results page has no details for the icon to lead to
+    outcomes: job.result
+      ? job.instanceResults.reduce(
+          (n, i) => addOutcomes(n, i.outcomeCounts),
+          NO_OUTCOMES
+        )
+      : undefined,
     preview: job.preview,
     line: `${job.trigger} · ${instanceCount(job.instanceResults.length)}`,
   }

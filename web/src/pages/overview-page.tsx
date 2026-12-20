@@ -17,6 +17,7 @@ import {
   RowList,
 } from "@/components/list-row"
 import { MessageAlert } from "@/components/message-alert"
+import { OutcomeIcon } from "@/components/outcome-icon"
 import { PageHeader, type PageFact } from "@/components/page-header"
 import { SyncLabel } from "@/components/sync-label"
 import { TextLink } from "@/components/text-link"
@@ -91,14 +92,22 @@ function instanceFacts(rows: Row[] | undefined, failed: boolean): PageFact[] {
     : [count]
 }
 
-/** The name, its status and Disabled badges, then the service and last sync. */
+/**
+ * The name, its status and Disabled badges, then the service and last sync. The last sync's
+ * warnings and notes show after the status only when the row leads to that sync's results.
+ */
 function rowContent({ instance, status }: Row) {
   const service = SERVICE_NAMES[instance.service]
+  const outcomes =
+    status.details?.page === "syncResults"
+      ? instance.lastSync?.outcomeCounts
+      : undefined
   return {
     name: instance.name,
     status: (
       <>
         <InstanceStatusBadge kind={status.kind} />
+        <OutcomeIcon outcomes={outcomes} />
         <InstanceDisabledBadge enabled={instance.enabled} />
       </>
     ),

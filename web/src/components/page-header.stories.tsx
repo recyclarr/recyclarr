@@ -3,6 +3,7 @@ import { expect } from "storybook/test"
 
 import preview from "../../.storybook/preview"
 import { Button } from "./ui/button"
+import { TooltipProvider } from "./ui/tooltip"
 import { PageHeader } from "./page-header"
 
 const meta = preview.meta({
@@ -34,6 +35,29 @@ export const WithFacts = meta.story({
     await expect(canvas.getByText("Nothing needs attention")).toBeVisible()
     await expect(canvas.getByText("5:00 PM")).toBeVisible()
   },
+})
+
+/** A sync's result fact marks warnings or notes the sync reported with an icon after it. */
+export const WithOutcomes = meta.story({
+  args: {
+    title: "Sync results",
+    facts: [
+      {
+        text: "Succeeded",
+        tone: "good",
+        outcomes: { error: 0, warning: 1, info: 2 },
+      },
+      { text: "finished 6 days ago" },
+      { text: "3 instances" },
+    ],
+  },
+  decorators: [
+    (Story) => (
+      <TooltipProvider>
+        <Story />
+      </TooltipProvider>
+    ),
+  ],
 })
 
 /** While their data loads: a placeholder shape for each fact. */

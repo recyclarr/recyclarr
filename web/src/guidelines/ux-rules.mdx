@@ -93,11 +93,12 @@ Each page takes its shape from what the user comes to it for, never from a gener
   detail split, sit on the page background, divided by thin lines. A tinted row holds only its own
   lines, never its details.
 - When users read a list's items one at a time, use a list and detail split (`ListDetail`): the list
-  on the left shows each item's name and status only, and the picked item's details fill the rest of
-  the page beside it, so the two never repeat each other. On a narrow page one pane shows at a time:
-  the list, then the picked item with a button back to the list. The picked item is part of the
-  page's address, so a link can open the page on one item. Picking an item replaces the history
-  entry, so the browser's Back button leaves the page instead of stepping through picks.
+  on the left shows each item's name and status only (with its `OutcomeIcon`, Status), and the
+  picked item's details fill the rest of the page beside it, so the two never repeat each other. On
+  a narrow page one pane shows at a time: the list, then the picked item with a button back to the
+  list. The picked item is part of the page's address, so a link can open the page on one item.
+  Picking an item replaces the history entry, so the browser's Back button leaves the page instead
+  of stepping through picks.
 - Expandable sections (`ExpandableList`) go one level deep. Content with more levels moves into a
   list and detail split or onto its own page. Sections start open when the user comes to read them,
   such as a sync's results, and closed when the user comes to scan them. Show details in place under
@@ -227,6 +228,12 @@ component's defaults. Remove a shortcut that a shadcn component brings with it.
 - The results of one sync, for an instance or a resource type, show as the sync result badge
   (Succeeded, Partial, Failed, Skipped, and Waiting or Syncing while it runs), never as
   `InstanceStatusBadge`: they describe that sync, not the instance today.
+- Warnings and notes never change a status, so a finished sync that reported them shows
+  `OutcomeIcon` right after its status at every level above the one that counts them in words: the
+  Overview row of the instance's last sync (when the row leads to that sync), each Sync history row,
+  the result in the sync results header, and each instance in its list. The user follows the icon
+  down to the message. Its hover text gives the counts ("2 warnings, 1 note"); the icon never shows
+  where the counts already show.
 
 ## Result messages
 

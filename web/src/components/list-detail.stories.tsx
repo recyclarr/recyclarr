@@ -8,6 +8,7 @@ import { CountLine } from "./count-line"
 import { InstanceStatusBadge } from "./instance-status-badge"
 import { ListDetail, type ListDetailItem } from "./list-detail"
 import { TextLink } from "./text-link"
+import { TooltipProvider } from "./ui/tooltip"
 
 const item = (name: string, kind: "error" | "healthy"): ListDetailItem => ({
   key: name,
@@ -24,7 +25,11 @@ const item = (name: string, kind: "error" | "healthy"): ListDetailItem => ({
 
 const ITEMS = [
   item("radarr-4k", "error"),
-  item("radarr-main", "healthy"),
+  // The list marks warnings and notes; the detail's counts say what they are
+  {
+    ...item("radarr-main", "healthy"),
+    outcomes: { error: 0, warning: 1, info: 0 },
+  },
   item("sonarr-main", "healthy"),
 ]
 
@@ -54,7 +59,14 @@ async function expectSameLine(back: HTMLElement, action: HTMLElement) {
 
 const meta = preview.meta({
   component: Split,
-  decorators: [withStoryRouter],
+  decorators: [
+    withStoryRouter,
+    (Story) => (
+      <TooltipProvider>
+        <Story />
+      </TooltipProvider>
+    ),
+  ],
 })
 
 /**

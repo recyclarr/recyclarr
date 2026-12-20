@@ -3,6 +3,7 @@
 import type {
   InstanceResponse,
   LastSyncResponse,
+  OutcomeCountsResponse,
   SupportedServices,
 } from "@/api/generated/recyclarr"
 
@@ -18,11 +19,15 @@ const minutesAgo = (minutes: number) =>
 /** The sync job of every sample instance's last sync. */
 export const LAST_JOB_ID = "5e2d8a41-7c3b-4f60-9e1d-2a8b6c4f0d73"
 
-const succeeded = (serviceVersion: string): LastSyncResponse => ({
+const succeeded = (
+  serviceVersion: string,
+  outcomeCounts: OutcomeCountsResponse = { error: 0, warning: 0, info: 0 }
+): LastSyncResponse => ({
   jobId: LAST_JOB_ID,
   finishedAt: minutesAgo(5),
   status: "succeeded",
   serviceVersion,
+  outcomeCounts,
 })
 
 /** A sync five minutes ago that finished, but did not apply some changes. */
@@ -49,7 +54,12 @@ export const SONARR_MAIN: InstanceResponse = {
   enabled: true,
   status: "valid",
   errors: [],
-  lastSync: succeeded(SAMPLE_VERSIONS.sonarr),
+  // Its last sync worked but reported a warning and two notes
+  lastSync: succeeded(SAMPLE_VERSIONS.sonarr, {
+    error: 0,
+    warning: 1,
+    info: 2,
+  }),
 }
 
 export const RADARR_MAIN: InstanceResponse = {

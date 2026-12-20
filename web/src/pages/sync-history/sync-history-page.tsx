@@ -10,6 +10,7 @@ import {
 import { LabelTag, PREVIEW_LABEL } from "@/components/label-tag"
 import { ListRowLink, ROW_SURFACE, RowList } from "@/components/list-row"
 import { MessageAlert } from "@/components/message-alert"
+import { OutcomeIcon } from "@/components/outcome-icon"
 import { PageHeader, type PageFact } from "@/components/page-header"
 import { SyncResultBadge } from "@/components/sync-result-badge"
 import { Button } from "@/components/ui/button"
@@ -47,6 +48,7 @@ function SyncRowLink(props: { row: SyncRow }) {
       status={
         <>
           {row.kind && <SyncResultBadge kind={row.kind} />}
+          <OutcomeIcon outcomes={row.outcomes} />
           {row.preview && <LabelTag label={PREVIEW_LABEL} />}
         </>
       }

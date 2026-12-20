@@ -28,11 +28,16 @@ const meta = preview.meta({
 /** An error, a warning, and a note, each in a box of its severity. */
 export const Default = meta.story()
 
-/** 65 notes of one code read as one note with a Show list button. */
+/**
+ * 65 notes of one code read as one line with a Show list button; the box still counts all 65, as
+ * every other level does.
+ */
 export const Grouped = meta.story({
   args: { problems: adoptedFormats?.problems ?? [] },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole("heading", { name: "1 note" })).toBeVisible()
+    await expect(
+      canvas.getByRole("heading", { name: "65 notes" })
+    ).toBeVisible()
     await expect(
       canvas.getByText(
         "Recyclarr now manages 65 custom formats that already existed in Radarr."

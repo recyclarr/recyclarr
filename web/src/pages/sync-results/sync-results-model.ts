@@ -2,6 +2,7 @@ import type {
   BlockingPipeline,
   GetSyncJobResponse,
   InstanceSnapshotResponse,
+  OutcomeCountsResponse,
   OutcomeResponse,
   OutcomeSeverity,
   PipelineStatus,
@@ -18,6 +19,7 @@ import {
   faultReason,
   SERVICE_NAMES,
 } from "@/lib/instance-display"
+import { addOutcomes, countOutcomes, NO_OUTCOMES } from "@/lib/outcome-severity"
 import {
   BLOCKING_RESOURCE_TYPES,
   RESOURCE_TYPES,
@@ -32,7 +34,7 @@ import {
 
 /**
  * One problem the sync reported, with the item it is about when it names one. A problem with a
- * `list` stands for many outcomes of one code; its message says how many, and the list names
+ * `list` stands for `count` outcomes of one code; its message says how many, and the list names
  * each one.
  */
 export type ResultProblem = {
@@ -40,7 +42,15 @@ export type ResultProblem = {
   subject?: string
   message: string
   list?: OutcomeList
+  count?: number
 }
+
+/**
+ * How many outcomes `problems` stand for: a grouped line counts each of its outcomes, so counts
+ * match the server's at every level (ADR-016).
+ */
+export const problemTotal = (problems: ResultProblem[]) =>
+  problems.reduce((n, p) => n + (p.count ?? 1), 0)
 
 export type ChangeAction = "created" | "updated" | "deleted"
 
@@ -58,6 +68,8 @@ export type ResourceTypeView = {
   title: string
   kind: Extract<SyncResultKind, "succeeded" | "partial" | "failed" | "skipped">
   problems: ResultProblem[]
+  /** Why a skipped resource type did not run: "Skipped because Custom Formats did not sync." */
+  skippedBecause?: string
   /** Changed items, ordered created, updated, deleted. */
   changes: Change[]
   /** Items that already matched. */
@@ -74,6 +86,8 @@ export type InstanceResultView = {
   /** Problems about the whole instance, shown above its resource types. */
   problems: ResultProblem[]
   resourceTypes: ResourceTypeView[]
+  /** The outcomes the server reported for the instance; absent until it has results. */
+  outcomes?: OutcomeCountsResponse
   /**
    * Set for an instance with no results in a sync that ended: the sync stopped `before` reaching
    * it or `during` it.
@@ -99,6 +113,8 @@ export type SyncResultsView = {
    */
   stoppedEarly?: { reference?: string }
   instances: InstanceResultView[]
+  /** The outcomes of every instance together; absent while the sync waits or runs. */
+  outcomes?: OutcomeCountsResponse
 }
 
 const ACTION_WORDS: Record<
@@ -139,7 +155,12 @@ const fromOutcomes = (
           subject: g.outcome.subject?.name ?? undefined,
           message: g.outcome.message,
         }
-      : { severity: g.severity, message: g.summary, list: g.list }
+      : {
+          severity: g.severity,
+          message: g.summary,
+          list: g.list,
+          count: g.list.rows.length,
+        }
   )
 
 const ACTIONS: Partial<Record<ResourceAction, ChangeAction>> = {
@@ -296,26 +317,35 @@ function resourceTypeViews(
         key,
         title: RESOURCE_TYPES[key],
         kind: pipeline.status === "blocked" ? "skipped" : pipeline.status,
-        problems: [
-          ...fromOutcomes(pipeline.outcomes ?? [], place),
-          ...blockedNote(pipeline.blockedBy),
-        ],
+        problems: fromOutcomes(pipeline.outcomes ?? [], place),
+        skippedBecause: skippedBecause(pipeline.blockedBy),
         ...resourceTypeChanges(key, result.pipelines),
       },
     ]
   })
 }
 
-/** A note on a resource type skipped because `blocker` failed, which its badge cannot say. */
-const blockedNote = (blocker?: BlockingPipeline | null): ResultProblem[] =>
+/**
+ * Why a resource type was skipped because `blocker` failed, which its badge cannot say. It is
+ * not an outcome the server reported, so it never counts as a note.
+ */
+const skippedBecause = (blocker?: BlockingPipeline | null) =>
   blocker
-    ? [
-        {
-          severity: "info",
-          message: `Skipped because ${RESOURCE_TYPES[BLOCKING_RESOURCE_TYPES[blocker]]} did not sync.`,
-        },
-      ]
-    : []
+    ? `Skipped because ${RESOURCE_TYPES[BLOCKING_RESOURCE_TYPES[blocker]]} did not sync.`
+    : undefined
+
+/** Every outcome of `result`: its planning outcomes and each pipeline's. */
+const allOutcomes = (
+  result: SyncInstanceResultsResponse
+): OutcomeResponse[] => {
+  const pipelines: (AnyPipeline | null | undefined)[] = Object.values(
+    result.pipelines
+  )
+  return [
+    ...(result.planningOutcomes ?? []),
+    ...pipelines.flatMap((p) => p?.outcomes ?? []),
+  ]
+}
 
 /** How many items the sync changed for the instance; its badge says how the sync went. */
 function instanceLine(resourceTypes: ResourceTypeView[]) {
@@ -359,6 +389,7 @@ function finishedInstance(
     line: instanceLine(resourceTypes),
     problems: instanceProblems(result, place),
     resourceTypes,
+    outcomes: countOutcomes(allOutcomes(result)),
   }
 }
 
@@ -454,5 +485,9 @@ export function finishedView(
         ? { reference: results.fault?.reference }
         : undefined,
     instances: ordered([...finished, ...unfinished]),
+    outcomes: finished.reduce(
+      (n, i) => addOutcomes(n, i.outcomes),
+      NO_OUTCOMES
+    ),
   }
 }
