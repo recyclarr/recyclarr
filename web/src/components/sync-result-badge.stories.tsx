@@ -1,4 +1,4 @@
-import preview from "../../../.storybook/preview"
+import preview from "../../.storybook/preview"
 import { SyncResultBadge } from "./sync-result-badge"
 
 const meta = preview.meta({

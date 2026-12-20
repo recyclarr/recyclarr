@@ -19,6 +19,7 @@ import { ListDetail, type ListDetailItem } from "@/components/list-detail"
 import { ROW_SURFACE } from "@/components/list-row"
 import { MessageAlert } from "@/components/message-alert"
 import { PageHeader, type PageFact } from "@/components/page-header"
+import { SYNC_RESULTS, SyncResultBadge } from "@/components/sync-result-badge"
 import { TextLink } from "@/components/text-link"
 import { Button } from "@/components/ui/button"
 import {
@@ -33,7 +34,6 @@ import { errorMessage, timeAgo } from "@/lib/instance-display"
 
 import { ChangeGroups } from "./change-groups"
 import { ProblemBoxes, SEVERITY_ORDER, SEVERITIES } from "./problem-boxes"
-import { SYNC_RESULTS, SyncResultBadge } from "./sync-result-badge"
 import {
   actionCount,
   CHANGE_ACTIONS,

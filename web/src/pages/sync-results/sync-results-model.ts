@@ -12,6 +12,7 @@ import type {
   SyncJobResultsResponse,
 } from "@/api/generated/recyclarr"
 
+import type { SyncResultKind } from "@/components/sync-result-badge"
 import {
   FAILURE_REASONS,
   faultReason,
@@ -22,13 +23,6 @@ import {
   RESOURCE_TYPES,
   type ResourceTypeKey,
 } from "@/lib/resource-types"
-
-/**
- * How one sync went for an instance or a resource type. `waiting` and `syncing` occur only while
- * the sync runs.
- */
-export type SyncResultKind =
-  "succeeded" | "partial" | "failed" | "skipped" | "waiting" | "syncing"
 
 /** One problem the sync reported, with the item it is about when it names one. */
 export type ResultProblem = {

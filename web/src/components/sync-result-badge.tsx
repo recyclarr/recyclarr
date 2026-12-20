@@ -1,8 +1,13 @@
 import { StatusBadge, type StatusTone } from "@/components/status-badge"
 
-import type { SyncResultKind } from "./sync-results-model"
+/**
+ * How one sync went, for the whole sync, an instance, or a resource type. `waiting` and `syncing`
+ * occur only while the sync runs.
+ */
+export type SyncResultKind =
+  "succeeded" | "partial" | "failed" | "skipped" | "waiting" | "syncing"
 
-/** The word and status tone of each sync result, for the badge and the page's Result stat. */
+/** The word and status tone of each sync result, for the badge and a page's result fact. */
 export const SYNC_RESULTS: Record<
   SyncResultKind,
   { label: string; tone: StatusTone }

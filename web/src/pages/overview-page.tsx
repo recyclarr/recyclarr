@@ -7,7 +7,6 @@ import {
   useSyncGetSchedule,
   type DiagnosticResponse,
   type InstanceResponse,
-  type SyncScheduleResponse,
 } from "@/api/generated/recyclarr"
 import { InstanceDisabledBadge } from "@/components/instance-disabled-badge"
 import { InstanceStatusBadge } from "@/components/instance-status-badge"
@@ -40,6 +39,7 @@ import {
   type InstanceStatus,
   type StatusKind,
 } from "@/lib/instance-display"
+import { nextSyncFact } from "@/lib/sync-schedule"
 
 // Problems first, then running syncs, then the rest
 const KIND_ORDER: Record<StatusKind, number> = {
@@ -73,33 +73,6 @@ function sortedRows(
 /** Names joined as "a", "a and b", or "a, b, and c". */
 const listed = (names: string[]) =>
   new Intl.ListFormat("en", { type: "conjunction" }).format(names)
-
-/** A time as "18:00" today, or with its weekday, such as "Tue 18:00", on another day. */
-function clockTime(iso: string, now = new Date()) {
-  const date = new Date(iso)
-  const sameDay = date.toDateString() === now.toDateString()
-  return date.toLocaleString(undefined, {
-    weekday: sameDay ? undefined : "short",
-    hour: "numeric",
-    minute: "2-digit",
-  })
-}
-
-/**
- * The next scheduled sync, or that the schedule is off; left out when the schedule cannot load,
- * and a placeholder while it loads.
- */
-function nextSyncFact(
-  schedule: SyncScheduleResponse | undefined,
-  failed: boolean
-): PageFact[] {
-  if (failed) return []
-  if (!schedule) return [{ loading: true }]
-  if (!schedule.enabled || !schedule.nextOccurrence) {
-    return [{ text: "sync schedule off" }]
-  }
-  return [{ text: "next sync", value: clockTime(schedule.nextOccurrence) }]
-}
 
 /**
  * How many instances there are, and "Nothing needs attention" when none of them does; left out
