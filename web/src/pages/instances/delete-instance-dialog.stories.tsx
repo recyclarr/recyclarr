@@ -1,8 +1,9 @@
 import { expect, fn, userEvent, waitFor, within } from "storybook/test"
 
+import { body, shown, type PlayContext } from "@/lib/story-queries"
+
 import preview from "../../../.storybook/preview"
 import { DeleteInstanceDialog } from "./delete-instance-dialog"
-import { body, shown, type PlayContext } from "./story-fixtures"
 
 const meta = preview.meta({
   component: DeleteInstanceDialog,

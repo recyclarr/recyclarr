@@ -9,28 +9,31 @@ import type {
   SyncScheduleResponse,
 } from "@/api/generated/recyclarr"
 import { AppFrame } from "@/components/app-frame"
-import { withStoryRouter } from "@/lib/story-router"
-import { HOME, NAV } from "@/navigation"
-
-import preview from "../../.storybook/preview"
-import { OverviewPage } from "./overview-page"
 import {
-  answering,
-  INSTANCES,
   LAST_JOB_ID,
-  never,
   partial,
   RADARR_4K,
   RADARR_MAIN,
   SONARR_ANIME_INVALID,
   SONARR_MAIN,
-  shown,
   SONARR_MAIN_REJECTED,
-  type PlayContext,
-} from "./instances/story-fixtures"
+} from "@/lib/sample-instances"
+import {
+  answering,
+  DIAGNOSTICS,
+  INSTANCES,
+  never,
+  SYNC_JOB,
+  SYNC_JOBS,
+  SYNC_RESULTS,
+  SYNC_SCHEDULE,
+} from "@/lib/story-api"
+import { shown, type PlayContext } from "@/lib/story-queries"
+import { withStoryRouter } from "@/lib/story-router"
+import { HOME, NAV } from "@/navigation"
 
-const SCHEDULE = "/api/v1/sync/schedule"
-const DIAGNOSTICS = "/api/v1/diagnostics"
+import preview from "../../.storybook/preview"
+import { OverviewPage } from "./overview-page"
 
 const hoursFromNow = (hours: number) =>
   new Date(Date.now() + hours * 3_600_000).toISOString()
@@ -70,7 +73,7 @@ const serving = (
 ) =>
   answering(
     http.get(INSTANCES, () => HttpResponse.json({ instances })),
-    http.get(SCHEDULE, () => HttpResponse.json(schedule)),
+    http.get(SYNC_SCHEDULE, () => HttpResponse.json(schedule)),
     http.get(DIAGNOSTICS, () => HttpResponse.json({ diagnostics }))
   )
 
@@ -308,7 +311,7 @@ export const ScheduleOff = meta.story({
  * rest shows.
  */
 export const ScheduleLoadFailed = meta.story({
-  beforeEach: answering(http.get(SCHEDULE, () => HttpResponse.error())),
+  beforeEach: answering(http.get(SYNC_SCHEDULE, () => HttpResponse.error())),
   play: async (context) => {
     await expect(
       await page(context).findByText("Cannot load the schedule")
@@ -323,7 +326,7 @@ export const ScheduleLoadFailed = meta.story({
 export const ServerUnreachable = meta.story({
   beforeEach: answering(
     http.get(INSTANCES, () => HttpResponse.error()),
-    http.get(SCHEDULE, () => HttpResponse.error()),
+    http.get(SYNC_SCHEDULE, () => HttpResponse.error()),
     http.get(DIAGNOSTICS, () => HttpResponse.error())
   ),
   play: async (context) => {
@@ -461,10 +464,6 @@ export const DisabledInstance = meta.story({
 })
 
 // Sync all
-
-const SYNC_JOBS = "/api/v1/sync/jobs"
-const SYNC_JOB = "/api/v1/sync/jobs/:id"
-const SYNC_RESULTS = "/api/v1/sync/jobs/:id/results"
 
 /** Instance list requests since Sync all started; none before it. */
 let listsSinceSyncAll: number | undefined

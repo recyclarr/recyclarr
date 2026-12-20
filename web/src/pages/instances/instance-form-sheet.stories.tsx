@@ -8,32 +8,34 @@ import type {
   TestSavedInstanceRequest,
 } from "@/api/generated/recyclarr"
 import { Toaster } from "@/components/ui/sonner"
-
-import preview from "../../../.storybook/preview"
-import { InstanceFormSheet } from "./instance-form-sheet"
 import {
-  answering,
   BASE_URL_CLASH,
-  body,
-  connectionResult,
-  fillNewInstance,
-  INSTANCES,
-  never,
-  problem,
   RADARR_4K,
   RADARR_4K_DISABLED,
   RADARR_4K_INVALID,
   RADARR_MAIN_RENAMED,
   RENAMED_GUIDE,
   SAMPLE_INSTANCES,
-  shown,
   SONARR_ANIME_INVALID,
   SONARR_MAIN,
   SONARR_MAIN_REJECTED,
+} from "@/lib/sample-instances"
+import {
+  answering,
+  INSTANCES,
+  never,
+  problem,
   TEST_SAVED,
   TEST_UNSAVED,
+} from "@/lib/story-api"
+import { body, shown, type PlayContext } from "@/lib/story-queries"
+
+import preview from "../../../.storybook/preview"
+import { InstanceFormSheet } from "./instance-form-sheet"
+import {
+  connectionResult,
+  fillNewInstance,
   writeRejected,
-  type PlayContext,
   type Queries,
 } from "./story-fixtures"
 

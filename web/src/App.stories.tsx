@@ -1,52 +1,50 @@
 import type { StoryContext } from "@storybook/react-vite"
 import { createMemoryHistory } from "@tanstack/react-router"
-import { delay, http, HttpResponse } from "msw"
-import { expect, userEvent, waitFor, within } from "storybook/test"
+import { http, HttpResponse } from "msw"
+import { expect, userEvent, waitFor } from "storybook/test"
 
-import preview from "../.storybook/preview"
-import { App, createAppRouter, type AppRouter } from "./App"
 import {
-  answering,
   LAST_JOB_ID,
   SONARR_MAIN,
   SONARR_MAIN_REJECTED,
-} from "./pages/instances/story-fixtures"
+} from "@/lib/sample-instances"
 import {
   finishedJob,
-  JOB,
   JOB_ID,
   OTHER_JOB_ID,
   PARTIAL_RESULTS,
   serving,
   SKIPPED_JOB,
-} from "./pages/sync-results/story-fixtures"
+} from "@/lib/sample-syncs"
+import {
+  answering,
+  DIAGNOSTICS,
+  INSTANCES,
+  never,
+  problem,
+  SESSION,
+  SIGN_IN_OPTIONS,
+  SINGLE_SIGN_ON_START,
+  SYNC_JOB,
+  SYNC_SCHEDULE,
+} from "@/lib/story-api"
+import { body } from "@/lib/story-queries"
 
-const OPTIONS = "/api/v1/auth/sign-in-options"
-const SESSION = "/api/v1/auth/session"
-const INSTANCES = "/api/v1/instances"
-const DIAGNOSTICS = "/api/v1/diagnostics"
-const SCHEDULE = "/api/v1/sync/schedule"
-const START = "/api/v1/auth/oidc/sign-in"
+import preview from "../.storybook/preview"
+import { App, createAppRouter, type AppRouter } from "./App"
 
-const unauthorized = () =>
-  HttpResponse.json(
-    { status: 401, title: "Unauthorized" },
-    { status: 401, headers: { "Content-Type": "application/problem+json" } }
-  )
+const unauthorized = () => problem(401, { title: "Unauthorized" })
 
 const alice = () => HttpResponse.json({ username: "alice" })
 
-const signInOptions = http.get(OPTIONS, () =>
+const signInOptions = http.get(SIGN_IN_OPTIONS, () =>
   HttpResponse.json({ methods: ["local"] })
 )
-const noAuth = http.get(OPTIONS, () => HttpResponse.json({ methods: ["none"] }))
-// A server that needs no sign-in has no session to read
-const noSession = http.get(SESSION, () =>
-  HttpResponse.json(
-    { status: 404, title: "Not Found" },
-    { status: 404, headers: { "Content-Type": "application/problem+json" } }
-  )
+const noAuth = http.get(SIGN_IN_OPTIONS, () =>
+  HttpResponse.json({ methods: ["none"] })
 )
+// A server that needs no sign-in has no session to read
+const noSession = http.get(SESSION, () => problem(404, { title: "Not Found" }))
 const signedIn = http.get(SESSION, alice)
 const signedOut = http.get(SESSION, unauthorized)
 const signOutSucceeds = http.delete(
@@ -58,7 +56,7 @@ const signOutSucceeds = http.delete(
 const pageRequests = [
   http.get(INSTANCES, () => HttpResponse.json({ instances: [] })),
   http.get(DIAGNOSTICS, () => HttpResponse.json({ diagnostics: [] })),
-  http.get(SCHEDULE, () =>
+  http.get(SYNC_SCHEDULE, () =>
     HttpResponse.json({ enabled: false, cron: "@daily", timeZone: "UTC" })
   ),
 ]
@@ -189,7 +187,7 @@ export const BackToOtherSync = meta.story({
   beforeEach: [
     serving(finishedJob(PARTIAL_RESULTS), PARTIAL_RESULTS),
     answering(
-      http.get(JOB, ({ params }) =>
+      http.get(SYNC_JOB, ({ params }) =>
         params.id === JOB_ID
           ? HttpResponse.json(SKIPPED_JOB)
           : HttpResponse.json(
@@ -226,8 +224,7 @@ export const InstancePanelAddress = meta.story({
       await canvas.findByRole("link", { name: /sonarr-main/ })
     )
     await expectAddress("/instances?instance=sonarr-main")
-    const body = within(canvasElement.ownerDocument.body)
-    await body.findByRole("dialog")
+    await body(canvasElement).findByRole("dialog")
     await userEvent.keyboard("{Escape}")
     await expectAddress("/instances")
     router.history.back()
@@ -408,11 +405,7 @@ export const ReturnWithBackslash = meta.story(leadsHome("/\\evil.example"))
 /** Placeholder shapes while the app asks the server whether the browser is signed in. */
 export const Checking = meta.story({
   beforeEach: ({ msw }) => {
-    msw.use(
-      http.get(SESSION, async () => {
-        await delay("infinite")
-      })
-    )
+    msw.use(http.get(SESSION, never))
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByLabelText("Loading sign-in")).toBeVisible()
@@ -510,10 +503,10 @@ let singleSignOnStarts = 0
 
 // A server with single sign-on only that asks the sign-in page to go straight to the provider
 const automaticRedirect = [
-  http.get(OPTIONS, () =>
+  http.get(SIGN_IN_OPTIONS, () =>
     HttpResponse.json({ methods: ["oidc"], autoRedirect: true })
   ),
-  http.post(START, () => {
+  http.post(SINGLE_SIGN_ON_START, () => {
     singleSignOnStarts++
     return HttpResponse.json({ authorizationUrl: "https://id.example.com/" })
   }),
@@ -530,15 +523,9 @@ export const AutomaticRedirectOnLoad = meta.story({
     msw.use(
       signedOut,
       automaticRedirect[0],
-      http.post(START, () => {
+      http.post(SINGLE_SIGN_ON_START, () => {
         singleSignOnStarts++
-        return HttpResponse.json(
-          { status: 502, title: "Bad Gateway" },
-          {
-            status: 502,
-            headers: { "Content-Type": "application/problem+json" },
-          }
-        )
+        return problem(502, { title: "Bad Gateway" })
       })
     )
   },
@@ -664,7 +651,7 @@ export const SignInTurnedOn = meta.story({
   beforeEach: ({ msw }) => {
     optionChecks = 0
     msw.use(
-      http.get(OPTIONS, () =>
+      http.get(SIGN_IN_OPTIONS, () =>
         HttpResponse.json({
           methods: ++optionChecks === 1 ? ["none"] : ["local"],
         })

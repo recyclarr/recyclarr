@@ -1,9 +1,10 @@
 import type { ComponentType } from "react"
 import type { Decorator } from "@storybook/react-vite"
-import { delay, http, HttpResponse } from "msw"
+import { http, HttpResponse } from "msw"
 import { expect } from "storybook/test"
 
 import { AppFrame } from "@/components/app-frame"
+import { never, problem, SERVER } from "@/lib/story-api"
 import { withStoryRouter } from "@/lib/story-router"
 import { ThemeProvider, type Theme } from "@/lib/theme-provider"
 import { HOME, NAV } from "@/navigation"
@@ -14,7 +15,6 @@ import { SettingsPage } from "./settings-page"
 // Kept apart from the app's own key, so a choice made in a story never changes another story
 const STORAGE_KEY = "story-settings-theme"
 
-const SERVER = "/api/v1/server"
 const VERSION = "9.0.0-alpha.1+12.Branch.master.Sha.abc123"
 
 // Starts in the toolbar's theme; picking another theme recolors the story as it would the app.
@@ -116,12 +116,7 @@ export const SystemChosen = meta.story({
 /** While the server's version loads, a placeholder stands in for it. */
 export const VersionLoading = meta.story({
   beforeEach: ({ msw }) => {
-    msw.use(
-      http.get(SERVER, async () => {
-        await delay("infinite")
-        return HttpResponse.json({ version: VERSION })
-      })
-    )
+    msw.use(http.get(SERVER, never))
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText("Recyclarr server")).toBeVisible()
@@ -136,15 +131,7 @@ export const VersionLoading = meta.story({
 export const VersionLoadFailed = meta.story({
   beforeEach: ({ msw }) => {
     msw.use(
-      http.get(SERVER, () =>
-        HttpResponse.json(
-          { status: 500, title: "Internal Server Error" },
-          {
-            status: 500,
-            headers: { "Content-Type": "application/problem+json" },
-          }
-        )
-      )
+      http.get(SERVER, () => problem(500, { title: "Internal Server Error" }))
     )
   },
   play: async ({ canvas, globals, userEvent }) => {

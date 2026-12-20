@@ -3,10 +3,6 @@ import type { StoryContext } from "@storybook/react-vite"
 import { expect, userEvent, waitFor, within } from "storybook/test"
 
 import { AppFrame } from "@/components/app-frame"
-import { withStoryRouter } from "@/lib/story-router"
-import { HOME, NAV } from "@/navigation"
-
-import preview from "../../../.storybook/preview"
 import {
   FAULTED_JOB,
   FAULTED_RESULTS,
@@ -14,19 +10,25 @@ import {
   INTERRUPTED_JOB,
   INTERRUPTED_RESULTS,
   JOB_ID,
+  NOTHING_CHANGED_RESULTS,
+  OTHER_JOB_ID,
+  PARTIAL_RESULTS,
+  RUNNING_JOB,
+  serving,
+  SKIPPED_JOB,
+  WAITING_JOB,
+} from "@/lib/sample-syncs"
+import { withStoryRouter } from "@/lib/story-router"
+import { HOME, NAV } from "@/navigation"
+
+import preview from "../../../.storybook/preview"
+import {
   jobAnsweredByProxy,
   jobGone,
   jobUnreachableOnce,
   loadingJob,
-  NOTHING_CHANGED_RESULTS,
-  OTHER_JOB_ID,
-  PARTIAL_RESULTS,
   resultsFailOnce,
-  RUNNING_JOB,
   runningThenFinished,
-  serving,
-  SKIPPED_JOB,
-  WAITING_JOB,
 } from "./story-fixtures"
 import { SyncResultsPage } from "./sync-results-page"
 

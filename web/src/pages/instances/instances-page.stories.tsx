@@ -14,21 +14,8 @@ import type {
   UpdateInstanceRequest,
 } from "@/api/generated/recyclarr"
 import { AppFrame } from "@/components/app-frame"
-import { withStoryRouter } from "@/lib/story-router"
-import { HOME, NAV } from "@/navigation"
-
-import preview from "../../../.storybook/preview"
-import { InstancesPage } from "./instances-page"
 import {
-  answering,
-  body,
-  fillNewInstance,
-  INSTANCE,
-  INSTANCES,
-  LEFT_OUT_PROBLEM,
-  never,
   partial,
-  problem,
   RADARR_4K,
   RADARR_4K_DISABLED,
   RADARR_4K_INVALID,
@@ -38,18 +25,32 @@ import {
   RENAMED_IN_INCLUDE,
   SAMPLE_INSTANCES,
   SAMPLE_VERSIONS,
-  shown,
   SONARR_ANIME_INVALID,
   SONARR_MAIN,
   SONARR_MAIN_REJECTED,
-  type PlayContext,
+} from "@/lib/sample-instances"
+import {
+  answering,
+  DIAGNOSTICS,
+  INSTANCE,
+  INSTANCES,
+  never,
+  problem,
+  SYNC_JOB,
+  SYNC_JOBS,
+  SYNC_RESULTS,
+} from "@/lib/story-api"
+import { body, shown, type PlayContext } from "@/lib/story-queries"
+import { withStoryRouter } from "@/lib/story-router"
+import { HOME, NAV } from "@/navigation"
+
+import preview from "../../../.storybook/preview"
+import { InstancesPage } from "./instances-page"
+import {
+  fillNewInstance,
+  LEFT_OUT_PROBLEM,
   type Queries,
 } from "./story-fixtures"
-
-const DIAGNOSTICS = "/api/v1/diagnostics"
-const SYNC_JOBS = "/api/v1/sync/jobs"
-const SYNC_JOB = "/api/v1/sync/jobs/:id"
-const SYNC_RESULTS = "/api/v1/sync/jobs/:id/results"
 
 /** The server's instances in this story; the write handlers change it like the server would. */
 let stored: InstanceResponse[] = []

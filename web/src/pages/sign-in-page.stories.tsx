@@ -1,27 +1,21 @@
 import type { StoryContext } from "@storybook/react-vite"
-import { delay, http, HttpResponse } from "msw"
+import { http, HttpResponse } from "msw"
 import { expect, fn, waitFor } from "storybook/test"
+
+import {
+  never,
+  problem,
+  SESSION,
+  SIGN_IN_OPTIONS,
+  SINGLE_SIGN_ON_START,
+} from "@/lib/story-api"
 
 import preview from "../../.storybook/preview"
 import { SignInPage } from "./sign-in-page"
 
-const OPTIONS = "/api/v1/auth/sign-in-options"
-const SESSION = "/api/v1/auth/session"
-const START = "/api/v1/auth/oidc/sign-in"
-
-const localSignIn = http.get(OPTIONS, () =>
+const localSignIn = http.get(SIGN_IN_OPTIONS, () =>
   HttpResponse.json({ methods: ["local"] })
 )
-
-function problem(status: number, title: string, headers?: HeadersInit) {
-  return HttpResponse.json(
-    { status, title },
-    {
-      status,
-      headers: { "Content-Type": "application/problem+json", ...headers },
-    }
-  )
-}
 
 const meta = preview.meta({
   component: SignInPage,
@@ -60,11 +54,7 @@ export const Default = meta.story({
 /** Placeholder shapes while the page asks the server which sign-in methods are on. */
 export const Checking = meta.story({
   beforeEach: ({ msw }) => {
-    msw.use(
-      http.get(OPTIONS, async () => {
-        await delay("infinite")
-      })
-    )
+    msw.use(http.get(SIGN_IN_OPTIONS, never))
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByLabelText("Loading sign-in")).toBeVisible()
@@ -74,7 +64,7 @@ export const Checking = meta.story({
 /** The server cannot be reached: an alert replaces the form, with Try again. */
 export const LoadFailed = meta.story({
   beforeEach: ({ msw }) => {
-    msw.use(http.get(OPTIONS, () => HttpResponse.error()))
+    msw.use(http.get(SIGN_IN_OPTIONS, () => HttpResponse.error()))
   },
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("Cannot load sign-in")).toBeVisible()
@@ -96,7 +86,7 @@ const proxyRefusal = () =>
  */
 export const LoadAnsweredByProxy = meta.story({
   beforeEach: ({ msw }) => {
-    msw.use(http.get(OPTIONS, proxyRefusal))
+    msw.use(http.get(SIGN_IN_OPTIONS, proxyRefusal))
   },
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("Cannot load sign-in")).toBeVisible()
@@ -147,11 +137,7 @@ async function submit(
 /** While the server checks the credentials, Sign in is disabled and shows a spinner. */
 export const SigningIn = meta.story({
   beforeEach: ({ msw }) => {
-    msw.use(
-      http.post(SESSION, async () => {
-        await delay("infinite")
-      })
-    )
+    msw.use(http.post(SESSION, never))
   },
   play: async ({ canvas, userEvent }) => {
     await submit(canvas, userEvent)
@@ -172,7 +158,7 @@ export const SignedIn = meta.story({
 /** Wrong credentials: one alert that does not say which field is wrong; the fields keep values. */
 export const WrongCredentials = meta.story({
   beforeEach: ({ msw }) => {
-    msw.use(http.post(SESSION, () => problem(401, "Unauthorized")))
+    msw.use(http.post(SESSION, () => problem(401, { title: "Unauthorized" })))
   },
   play: async ({ canvas, userEvent }) => {
     await submit(canvas, userEvent)
@@ -188,7 +174,7 @@ export const TooManyAttempts = meta.story({
   beforeEach: ({ msw }) => {
     msw.use(
       http.post(SESSION, () =>
-        problem(429, "Too Many Requests", { "Retry-After": "42" })
+        problem(429, { title: "Too Many Requests" }, { "Retry-After": "42" })
       )
     )
   },
@@ -232,7 +218,7 @@ export const SubmitAnsweredByProxy = meta.story({
 /** No sign-in method is on: the page names the variables for each method, and shows no form. */
 export const NotConfigured = meta.story({
   beforeEach: ({ msw }) => {
-    msw.use(http.get(OPTIONS, () => HttpResponse.json({ methods: [] })))
+    msw.use(http.get(SIGN_IN_OPTIONS, () => HttpResponse.json({ methods: [] })))
   },
   play: async ({ canvas }) => {
     await expect(
@@ -250,11 +236,11 @@ export const SessionEnded = meta.story({
   },
 })
 
-const singleSignOnOnly = http.get(OPTIONS, () =>
+const singleSignOnOnly = http.get(SIGN_IN_OPTIONS, () =>
   HttpResponse.json({ methods: ["oidc"], autoRedirect: false })
 )
 
-const localAndSingleSignOn = http.get(OPTIONS, () =>
+const localAndSingleSignOn = http.get(SIGN_IN_OPTIONS, () =>
   HttpResponse.json({ methods: ["local", "oidc"], autoRedirect: false })
 )
 
@@ -263,13 +249,13 @@ const PROVIDER_URL = "https://id.example.com/authorize?state=abc"
 // The start request's body, for the story that checks what the page sends
 let startBody: unknown
 
-const startSucceeds = http.post(START, async ({ request }) => {
+const startSucceeds = http.post(SINGLE_SIGN_ON_START, async ({ request }) => {
   startBody = await request.json()
   return HttpResponse.json({ authorizationUrl: PROVIDER_URL })
 })
 
 const startFails = (status: number, title: string) =>
-  http.post(START, () => problem(status, title))
+  http.post(SINGLE_SIGN_ON_START, () => problem(status, { title }))
 
 const singleSignOnButton = (canvas: StoryContext["canvas"]) =>
   canvas.findByRole("button", { name: "Sign in with single sign-on" })
@@ -330,7 +316,7 @@ export const OpensIdentityProvider = meta.story({
 export const AutomaticRedirect = meta.story({
   beforeEach: ({ msw }) => {
     msw.use(
-      http.get(OPTIONS, () =>
+      http.get(SIGN_IN_OPTIONS, () =>
         HttpResponse.json({ methods: ["oidc"], autoRedirect: true })
       )
     )
@@ -344,7 +330,7 @@ export const AutomaticRedirect = meta.story({
 export const NoAutomaticRedirectAfterFailure = meta.story({
   beforeEach: ({ msw }) => {
     msw.use(
-      http.get(OPTIONS, () =>
+      http.get(SIGN_IN_OPTIONS, () =>
         HttpResponse.json({ methods: ["oidc"], autoRedirect: true })
       )
     )
@@ -360,7 +346,7 @@ export const NoAutomaticRedirectAfterFailure = meta.story({
 export const NoAutomaticRedirectAfterSignOut = meta.story({
   beforeEach: ({ msw }) => {
     msw.use(
-      http.get(OPTIONS, () =>
+      http.get(SIGN_IN_OPTIONS, () =>
         HttpResponse.json({ methods: ["oidc"], autoRedirect: true })
       )
     )
@@ -378,12 +364,7 @@ export const NoAutomaticRedirectAfterSignOut = meta.story({
  */
 export const StartingSingleSignOn = meta.story({
   beforeEach: ({ msw }) => {
-    msw.use(
-      localAndSingleSignOn,
-      http.post(START, async () => {
-        await delay("infinite")
-      })
-    )
+    msw.use(localAndSingleSignOn, http.post(SINGLE_SIGN_ON_START, never))
   },
   play: async ({ canvas, userEvent }) => {
     await startSingleSignOn(canvas, userEvent)
@@ -414,7 +395,7 @@ export const SingleSignOnAnsweredByProxy = meta.story({
   beforeEach: ({ msw }) => {
     msw.use(
       localAndSingleSignOn,
-      http.post(START, () =>
+      http.post(SINGLE_SIGN_ON_START, () =>
         HttpResponse.html("<html><body>502 Bad Gateway</body></html>", {
           status: 502,
         })
@@ -448,7 +429,7 @@ export const SingleSignOnServerUnreachable = meta.story({
   beforeEach: ({ msw }) => {
     msw.use(
       localAndSingleSignOn,
-      http.post(START, () => HttpResponse.error())
+      http.post(SINGLE_SIGN_ON_START, () => HttpResponse.error())
     )
   },
   play: async ({ canvas, userEvent }) => {

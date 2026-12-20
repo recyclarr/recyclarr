@@ -1,16 +1,17 @@
 import { http, HttpResponse } from "msw"
 import { expect, fn, waitFor, within } from "storybook/test"
 
-import { withStoryRouter } from "@/lib/story-router"
-import { HOME, NAV } from "@/navigation"
-import { InstancesPage } from "@/pages/instances/instances-page"
-import { SyncResultsPage } from "@/pages/sync-results/sync-results-page"
 import {
   finishedJob,
   JOB_ID,
   PARTIAL_RESULTS,
   serving,
-} from "@/pages/sync-results/story-fixtures"
+} from "@/lib/sample-syncs"
+import { answering, DIAGNOSTICS, INSTANCES } from "@/lib/story-api"
+import { withStoryRouter } from "@/lib/story-router"
+import { HOME, NAV } from "@/navigation"
+import { InstancesPage } from "@/pages/instances/instances-page"
+import { SyncResultsPage } from "@/pages/sync-results/sync-results-page"
 
 import preview from "../../.storybook/preview"
 import { AppFrame } from "./app-frame"
@@ -27,14 +28,10 @@ const meta = preview.meta({
     },
   },
   // The sample page's requests: no instances yet
-  beforeEach: ({ msw }) => {
-    msw.use(
-      http.get("/api/v1/instances", () => HttpResponse.json({ instances: [] })),
-      http.get("/api/v1/diagnostics", () =>
-        HttpResponse.json({ diagnostics: [] })
-      )
-    )
-  },
+  beforeEach: answering(
+    http.get(INSTANCES, () => HttpResponse.json({ instances: [] })),
+    http.get(DIAGNOSTICS, () => HttpResponse.json({ diagnostics: [] }))
+  ),
   args: {
     nav: NAV,
     home: HOME,
