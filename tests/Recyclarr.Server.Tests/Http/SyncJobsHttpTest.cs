@@ -195,8 +195,8 @@ internal sealed class SyncJobsHttpTest : ServerHttpFixture
         var store = Services.GetRequiredService<ISyncJobStore>();
         var job = RunJob(
             store,
-            ["finished", "partial", "stopped", "never-reached"],
-            [Completed("finished"), PartlyCompleted("partial")],
+            ["finished", "partial", "failed", "stopped", "never-reached"],
+            [Completed("finished"), PartlyCompleted("partial"), FailedToComplete("failed")],
             SyncJobStatus.Interrupted
         );
         using var client = CreateClient();
@@ -210,6 +210,7 @@ internal sealed class SyncJobsHttpTest : ServerHttpFixture
             .Equal(
                 ("finished", GeneratedCompletion.Succeeded),
                 ("partial", GeneratedCompletion.Partial),
+                ("failed", GeneratedCompletion.Failed),
                 ("stopped", null),
                 ("never-reached", null)
             );
@@ -224,6 +225,20 @@ internal sealed class SyncJobsHttpTest : ServerHttpFixture
                     .Instances.Cast<GeneratedRadarrResults>()
                     .Select(instance => (instance.Name, (GeneratedCompletion?)instance.Status))
             );
+    }
+
+    [Test]
+    public async Task Job_list_reports_no_instance_result_until_the_instance_finishes()
+    {
+        var store = Services.GetRequiredService<ISyncJobStore>();
+        RunJob(store, ["failed", "running", "pending"], [FailedToComplete("failed")]);
+
+        var listed = (await ListJobs()).Should().ContainSingle().Which;
+
+        listed
+            .InstanceResults.Select(instance => (instance.Name, instance.Result))
+            .Should()
+            .Equal(("failed", GeneratedCompletion.Failed), ("running", null), ("pending", null));
     }
 
     [Test]
