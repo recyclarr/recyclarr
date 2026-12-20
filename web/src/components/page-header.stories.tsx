@@ -58,6 +58,11 @@ export const WithOutcomes = meta.story({
       </TooltipProvider>
     ),
   ],
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("img", { name: "1 warning, 2 notes" })
+    ).toBeVisible()
+  },
 })
 
 /** While their data loads: a placeholder shape for each fact. */

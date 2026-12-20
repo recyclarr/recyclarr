@@ -102,10 +102,23 @@ const EARLIER: SyncJobSummaryResponse[] = [
   }),
 ]
 
-const RUNNING = job(at(0, 14, 2), "Running", {
+const RUNNING_JOB = job(at(0, 14, 2), "Running", {
   trigger: "Manual",
   instances: ["sonarr-main", "radarr-main"],
 })
+
+// sonarr-main finished with a warning while radarr-main still syncs
+const RUNNING: SyncJobSummaryResponse = {
+  ...RUNNING_JOB,
+  instanceResults: [
+    {
+      name: "sonarr-main",
+      result: "succeeded",
+      outcomeCounts: { error: 0, warning: 1, info: 0 },
+    },
+    { name: "radarr-main" },
+  ],
+}
 
 // Oldest first, as the server lists them
 const HISTORY = [...EARLIER, RUNNING]
@@ -159,7 +172,8 @@ async function rowsOf(context: PlayContext, day: string) {
 /**
  * Syncs over three days, newest first: running, partial, a preview that succeeded, succeeded,
  * skipped, one the server stopped after some instances finished (Partial), and a preview that
- * failed. Each row opens its sync's results.
+ * failed. Each row opens its sync's results; a finished sync that reported warnings or notes
+ * shows their icon after its badge.
  */
 export const Default = meta.story({
   play: async (context) => {
@@ -189,6 +203,20 @@ export const Default = meta.story({
       "Failed",
       "Partial",
     ])
+
+    // Warning or note icons, named by their counts: none on a running sync, even when an instance
+    // that finished reported a warning, nor on a skipped sync or one without warnings or notes
+    const icons = (rows: HTMLElement[]) =>
+      rows.map((row) => within(row).queryByRole("img")?.ariaLabel)
+    await expect(icons(today)).toEqual([
+      undefined,
+      "1 warning",
+      undefined,
+      "3 notes",
+    ])
+    await expect(icons(yesterday)).toEqual([undefined, undefined, undefined])
+    const oldest = await rowsOf(context, dayHeading(new Date(at(3, 18))))
+    await expect(icons(oldest)).toEqual(["2 warnings, 1 note"])
 
     const running = within(today[0])
     await expect(running.getByText(timeOfDay(RUNNING.createdAt))).toBeVisible()

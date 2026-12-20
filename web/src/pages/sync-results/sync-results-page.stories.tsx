@@ -19,6 +19,7 @@ import {
   SKIPPED_JOB,
   WAITING_JOB,
 } from "@/lib/sample-syncs"
+import { pageHeader } from "@/lib/story-queries"
 import { withStoryRouter } from "@/lib/story-router"
 import { HOME, NAV } from "@/navigation"
 
@@ -73,6 +74,26 @@ async function expectOrder(canvas: Canvas, names: string[]) {
   await expect(
     buttons.map((b) => names.find((n) => b.textContent.startsWith(n)))
   ).toEqual(names)
+}
+
+/** The accessible name of the warning or note icon in `scope`, which names its counts. */
+const iconName = (scope: HTMLElement) =>
+  within(scope).queryByRole("img")?.ariaLabel ?? undefined
+
+/**
+ * Expects the warning or note icon of the page header to be named `header`, and the icon of each
+ * listed instance to be named as in `instances`, in list order (`undefined` for no icon).
+ */
+async function expectIcons(
+  { canvas, canvasElement }: { canvas: Canvas; canvasElement: HTMLElement },
+  header: string | undefined,
+  instances: Record<string, string | undefined>
+) {
+  await expectOrder(canvas, Object.keys(instances))
+  for (const [name, icon] of Object.entries(instances)) {
+    await expect(iconName(await instanceButton(canvas, name))).toBe(icon)
+  }
+  await expect(iconName(pageHeader({ canvasElement }))).toBe(header)
 }
 
 const expectOpen = (element: HTMLElement, open: boolean) =>
@@ -134,14 +155,27 @@ const meta = preview.meta({
  * A finished scheduled sync of five instances, as a list and detail split. Instances that need a
  * look come first; each list row shows only the name and result. Picking one shows its service,
  * change count, and problem counts under its name, never words that repeat the badge, and every
- * resource type open.
+ * resource type open. The header's result and each instance that reported warnings or notes
+ * show their icon; a resource type skipped because another failed says so on its line.
  */
 export const Default = meta.story({
-  play: async ({ canvas }) => {
-    await expectOrder(canvas, ATTENTION_FIRST)
+  play: async ({ canvas, canvasElement }) => {
+    await expectIcons({ canvas, canvasElement }, "6 warnings, 2 notes", {
+      "radarr-old": undefined,
+      "radarr-4k": "3 warnings, 2 notes",
+      "sonarr-anime": "3 warnings",
+      "radarr-kids": undefined,
+      "sonarr-main": undefined,
+    })
     await expect(await instanceButton(canvas, "radarr-old")).toHaveTextContent(
       "Failed"
     )
+    const anime = await pick(canvas, "sonarr-anime")
+    await expect(
+      anime.getByText("Skipped because Custom Formats did not sync.")
+    ).toBeVisible()
+    // The line is not an outcome the server reported, so no note box or count holds it
+    await expect(anime.queryByText(/note/)).toBeNull()
     const radarr4k = await pick(canvas, "radarr-4k")
     await expect(radarr4k.getByText(/Radarr · \d+ changes/)).toBeVisible()
     // The count under the name; the error's own box repeats the words as its title
@@ -244,12 +278,18 @@ export const Waiting = meta.story({
 })
 
 /**
- * The sync runs: each instance shows whether it waits, syncs, or finished. A picked instance
- * says its results show when the whole sync finishes.
+ * The sync runs: each instance shows whether it waits, syncs, or finished, with no warning or note
+ * icons until the whole sync has results. A picked instance says its results show when the whole
+ * sync finishes.
  */
 export const Running = meta.story({
   beforeEach: serving(RUNNING_JOB),
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement }) => {
+    await expectIcons({ canvas, canvasElement }, undefined, {
+      "radarr-4k": undefined,
+      "sonarr-anime": undefined,
+      "sonarr-main": undefined,
+    })
     await expect(await instanceButton(canvas, "radarr-4k")).toHaveTextContent(
       "Syncing"
     )
@@ -376,15 +416,21 @@ export const Faulted = meta.story({
 })
 
 /**
- * Every instance succeeded with nothing to change. The detail still counts the problems found,
- * and resource types with nothing to list read "No changes" and do not open.
+ * Every instance succeeded with nothing to change. The instance with a warning and a note shows
+ * their icon, as does the header's result. The detail still counts the problems found, and
+ * resource types with nothing to list read "No changes" and do not open.
  */
 export const NothingChanged = meta.story({
   beforeEach: serving(
     finishedJob(NOTHING_CHANGED_RESULTS),
     NOTHING_CHANGED_RESULTS
   ),
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement }) => {
+    await expectIcons({ canvas, canvasElement }, "1 warning, 1 note", {
+      "radarr-kids": undefined,
+      "radarr-main": undefined,
+      "sonarr-main": "1 warning, 1 note",
+    })
     const sonarrMain = await pick(canvas, "sonarr-main")
     await expect(sonarrMain.getAllByText("1 warning").at(0)).toBeVisible()
     await expect(sonarrMain.getAllByText("1 note").at(0)).toBeVisible()
@@ -401,12 +447,19 @@ export const NothingChanged = meta.story({
 
 /**
  * A first sync that took over what the instance already had. The 65 custom formats read as one
- * note with a Show list button; the lone quality profile keeps its own note.
+ * line with a Show list button, yet count as 65 notes, as every level counts them; the lone
+ * quality profile keeps its own note.
  */
 export const ManyAdopted = meta.story({
   beforeEach: serving(finishedJob(ADOPTED_RESULTS), ADOPTED_RESULTS),
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement }) => {
+    await expectIcons({ canvas, canvasElement }, "66 notes", {
+      radarr: "66 notes",
+    })
     const radarr = await detail(canvas, "radarr")
+    await expect(
+      radarr.getByRole("heading", { level: 4, name: "65 notes" })
+    ).toBeVisible()
     await expect(
       radarr.getByText(
         "Recyclarr now manages 65 custom formats that already existed in Radarr."

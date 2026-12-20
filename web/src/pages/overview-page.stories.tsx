@@ -116,7 +116,8 @@ async function allRows(context: PlayContext) {
 
 /**
  * Instances that need attention in their own section above the rest; the instance count and the
- * next scheduled sync under the title. A row with a last sync links to its results.
+ * next scheduled sync under the title. A row with a last sync links to its results, and shows a
+ * warning or note icon when that sync reported them.
  */
 export const Default = meta.story({
   play: async (context) => {
@@ -157,6 +158,10 @@ export const Default = meta.story({
       )
     }
     await expect(within(rows[3]).queryByRole("link")).toBeNull()
+    // Only sonarr-main's last sync reported warnings or notes; they leave it under Everything else
+    await expect(
+      rows.map((r) => within(r).queryByRole("img")?.ariaLabel)
+    ).toEqual([undefined, undefined, "1 warning, 2 notes", undefined])
     await expect(
       page(context).getByRole("link", { name: "Manage instances" })
     ).toHaveAttribute("href", "/instances")
@@ -410,7 +415,8 @@ export const SyncEnds = meta.story({
 
 /**
  * Configuration errors show as Error, with the row's usual line and no reason. Each row links to
- * the instance's panel, which lists the errors, whether or not it synced before.
+ * the instance's panel, which lists the errors, whether or not it synced before, so it shows no
+ * warning or note icon for that sync.
  */
 export const ConfigurationErrors = meta.story({
   beforeEach: serving([
@@ -435,6 +441,8 @@ export const ConfigurationErrors = meta.story({
     )
     await expect(within(main).getByText("Error")).toBeVisible()
     await expect(main).toHaveTextContent("Sonarr · Last sync")
+    // Its last sync had a warning, but the row leads to the settings, not that sync
+    await expect(within(main).queryByRole("img")).toBeNull()
     await expect(list.queryByText(/configuration error/)).toBeNull()
   },
 })

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { expect, userEvent } from "storybook/test"
+import { expect, userEvent, within } from "storybook/test"
 
 import { withStoryRouter } from "@/lib/story-router"
 
@@ -71,14 +71,24 @@ const meta = preview.meta({
 
 /**
  * Before a pick: a wide split shows the first item beside the list; a narrow one shows the list
- * alone. Picking an item shows its details.
+ * alone. Picking an item shows its details. An item's warning or note icon shows in the list only,
+ * since its details count them in words.
  */
 export const Default = meta.story({
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /^radarr-main/ }))
+    const button = canvas.getByRole("button", { name: /^radarr-main/ })
     await expect(
-      await canvas.findByRole("heading", { level: 2, name: "radarr-main" })
+      within(button).getByRole("img", { name: "1 warning" })
     ).toBeVisible()
+    await userEvent.click(button)
+    const heading = await canvas.findByRole("heading", {
+      level: 2,
+      name: "radarr-main",
+    })
+    await expect(heading).toBeVisible()
+    const detail = heading.closest("section")
+    if (!detail) throw new Error("No detail around radarr-main")
+    await expect(within(detail).queryByRole("img")).toBeNull()
     await expect(canvas.getByText("The details of radarr-main.")).toBeVisible()
   },
 })
