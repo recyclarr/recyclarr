@@ -5,5 +5,11 @@
       "command": ["dotnet", "csharpier", "format", "$FILE"],
       "extensions": [".cs"],
     },
+    // The built-in Prettier looks for package.json only in the project root, and only web/ has
+    // one. Other Prettier extensions also match files outside web/, which must keep their style.
+    "web-prettier": {
+      "command": ["bun", "run", "--cwd", "web", "prettier", "--write", "$FILE"],
+      "extensions": [".ts", ".tsx", ".css"],
+    },
   },
 }

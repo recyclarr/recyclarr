@@ -35,7 +35,8 @@ Load the `web-ui` skill for UI changes; it owns the build and visual check proce
 - `bun run lint`, `bun run typecheck`, `bun run build`, `bun run build-storybook`, and
   `bun run test` (every story in headless Chromium; needs no running Storybook). CI runs all of
   them.
-- Format with `bun run format` (Prettier), not CSharpier.
+- Do not run `bun run format` or Prettier directly: OpenCode runs Prettier on each edited `.ts`,
+  `.tsx`, and `.css` file, and the pre-commit hooks format every changed file.
 - `tsc` is TypeScript 7 (`@typescript/native`). The `typescript` package is TypeScript 6 under an
   alias, because typescript-eslint and Storybook's docgen need its compiler API. Keep both until
   those tools support TypeScript 7.
