@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage } from "@/lib/instance-display"
+import { isJobActive, POLL_IDLE_MS, POLL_SYNCING_MS } from "@/lib/sync-polling"
 import { nextSyncFact } from "@/lib/sync-schedule"
 
 import { syncDays, type SyncDay, type SyncRow } from "./sync-history-model"
@@ -112,10 +113,18 @@ function NoSyncs() {
  * shows when the sync was requested, its result, a Preview tag for a preview sync, what started
  * it, and how many instances it includes; it opens the sync's results. How many syncs the server
  * keeps and the next scheduled sync sit under the title. A fact that cannot load is left out, and
- * an alert at the top says why and offers Try again.
+ * an alert at the top says why and offers Try again. The list reloads every second while a sync
+ * waits or runs, otherwise every 5 seconds, and not while the browser tab is hidden.
  */
 export function SyncHistoryPage() {
-  const list = useSyncListJobs()
+  const list = useSyncListJobs(undefined, {
+    query: {
+      refetchInterval: (query) =>
+        query.state.data?.jobs.some(isJobActive)
+          ? POLL_SYNCING_MS
+          : POLL_IDLE_MS,
+    },
+  })
   const schedule = useSyncGetSchedule()
   const jobs = list.data?.jobs
   const failed = [

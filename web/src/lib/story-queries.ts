@@ -10,6 +10,16 @@ export function body(canvasElement: HTMLElement) {
   return within(canvasElement.ownerDocument.body)
 }
 
+/** The page header, which holds the title and the line of facts under it. */
+export function pageHeader(context: PlayContext) {
+  const title = within(context.canvasElement).getByRole("heading", {
+    level: 1,
+  })
+  const element = title.closest("header")
+  if (!element) throw new Error("No page header")
+  return element
+}
+
 /** Waits until `element` is visible: panels, dialogs, and pop-ups fade in. */
 export async function shown(element: Promise<HTMLElement>) {
   const found = await element

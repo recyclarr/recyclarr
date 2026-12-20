@@ -1,7 +1,7 @@
 import type { StoryContext } from "@storybook/react-vite"
 import { createMemoryHistory } from "@tanstack/react-router"
 import { http, HttpResponse } from "msw"
-import { expect, userEvent, waitFor } from "storybook/test"
+import { expect, userEvent, waitFor, within } from "storybook/test"
 
 import {
   LAST_JOB_ID,
@@ -26,6 +26,7 @@ import {
   SIGN_IN_OPTIONS,
   SINGLE_SIGN_ON_START,
   SYNC_JOB,
+  SYNC_JOBS,
   SYNC_SCHEDULE,
 } from "@/lib/story-api"
 import { body } from "@/lib/story-queries"
@@ -148,9 +149,26 @@ export const LogoLeadsHome = meta.story({
   },
 })
 
+/** The sidebar lists its pages in a fixed order. */
+export const SidebarOrder = meta.story({
+  play: async ({ canvas }) => {
+    await canvas.findByRole("link", { name: "Overview" })
+    const menu = canvas
+      .getAllByRole("list")
+      .find((list) => list.dataset.sidebar === "menu")
+    if (!menu) throw new Error("No sidebar menu")
+    await expect(
+      within(menu)
+        .getAllByRole("link")
+        .map((link) => link.textContent)
+    ).toEqual(["Overview", "Instances", "Sync history", "Settings"])
+  },
+})
+
 /**
- * A sync's address opens its results with the named instance first, no sidebar item marked, and
- * the tab titled for the page. Opened directly, the page has no back link.
+ * A sync's address opens its results with the named instance first, Sync history marked in the
+ * sidebar as the page that owns it, and the tab titled for the page. Opened directly, the page
+ * has no back link.
  */
 export const SyncResultsAddress = meta.story({
   parameters: { path: `/syncs/${JOB_ID}?instance=sonarr-main` },
@@ -158,11 +176,52 @@ export const SyncResultsAddress = meta.story({
   play: async ({ canvas }) => {
     const [first] = await canvas.findAllByRole("heading", { level: 2 })
     await expect(first).toHaveTextContent(/^sonarr-main/)
-    await expect(canvas.queryAllByRole("link", { current: true })).toHaveLength(
-      0
-    )
+    await expect(
+      canvas.getByRole("link", { name: "Sync history" })
+    ).toHaveAttribute("aria-current", "true")
     await waitFor(() => expect(document.title).toBe("Sync results - Recyclarr"))
     await expect(backLink(canvas)).toBeNull()
+  },
+})
+
+/** A row on Sync history opens that sync's results, which lead back to Sync history. */
+export const SyncFromHistory = meta.story({
+  parameters: { path: "/syncs" },
+  beforeEach: [
+    answering(
+      http.get(SYNC_JOBS, () =>
+        HttpResponse.json({
+          jobs: [
+            {
+              id: JOB_ID,
+              status: "Partial",
+              result: "partial",
+              trigger: "Scheduled",
+              createdAt: new Date().toISOString(),
+              preview: false,
+              instanceResults: PARTIAL_RESULTS.instances.map((i) => ({
+                name: i.name,
+                result: i.status,
+              })),
+            },
+          ],
+        })
+      )
+    ),
+    serving(finishedJob(PARTIAL_RESULTS), PARTIAL_RESULTS),
+  ],
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("link", { name: "Sync history" })
+    ).toHaveAttribute("aria-current", "page")
+    await waitFor(() => expect(document.title).toBe("Sync history - Recyclarr"))
+    const today = within(await canvas.findByRole("list", { name: "Today" }))
+    await userEvent.click(today.getByRole("link"))
+    await expectAddress(`/syncs/${JOB_ID}`)
+    const back = await canvas.findByRole("link", {
+      name: "Back to Sync history",
+    })
+    await expect(back).toHaveAttribute("href", "/syncs")
   },
 })
 

@@ -28,7 +28,7 @@ import {
   SYNC_RESULTS,
   SYNC_SCHEDULE,
 } from "@/lib/story-api"
-import { shown, type PlayContext } from "@/lib/story-queries"
+import { pageHeader, shown, type PlayContext } from "@/lib/story-queries"
 import { withStoryRouter } from "@/lib/story-router"
 import { HOME, NAV } from "@/navigation"
 
@@ -99,14 +99,6 @@ const meta = preview.meta({
 
 const page = (context: PlayContext) => within(context.canvasElement)
 
-/** The page header, which holds the title and the line of facts under it. */
-function header(context: PlayContext) {
-  const title = page(context).getByRole("heading", { level: 1 })
-  const element = title.closest("header")
-  if (!element) throw new Error("No page header")
-  return element
-}
-
 /** The rows of the section titled `name`, such as "2 need attention", once loaded. */
 async function section(context: PlayContext, name: string) {
   const list = await page(context).findByRole("list", { name })
@@ -129,9 +121,11 @@ async function allRows(context: PlayContext) {
 export const Default = meta.story({
   play: async (context) => {
     await expect(await section(context, "2 need attention")).toHaveLength(2)
-    await expect(header(context)).toHaveTextContent("4 instances")
-    await waitFor(() => expect(header(context)).toHaveTextContent("next sync"))
-    await expect(header(context)).not.toHaveTextContent(
+    await expect(pageHeader(context)).toHaveTextContent("4 instances")
+    await waitFor(() =>
+      expect(pageHeader(context)).toHaveTextContent("next sync")
+    )
+    await expect(pageHeader(context)).not.toHaveTextContent(
       "Nothing needs attention"
     )
     const everythingElse = await section(context, "Everything else")
@@ -177,7 +171,9 @@ export const AllHealthy = meta.story({
   beforeEach: serving([SONARR_MAIN, RADARR_MAIN]),
   play: async (context) => {
     await expect(await section(context, "Instances")).toHaveLength(2)
-    await expect(header(context)).toHaveTextContent("Nothing needs attention")
+    await expect(pageHeader(context)).toHaveTextContent(
+      "Nothing needs attention"
+    )
     await expect(
       page(context).queryByRole("heading", { name: "Everything else" })
     ).toBeNull()
@@ -205,8 +201,10 @@ export const LoadFailed = meta.story({
     await expect(
       await page(context).findByText("Cannot load instances")
     ).toBeVisible()
-    await waitFor(() => expect(header(context)).toHaveTextContent("next sync"))
-    await expect(header(context)).not.toHaveTextContent("instances")
+    await waitFor(() =>
+      expect(pageHeader(context)).toHaveTextContent("next sync")
+    )
+    await expect(pageHeader(context)).not.toHaveTextContent("instances")
     await userEvent.click(
       page(context).getByRole("button", { name: "Try again" })
     )
@@ -227,8 +225,8 @@ export const Empty = meta.story({
     await expect(
       page(context).getByRole("link", { name: "Go to Instances" })
     ).toHaveAttribute("href", "/instances")
-    await expect(header(context)).toHaveTextContent("0 instances")
-    await expect(header(context)).not.toHaveTextContent(
+    await expect(pageHeader(context)).toHaveTextContent("0 instances")
+    await expect(pageHeader(context)).not.toHaveTextContent(
       "Nothing needs attention"
     )
     await expect(
@@ -286,7 +284,9 @@ export const ScheduleNeverRan = meta.story({
   beforeEach: serving(MIXED, { ...ON_SCHEDULE, previousOccurrence: null }),
   play: async (context) => {
     await allRows(context)
-    await waitFor(() => expect(header(context)).toHaveTextContent("next sync"))
+    await waitFor(() =>
+      expect(pageHeader(context)).toHaveTextContent("next sync")
+    )
   },
 })
 
@@ -300,9 +300,9 @@ export const ScheduleOff = meta.story({
   play: async (context) => {
     await allRows(context)
     await expect(
-      await within(header(context)).findByText("sync schedule off")
+      await within(pageHeader(context)).findByText("sync schedule off")
     ).toBeVisible()
-    await expect(header(context)).not.toHaveTextContent("next sync")
+    await expect(pageHeader(context)).not.toHaveTextContent("next sync")
   },
 })
 
@@ -317,8 +317,8 @@ export const ScheduleLoadFailed = meta.story({
       await page(context).findByText("Cannot load the schedule")
     ).toBeVisible()
     await allRows(context)
-    await expect(header(context)).toHaveTextContent("4 instances")
-    await expect(header(context)).not.toHaveTextContent("sync")
+    await expect(pageHeader(context)).toHaveTextContent("4 instances")
+    await expect(pageHeader(context)).not.toHaveTextContent("sync")
   },
 })
 
@@ -451,7 +451,9 @@ export const DisabledInstance = meta.story({
   ]),
   play: async (context) => {
     const rows = await section(context, "Instances")
-    await expect(header(context)).toHaveTextContent("Nothing needs attention")
+    await expect(pageHeader(context)).toHaveTextContent(
+      "Nothing needs attention"
+    )
     await expect(rows.map((r) => r.textContent)).toEqual([
       expect.stringContaining("radarr-main"),
       expect.stringContaining("radarr-4k"),

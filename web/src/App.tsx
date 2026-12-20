@@ -25,6 +25,7 @@ import { NotFoundPage } from "@/pages/not-found-page"
 import { OverviewPage } from "@/pages/overview-page"
 import { SettingsPage } from "@/pages/settings-page"
 import { CheckingSignIn, SignInPage } from "@/pages/sign-in-page"
+import { SyncHistoryPage } from "@/pages/sync-history/sync-history-page"
 import { SyncResultsPage } from "@/pages/sync-results/sync-results-page"
 
 /**
@@ -260,6 +261,13 @@ function InstancesRoute() {
   )
 }
 
+const syncHistoryRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "syncs",
+  staticData: { title: "Sync history" },
+  component: SyncHistoryPage,
+})
+
 const syncResultsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "syncs/$jobId",
@@ -313,6 +321,7 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     overviewRoute,
     instancesRoute,
+    syncHistoryRoute,
     syncResultsRoute,
     settingsRoute,
     notFoundRoute,

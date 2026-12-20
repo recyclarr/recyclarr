@@ -103,8 +103,11 @@ function NavLink(props: {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={props.active}>
+        {/* Exact, or the router marks a section's link as the current page on every page the
+            section owns, overriding `aria-current` */}
         <Link
           to={props.item.href}
+          activeOptions={{ exact: true }}
           aria-current={props.ariaCurrent}
           onClick={() => setOpenMobile(false)}
         >

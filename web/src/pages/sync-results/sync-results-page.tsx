@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage, timeAgo } from "@/lib/instance-display"
+import { isJobActive, POLL_SYNCING_MS } from "@/lib/sync-polling"
 
 import { ChangeGroups } from "./change-groups"
 import { ProblemBoxes, SEVERITY_ORDER, SEVERITIES } from "./problem-boxes"
@@ -39,7 +40,6 @@ import {
   CHANGE_ACTIONS,
   counted,
   finishedView,
-  isJobActive,
   runningView,
   type Change,
   type InstanceResultView,
@@ -49,9 +49,6 @@ import {
 } from "./sync-results-model"
 
 const TITLE = "Sync results"
-
-/** How often the page checks a waiting or running sync. */
-const FOLLOW_MS = 1000
 
 const LOADING_FACTS: PageFact[] = [
   { loading: true },
@@ -121,7 +118,7 @@ function NoLongerAvailable() {
       description="The server keeps the last 50 finished syncs and deletes older ones."
       action={
         <Button asChild>
-          <Link to="/overview">Go to Overview</Link>
+          <Link to="/syncs">Go to Sync history</Link>
         </Button>
       }
     />
@@ -332,9 +329,11 @@ export function SyncResultsPage(props: {
 }) {
   const job = useSyncGetJob(props.jobId, {
     query: {
-      // Same pace as the Instances page while a sync runs; a finished job never changes
+      // A finished job never changes
       refetchInterval: (query) =>
-        query.state.data && isJobActive(query.state.data) ? FOLLOW_MS : false,
+        query.state.data && isJobActive(query.state.data)
+          ? POLL_SYNCING_MS
+          : false,
       staleTime: (query) =>
         query.state.data && !isJobActive(query.state.data) ? Infinity : 0,
     },

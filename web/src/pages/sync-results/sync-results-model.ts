@@ -389,10 +389,6 @@ const STARTED_BY: Record<string, string> = {
 const startedBy = (trigger: string) =>
   STARTED_BY[trigger] ?? `started by ${trigger.toLowerCase()}`
 
-/** Whether the job waits or runs; its results exist only once it ends. */
-export const isJobActive = (job: GetSyncJobResponse) =>
-  job.status === "Pending" || job.status === "Running"
-
 /**
  * The page for a sync that waits or runs: each instance's progress, from the job record alone.
  */

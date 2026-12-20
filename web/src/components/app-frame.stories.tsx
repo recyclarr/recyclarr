@@ -60,7 +60,8 @@ export const Default = meta.story({
 
 /**
  * A page outside the sidebar, reached from Overview: a link above the title leads back there, and
- * no sidebar item is marked because no item owns the page's address.
+ * the sidebar marks Sync history, the item whose address the page's address starts with, as the
+ * section the user is in rather than the current page.
  */
 export const WithBackLink = meta.story({
   beforeEach: serving(finishedJob(PARTIAL_RESULTS), PARTIAL_RESULTS),
@@ -71,9 +72,12 @@ export const WithBackLink = meta.story({
   },
   play: async ({ canvas, args, userEvent }) => {
     await canvas.findAllByRole("heading", { level: 2 })
-    await expect(canvas.queryAllByRole("link", { current: true })).toHaveLength(
-      0
-    )
+    await expect(
+      canvas.getByRole("link", { name: "Sync history" })
+    ).toHaveAttribute("aria-current", "true")
+    await expect(
+      canvas.queryAllByRole("link", { current: "page" })
+    ).toHaveLength(0)
     await userEvent.click(
       canvas.getByRole("link", { name: "Back to Overview" })
     )

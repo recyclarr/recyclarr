@@ -6,9 +6,7 @@ import {
   type ListInstancesResponse,
 } from "@/api/generated/recyclarr"
 import { isSyncing } from "@/lib/instance-display"
-
-const POLL_IDLE_MS = 5000
-const POLL_SYNCING_MS = 1000
+import { POLL_IDLE_MS, POLL_SYNCING_MS } from "@/lib/sync-polling"
 
 /**
  * The instance list, reloaded so every sync the server runs shows without a page reload, whatever

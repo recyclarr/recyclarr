@@ -77,9 +77,12 @@ async function expectOrder(canvas: Canvas, names: string[]) {
 const expectOpen = (element: HTMLElement, open: boolean) =>
   expect(element).toHaveAttribute("aria-expanded", String(open))
 
-/** Expects no sidebar item to be marked as the current page. */
-const expectNoCurrentNav = (canvas: Canvas) =>
-  expect(canvas.queryAllByRole("link", { current: "page" })).toHaveLength(0)
+/** Expects the sidebar to mark Sync history, the page that owns sync results. */
+const expectSyncHistoryMarked = (canvas: Canvas) =>
+  expect(canvas.getByRole("link", { name: "Sync history" })).toHaveAttribute(
+    "aria-current",
+    "true"
+  )
 
 const ATTENTION_FIRST = [
   "radarr-old",
@@ -118,7 +121,6 @@ const meta = preview.meta({
   beforeEach: serving(finishedJob(PARTIAL_RESULTS), PARTIAL_RESULTS),
   decorators: [
     (Story) => (
-      // No sidebar item is marked on this page
       <AppFrame nav={NAV} home={HOME} currentHref={`/syncs/${JOB_ID}`}>
         <Story />
       </AppFrame>
@@ -150,7 +152,7 @@ export const Default = meta.story({
       radarr4k.getByRole("link", { name: "Go to instance" })
     ).toHaveAttribute("href", "/instances?instance=radarr-4k")
     await expect(canvas.getByText("started by schedule")).toBeVisible()
-    await expectNoCurrentNav(canvas)
+    await expectSyncHistoryMarked(canvas)
   },
 })
 
@@ -200,8 +202,8 @@ export const NotFound = meta.story({
       await canvas.findByText("This sync is no longer available")
     ).toBeVisible()
     await expect(
-      canvas.getByRole("link", { name: "Go to Overview" })
-    ).toHaveAttribute("href", "/overview")
+      canvas.getByRole("link", { name: "Go to Sync history" })
+    ).toHaveAttribute("href", "/syncs")
   },
 })
 

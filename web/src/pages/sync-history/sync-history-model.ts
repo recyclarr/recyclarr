@@ -24,10 +24,6 @@ const WITHOUT_RESULT: Record<string, SyncResultKind> = {
   Skipped: "skipped",
 }
 
-/** Whether a sync waits or runs. */
-export const isActive = (job: SyncJobSummaryResponse) =>
-  job.status === "Pending" || job.status === "Running"
-
 const instanceCount = (n: number) => (n === 1 ? "1 instance" : `${n} instances`)
 
 function row(job: SyncJobSummaryResponse): SyncRow {
