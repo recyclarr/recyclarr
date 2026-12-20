@@ -45,14 +45,6 @@ internal static partial class SyncJobRecordMapper
     [MapperIgnoreTarget(nameof(SyncJobRecord.RequestedInstances))]
     private static partial SyncJobRecord ToRecord(SyncJob job);
 
-    public static partial IQueryable<SyncJobSummary> ProjectToSummary(
-        IQueryable<SyncJobRecord> query
-    );
-
-    // A summary is a deliberate subset of the row, so only its own members must be mapped.
-    [MapperRequiredMapping(RequiredMappingStrategy.Target)]
-    private static partial SyncJobSummary ToSummary(SyncJobRecord record);
-
     // Writes the mutable job state back; identity and the accepted request never change.
     public static void Apply(SyncJob job, SyncJobRecord record)
     {

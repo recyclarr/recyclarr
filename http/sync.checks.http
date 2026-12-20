@@ -4,6 +4,24 @@ GET {{baseUrl}}/api/v1/sync/jobs
 ?? status == 200
 ?? body jobs isArray
 
+{{response
+  const assert = require("assert");
+  const jobs = response.parsedBody.jobs;
+
+  test("each job reports preview and its instance results", () => {
+    for (const job of jobs) {
+      assert.strictEqual(typeof job.preview, "boolean");
+      assert.ok(Array.isArray(job.instanceResults));
+      assert.ok(job.instanceResults.every(i => typeof i.name === "string"));
+    }
+  });
+
+  test("active and skipped jobs have no result", () => {
+    const unfinished = ["Pending", "Running", "Skipped"];
+    assert.ok(jobs.filter(j => unfinished.includes(j.status)).every(j => j.result == null));
+  });
+}}
+
 ###
 
 # @name listSucceededSyncJobs

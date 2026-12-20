@@ -5257,7 +5257,6 @@
           "failed"
         ],
         "type": "string",
-        "description": "The result of a job or of one instance.",
         "x-enumDescriptions": {
           "succeeded": "Every item synced.",
           "partial": "Some items synced and some did not.",
@@ -5394,6 +5393,29 @@
           }
         }
       },
+      "SyncJobInstanceResultResponse": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The instance's current name."
+          },
+          "result": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The result the instance reached, the same value as its `status` in the job's results.\nAbsent until the instance finishes, and for good when the job stopped before or during\nit.",
+                "$ref": "#/components/schemas/SyncCompletionStatus"
+              }
+            ]
+          }
+        }
+      },
       "SyncJobResultsResponse": {
         "required": [
           "id",
@@ -5435,7 +5457,9 @@
           "id",
           "status",
           "trigger",
-          "createdAt"
+          "createdAt",
+          "preview",
+          "instanceResults"
         ],
         "type": "object",
         "properties": {
@@ -5454,6 +5478,28 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "result": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The result the job reached, the same value as the `status` of the job's results. Absent\nwhile the job waits or runs, and for a skipped job.",
+                "$ref": "#/components/schemas/SyncCompletionStatus"
+              }
+            ]
+          },
+          "preview": {
+            "type": "boolean",
+            "description": "True when the job computes changes without applying them."
+          },
+          "instanceResults": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncJobInstanceResultResponse"
+            },
+            "description": "One entry for each instance the job selected, in selection order. Unlike the job\nresource's `progress`, each entry reports the instance's result rather than where it\nstands in the job."
           }
         }
       },

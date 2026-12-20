@@ -5,7 +5,6 @@ using Autofac;
 using Microsoft.Extensions.DependencyInjection;
 using Recyclarr.Server.Features.Sync.CreateJob;
 using Recyclarr.Server.Features.Sync.GetSchedule;
-using Recyclarr.Server.Features.Sync.ListJobs;
 using Recyclarr.Server.Hosting;
 using Recyclarr.Server.Sync;
 using Recyclarr.Server.TestLibrary;
@@ -13,6 +12,7 @@ using Recyclarr.Server.Tests.Reusable;
 using Recyclarr.Sync;
 using Refit;
 using Serilog.Events;
+using GeneratedJobSummary = Recyclarr.Client.V1.SyncJobSummaryResponse;
 using ISyncApi = Recyclarr.Client.V1.ISyncApi;
 
 namespace Recyclarr.Server.Tests.Http;
@@ -284,14 +284,15 @@ internal sealed class ScheduledSyncHttpTest : ServerHttpFixture
         return schedule!;
     }
 
-    private static async Task<IReadOnlyList<SyncJobSummaryResponse>> ListScheduledJobs(
+    private static async Task<IReadOnlyList<GeneratedJobSummary>> ListScheduledJobs(
         HttpClient client
     )
     {
-        var list = await client.GetFromJsonAsync<ListSyncJobsResponse>(
-            new Uri("/api/v1/sync/jobs?trigger=scheduled", UriKind.Relative)
-        );
-        return list!.Jobs;
+        var response = await RestService
+            .For<ISyncApi>(client)
+            .JobsGet(status: null, trigger: "scheduled");
+        response.Content.Should().NotBeNull();
+        return response.Content.Jobs;
     }
 
     /// <summary>
@@ -314,7 +315,7 @@ internal sealed class ScheduledSyncHttpTest : ServerHttpFixture
         await _orchestrator.Started(2);
     }
 
-    private static async Task<SyncJobSummaryResponse> TheOnlyScheduledJob(HttpClient client) =>
+    private static async Task<GeneratedJobSummary> TheOnlyScheduledJob(HttpClient client) =>
         (await ListScheduledJobs(client)).Should().ContainSingle().Subject;
 
     private sealed class RecordingLogger : ILogger

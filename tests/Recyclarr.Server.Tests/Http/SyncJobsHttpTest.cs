@@ -12,7 +12,10 @@ using Recyclarr.Sync.Results;
 using Recyclarr.TrashGuide;
 using Refit;
 using CreateJobEndpoint = Recyclarr.Server.Features.Sync.CreateJob.Endpoint;
+using GeneratedCompletion = Recyclarr.Client.V1.SyncCompletionStatus;
+using GeneratedJobSummary = Recyclarr.Client.V1.SyncJobSummaryResponse;
 using GeneratedProgressStatus = Recyclarr.Client.V1.InstanceProgressStatusResponse;
+using GeneratedRadarrResults = Recyclarr.Client.V1.SyncInstanceResultsResponseRadarr;
 using ISyncApi = Recyclarr.Client.V1.ISyncApi;
 
 namespace Recyclarr.Server.Tests.Http;
@@ -147,6 +150,155 @@ internal sealed class SyncJobsHttpTest : ServerHttpFixture
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
+
+    [Test]
+    public async Task Job_list_reports_the_result_each_job_reached()
+    {
+        var store = Services.GetRequiredService<ISyncJobStore>();
+        var pending = store.CreateManualJob(["waiting"]);
+        var skipped = store.CreateScheduled(
+            new ServerSyncSettings(null, [], Preview: false),
+            ["waiting"],
+            new DateTimeOffset(2026, 10, 5, 0, 0, 0, TimeSpan.Zero)
+        );
+        var running = RunJob(store, ["running"], completed: []);
+        var succeeded = RunJob(store, ["a"], [Completed("a")], SyncJobStatus.Succeeded);
+        var partial = RunJob(store, ["b"], [PartlyCompleted("b")], SyncJobStatus.Partial);
+        var failed = RunJob(store, ["c"], [FailedToComplete("c")], SyncJobStatus.Failed);
+        var stoppedAfterWork = RunJob(
+            store,
+            ["d", "e"],
+            [Completed("d")],
+            SyncJobStatus.Interrupted
+        );
+        var stoppedBeforeWork = RunJob(store, ["f"], completed: [], SyncJobStatus.Interrupted);
+
+        var jobs = await ListJobs();
+
+        jobs.Select(job => (job.Id, job.Result))
+            .Should()
+            .BeEquivalentTo([
+                (pending.Id.Value, (GeneratedCompletion?)null),
+                (skipped.Id.Value, null),
+                (running.Id.Value, null),
+                (succeeded.Id.Value, GeneratedCompletion.Succeeded),
+                (partial.Id.Value, GeneratedCompletion.Partial),
+                (failed.Id.Value, GeneratedCompletion.Failed),
+                (stoppedAfterWork.Id.Value, GeneratedCompletion.Partial),
+                (stoppedBeforeWork.Id.Value, GeneratedCompletion.Failed),
+            ]);
+    }
+
+    [Test]
+    public async Task Job_list_reports_each_instance_result_as_the_job_results_do()
+    {
+        var store = Services.GetRequiredService<ISyncJobStore>();
+        var job = RunJob(
+            store,
+            ["finished", "partial", "stopped", "never-reached"],
+            [Completed("finished"), PartlyCompleted("partial")],
+            SyncJobStatus.Interrupted
+        );
+        using var client = CreateClient();
+
+        var listed = (await ListJobs()).Should().ContainSingle().Which;
+        var results = (await RestService.For<ISyncApi>(client).Results(job.Id.Value)).Content;
+
+        listed
+            .InstanceResults.Select(instance => (instance.Name, instance.Result))
+            .Should()
+            .Equal(
+                ("finished", GeneratedCompletion.Succeeded),
+                ("partial", GeneratedCompletion.Partial),
+                ("stopped", null),
+                ("never-reached", null)
+            );
+        results.Should().NotBeNull();
+        listed.Result.Should().Be(results.Status);
+        listed
+            .InstanceResults.Where(instance => instance.Result is not null)
+            .Select(instance => (instance.Name, instance.Result))
+            .Should()
+            .Equal(
+                results
+                    .Instances.Cast<GeneratedRadarrResults>()
+                    .Select(instance => (instance.Name, (GeneratedCompletion?)instance.Status))
+            );
+    }
+
+    [Test]
+    public async Task Job_list_marks_preview_jobs()
+    {
+        var store = Services.GetRequiredService<ISyncJobStore>();
+        var preview = store.CreateManualJob([], new ServerSyncSettings(null, [], Preview: true));
+        var applied = store.CreateManualJob([]);
+
+        var jobs = await ListJobs();
+
+        jobs.Select(job => (job.Id, job.Preview))
+            .Should()
+            .Equal((preview.Id.Value, true), (applied.Id.Value, false));
+    }
+
+    private async Task<IReadOnlyList<GeneratedJobSummary>> ListJobs()
+    {
+        using var client = CreateClient();
+        var response = await RestService.For<ISyncApi>(client).JobsGet(status: null, trigger: null);
+        response.Content.Should().NotBeNull();
+        return response.Content.Jobs;
+    }
+
+    // Runs a job of `names`, finishes the `completed` instances in order, starts the next one, and
+    // ends with `final` when given; an interrupted job stops its remaining instances.
+    private static SyncJob RunJob(
+        ISyncJobStore store,
+        IReadOnlyList<string> names,
+        IReadOnlyList<SyncInstanceResult> completed,
+        SyncJobStatus? final = null
+    )
+    {
+        var job = store.CreateManualJob(names);
+        store.Update(job.Id, current => current.Status = SyncJobStatus.Running);
+        store.Update(job.Id, current =>
+        {
+            foreach (var result in completed)
+            {
+                current.Progress = current.Progress.Start(result.InstanceName).Complete(result);
+            }
+
+            if (names.Count > completed.Count)
+            {
+                current.Progress = current.Progress.Start(names[completed.Count]);
+            }
+
+            if (final is not { } status)
+            {
+                return;
+            }
+
+            if (status == SyncJobStatus.Interrupted)
+            {
+                current.Progress = current.Progress.Stop();
+            }
+
+            current.Status = status;
+        });
+        return job;
+    }
+
+    private static SyncInstanceResult Completed(string name) =>
+        new(name, SupportedServices.Radarr, []);
+
+    private static SyncInstanceResult PartlyCompleted(string name) =>
+        new(
+            name,
+            SupportedServices.Radarr,
+            [new MediaManagementPipelineResult(SyncResultStatus.Succeeded, settings: null)],
+            fault: new SyncFault($"{name}-fault")
+        );
+
+    private static SyncInstanceResult FailedToComplete(string name) =>
+        new(name, SupportedServices.Radarr, [], fault: new SyncFault($"{name}-fault"));
 
     [Test]
     [Arguments(SyncJobStatus.Pending)]

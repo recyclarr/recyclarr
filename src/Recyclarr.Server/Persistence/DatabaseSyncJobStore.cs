@@ -101,8 +101,19 @@ internal sealed class DatabaseSyncJobStore(
             query = query.Where(x => x.Trigger == trigger);
         }
 
-        return SyncJobRecordMapper
-            .ProjectToSummary(query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id))
+        return query
+            .OrderBy(x => x.CreatedAt)
+            .ThenBy(x => x.Id)
+            .Select(x => new SyncJobSummary(
+                new JobId { Value = x.Id },
+                x.Status,
+                x.Trigger,
+                x.CreatedAt,
+                x.Preview,
+                x.Progress.OrderBy(p => p.Ordinal)
+                    .Select(p => new SyncJobSummaryInstance(p.Instance!.Name, p.Status))
+                    .ToList()
+            ))
             .ToList();
     }
 

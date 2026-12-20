@@ -1,5 +1,6 @@
 using FastEndpoints;
 using Recyclarr.Server.Sync;
+using Recyclarr.Server.Sync.Results;
 
 namespace Recyclarr.Server.Features.Sync.ListJobs;
 
@@ -40,6 +41,18 @@ internal sealed class Endpoint(ISyncJobStore jobStore)
                 Status = j.Status.ToString(),
                 Trigger = j.Trigger.ToString(),
                 CreatedAt = j.CreatedAt,
+                Result = SyncJobResultsResponseMapper.MapJobCompletion(
+                    j.Status,
+                    j.Instances.Select(x => x.Status)
+                ),
+                Preview = j.Preview,
+                InstanceResults = j
+                    .Instances.Select(x => new SyncJobInstanceResultResponse
+                    {
+                        Name = x.Name,
+                        Result = SyncJobResultsResponseMapper.MapInstanceCompletion(x.Status),
+                    })
+                    .ToList(),
             })
             .ToList();
 

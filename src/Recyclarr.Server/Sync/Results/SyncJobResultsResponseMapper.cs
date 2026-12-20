@@ -6,6 +6,7 @@ using Recyclarr.Pipelines.QualityProfile;
 using Recyclarr.Pipelines.QualitySize;
 using Recyclarr.Server.Api;
 using Recyclarr.Server.Features.Sync.GetResults;
+using Recyclarr.Server.Sync.Progress;
 using Recyclarr.Sync.Results;
 using Recyclarr.TrashGuide;
 
@@ -18,7 +19,10 @@ internal static class SyncJobResultsResponseMapper
         new()
         {
             Id = job.Id.Value,
-            Status = MapJobCompletion(job),
+            Status = MapJobCompletion(job.Status, job.Progress.Instances.Select(x => x.Status))
+                ?? throw new InvalidOperationException(
+                    $"Sync job in status {job.Status} has no results"
+                ),
             Instances = job
                 .Progress.Instances.Select(instance => instance.Result)
                 .OfType<SyncInstanceResultsResponse>()
@@ -26,18 +30,43 @@ internal static class SyncJobResultsResponseMapper
             Fault = job.FaultReference is null ? null : new SyncFaultResponse(job.FaultReference),
         };
 
-    private static SyncCompletionStatus MapJobCompletion(SyncJob job) =>
-        job.Status switch
+    /// <summary>
+    /// The result a job reached: null while it waits or runs, and for a skipped job that never
+    /// ran. An interrupted job is partial when any instance finished with changes applied,
+    /// otherwise failed. The job list and the job results both report this value.
+    /// </summary>
+    public static SyncCompletionStatus? MapJobCompletion(
+        SyncJobStatus status,
+        IEnumerable<InstanceProgressStatus> instances
+    ) =>
+        status switch
         {
             SyncJobStatus.Succeeded => SyncCompletionStatus.Succeeded,
             SyncJobStatus.Partial => SyncCompletionStatus.Partial,
             SyncJobStatus.Failed => SyncCompletionStatus.Failed,
-            SyncJobStatus.Interrupted => job.Progress.HasCompletedWork
+            SyncJobStatus.Interrupted => instances.Any(x => x.IsCompletedWork)
                 ? SyncCompletionStatus.Partial
                 : SyncCompletionStatus.Failed,
-            _ => throw new InvalidOperationException(
-                $"Sync job in status {job.Status} has no results"
-            ),
+            SyncJobStatus.Pending or SyncJobStatus.Running or SyncJobStatus.Skipped => null,
+            _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
+        };
+
+    /// <summary>
+    /// The result one instance reached: the same value as its <c>status</c> in the job results.
+    /// Null when the instance has not finished, and for good when the job stopped before or
+    /// during it.
+    /// </summary>
+    public static SyncCompletionStatus? MapInstanceCompletion(InstanceProgressStatus status) =>
+        status switch
+        {
+            InstanceProgressStatus.Succeeded => SyncCompletionStatus.Succeeded,
+            InstanceProgressStatus.Partial => SyncCompletionStatus.Partial,
+            InstanceProgressStatus.Failed => SyncCompletionStatus.Failed,
+            InstanceProgressStatus.Pending
+            or InstanceProgressStatus.Running
+            or InstanceProgressStatus.Interrupted
+            or InstanceProgressStatus.NotRun => null,
+            _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
         };
 
     public static SyncInstanceResultsResponse MapInstance(SyncInstanceResult instance) =>

@@ -25,12 +25,7 @@ internal sealed record ProgressSnapshot
 
     public ImmutableList<InstanceSnapshot> Instances { get; }
 
-    // At least one instance finished with changes applied, so a run that stops early is partial
-    // rather than failed.
-    public bool HasCompletedWork =>
-        Instances.Any(instance =>
-            instance.Status is InstanceProgressStatus.Succeeded or InstanceProgressStatus.Partial
-        );
+    public bool HasCompletedWork => Instances.Any(instance => instance.Status.IsCompletedWork);
 
     public ProgressSnapshot Start(string instanceName) =>
         Update(instanceName, instance =>

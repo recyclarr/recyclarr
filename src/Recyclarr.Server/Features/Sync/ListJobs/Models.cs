@@ -1,6 +1,7 @@
 using FastEndpoints;
 using FluentValidation;
 using Recyclarr.Server.Api;
+using Recyclarr.Server.Features.Sync.GetResults;
 using Recyclarr.Server.Sync;
 
 namespace Recyclarr.Server.Features.Sync.ListJobs;
@@ -35,6 +36,35 @@ internal sealed record SyncJobSummaryResponse
     public required string Trigger { get; init; }
 
     public required DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>
+    /// The result the job reached, the same value as the `status` of the job's results. Absent
+    /// while the job waits or runs, and for a skipped job.
+    /// </summary>
+    public SyncCompletionStatus? Result { get; init; }
+
+    /// <summary>True when the job computes changes without applying them.</summary>
+    public required bool Preview { get; init; }
+
+    /// <summary>
+    /// One entry for each instance the job selected, in selection order. Unlike the job
+    /// resource's `progress`, each entry reports the instance's result rather than where it
+    /// stands in the job.
+    /// </summary>
+    public required IReadOnlyList<SyncJobInstanceResultResponse> InstanceResults { get; init; }
+}
+
+internal sealed record SyncJobInstanceResultResponse
+{
+    /// <summary>The instance's current name.</summary>
+    public required string Name { get; init; }
+
+    /// <summary>
+    /// The result the instance reached, the same value as its `status` in the job's results.
+    /// Absent until the instance finishes, and for good when the job stopped before or during
+    /// it.
+    /// </summary>
+    public SyncCompletionStatus? Result { get; init; }
 }
 
 internal sealed record ListSyncJobsResponse(IReadOnlyList<SyncJobSummaryResponse> Jobs);
