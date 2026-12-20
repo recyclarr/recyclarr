@@ -16,6 +16,17 @@ GET {{baseUrl}}/api/v1/instances
 ?? status == 200
 ?? body instances isArray
 
+{{response
+  const assert = require("assert");
+
+  test("a last sync counts its outcomes by severity when it stored results", () => {
+    const counted = c => ["error", "warning", "info"].every(s => Number.isInteger(c[s]));
+    for (const { lastSync } of response.parsedBody.instances) {
+      assert.ok(lastSync?.outcomeCounts == null || counted(lastSync.outcomeCounts));
+    }
+  });
+}}
+
 ###
 
 # @name getInstance

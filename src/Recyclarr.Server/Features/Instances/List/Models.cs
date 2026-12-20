@@ -1,4 +1,5 @@
 using Recyclarr.Server.Api;
+using Recyclarr.Server.Features.Sync.GetResults;
 using Recyclarr.Server.Instances;
 using Recyclarr.Server.Sync;
 using Recyclarr.Server.Sync.Progress;
@@ -118,6 +119,12 @@ internal sealed record LastSyncResponse
     /// <summary>The Sonarr or Radarr version the sync found; absent when it failed before.</summary>
     public string? ServiceVersion { get; init; }
 
+    /// <summary>
+    /// How many outcomes of each severity the sync's results for the instance hold, the same
+    /// counts the job list reports. Absent when the sync stored no results for the instance.
+    /// </summary>
+    public OutcomeCountsResponse? OutcomeCounts { get; init; }
+
     public static LastSyncResponse From(InstanceLastSync lastSync) =>
         new()
         {
@@ -131,5 +138,6 @@ internal sealed record LastSyncResponse
             },
             Failure = lastSync.Result?.Failure,
             ServiceVersion = lastSync.ServiceVersion,
+            OutcomeCounts = lastSync.OutcomeCounts,
         };
 }

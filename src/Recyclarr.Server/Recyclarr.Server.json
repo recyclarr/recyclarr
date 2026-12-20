@@ -3260,6 +3260,17 @@
               "string"
             ],
             "description": "The Sonarr or Radarr version the sync found; absent when it failed before."
+          },
+          "outcomeCounts": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "How many outcomes of each severity the sync's results for the instance hold, the same\ncounts the job list reports. Absent when the sync stored no results for the instance.",
+                "$ref": "#/components/schemas/OutcomeCountsResponse"
+              }
+            ]
           }
         },
         "description": "The latest finished sync of an instance."

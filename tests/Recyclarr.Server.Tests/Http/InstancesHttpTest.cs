@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NSubstitute.ExceptionExtensions;
 using Recyclarr.Compatibility;
 using Recyclarr.Compatibility.Radarr;
+using Recyclarr.Pipelines.CustomFormat;
 using Recyclarr.Server.Api;
 using Recyclarr.Server.Features.Diagnostics.List;
 using Recyclarr.Server.Features.Instances;
@@ -19,6 +20,7 @@ using Recyclarr.Server.Features.Instances.List;
 using Recyclarr.Server.Features.Instances.Test;
 using Recyclarr.Server.Features.Instances.TestSaved;
 using Recyclarr.Server.Features.Instances.Update;
+using Recyclarr.Server.Features.Sync.GetResults;
 using Recyclarr.Server.Instances;
 using Recyclarr.Server.Persistence;
 using Recyclarr.Server.Sync;
@@ -387,6 +389,34 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
                     LastSync = new { JobId = finished.Value },
                 }
             );
+    }
+
+    [Test]
+    public async Task Last_sync_counts_the_outcomes_of_its_results()
+    {
+        using var client = CreateClient();
+        await Create(client, "films");
+        Complete(
+            new SyncInstanceResult(
+                "films",
+                SupportedServices.Radarr,
+                [
+                    new CustomFormatPipelineResult(
+                        completedResources: 1,
+                        incompleteResources: 0,
+                        [new EmptyCustomFormatGroupOutcome("Empty", "empty-group")],
+                        [],
+                        []
+                    ),
+                ]
+            )
+        );
+
+        var lastSync = (await List(client)).Single().LastSync;
+
+        lastSync
+            .Should()
+            .BeEquivalentTo(new { OutcomeCounts = new OutcomeCountsResponse(0, 1, 0) });
     }
 
     [Test]

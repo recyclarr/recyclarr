@@ -230,6 +230,7 @@ internal sealed class DatabaseSyncJobStore(
                 x.Job.FinishedAt,
                 x.Status,
                 x.ResultJson,
+                StoredOutcomeCounts(x.ErrorCount, x.WarningCount, x.InfoCount),
                 x.ServiceVersion
             ))
             .ToList();
@@ -263,6 +264,7 @@ internal sealed class DatabaseSyncJobStore(
             finishedAt,
             latest.Status,
             latest.ResultJson is null ? null : StoredInstanceResult.Deserialize(latest.ResultJson),
+            latest.OutcomeCounts,
             latest.ServiceVersion
         );
     }
@@ -275,6 +277,7 @@ internal sealed class DatabaseSyncJobStore(
         DateTimeOffset? FinishedAt,
         InstanceProgressStatus Status,
         string? ResultJson,
+        OutcomeCountsResponse? OutcomeCounts,
         string? ServiceVersion
     );
 

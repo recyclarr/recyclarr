@@ -67,13 +67,15 @@ internal sealed record InstanceSyncState(JobId? ActiveJob, InstanceLastSync? Las
 
 /// <summary>
 /// One instance's latest finished sync, from the job <see cref="JobId"/>.
-/// <see cref="Result"/> is its stored result; <see cref="ServiceVersion"/> is null when the run
-/// failed before it detected the version.
+/// <see cref="Result"/> is its stored result and <see cref="OutcomeCounts"/> that result's
+/// outcome counts, both null when no result was stored; <see cref="ServiceVersion"/> is null when
+/// the run failed before it detected the version.
 /// </summary>
 internal sealed record InstanceLastSync(
     JobId JobId,
     DateTimeOffset FinishedAt,
     InstanceProgressStatus Status,
     SyncInstanceResultsResponse? Result,
+    OutcomeCountsResponse? OutcomeCounts,
     string? ServiceVersion
 );
