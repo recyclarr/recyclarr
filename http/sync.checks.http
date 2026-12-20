@@ -20,6 +20,13 @@ GET {{baseUrl}}/api/v1/sync/jobs
     const unfinished = ["Pending", "Running", "Skipped"];
     assert.ok(jobs.filter(j => unfinished.includes(j.status)).every(j => j.result == null));
   });
+
+  test("each instance with a result counts its outcomes by severity", () => {
+    const counted = c => ["error", "warning", "info"].every(s => Number.isInteger(c[s]));
+    for (const i of jobs.flatMap(j => j.instanceResults).filter(i => i.result != null)) {
+      assert.ok(i.outcomeCounts == null || counted(i.outcomeCounts));
+    }
+  });
 }}
 
 ###

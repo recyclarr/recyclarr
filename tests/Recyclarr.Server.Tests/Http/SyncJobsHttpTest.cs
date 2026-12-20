@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using FastEndpoints;
 using Microsoft.Extensions.DependencyInjection;
+using Recyclarr.Pipelines.CustomFormat;
 using Recyclarr.Pipelines.MediaManagement;
 using Recyclarr.Server.Features.Sync.CreateJob;
 using Recyclarr.Server.Sync;
@@ -14,6 +15,7 @@ using Refit;
 using CreateJobEndpoint = Recyclarr.Server.Features.Sync.CreateJob.Endpoint;
 using GeneratedCompletion = Recyclarr.Client.V1.SyncCompletionStatus;
 using GeneratedJobSummary = Recyclarr.Client.V1.SyncJobSummaryResponse;
+using GeneratedOutcomeCounts = Recyclarr.Client.V1.OutcomeCountsResponse;
 using GeneratedProgressStatus = Recyclarr.Client.V1.InstanceProgressStatusResponse;
 using GeneratedRadarrResults = Recyclarr.Client.V1.SyncInstanceResultsResponseRadarr;
 using ISyncApi = Recyclarr.Client.V1.ISyncApi;
@@ -239,6 +241,53 @@ internal sealed class SyncJobsHttpTest : ServerHttpFixture
             .InstanceResults.Select(instance => (instance.Name, instance.Result))
             .Should()
             .Equal(("failed", GeneratedCompletion.Failed), ("running", null), ("pending", null));
+    }
+
+    [Test]
+    public async Task Job_list_counts_each_outcome_of_each_finished_instance()
+    {
+        var store = Services.GetRequiredService<ISyncJobStore>();
+        var finished = new SyncInstanceResult(
+            "finished",
+            SupportedServices.Radarr,
+            [
+                new CustomFormatPipelineResult(
+                    completedResources: 2,
+                    incompleteResources: 1,
+                    [
+                        new CustomFormatDuplicateNameOutcome("Dupe", ["dupe-1", "dupe-2"]),
+                        new EmptyCustomFormatGroupOutcome("Empty", "empty-group"),
+                        new CustomFormatAdoptedOutcome(new CustomFormatIdentity("cf-1", "One"), 1),
+                        new CustomFormatAdoptedOutcome(new CustomFormatIdentity("cf-2", "Two"), 2),
+                    ],
+                    [],
+                    []
+                ),
+            ],
+            planningOutcomes:
+            [
+                new CustomFormatGroupRequiredItemSelectedPlanningOutcome("group", "required-cf"),
+            ]
+        );
+        RunJob(store, ["finished", "running"], [finished]);
+
+        var listed = (await ListJobs()).Should().ContainSingle().Which;
+
+        listed
+            .InstanceResults.Select(instance => (instance.Name, instance.OutcomeCounts))
+            .Should()
+            .BeEquivalentTo([
+                (
+                    "finished",
+                    new GeneratedOutcomeCounts
+                    {
+                        Error = 1,
+                        Warning = 1,
+                        Info = 3,
+                    }
+                ),
+                ("running", null),
+            ]);
     }
 
     [Test]

@@ -60,6 +60,12 @@ internal sealed class SyncJobInstanceRecord
     // The name stored inside it is replaced with the instance's current name when read.
     public string? ResultJson { get; set; }
 
+    // Outcome counts of ResultJson by severity, stored so job listings need not read the result;
+    // null exactly when ResultJson is.
+    public int? ErrorCount { get; set; }
+    public int? WarningCount { get; set; }
+    public int? InfoCount { get; set; }
+
     // The Sonarr or Radarr version the run detected; null before detection finished.
     public string? ServiceVersion { get; set; }
 }

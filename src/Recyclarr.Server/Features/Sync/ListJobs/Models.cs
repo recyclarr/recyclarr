@@ -65,6 +65,12 @@ internal sealed record SyncJobInstanceResultResponse
     /// it.
     /// </summary>
     public SyncCompletionStatus? Result { get; init; }
+
+    /// <summary>
+    /// How many outcomes of each severity the instance's results hold. Present exactly when the
+    /// job's results include the instance.
+    /// </summary>
+    public OutcomeCountsResponse? OutcomeCounts { get; init; }
 }
 
 internal sealed record ListSyncJobsResponse(IReadOnlyList<SyncJobSummaryResponse> Jobs);

@@ -51,6 +51,7 @@ internal sealed class Endpoint(ISyncJobStore jobStore)
                     {
                         Name = x.Name,
                         Result = SyncJobResultsResponseMapper.MapInstanceCompletion(x.Status),
+                        OutcomeCounts = x.OutcomeCounts,
                     })
                     .ToList(),
             })

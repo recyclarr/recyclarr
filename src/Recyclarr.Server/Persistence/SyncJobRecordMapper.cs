@@ -69,6 +69,12 @@ internal static partial class SyncJobRecordMapper
 
     [MapperRequiredMapping(RequiredMappingStrategy.Source)]
     [MapProperty(nameof(InstanceSnapshot.Result), nameof(SyncJobInstanceRecord.ResultJson))]
+    [MapPropertyFromSource(nameof(SyncJobInstanceRecord.ErrorCount), Use = nameof(ErrorCountOf))]
+    [MapPropertyFromSource(
+        nameof(SyncJobInstanceRecord.WarningCount),
+        Use = nameof(WarningCountOf)
+    )]
+    [MapPropertyFromSource(nameof(SyncJobInstanceRecord.InfoCount), Use = nameof(InfoCountOf))]
     [MapperIgnoreSource(nameof(InstanceSnapshot.Name))]
     private static partial void ApplyInstance(
         InstanceSnapshot snapshot,
@@ -105,6 +111,12 @@ internal static partial class SyncJobRecordMapper
         progress.Instances.Select((snapshot, ordinal) => ToRow(snapshot, ordinal)).ToList();
 
     [MapProperty(nameof(InstanceSnapshot.Result), nameof(SyncJobInstanceRecord.ResultJson))]
+    [MapPropertyFromSource(nameof(SyncJobInstanceRecord.ErrorCount), Use = nameof(ErrorCountOf))]
+    [MapPropertyFromSource(
+        nameof(SyncJobInstanceRecord.WarningCount),
+        Use = nameof(WarningCountOf)
+    )]
+    [MapPropertyFromSource(nameof(SyncJobInstanceRecord.InfoCount), Use = nameof(InfoCountOf))]
     [MapperIgnoreSource(nameof(InstanceSnapshot.Name))]
     [MapperIgnoreTarget(nameof(SyncJobInstanceRecord.JobId))]
     [MapperIgnoreTarget(nameof(SyncJobInstanceRecord.Job))]
@@ -121,4 +133,13 @@ internal static partial class SyncJobRecordMapper
 
     private static SyncInstanceResultsResponse ToResult(string json) =>
         StoredInstanceResult.Deserialize(json);
+
+    private static int? ErrorCountOf(InstanceSnapshot snapshot) => CountsOf(snapshot)?.Error;
+
+    private static int? WarningCountOf(InstanceSnapshot snapshot) => CountsOf(snapshot)?.Warning;
+
+    private static int? InfoCountOf(InstanceSnapshot snapshot) => CountsOf(snapshot)?.Info;
+
+    private static OutcomeCountsResponse? CountsOf(InstanceSnapshot snapshot) =>
+        snapshot.Result is { } result ? OutcomeCountsResponse.Of(result) : null;
 }

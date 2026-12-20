@@ -15,12 +15,12 @@ partial class ServerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207032059_AddSignInModes";
+    public override string LastMigrationId => "20261220192502_AddSyncJobOutcomeCounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
-        modelBuilder.HasAnnotation("ProductVersion", "11.0.0");
+        modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
 
         modelBuilder.Entity("Recyclarr.Server.Persistence.ApiInstanceRecord", b =>
             {
@@ -124,6 +124,12 @@ partial class ServerDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Ordinal")
                     .HasColumnType("INTEGER");
 
+                b.Property<int?>("ErrorCount")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int?>("InfoCount")
+                    .HasColumnType("INTEGER");
+
                 b.Property<int>("InstanceId")
                     .HasColumnType("INTEGER");
 
@@ -136,6 +142,9 @@ partial class ServerDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Status")
                     .IsRequired()
                     .HasColumnType("TEXT");
+
+                b.Property<int?>("WarningCount")
+                    .HasColumnType("INTEGER");
 
                 b.HasKey("JobId", "Ordinal");
 

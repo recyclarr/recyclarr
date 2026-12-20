@@ -15,6 +15,24 @@ internal enum OutcomeSeverity
 }
 
 /// <summary>
+/// How many outcomes of each severity an instance's results hold, counting every outcome on its
+/// own (planning and pipeline outcomes alike). A failure or fault that stopped the instance is not
+/// an outcome and is not counted.
+/// </summary>
+internal sealed record OutcomeCountsResponse(int Error, int Warning, int Info)
+{
+    public static OutcomeCountsResponse Of(SyncInstanceResultsResponse result)
+    {
+        var severities = result.AllOutcomes().Select(x => x.Severity).ToList();
+        return new OutcomeCountsResponse(
+            Error: severities.Count(x => x == OutcomeSeverity.Error),
+            Warning: severities.Count(x => x == OutcomeSeverity.Warning),
+            Info: severities.Count(x => x == OutcomeSeverity.Info)
+        );
+    }
+}
+
+/// <summary>
 /// The resource an outcome is about. `trashId`, `name`, or both are present.
 /// </summary>
 internal sealed record OutcomeSubjectResponse

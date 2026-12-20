@@ -99,16 +99,38 @@ internal abstract record SyncInstanceResultsResponse
     /// pipeline of the instance.
     /// </summary>
     public IReadOnlyList<OutcomeResponse> PlanningOutcomes { get; init; } = [];
+
+    /// <summary>Every outcome the instance reported: planning outcomes, then each pipeline's.</summary>
+    public IEnumerable<OutcomeResponse> AllOutcomes() =>
+        PlanningOutcomes.Concat(PipelineOutcomes());
+
+    protected abstract IEnumerable<OutcomeResponse> PipelineOutcomes();
 }
 
 internal sealed record SonarrInstanceResultsResponse : SyncInstanceResultsResponse
 {
     public required SonarrPipelinesResponse Pipelines { get; init; }
+
+    protected override IEnumerable<OutcomeResponse> PipelineOutcomes() =>
+        [
+            .. Pipelines.CustomFormats?.Outcomes ?? [],
+            .. Pipelines.QualityProfiles?.Outcomes ?? [],
+            .. Pipelines.QualitySizes?.Outcomes ?? [],
+            .. Pipelines.Naming?.Outcomes ?? [],
+        ];
 }
 
 internal sealed record RadarrInstanceResultsResponse : SyncInstanceResultsResponse
 {
     public required RadarrPipelinesResponse Pipelines { get; init; }
+
+    protected override IEnumerable<OutcomeResponse> PipelineOutcomes() =>
+        [
+            .. Pipelines.CustomFormats?.Outcomes ?? [],
+            .. Pipelines.QualityProfiles?.Outcomes ?? [],
+            .. Pipelines.QualitySizes?.Outcomes ?? [],
+            .. Pipelines.Naming?.Outcomes ?? [],
+        ];
 }
 
 /// <summary>

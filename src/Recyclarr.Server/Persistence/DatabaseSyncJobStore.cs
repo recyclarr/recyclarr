@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Recyclarr.Server.Features.Sync.GetResults;
 using Recyclarr.Server.Instances;
 using Recyclarr.Server.Sync;
 using Recyclarr.Server.Sync.Progress;
@@ -111,7 +112,11 @@ internal sealed class DatabaseSyncJobStore(
                 x.CreatedAt,
                 x.Preview,
                 x.Progress.OrderBy(p => p.Ordinal)
-                    .Select(p => new SyncJobSummaryInstance(p.Instance!.Name, p.Status))
+                    .Select(p => new SyncJobSummaryInstance(
+                        p.Instance!.Name,
+                        p.Status,
+                        StoredOutcomeCounts(p.ErrorCount, p.WarningCount, p.InfoCount)
+                    ))
                     .ToList()
             ))
             .ToList();
@@ -272,6 +277,16 @@ internal sealed class DatabaseSyncJobStore(
         string? ResultJson,
         string? ServiceVersion
     );
+
+    // The three columns are null together, exactly when the row has no result.
+    private static OutcomeCountsResponse? StoredOutcomeCounts(
+        int? error,
+        int? warning,
+        int? info
+    ) =>
+        error is { } e && warning is { } w && info is { } i
+            ? new OutcomeCountsResponse(e, w, i)
+            : null;
 
     private IReadOnlyDictionary<string, int> InstanceIds(SyncJob job) =>
         instances.Ensure(job.Request.Instances.Concat(job.Progress.Instances.Select(x => x.Name)));

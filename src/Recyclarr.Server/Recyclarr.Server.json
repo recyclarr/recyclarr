@@ -3573,6 +3573,29 @@
         },
         "description": "A resource in Sonarr or Radarr; `serviceId` is its ID there."
       },
+      "OutcomeCountsResponse": {
+        "required": [
+          "error",
+          "warning",
+          "info"
+        ],
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warning": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "info": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "How many outcomes of each severity an instance's results hold, counting every outcome on its\nown (planning and pipeline outcomes alike). A failure or fault that stopped the instance is not\nan outcome and is not counted."
+      },
       "OutcomeResponse": {
         "required": [
           "code",
@@ -5411,6 +5434,17 @@
               {
                 "description": "The result the instance reached, the same value as its `status` in the job's results.\nAbsent until the instance finishes, and for good when the job stopped before or during\nit.",
                 "$ref": "#/components/schemas/SyncCompletionStatus"
+              }
+            ]
+          },
+          "outcomeCounts": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "How many outcomes of each severity the instance's results hold. Present exactly when the\njob's results include the instance.",
+                "$ref": "#/components/schemas/OutcomeCountsResponse"
               }
             ]
           }
