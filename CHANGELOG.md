@@ -11,8 +11,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Web UI: Sync history page in the sidebar that lists past syncs, including scheduled and CLI syncs,
   and opens each one's results
+- Web UI: Overview, Sync history, and Sync results show an icon after a sync's result when the sync
+  reported warnings or notes; hovering it gives their counts
 - API: The sync job list reports each job's result, whether it is a preview, and the result of each
-  instance
+  instance with its count of errors, warnings, and notes
+- API: The instance list reports the count of errors, warnings, and notes of each instance's last
+  sync
 - Server: OIDC sign-in callback address `/auth/oidc/callback`, outside the versioned API, so a
   future API version never changes the address you register with your identity provider
 
