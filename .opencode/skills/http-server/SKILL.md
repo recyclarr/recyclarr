@@ -54,6 +54,8 @@ Routes under `/api`:
   not masked.
 - An outcome appears under the resource it affects, even when repeated; responses never reference
   resources elsewhere by identity (ADR-016).
+- Responses carry data, never one client's display choices: grouping, merging, or summarizing
+  items for display belongs to clients, and any count counts the items the API reports (ADR-016).
 
 ## API Evolution
 
@@ -81,7 +83,7 @@ An operation that outlives its request is a job resource, never an action (ADR-0
 - The snapshot is cumulative (per-instance, per-operation); a slow or skipped poll loses nothing
 - Polling only; no SSE
 - Large result payloads belong on a sub-resource (`GET .../jobs/{id}/results`), never on the polled
-  job resource (ADR-016); DTOs are shaped for what consumers render, not mirrors of domain types
+  job resource (ADR-016); DTOs carry the data consumers need, not mirrors of domain types
 - Result value objects hold only plan state; identity and reason sit beside them (ADR-016)
 - "Is one running" = filter the jobs collection, never a singleton status resource
 

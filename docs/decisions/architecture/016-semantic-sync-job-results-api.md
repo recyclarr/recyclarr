@@ -67,6 +67,11 @@ refers to a resource elsewhere in the response by identity. One instance-level s
 that affects several quality profiles, such as the instance `quality_definition` on Sonarr v5,
 appears under each affected profile; profiles that use their own source show nothing.
 
+The API MUST report each outcome on its own and MUST count separate outcomes wherever it gives
+counts. Merging, grouping, or summarizing outcomes for display (for example, one line for many
+adopted custom formats) is each client's presentation choice; no response shape, count, or order may
+depend on it.
+
 The response does not include request settings, progress snapshots, full Sonarr or Radarr resources,
 values outside the resources Recyclarr manages, or raw Core models.
 
@@ -108,6 +113,8 @@ messages, stack traces, or C# type names.
 - A typed variant or named collection per outcome: each new outcome changes the schema, and an older
   client that switches over variants fails on one it does not know.
 - Outcomes without a server `message`: a client that does not know a code has nothing to show.
+- Outcomes grouped by the server, or counts of grouped lines: one client's wording choice becomes an
+  API contract that every client must follow, and changing it breaks them.
 - An open enum on `code` (known values or any string): the C# and TypeScript client generators
   handle it poorly, and API reference pages show it as a choice between two types.
 - Changed values only: a client checking a planned profile against a policy must also read the
@@ -135,3 +142,4 @@ messages, stack traces, or C# type names.
 - 2026-11-12: Value objects hold only plan state; identity and reason sit beside them.
 - 2026-12-02: `message` becomes an English fallback; clients may word outcomes from code and data.
 - 2026-12-03: The OpenAPI document lists every code with its meaning.
+- 2026-12-20: The API reports and counts each outcome separately; grouping is presentation.
