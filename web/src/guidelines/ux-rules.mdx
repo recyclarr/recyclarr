@@ -39,8 +39,8 @@ up.
   as data to `PageHeader`, which decides how they look. A status fact, such as a sync's result,
   takes the color and icon of its status badge. A fact that cannot load is left out; an alert on the
   page says what did not load.
-- Form buttons (Save, Cancel) sit at the end of their form, whether the form is on a page, in a
-  panel, or in a dialog. They never go in the page header.
+- Form buttons (Save, Cancel) sit at the end of their form, whether the form is on a page or in a
+  side panel. They never go in the page header.
 - Content sits on the page background, divided by section headings and space. A `Card` holds one
   item the user acts on as a whole, such as an instance and its actions, never a section, a list, or
   a table. Cards of one kind form a grid that starts at one column and adds columns as the screen
@@ -105,6 +105,10 @@ Each page takes its shape from what the user comes to it for, never from a gener
   or more sections, Collapse all sits directly above them; there is no Expand all.
 - A list ordered by time groups its rows under day headings ("Today", "Yesterday", "Mon 14 Dec"),
   and each row shows its clock time.
+- Two or more messages of the same kind about different items, such as custom formats that already
+  existed, show as one line that counts them ("Recyclarr now manages 65 custom formats that already
+  existed in Radarr"). A Show list button under it opens a side panel with a table of the items. A
+  message of a kind that appears once keeps its own line.
 
 ## Links and buttons
 
@@ -117,6 +121,31 @@ Each page takes its shape from what the user comes to it for, never from a gener
 - Every control outside a sentence (link, button, toggle) can be tapped across at least 24 pixels of
   height, and about 44 on touch screens, even when it looks like plain text. Padding grows the tap
   area without changing the look.
+
+## Dialogs and side panels
+
+Choose where content opens by what the user does with it:
+
+- In place, under the row or line that opens it: details only some users need, a few lines or rows
+  long. This is the default.
+- Side panel (`Sheet`): one item or one long list the user reads or edits while the page stays
+  behind it, such as an instance's form or the full list behind a one-line summary.
+- Dialog (`AlertDialog`): a short decision the user must make before going on, such as confirming a
+  Delete (Destructive actions). Never for reading content, lists, tables, or forms.
+- Its own page: work with several steps, or content worth linking to.
+
+Every dialog and side panel:
+
+- Opens alone. The one exception is a dialog that confirms an action taken in a side panel.
+- Has a visible title and a visible close or Cancel button.
+- Is built from the catalog's `Sheet` or `AlertDialog`. They move focus inside on open, keep Tab
+  inside, close on Escape, return focus to the control that opened them, and block the page behind.
+  Never build an overlay another way.
+- Keeps its title and buttons in place when its content is taller than the screen; only the body
+  scrolls.
+
+Content the user reads never scrolls up and down in a box inside the page; a long list goes in a
+side panel or on its own page.
 
 ## Text
 

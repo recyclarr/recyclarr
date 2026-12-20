@@ -24,11 +24,22 @@ import {
   type ResourceTypeKey,
 } from "@/lib/resource-types"
 
-/** One problem the sync reported, with the item it is about when it names one. */
+import {
+  groupOutcomes,
+  type OutcomeList,
+  type OutcomePlace,
+} from "./outcome-groups"
+
+/**
+ * One problem the sync reported, with the item it is about when it names one. A problem with a
+ * `list` stands for many outcomes of one code; its message says how many, and the list names
+ * each one.
+ */
 export type ResultProblem = {
   severity: OutcomeSeverity
   subject?: string
   message: string
+  list?: OutcomeList
 }
 
 export type ChangeAction = "created" | "updated" | "deleted"
@@ -116,11 +127,20 @@ export const actionCount = (
 export const counted = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`
 
-const fromOutcome = (o: OutcomeResponse): ResultProblem => ({
-  severity: o.severity,
-  subject: o.subject?.name ?? undefined,
-  message: o.message,
-})
+/** The problems of `outcomes`, with many outcomes of one code grouped (`groupOutcomes`). */
+const fromOutcomes = (
+  outcomes: OutcomeResponse[],
+  place: OutcomePlace
+): ResultProblem[] =>
+  groupOutcomes(outcomes, place).map((g) =>
+    "outcome" in g
+      ? {
+          severity: g.outcome.severity,
+          subject: g.outcome.subject?.name ?? undefined,
+          message: g.outcome.message,
+        }
+      : { severity: g.severity, message: g.summary, list: g.list }
+  )
 
 const ACTIONS: Partial<Record<ResourceAction, ChangeAction>> = {
   create: "created",
@@ -264,7 +284,8 @@ type AnyPipeline = {
 }
 
 function resourceTypeViews(
-  result: SyncInstanceResultsResponse
+  result: SyncInstanceResultsResponse,
+  place: OutcomePlace
 ): ResourceTypeView[] {
   const keys = Object.keys(RESOURCE_TYPES) as ResourceTypeKey[]
   return keys.flatMap((key) => {
@@ -276,7 +297,7 @@ function resourceTypeViews(
         title: RESOURCE_TYPES[key],
         kind: pipeline.status === "blocked" ? "skipped" : pipeline.status,
         problems: [
-          ...(pipeline.outcomes ?? []).map(fromOutcome),
+          ...fromOutcomes(pipeline.outcomes ?? [], place),
           ...blockedNote(pipeline.blockedBy),
         ],
         ...resourceTypeChanges(key, result.pipelines),
@@ -303,7 +324,10 @@ function instanceLine(resourceTypes: ResourceTypeView[]) {
 }
 
 /** Problems about the whole instance: Sonarr or Radarr unusable, an error, or its settings. */
-function instanceProblems(result: SyncInstanceResultsResponse) {
+function instanceProblems(
+  result: SyncInstanceResultsResponse,
+  place: OutcomePlace
+) {
   return [
     ...(result.failure
       ? [
@@ -316,20 +340,24 @@ function instanceProblems(result: SyncInstanceResultsResponse) {
     ...(result.fault
       ? [{ severity: "error" as const, message: faultReason(result.fault) }]
       : []),
-    ...(result.planningOutcomes ?? []).map(fromOutcome),
+    ...fromOutcomes(result.planningOutcomes ?? [], place),
   ]
 }
 
 function finishedInstance(
   result: SyncInstanceResultsResponse
 ): InstanceResultView {
-  const resourceTypes = resourceTypeViews(result)
+  const place = {
+    instance: result.name,
+    service: SERVICE_NAMES[result.service],
+  }
+  const resourceTypes = resourceTypeViews(result, place)
   return {
     name: result.name,
-    service: SERVICE_NAMES[result.service],
+    service: place.service,
     kind: result.status,
     line: instanceLine(resourceTypes),
-    problems: instanceProblems(result),
+    problems: instanceProblems(result, place),
     resourceTypes,
   }
 }

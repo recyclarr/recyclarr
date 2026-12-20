@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test"
 
 import { AppFrame } from "@/components/app-frame"
 import {
+  ADOPTED_RESULTS,
   FAULTED_JOB,
   FAULTED_RESULTS,
   finishedJob,
@@ -395,6 +396,28 @@ export const NothingChanged = meta.story({
     await expect(
       radarrKids.queryByRole("button", { name: /Collapse all/ })
     ).toBeNull()
+  },
+})
+
+/**
+ * A first sync that took over what the instance already had. The 65 custom formats read as one
+ * note with a Show list button; the lone quality profile keeps its own note.
+ */
+export const ManyAdopted = meta.story({
+  beforeEach: serving(finishedJob(ADOPTED_RESULTS), ADOPTED_RESULTS),
+  play: async ({ canvas }) => {
+    const radarr = await detail(canvas, "radarr")
+    await expect(
+      radarr.getByText(
+        "Recyclarr now manages 65 custom formats that already existed in Radarr."
+      )
+    ).toBeVisible()
+    await expect(
+      radarr.getAllByRole("button", { name: "Show list" })
+    ).toHaveLength(1)
+    await expect(
+      radarr.getByText(/Quality profile 'UHD Bluray \+ WEB'/)
+    ).toBeVisible()
   },
 })
 

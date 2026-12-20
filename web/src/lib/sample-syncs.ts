@@ -126,6 +126,36 @@ function outcome(
   }
 }
 
+/** A stand-in for a guide trash ID: 32 hex digits derived from `name`. */
+function fakeTrashId(name: string) {
+  let hash = 2166136261
+  let id = ""
+  while (id.length < 32) {
+    for (const ch of name + id.length) {
+      hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0
+    }
+    id += hash.toString(16).padStart(8, "0")
+  }
+  return id.slice(0, 32)
+}
+
+/** The note that a `kind` resource that already existed in the service is now managed. */
+function adopted(
+  name: string,
+  serviceId: number,
+  kind: "customFormat" | "qualityProfile" = "customFormat"
+): OutcomeResponse {
+  return {
+    code:
+      kind === "customFormat" ? "customFormatAdopted" : "qualityProfileAdopted",
+    severity: "info",
+    blocking: false,
+    message: `${kind === "customFormat" ? "Custom Format" : "Quality profile"} '${name}' (${fakeTrashId(name)}) already existed in the service (ID ${serviceId}); Recyclarr now manages it`,
+    subject: { kind, name, trashId: fakeTrashId(name) },
+    data: { serviceId },
+  }
+}
+
 const cfPipeline = (
   p: Partial<CustomFormatPipelineResponse>
 ): CustomFormatPipelineResponse => ({
@@ -672,6 +702,43 @@ export const NOTHING_CHANGED_RESULTS: SyncJobResultsResponse = {
             action: "unchanged",
             propersAndRepacks: planned("doNotPrefer", "doNotPrefer", false),
           },
+        },
+      },
+    },
+  ],
+}
+
+const ADOPTED_FORMATS = [
+  ...new Set([...UHD_UNCHANGED, ...FIRST_SYNC_FORMATS]),
+].slice(0, 65)
+
+const ADOPTED_PROFILES = ["UHD Bluray + WEB"]
+
+/**
+ * The first sync of an instance that already had the guide's custom formats and profile:
+ * Recyclarr takes over 65 custom formats and 1 quality profile, and changes nothing.
+ */
+export const ADOPTED_RESULTS: SyncJobResultsResponse = {
+  id: JOB_ID,
+  status: "succeeded",
+  instances: [
+    {
+      service: "radarr",
+      name: "radarr",
+      status: "succeeded",
+      pipelines: {
+        customFormats: cfPipeline({
+          items: formats(ADOPTED_FORMATS, "unchanged"),
+          outcomes: ADOPTED_FORMATS.map((name, i) => adopted(name, i + 1)),
+        }),
+        qualityProfiles: {
+          status: "succeeded",
+          items: ADOPTED_PROFILES.map((name) =>
+            profile(name, "unchanged", { qualities: 30, scores: 48 })
+          ),
+          outcomes: ADOPTED_PROFILES.map((name, i) =>
+            adopted(name, i + 7, "qualityProfile")
+          ),
         },
       },
     },
