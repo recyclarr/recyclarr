@@ -1,6 +1,8 @@
 import { PowerOff } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
+import { LabelTag, type Label } from "@/components/label-tag"
+
+const DISABLED_LABEL: Label = { text: "Disabled", icon: PowerOff }
 
 /**
  * Marks an instance that scheduled syncs and Sync all skip. It labels a setting, not a sync status,
@@ -9,9 +11,5 @@ import { Badge } from "@/components/ui/badge"
  */
 export function InstanceDisabledBadge(props: { enabled: boolean }) {
   if (props.enabled) return null
-  return (
-    <Badge variant="outline">
-      <PowerOff /> Disabled
-    </Badge>
-  )
+  return <LabelTag label={DISABLED_LABEL} />
 }

@@ -1,10 +1,9 @@
 import type { ReactNode } from "react"
-import type { LucideIcon } from "lucide-react"
 
 import { cn } from "cn"
 
+import { LabelTag, type Label } from "./label-tag"
 import { STATUS_TONES, type StatusTone } from "./status-badge"
-import { Badge } from "./ui/badge"
 import { Skeleton } from "./ui/skeleton"
 
 /**
@@ -60,17 +59,16 @@ function Facts(props: { facts: PageFact[] }) {
  * such as counts and the next sync; a status, such as a sync's result, is a fact with a `tone`. Leave
  * out a fact whose data cannot load; an alert on the page says why. Add a `description` only when
  * the title alone does not say what the page covers; never repeat the title in it. `label` is a
- * quiet gray tag beside the title for a mode that changes how to read the whole page, such as a
+ * `LabelTag` beside the title for a mode that changes how to read the whole page, such as a
  * preview sync; never a status.
  */
 export function PageHeader(props: {
   title: string
   facts?: PageFact[]
   description?: string
-  label?: { text: string; icon: LucideIcon }
+  label?: Label
   actions?: ReactNode
 }) {
-  const { label } = props
   return (
     <header className="flex flex-col gap-4 border-b pb-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -79,12 +77,7 @@ export function PageHeader(props: {
             <h1 className="font-heading text-2xl font-semibold">
               {props.title}
             </h1>
-            {label && (
-              <Badge variant="outline">
-                <label.icon aria-hidden />
-                {label.text}
-              </Badge>
-            )}
+            {props.label && <LabelTag label={props.label} />}
           </div>
           {props.facts && props.facts.length > 0 && (
             <Facts facts={props.facts} />

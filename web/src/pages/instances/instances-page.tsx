@@ -14,10 +14,10 @@ import {
 } from "@/api/generated/recyclarr"
 import { InstanceDisabledBadge } from "@/components/instance-disabled-badge"
 import { InstanceStatusBadge } from "@/components/instance-status-badge"
+import { LabelTag, type Label } from "@/components/label-tag"
 import { MessageAlert } from "@/components/message-alert"
 import { PageHeader } from "@/components/page-header"
 import { SyncLabel } from "@/components/sync-label"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -46,6 +46,8 @@ import {
 
 import { DeleteInstanceDialog } from "./delete-instance-dialog"
 import { InstanceFormSheet, type FormTarget } from "./instance-form-sheet"
+
+const YAML_LABEL: Label = { text: "YAML", icon: Lock }
 
 /**
  * One instance: its name, service, status badge, and a Disabled badge under the status when it is
@@ -88,9 +90,7 @@ function InstanceCard(props: {
       <CardContent className="min-h-6 text-sm text-muted-foreground">
         {fromYaml && (
           <span className="flex min-w-0 items-center gap-2">
-            <Badge variant="outline">
-              <Lock /> YAML
-            </Badge>
+            <LabelTag label={YAML_LABEL} />
             <span
               title={instance.file ?? undefined}
               className="min-w-0 truncate"

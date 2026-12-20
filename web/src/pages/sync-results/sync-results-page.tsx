@@ -1,6 +1,5 @@
 import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { Eye } from "lucide-react"
 
 import { cn } from "cn"
 
@@ -15,6 +14,7 @@ import {
   ExpandableList,
   type ExpandableItem,
 } from "@/components/expandable-list"
+import { PREVIEW_LABEL } from "@/components/label-tag"
 import { ListDetail, type ListDetailItem } from "@/components/list-detail"
 import { ROW_SURFACE } from "@/components/list-row"
 import { MessageAlert } from "@/components/message-alert"
@@ -418,8 +418,6 @@ export function SyncResultsPage(props: {
     </Page>
   )
 }
-
-const PREVIEW_LABEL = { text: "Preview", icon: Eye }
 
 function Page(props: {
   facts?: PageFact[]
