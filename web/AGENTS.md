@@ -13,8 +13,10 @@ Build UI only from these sources; read them instead of guessing:
   needs a component the catalog lacks, add it to the catalog with stories first.
   - `src/components/ui/`: primitives, mostly shadcn/ui, with no knowledge of Recyclarr.
   - `src/components/`: Recyclarr parts used by more than one page or by the app frame.
-  - `src/pages/`: one page per file. A page with parts of its own gets a folder holding the page,
-    its parts, and their stories (`src/pages/instances/`).
+  - `src/pages/`: one page per file. A page with any file of its own beyond its stories (parts,
+    helper modules, fixtures) gets a folder holding all of them (`src/pages/instances/`).
+- Helper modules (`*.ts`) sit beside the one page or component that uses them; once a second one
+  needs a helper, it moves to `src/lib/`.
 - Theme tokens: `src/index.css`. Lint rejects raw colors, arbitrary values, and inline styles.
 - Storybook tools: `npx storybook tools --help` lists them (component docs, story IDs, story tests,
   preview URLs). Do not follow Storybook's agent guidance (`npx storybook skills`, next-step hints
