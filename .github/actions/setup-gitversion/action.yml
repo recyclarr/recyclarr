@@ -15,7 +15,7 @@ runs:
       uses: gittools/actions/gitversion/setup@389fe43e6b0189b98c40c43553070ac029304635 # v5.0.0
       with:
         # renovate: datasource=github-tags depName=GitTools/GitVersion
-        versionSpec: 7.0.1
+        versionSpec: 7.0.2
 
     - name: Determine Version
       uses: gittools/actions/gitversion/execute@389fe43e6b0189b98c40c43553070ac029304635 # v5.0.0
