@@ -40,13 +40,6 @@ branch on the source, except to decide whether a write is allowed.
 - A write may omit the instance API key to keep the stored key. Keys never appear in responses
   (ADR-012).
 
-### Settings the API cannot set yet
-
-Until the API covers a configuration section, an API instance leaves it unset, and an unset section
-MUST NOT change anything on that instance's service during a sync. This is the same rule Recyclarr
-applies everywhere: it does not touch what it does not own. If a section cannot meet this rule, API
-instances start disabled and stay out of syncs until the API covers that section.
-
 ### Storage limits
 
 - Instance API keys are stored in plain text in the server database, the same exposure as YAML
@@ -66,10 +59,6 @@ instances start disabled and stay out of syncs until the API covers that section
 
 ## Consequences
 
-- Connection checks and clash checks run on the domain model. Checks of a configuration section that
-  only YAML can set run on the YAML form; each moves to the domain model when the API can set its
-  section.
-- Every configuration section the API adds must define what an unset value does.
 - A user who adds instances in the UI needs a persistent server. `recyclarr sync` without a server
   address starts an ephemeral server and does not see them.
 - If the database ever leaves the server's control (backups, exports), stored keys need encryption.
@@ -77,3 +66,4 @@ instances start disabled and stay out of syncs until the API covers that section
 ## History
 
 - 2026-11-30: API instances join YAML instances in one pool and one domain model.
+- 2026-12-20: Dropped the interim rules for sections the API cannot set yet.
