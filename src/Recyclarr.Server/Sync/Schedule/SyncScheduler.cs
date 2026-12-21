@@ -49,7 +49,7 @@ internal sealed class SyncScheduler(
         while (next is { } occurrence)
         {
             await WaitUntilAsync(occurrence, stoppingToken);
-            await TriggerAsync(occurrence);
+            await TriggerAsync(occurrence, stoppingToken);
             next = schedule.Value.NextOccurrence(time.GetUtcNow());
         }
 
@@ -65,15 +65,15 @@ internal sealed class SyncScheduler(
         }
     }
 
-    // A failed occurrence must not end the schedule.
+    // A failed occurrence must not end the schedule; shutdown does.
     [SuppressMessage("Design", "CA1031:Do not catch general exception types")]
-    private async Task TriggerAsync(DateTimeOffset occurrence)
+    private async Task TriggerAsync(DateTimeOffset occurrence, CancellationToken ct)
     {
         try
         {
-            await trigger.TriggerAsync(occurrence);
+            await trigger.TriggerAsync(occurrence, ct);
         }
-        catch (Exception e)
+        catch (Exception e) when (e is not OperationCanceledException)
         {
             log.Error(e, "Scheduled sync at {Occurrence} failed to start", occurrence);
         }

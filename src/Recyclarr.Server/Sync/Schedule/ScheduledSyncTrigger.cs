@@ -5,6 +5,7 @@ namespace Recyclarr.Server.Sync.Schedule;
 /// <summary>
 /// Handles one schedule occurrence: queues a sync of every enabled instance, or records the
 /// occurrence as skipped when another job is pending or running. A skipped occurrence never runs.
+/// Instances come from the configuration with every edit saved before the occurrence.
 /// </summary>
 internal sealed class ScheduledSyncTrigger(
     ILogger log,
@@ -13,9 +14,9 @@ internal sealed class ScheduledSyncTrigger(
     SyncJobLauncher launcher
 )
 {
-    public async Task TriggerAsync(DateTimeOffset occurrence)
+    public async Task TriggerAsync(DateTimeOffset occurrence, CancellationToken ct)
     {
-        var configuration = resources.Current.Configuration;
+        var configuration = await resources.LatestConfigurationAsync(ct);
         if (configuration.Instances.Count == 0)
         {
             log.Warning(

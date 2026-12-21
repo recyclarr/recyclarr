@@ -32,6 +32,8 @@ internal sealed class Endpoint(
             s.Description =
                 "Creates a sync job for the selected instances and queues it. Jobs run one at "
                 + "a time, oldest first, so a new job stays `Pending` while another job runs. "
+                + "Instances are selected from the server's configuration after it loads every "
+                + "configuration file edit saved before the request. "
                 + "Poll the URL in the `Location` header to follow the job. When no instances "
                 + "are named, the job skips disabled instances and instances that are left out "
                 + "of syncs because their configuration is invalid. Named disabled instances run.";
@@ -52,7 +54,7 @@ internal sealed class Endpoint(
 
     public override async Task HandleAsync(CreateSyncJobRequest req, CancellationToken ct)
     {
-        var configuration = resources.Current.Configuration;
+        var configuration = await resources.LatestConfigurationAsync(ct);
         if (configuration.States.Count == 0)
         {
             AddError(

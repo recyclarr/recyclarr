@@ -31,8 +31,9 @@ _Avoid_: auth method, login type
 confirms who the user is for OIDC sign-in. It never decides how long a Recyclarr session lives.
 _Avoid_: IdP, SSO provider, auth server
 
-**Sync request**: A request to create a sync job. It selects instances from the server's loaded
-configuration; selectors that match no loaded instance are client errors.
+**Sync request**: A request to create a sync job, from a client or the schedule. It selects
+instances from the server's configuration, including every YAML edit saved before the request;
+selectors that match no configured instance are client errors.
 
 **Sync result**: A terminal account of a sync run, instance, or pipeline. It contains a status,
 outcomes, and deltas.

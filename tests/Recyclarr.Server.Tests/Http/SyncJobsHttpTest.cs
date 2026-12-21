@@ -1,10 +1,13 @@
 using System.IO.Abstractions;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using FastEndpoints;
 using Microsoft.Extensions.DependencyInjection;
 using Recyclarr.Pipelines.CustomFormat;
 using Recyclarr.Pipelines.MediaManagement;
+using Recyclarr.Server.Features.Diagnostics.List;
+using Recyclarr.Server.Features.Instances.List;
 using Recyclarr.Server.Features.Sync.CreateJob;
 using Recyclarr.Server.Sync;
 using Recyclarr.Server.TestLibrary;
@@ -27,6 +30,11 @@ namespace Recyclarr.Server.Tests.Http;
 // directly.
 internal sealed class SyncJobsHttpTest : ServerHttpFixture
 {
+    private static readonly JsonSerializerOptions ApiJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+    };
+
     [Test]
     public async Task Created_job_is_retrievable_from_its_location_header()
     {
@@ -469,7 +477,7 @@ internal sealed class SyncJobsHttpTest : ServerHttpFixture
     }
 
     [Test]
-    public async Task Configuration_edited_after_startup_is_not_used()
+    public async Task Instance_added_to_yaml_before_the_request_can_be_named()
     {
         var config = Paths.ConfigDirectory.File("recyclarr.yml");
         Fs.AddFile(
@@ -496,12 +504,66 @@ internal sealed class SyncJobsHttpTest : ServerHttpFixture
             )
         );
 
-        var response = await client.PostAsJsonAsync(
-            new Uri("/api/v1/sync/jobs", UriKind.Relative),
-            new CreateSyncJobRequest { Instances = ["edited-instance"] }
+        var (response, created) = await client.POSTAsync<
+            CreateJobEndpoint,
+            CreateSyncJobRequest,
+            CreateSyncJobResponse
+        >(new CreateSyncJobRequest { Instances = ["edited-instance"] });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var job = (await RestService.For<ISyncApi>(client).JobsGet(created.Id)).Content;
+        job.Should().NotBeNull();
+        job.Instances.Should().Equal("edited-instance");
+    }
+
+    [Test]
+    public async Task Invalid_edit_before_the_request_keeps_the_last_good_settings()
+    {
+        var config = Paths.ConfigDirectory.File("recyclarr.yml");
+        Fs.AddFile(
+            config,
+            new MockFileData(
+                """
+                radarr:
+                  movies:
+                    base_url: http://localhost:7878
+                    api_key: asdf
+                """
+            )
+        );
+        using var client = CreateClient();
+        Fs.AddFile(
+            config,
+            new MockFileData(
+                """
+                radarr:
+                  movies:
+                    base_url: http://localhost:7878
+                    api_key: ''
+                """
+            )
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var response = await client.PostAsJsonAsync(
+            new Uri("/api/v1/sync/jobs", UriKind.Relative),
+            new CreateSyncJobRequest { Instances = ["movies"] }
+        );
+
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var instances = await client.GetFromJsonAsync<ListInstancesResponse>(
+            new Uri("/api/v1/instances", UriKind.Relative),
+            ApiJson
+        );
+        instances!.Instances.Should().ContainSingle().Which.Status.Should().Be("changeRejected");
+        var diagnostics = await client.GetFromJsonAsync<ListDiagnosticsResponse>(
+            new Uri("/api/v1/diagnostics", UriKind.Relative),
+            ApiJson
+        );
+        diagnostics!
+            .Diagnostics.Should()
+            .ContainSingle()
+            .Which.Id.Should()
+            .Be("instanceChangeRejected:movies");
     }
 
     [Test]

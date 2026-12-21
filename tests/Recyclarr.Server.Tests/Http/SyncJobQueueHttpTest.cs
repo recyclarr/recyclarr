@@ -66,6 +66,32 @@ internal sealed class SyncJobQueueHttpTest : ServerHttpFixture
         _orchestrator.MaxConcurrentRuns.Should().Be(1);
     }
 
+    // A running sync holds guide data, which once kept edits from loading until it finished.
+    [Test]
+    public async Task Request_during_a_running_sync_can_name_an_instance_added_to_yaml()
+    {
+        using var client = CreateClient();
+        await CreateJob(client, "first");
+        await _orchestrator.Started("first");
+        Fs.AddFile(
+            Paths.YamlConfigDirectory.File("added.yml"),
+            new MockFileData(
+                """
+                radarr:
+                  added:
+                    base_url: http://added:7878
+                    api_key: asdf
+                """
+            )
+        );
+
+        await CreateJob(client, "added");
+        _orchestrator.ReleaseAll();
+        await _orchestrator.Started("added");
+
+        _orchestrator.RunOrder.Should().Equal("first", "added");
+    }
+
     [Test]
     public async Task Job_that_cannot_be_queued_fails()
     {

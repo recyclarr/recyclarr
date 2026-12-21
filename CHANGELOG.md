@@ -22,6 +22,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Sync: A sync uses every YAML edit saved before it was started, from the web UI, the CLI, or the
+  schedule, instead of waiting for the server's once-a-minute check for changed files
 - Web UI: Sync results lists the instances beside the results of the one you pick, with every
   resource type open. Two or more notes of the same kind, such as custom formats Recyclarr now
   manages, show as one line with a button that lists them

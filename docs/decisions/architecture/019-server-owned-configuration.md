@@ -29,8 +29,9 @@ read) follows both the files and provider data, and only instances that validate
   runs. Content comparison works on bind mounts and network shares, where file change notifications
   are unreliable. A change resolves the configuration again and publishes it under the instance
   rules below. Errors are logged once; the server resolves again only after the inputs change again.
-- A sync MAY also check the configuration inputs when it starts, in addition to the scheduled check,
-  so it runs with the latest edits.
+- Each sync request, from a client or the schedule, also checks the configuration inputs before it
+  selects instances, so a sync uses every edit saved before it was requested. The check reads
+  provider data without changing it, so it runs while another sync holds that data.
 - Each resource refresh that changes provider data resolves the configuration again; a provider
   update that makes a valid instance invalid is reverted (ADR-031).
 - `settings.yml` and environment variables require a restart: they select the providers and schedule
@@ -106,8 +107,9 @@ files. Instances that clients change through the API are API instances (ADR-041)
 ## Consequences
 
 - Administrators see configuration problems as soon as the server starts or an edit is checked.
-- A configuration edit applies within about one refresh tick when no reader holds provider data; a
-  sync in progress keeps the configuration it started with.
+- A sync request uses every configuration edit saved before it. Other readers, such as the instance
+  list, see an edit within about one refresh tick when no reader holds provider data. A sync in
+  progress keeps the configuration it started with.
 - An invalid instance affects only itself. Diagnostics do not change the exit code (ADR-035), so a
   CLI `sync` on an ephemeral server with a broken instance syncs the others and exits 0.
 - A provider update that breaks an instance is logged and reverted; the server keeps running.
@@ -126,3 +128,4 @@ files. Instances that clients change through the API are API instances (ADR-041)
   instances become a second source (ADR-041).
 - 2026-12-19: Checking configuration inputs when a sync starts is allowed beside the scheduled
   check.
+- 2026-12-20: Every sync request checks configuration inputs before it selects instances.

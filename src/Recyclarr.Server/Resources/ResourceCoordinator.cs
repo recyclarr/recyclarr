@@ -40,6 +40,12 @@ internal enum RefreshMode
 /// other providers are kept. Instances are judged one at a time by <see cref="InstancePool"/>, so
 /// no instance problem stops startup or blocks other instances.
 /// </para>
+/// <para>
+/// Sync requests run the same configuration check through <see cref="LatestConfigurationAsync"/>
+/// under a read lease, so it runs beside a sync in progress. Checks run one at a time under their
+/// own gate, which is taken before the publish gate; a refresh holds the write lock, so no check
+/// runs beside it.
+/// </para>
 /// </remarks>
 internal sealed class ResourceCoordinator(
     ILogger log,
@@ -69,6 +75,9 @@ internal sealed class ResourceCoordinator(
     // writes. Each holds it from reading the published configuration to replacing it, so neither
     // publishes over the other's change. Readers never take it; they read one snapshot reference.
     private readonly System.Threading.Lock _publishGate = new();
+
+    // Serializes configuration checks, which read and replace the accepted inputs below.
+    private readonly System.Threading.Lock _configCheckGate = new();
 
     private IReadOnlyList<IResourceSource>? _sources;
     private volatile ResourceSnapshot? _current;
@@ -105,6 +114,19 @@ internal sealed class ResourceCoordinator(
         }
 
         return new ResourceLease(_lock, _current);
+    }
+
+    /// <summary>
+    /// The published configuration after loading every configuration edit saved before the call
+    /// (ADR-019), for sync requests. Unchanged inputs load nothing; an edit that fails its checks
+    /// is handled as on a refresh, so the configuration returned keeps the last good instances.
+    /// </summary>
+    public async Task<ServerConfiguration> LatestConfigurationAsync(CancellationToken ct)
+    {
+        using var lease = await AcquireReadAsync(ct);
+        var guide = lease.Snapshot.Guide;
+        ResolveEditedConfiguration(() => guide);
+        return Current.Configuration;
     }
 
     public async Task RefreshAsync(RefreshMode mode, CancellationToken ct)
@@ -148,7 +170,7 @@ internal sealed class ResourceCoordinator(
             cleanup.CleanupOrphans(sources.SelectMany(s => s.Roots));
         }
 
-        ResolveEditedConfiguration(sources);
+        ResolveEditedConfiguration(() => GuideIndex.Build(sources));
 
         foreach (var source in sources)
         {
@@ -157,27 +179,31 @@ internal sealed class ResourceCoordinator(
     }
 
     // Discovery and hashes are taken before resolving, so an edit made during the resolve differs
-    // from what is recorded here and is picked up by the next check.
-    private void ResolveEditedConfiguration(IReadOnlyList<IResourceSource> sources)
+    // from what is recorded here and is picked up by the next check. The guide is built only when
+    // the configuration is resolved.
+    private void ResolveEditedConfiguration(Func<GuideIndex> guide)
     {
-        var discovered = configInputs.Discover();
-        var inputs = configInputs.Capture(discovered.Concat(_recordedInputs));
-        if (_current is not null && inputs.Equals(_acceptedInputs))
+        lock (_configCheckGate)
         {
-            return;
-        }
+            var discovered = configInputs.Discover();
+            var inputs = configInputs.Capture(discovered.Concat(_recordedInputs));
+            if (_current is not null && inputs.Equals(_acceptedInputs))
+            {
+                return;
+            }
 
-        var configEdited = _current is not null;
-        var resolved = Resolve(sources);
-        lock (_publishGate)
-        {
-            Publish(resolved, Merge(resolved));
-        }
+            var configEdited = _current is not null;
+            var resolved = Resolve(guide());
+            lock (_publishGate)
+            {
+                Publish(resolved, Merge(resolved));
+            }
 
-        _acceptedInputs = configInputs.Capture(discovered.Concat(_recordedInputs), inputs);
-        if (configEdited)
-        {
-            log.Information("Configuration changed and was reloaded");
+            _acceptedInputs = configInputs.Capture(discovered.Concat(_recordedInputs), inputs);
+            if (configEdited)
+            {
+                log.Information("Configuration changed and was reloaded");
+            }
         }
     }
 
@@ -196,7 +222,7 @@ internal sealed class ResourceCoordinator(
         }
 
         var name = source.Config.Name;
-        var resolved = Resolve(sources);
+        var resolved = Resolve(GuideIndex.Build(sources));
         List<InstanceState> broken;
         lock (_publishGate)
         {
@@ -611,12 +637,11 @@ internal sealed class ResourceCoordinator(
         );
     }
 
-    // Configuration is resolved in its own scope bound to the new guide data, so template includes
-    // read that data and diagnostics from earlier loads are not repeated. The scope's recorder
-    // holds the inputs this resolve read.
-    private ResolvedConfiguration Resolve(IReadOnlyList<IResourceSource> sources)
+    // Configuration is resolved in its own scope bound to the given guide data, so template
+    // includes read that data and diagnostics from earlier loads are not repeated. The scope's
+    // recorder holds the inputs this resolve read.
+    private ResolvedConfiguration Resolve(GuideIndex guide)
     {
-        var guide = GuideIndex.Build(sources);
         using var resolveScope = scope.BeginLifetimeScope(c =>
             c.RegisterInstance(ResourceScope.For(guide))
         );
