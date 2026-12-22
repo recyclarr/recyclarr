@@ -12,6 +12,7 @@ import {
   type DiagnosticResponse,
   type InstanceResponse,
 } from "@/api/generated/recyclarr"
+import { DeleteDialog } from "@/components/delete-dialog"
 import { InstanceDisabledBadge } from "@/components/instance-disabled-badge"
 import { InstanceStatusBadge } from "@/components/instance-status-badge"
 import { LabelTag, YAML_LABEL } from "@/components/label-tag"
@@ -44,7 +45,6 @@ import {
   SERVICE_NAMES,
 } from "@/lib/instance-display"
 
-import { DeleteInstanceDialog } from "./delete-instance-dialog"
 import { InstanceFormSheet, type FormTarget } from "./instance-form-sheet"
 
 /**
@@ -364,12 +364,13 @@ export function InstancesPage(props: {
           .filter((n) => n !== editedName)}
         onSaved={saved}
       />
-      <DeleteInstanceDialog
+      <DeleteDialog
         name={deleteName}
+        result="This removes it from your config."
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
-        remove={(name) => instancesDelete(name)}
-        onDeleted={deleted}
+        remove={() => instancesDelete(deleteName)}
+        onDeleted={() => deleted(deleteName)}
       />
     </div>
   )

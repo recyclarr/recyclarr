@@ -3,7 +3,7 @@ import type {
   GuideGroup,
   ProfileRef,
 } from "@/lib/guide-config"
-import { counted } from "@/lib/guide-config"
+import { lossText } from "@/lib/guide-config"
 
 /** A custom format the user added by itself, and the profiles that use it; none is allowed. */
 export type FormatUse = { id: string; profiles: string[] }
@@ -41,7 +41,7 @@ export type CustomFormatsView = {
 export const formatField = (id: string) => `format:${id}`
 export const groupField = (id: string) => `group:${id}`
 
-/** What a profile loses when it stops using an item, such as "Removes 2 custom scores". */
+/** What the named profile loses when it stops using the item. */
 export function lossWarning(
   customizations: Customization[],
   itemId: string,
@@ -50,12 +50,7 @@ export function lossWarning(
   const found = customizations.find(
     (c) => c.itemId === itemId && c.profileId === profileId
   )
-  if (!found) return undefined
-  const parts = [
-    ...(found.scores > 0 ? [counted(found.scores, "custom score")] : []),
-    ...(found.exclusions > 0 ? [counted(found.exclusions, "exclusion")] : []),
-  ]
-  return parts.length > 0 ? `Removes ${parts.join(" and ")}` : undefined
+  return found && lossText(found.scores, found.exclusions)
 }
 
 /** The items with `next` in place of the one with its ID. */

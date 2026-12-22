@@ -41,6 +41,15 @@ export function splitGuideName(name: string) {
 export const counted = (count: number, noun: string) =>
   `${count} ${noun}${count === 1 ? "" : "s"}`
 
+/** What a profile loses when it stops using an item, such as "Removes 2 custom scores". */
+export function lossText(scores: number, exclusions: number) {
+  const parts = [
+    ...(scores > 0 ? [counted(scores, "custom score")] : []),
+    ...(exclusions > 0 ? [counted(exclusions, "exclusion")] : []),
+  ]
+  return parts.length > 0 ? `Removes ${parts.join(" and ")}` : undefined
+}
+
 /** `ids` with one turned on or off, in the order of `all`, so undoing a change restores the list. */
 export function toggled(
   all: { id: string }[],

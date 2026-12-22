@@ -34,13 +34,13 @@ const ITEMS = [
 ]
 
 /** The split with its picked item held in state, as a page holds it in its address. */
-function Split(props: { picked?: string }) {
+function Split(props: { picked?: string; items?: ListDetailItem[] }) {
   const [picked, setPicked] = useState(props.picked)
   return (
     <ListDetail
       label="Instances"
       backLabel="All instances"
-      items={ITEMS}
+      items={props.items ?? ITEMS}
       picked={picked}
       onPick={setPicked}
     />
@@ -99,6 +99,21 @@ export const Picked = meta.story({
   play: async ({ canvas }) => {
     await expect(
       canvas.getByRole("heading", { level: 2, name: "sonarr-main" })
+    ).toBeVisible()
+  },
+})
+
+/** The list marks an item whose details hold settings with errors. */
+export const Errors = meta.story({
+  args: {
+    items: [
+      { key: "general", name: "General", content: <p>The name.</p> },
+      { key: "sizes", name: "Sizes", errors: 2, content: <p>The sizes.</p> },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("button", { name: "Sizes 2 errors" })
     ).toBeVisible()
   },
 })

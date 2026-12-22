@@ -1,7 +1,9 @@
 import { useState } from "react"
 import { LoaderCircle } from "lucide-react"
 
-import { MessageAlert } from "@/components/message-alert"
+import { errorMessage } from "@/lib/instance-display"
+
+import { MessageAlert } from "./message-alert"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -10,21 +12,21 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
-
-import { errorMessage } from "@/lib/instance-display"
+} from "./ui/alert-dialog"
+import { Button } from "./ui/button"
 
 /**
- * Asks the user to confirm deleting an instance. The dialog stays open while the delete runs and
- * when it fails, so the failure shows beside the action that caused it.
+ * Asks the user to confirm deleting an item, such as an instance or a quality profile (UX rules,
+ * Destructive actions). `result` says what deleting it does. The dialog stays open while the
+ * delete runs and when it fails, so the failure shows beside the action that caused it.
  */
-export function DeleteInstanceDialog(props: {
+export function DeleteDialog(props: {
   name: string
+  result: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  remove: (name: string) => Promise<unknown>
-  onDeleted: (name: string) => void
+  remove: () => Promise<unknown>
+  onDeleted: () => void
 }) {
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string>()
@@ -39,8 +41,8 @@ export function DeleteInstanceDialog(props: {
     setDeleting(true)
     setError(undefined)
     try {
-      await props.remove(props.name)
-      props.onDeleted(props.name)
+      await props.remove()
+      props.onDeleted()
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -53,9 +55,7 @@ export function DeleteInstanceDialog(props: {
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {props.name}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This removes it from your config.
-          </AlertDialogDescription>
+          <AlertDialogDescription>{props.result}</AlertDialogDescription>
         </AlertDialogHeader>
         {error && (
           <MessageAlert

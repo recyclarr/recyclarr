@@ -19,15 +19,17 @@ export type SaveProblem = {
  *
  * Settings are checked with `validate` when the user saves, then again on each change. `onSave`
  * resolves to the problems the server reported, none when it stored the value; a server problem
- * about a field clears when the user changes that field.
+ * about a field clears when the user changes that field. `onFailed` gets the problems of a save
+ * that stored nothing, whether `validate` or the server found them.
  */
 export function useConfigForm<T>(options: {
   saved: T
   validate?: (value: T) => SaveProblem[]
   onSave: (value: T) => Promise<SaveProblem[]>
   onSaved?: () => void
+  onFailed?: (problems: SaveProblem[]) => void
 }) {
-  const { validate, onSave, onSaved } = options
+  const { validate, onSave, onSaved, onFailed } = options
   const [base, setBase] = useState(options.saved)
   const [value, setValue] = useState(options.saved)
   const [checking, setChecking] = useState(false)
@@ -58,11 +60,17 @@ export function useConfigForm<T>(options: {
     clearProblems()
   }
 
+  function fail(found: SaveProblem[]) {
+    setFailures((n) => n + 1)
+    onFailed?.(found)
+  }
+
   async function save() {
     clearProblems()
-    if (validate && validate(value).length > 0) {
+    const invalid = validate?.(value) ?? []
+    if (invalid.length > 0) {
       setChecking(true)
-      setFailures((n) => n + 1)
+      fail(invalid)
       return
     }
     setSaving(true)
@@ -70,7 +78,7 @@ export function useConfigForm<T>(options: {
     setSaving(false)
     if (reported.length > 0) {
       setServerProblems(reported)
-      setFailures((n) => n + 1)
+      fail(reported)
       return
     }
     setBase(value)

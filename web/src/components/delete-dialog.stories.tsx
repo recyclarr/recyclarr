@@ -2,11 +2,11 @@ import { expect, fn, userEvent, waitFor, within } from "storybook/test"
 
 import { body, shown, type PlayContext } from "@/lib/story-queries"
 
-import preview from "../../../.storybook/preview"
-import { DeleteInstanceDialog } from "./delete-instance-dialog"
+import preview from "../../.storybook/preview"
+import { DeleteDialog } from "./delete-dialog"
 
 const meta = preview.meta({
-  component: DeleteInstanceDialog,
+  component: DeleteDialog,
   parameters: {
     docs: {
       // The dialog covers the page, so each story gets its own frame
@@ -15,6 +15,7 @@ const meta = preview.meta({
   },
   args: {
     name: "radarr-4k",
+    result: "This removes it from your config.",
     open: true,
     onOpenChange: fn(),
     remove: fn(async () => undefined),
@@ -33,12 +34,15 @@ async function confirm(context: PlayContext) {
   return dialog
 }
 
-/** The confirmation names the instance. */
+/** The confirmation names the item and says what deleting it does. */
 export const Default = meta.story({
   play: async (context) => {
     const dialog = await dialogOf(context)
     await expect(
       dialog.getByRole("heading", { name: "Delete radarr-4k?" })
+    ).toBeVisible()
+    await expect(
+      dialog.getByText("This removes it from your config.")
     ).toBeVisible()
   },
 })
@@ -59,9 +63,7 @@ export const Deleting = meta.story({
 export const Deleted = meta.story({
   play: async (context) => {
     await confirm(context)
-    await waitFor(() =>
-      expect(context.args.onDeleted).toHaveBeenCalledWith("radarr-4k")
-    )
+    await waitFor(() => expect(context.args.onDeleted).toHaveBeenCalled())
   },
 })
 

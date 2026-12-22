@@ -65,15 +65,18 @@ export function ConfigForm<T>(props: {
   const { failures } = form
   const element = useRef<HTMLFormElement>(null)
 
-  // Each failed save moves the focus to its first error: the alert, a field, or a marked row
+  // Each failed save moves the focus to its first error: the alert, a field, or a marked row. The
+  // page may first have to show the part that holds it, so this runs until it finds one.
+  const focused = useRef(0)
   useEffect(() => {
-    if (failures === 0) return
-    element.current
-      ?.querySelector<HTMLElement>(
-        "[data-save-failed], [aria-invalid=true], [data-invalid=true]"
-      )
-      ?.focus()
-  }, [failures])
+    if (focused.current === failures) return
+    const error = element.current?.querySelector<HTMLElement>(
+      "[data-save-failed], [aria-invalid=true], [data-invalid=true]"
+    )
+    if (!error) return
+    focused.current = failures
+    error.focus()
+  })
 
   return (
     <form

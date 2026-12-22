@@ -5,6 +5,7 @@ import { cn } from "cn"
 
 import type { OutcomeCountsResponse } from "@/api/generated/recyclarr"
 
+import { ErrorMark } from "./error-mark"
 import { RowContent, ROW_INTERACTIVE, ROW_SURFACE } from "./list-row"
 import { OutcomeIcon } from "./outcome-icon"
 import { Button } from "./ui/button"
@@ -14,13 +15,15 @@ import { Button } from "./ui/button"
  * `OutcomeIcon` for its `outcomes`. The detail pane shows the name as a heading with the status,
  * then `line` (such as counts, which say what the icon marks), then `content`. `action`, such as a
  * link to the item's own page, keeps a fixed place: the header's top right on a wide page, the
- * back button's line on a narrow one.
+ * back button's line on a narrow one. `errors` counts the settings in the detail that have an error;
+ * the list marks them, since the messages show only in the detail.
  */
 export type ListDetailItem = {
   key: string
   name: string
-  status: ReactNode
+  status?: ReactNode
   outcomes?: OutcomeCountsResponse
+  errors?: number
   line?: ReactNode
   action?: ReactNode
   content: ReactNode
@@ -63,6 +66,7 @@ function ItemButton(props: {
             <>
               {item.status}
               <OutcomeIcon outcomes={item.outcomes} />
+              <ErrorMark count={item.errors ?? 0} />
             </>
           }
         />
@@ -87,6 +91,8 @@ function Detail(props: {
     <section aria-labelledby={id} className="flex min-w-0 flex-col gap-4">
       <div className="flex items-center justify-between gap-4 @3xl:hidden">
         <Button
+          // The split can sit inside a form
+          type="button"
           variant="ghost"
           size="sm"
           className="-ml-2"
