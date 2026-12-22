@@ -107,9 +107,8 @@ Each page takes its shape from what the user comes to it for, never from a gener
 - A list ordered by time groups its rows under day headings ("Today", "Yesterday", "Mon 14 Dec"),
   and each row shows its clock time.
 - Two or more messages of the same kind about different items, such as custom formats that already
-  existed, show as one line that counts them ("Recyclarr now manages 65 custom formats that already
-  existed in Radarr"). A Show list button under it opens a side panel with a table of the items. A
-  message of a kind that appears once keeps its own line.
+  existed, show as one line that counts them. A Show list button under it opens a side panel with a
+  table of the items. A message of a kind that appears once keeps its own line.
 
 ## Links and buttons
 
@@ -150,6 +149,12 @@ side panel or on its own page.
 
 ## Text
 
+- Use the fewest words that are still clear where they appear. Prefer a word, a count, or a short
+  phrase to a sentence: "5 unchanged", not "5 items already matched and did not change". Leave out
+  what the layout, the heading, or the control already tells the user.
+- Write a sentence only for what a phrase cannot say: a cause, a consequence, or what to do next.
+  Keep it to one short sentence for each.
+- Cut words, never facts the user needs: an alert about a failed sync says what failed.
 - Say each fact once per screen. Text never repeats what a badge, label, title, or heading on the
   same screen already says, such as a line "Some changes were not applied" beside a Partial badge.
 - A description under a title, in a card, panel, dialog, or link, appears only when it adds what the
