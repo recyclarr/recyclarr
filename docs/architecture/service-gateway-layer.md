@@ -207,27 +207,27 @@ Cross-cutting concerns live in `DelegatingHandler` subclasses, configured once p
 
 ### Named clients
 
-| Client      | Handlers             | Primary handler config                 |
-| ----------- | -------------------- | -------------------------------------- |
-| `"servarr"` | `HttpLoggingHandler` | No redirects; SSL bypass (conditional) |
-| `"apprise"` | `HttpLoggingHandler` | (default)                              |
+| Client      | Handlers                                       | Primary handler config                           |
+| ----------- | ---------------------------------------------- | ------------------------------------------------ |
+| `"servarr"` | `ServarrRedirectHandler`, `HttpLoggingHandler` | No automatic redirects; SSL bypass (conditional) |
+| `"apprise"` | `HttpLoggingHandler`                           | (default)                                        |
 
 ### Handler pipeline (servarr)
 
 ```txt
-HttpLoggingHandler -> HttpClientHandler -> network
+ServarrRedirectHandler -> HttpLoggingHandler -> HttpClientHandler -> network
 ```
 
+- **ServarrRedirectHandler**: Follows a 307 or 308 redirect on the same host and logs a warning.
+  Sonarr and Radarr send one when `base_url` lacks their URL base; the warning names the missing
+  part. Any other redirect is not followed and fails the instance as `ServiceRedirectedFailure`: a
+  redirect to another host would send the API key there, a 301 or 302 can turn a create request into
+  a read, and one that puts the URL base in front of a wrong `base_url` path leads to a web page.
+  The primary handler sets `AllowAutoRedirect = false` so that only this handler decides.
 - **HttpLoggingHandler**: Logs request method + sanitized URL (Debug), response status (Debug), and
-  request/response bodies (Verbose). Warns about URL/reverse proxy misconfiguration when a response
-  is a redirect, and names the rejected hostname when a service's Allowed Hosts setting rejects the
-  request (ASP.NET Core host filtering: HTTP 400 with an HTML body). That rejection fails the
-  instance as `ServiceHostRejectedFailure`. Replaces Flurl's `FlurlBeforeCallLogRedactor` and
-  `FlurlAfterCallLogRedactor`.
-- **No redirects**: `AllowAutoRedirect = false`. A redirect usually means a wrong base URL or a
-  reverse proxy sending API calls to a login page; following it ends in an HTML page that fails to
-  parse. The 3xx response fails the instance as `ServiceRedirectedFailure`. Replaces Flurl's
-  `FlurlRedirectPreventer`.
+  request/response bodies (Verbose). Names the rejected hostname when a service's Allowed Hosts
+  setting rejects the request (ASP.NET Core host filtering: HTTP 400 with an HTML body). That
+  rejection fails the instance as `ServiceHostRejectedFailure`.
 - **SSL bypass**: Conditionally disables certificate validation via
   `ConfigurePrimaryHttpMessageHandler` based on `EnableSslCertificateValidation` setting.
 

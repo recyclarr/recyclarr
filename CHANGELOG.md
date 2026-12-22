@@ -33,6 +33,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Server: The OIDC callback address `/api/v1/auth/oidc/callback` is deprecated; use
   `/auth/oidc/callback` instead
 
+### Fixed
+
+- Sync: Since v9.0.0, every sync failed when `base_url` was missing the URL base set in Sonarr or
+  Radarr, such as `/sonarr`. These syncs work again, and the server log names the missing part
+
 ## [9.2.0] - 2026-12-19
 
 ### Added

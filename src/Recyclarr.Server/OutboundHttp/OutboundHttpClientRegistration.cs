@@ -18,6 +18,7 @@ internal static class OutboundHttpClientRegistration
         public void AddOutboundHttpClients()
         {
             services.AddTransient<HttpLoggingHandler>();
+            services.AddTransient<ServarrRedirectHandler>();
 
             // Suppress automatic scope creation per client; handler dependencies are all
             // singletons and these scopes would be invisible to the intentional run/instance
@@ -28,12 +29,13 @@ internal static class OutboundHttpClientRegistration
             services
                 .AddHttpClient("servarr")
                 .RemoveAllLoggers()
+                // Outside the logging handler, so each followed request is logged
+                .AddHttpMessageHandler<ServarrRedirectHandler>()
                 .AddHttpMessageHandler<HttpLoggingHandler>()
                 .ConfigurePrimaryHttpMessageHandler(sp =>
                 {
                     var settings = sp.GetRequiredService<IOptions<RecyclarrSettings>>();
-                    // A redirect means a wrong base URL or a proxy login page; following it
-                    // would turn the problem into an unreadable response
+                    // ServarrRedirectHandler decides which redirects are safe to follow
                     var handler = new HttpClientHandler { AllowAutoRedirect = false };
 
                     if (!settings.Value.EnableSslCertificateValidation)

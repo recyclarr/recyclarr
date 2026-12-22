@@ -21,8 +21,8 @@ internal enum InstanceFailureCategory
     ServiceRateLimited,
 
     [Description(
-        "The instance answered with a redirect (3xx), which Recyclarr does not follow. Usually a "
-            + "wrong base URL or a reverse proxy that does not let API calls through."
+        "The instance answered with a redirect (3xx) that is not safe to follow. Usually a wrong "
+            + "base URL or a reverse proxy that does not let API calls through."
     )]
     ServiceRedirected,
 

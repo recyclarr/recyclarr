@@ -40,7 +40,6 @@ internal sealed class HttpLoggingHandler(ILogger log) : DelegatingHandler
             cancellationToken
         );
 
-        WarnOnRedirect(response, sanitizedUrl);
         await WarnOnHostRejection(response, originalUri, cancellationToken);
 
         return response;
@@ -103,23 +102,5 @@ internal sealed class HttpLoggingHandler(ILogger log) : DelegatingHandler
         }
 
         log.Verbose("HTTP {Direction} Body: {Method} {Url} {Body}", direction, method, url, body);
-    }
-
-    private void WarnOnRedirect(HttpResponseMessage response, Uri sanitizedUrl)
-    {
-        if ((int)response.StatusCode is < 300 or >= 400)
-        {
-            return;
-        }
-
-        var location = response.Headers.Location is { } target
-            ? Sanitize.Url(target.IsAbsoluteUri ? target : new Uri(sanitizedUrl, target))
-            : null;
-        log.Warning(
-            "HTTP redirect received from {Url} to {Location} and not followed; "
-                + "this indicates a problem with your URL and/or reverse proxy",
-            sanitizedUrl,
-            location
-        );
     }
 }
