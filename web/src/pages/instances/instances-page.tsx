@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { Eye, Lock, Pencil, Plus, Trash2 } from "lucide-react"
+import { Eye, Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -14,7 +14,7 @@ import {
 } from "@/api/generated/recyclarr"
 import { InstanceDisabledBadge } from "@/components/instance-disabled-badge"
 import { InstanceStatusBadge } from "@/components/instance-status-badge"
-import { LabelTag, type Label } from "@/components/label-tag"
+import { LabelTag, YAML_LABEL } from "@/components/label-tag"
 import { MessageAlert } from "@/components/message-alert"
 import { PageHeader } from "@/components/page-header"
 import { SyncLabel } from "@/components/sync-label"
@@ -46,8 +46,6 @@ import {
 
 import { DeleteInstanceDialog } from "./delete-instance-dialog"
 import { InstanceFormSheet, type FormTarget } from "./instance-form-sheet"
-
-const YAML_LABEL: Label = { text: "YAML", icon: Lock }
 
 /**
  * One instance: its name, service, status badge, and a Disabled badge under the status when it is

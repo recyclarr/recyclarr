@@ -137,6 +137,32 @@ export function ListRowAnchor({
 /** `ListRowAnchor` that goes to a page of the app, with the router's `to`, `params`, and `search`. */
 export const ListRowLink = createLink(ListRowAnchor)
 
+/** A row that opens its item in a side panel over the page: `ListRowLink`'s look, as a button. */
+export function ListRowButton({
+  icon,
+  name,
+  status,
+  line,
+  className,
+  ...button
+}: ListRowContent & Omit<ComponentProps<"button">, "name">) {
+  return (
+    <button
+      type="button"
+      {...button}
+      className={cn(
+        ROW_SURFACE,
+        ROW_INTERACTIVE,
+        "flex w-full items-center gap-3 p-4 text-left",
+        className
+      )}
+    >
+      <RowContent icon={icon} name={name} status={status} line={line} />
+      <RowEnd icon="chevron" />
+    </button>
+  )
+}
+
 /** The list of a page's top-level rows, with space between them; `label` names it. */
 export function RowList(props: { label?: string; children: ReactNode }) {
   return (

@@ -1,4 +1,4 @@
-import { Eye, type LucideIcon } from "lucide-react"
+import { Eye, Lock, type LucideIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 
@@ -7,6 +7,9 @@ export type Label = { text: string; icon: LucideIcon }
 
 /** Marks a preview sync, which computes changes without applying them. */
 export const PREVIEW_LABEL: Label = { text: "Preview", icon: Eye }
+
+/** Marks an instance from a YAML file, which only the file can change. */
+export const YAML_LABEL: Label = { text: "YAML", icon: Lock }
 
 /**
  * A quiet gray tag that labels a mode or a property of an item, such as a preview sync, a disabled

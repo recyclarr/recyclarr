@@ -5,7 +5,13 @@ import { withStoryRouter } from "@/lib/story-router"
 
 import preview from "../../.storybook/preview"
 import { InstanceStatusBadge } from "./instance-status-badge"
-import { ListRow, ListRowAnchor, ListRowLink, RowList } from "./list-row"
+import {
+  ListRow,
+  ListRowAnchor,
+  ListRowButton,
+  ListRowLink,
+  RowList,
+} from "./list-row"
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group"
 
 const meta = preview.meta({
@@ -91,6 +97,17 @@ export const WithControl = meta.story({
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole("radio", { name: "Dark" })).toBeChecked()
+  },
+})
+
+/** A row that opens a side panel looks like one that opens a page. */
+export const OpensPanel = meta.story({
+  args: { name: "Unwanted Formats", status: undefined, line: "3 profiles" },
+  render: ({ name, line }) => <ListRowButton name={name} line={line} />,
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("button", { name: /Unwanted Formats/ })
+    ).toBeVisible()
   },
 })
 

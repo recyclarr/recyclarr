@@ -20,8 +20,8 @@ const ToggleGroupContext = React.createContext<
 })
 
 /**
- * A row of toggles. With `type="single"`, one choice among a few options that apply at once, such
- * as the theme; the selected option shows sea green. Give the group an `aria-label` naming the
+ * A row of toggles. With `type="single"`, one choice among a few options that all stay in view, such
+ * as the theme, or a choice that shows or hides another field; the selected option shows sea green. Give the group an `aria-label` naming the
  * choice, and each icon-only item an `aria-label` naming its option.
  */
 function ToggleGroup({

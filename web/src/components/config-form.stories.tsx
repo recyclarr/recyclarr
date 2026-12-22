@@ -1,0 +1,117 @@
+import { Link } from "@tanstack/react-router"
+import { expect, screen, userEvent, waitFor, within } from "storybook/test"
+
+import { useConfigForm, type SaveProblem } from "@/hooks/use-config-form"
+import { refuses, saves } from "@/lib/story-config"
+import { shown } from "@/lib/story-queries"
+import { withStoryRouter } from "@/lib/story-router"
+
+import preview from "../../.storybook/preview"
+import { ConfigForm } from "./config-form"
+import { Input } from "./ui/input"
+import { Label } from "./ui/label"
+
+/** A form with one setting, as a page builds it. */
+function Example(props: {
+  onSave: (value: { name: string }) => Promise<SaveProblem[]>
+}) {
+  const form = useConfigForm({
+    saved: { name: "Kids 720p" },
+    validate: ({ name }) =>
+      name ? [] : [{ field: "name", message: "Enter a name" }],
+    onSave: props.onSave,
+  })
+  const error = form.errorOf("name")
+  return (
+    <div className="flex flex-col gap-4">
+      <Link to="/overview">Overview</Link>
+      <ConfigForm title="Kids 720p" form={form}>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="name">Name</Label>
+          <Input
+            id="name"
+            value={form.value.name}
+            onChange={(e) => form.change({ name: e.target.value }, "name")}
+            aria-invalid={error ? true : undefined}
+            aria-describedby="name-error"
+          />
+          <p id="name-error" className="text-sm text-destructive">
+            {error}
+          </p>
+        </div>
+      </ConfigForm>
+    </div>
+  )
+}
+
+const meta = preview.meta({
+  component: Example,
+  decorators: [withStoryRouter],
+  parameters: { docs: { story: { inline: false, height: "400px" } } },
+  args: { onSave: saves },
+})
+
+const field = () => screen.findByRole("textbox", { name: "Name" })
+const button = (name: string) => screen.getByRole("button", { name })
+
+/** Save and Cancel wait for a change; Cancel restores the saved value. */
+export const Default = meta.story({
+  play: async () => {
+    const name = await field()
+    await expect(button("Save")).toBeDisabled()
+    await userEvent.type(name, " HD")
+    await userEvent.click(button("Cancel"))
+    await expect(name).toHaveValue("Kids 720p")
+    await expect(button("Save")).toBeDisabled()
+    await userEvent.type(name, " HD")
+    await userEvent.click(button("Save"))
+    await waitFor(() => expect(button("Save")).toBeDisabled())
+    await expect(name).toHaveValue("Kids 720p HD")
+  },
+})
+
+/** Save checks the settings first, moves to the first error, and checks again on each change. */
+export const Invalid = meta.story({
+  play: async () => {
+    const name = await field()
+    await userEvent.clear(name)
+    await userEvent.click(button("Save"))
+    await expect(name).toHaveAccessibleDescription("Enter a name")
+    await expect(name).toHaveFocus()
+    await userEvent.type(name, "K")
+    await expect(name).not.toHaveAttribute("aria-invalid")
+    await userEvent.clear(name)
+    await expect(name).toHaveAccessibleDescription("Enter a name")
+  },
+})
+
+/** A problem the server reports about one setting clears when the user changes it. */
+export const Refused = meta.story({
+  args: { onSave: refuses({ field: "name", message: "Already used" }) },
+  play: async () => {
+    const name = await field()
+    await userEvent.type(name, " HD")
+    await userEvent.click(button("Save"))
+    await waitFor(() =>
+      expect(name).toHaveAccessibleDescription("Already used")
+    )
+    await userEvent.type(name, "R")
+    await expect(name).not.toHaveAttribute("aria-invalid")
+  },
+})
+
+/** Leaving with unsaved changes asks first, and Cancel stays on the page. */
+export const Leaving = meta.story({
+  play: async () => {
+    const name = await field()
+    await userEvent.type(name, " HD")
+    const leave = screen.getByRole("link", { name: "Overview" })
+    await userEvent.click(leave)
+    const dialog = within(await shown(screen.findByRole("alertdialog")))
+    await userEvent.click(dialog.getByRole("button", { name: "Cancel" }))
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    await expect(name).toHaveValue("Kids 720p HD")
+    await userEvent.click(leave)
+    await shown(screen.findByRole("alertdialog"))
+  },
+})
