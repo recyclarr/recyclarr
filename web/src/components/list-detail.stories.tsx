@@ -1,6 +1,7 @@
 import { useState } from "react"
-import { expect, userEvent, within } from "storybook/test"
+import { expect, screen, userEvent, within } from "storybook/test"
 
+import { pickInSplit, SELECT_OPEN, shown } from "@/lib/story-queries"
 import { withStoryRouter } from "@/lib/story-router"
 
 import preview from "../../.storybook/preview"
@@ -39,22 +40,11 @@ function Split(props: { picked?: string; items?: ListDetailItem[] }) {
   return (
     <ListDetail
       label="Instances"
-      backLabel="All instances"
       items={props.items ?? ITEMS}
       picked={picked}
       onPick={setPicked}
     />
   )
-}
-
-/** Expects `action` visible on the line of `back`: their vertical centers match. */
-async function expectSameLine(back: HTMLElement, action: HTMLElement) {
-  await expect(action).toBeVisible()
-  const center = (e: HTMLElement) => {
-    const box = e.getBoundingClientRect()
-    return box.top + box.height / 2
-  }
-  await expect(Math.abs(center(back) - center(action))).toBeLessThan(2)
 }
 
 const meta = preview.meta({
@@ -70,8 +60,7 @@ const meta = preview.meta({
 })
 
 /**
- * Before a pick: a wide split shows the first item beside the list; a narrow one shows the list
- * alone. Picking an item shows its details. An item's warning or note icon shows in the list only,
+ * Before a pick, the first item shows beside the list. Picking an item shows its details. An item's warning or note icon shows in the list only,
  * since its details count them in words.
  */
 export const Default = meta.story({
@@ -118,22 +107,37 @@ export const Errors = meta.story({
   },
 })
 
-/**
- * On a phone, the picked item replaces the list; its action shares the back button's line, and
- * the back button shows the list again.
- */
+const PHONE = { viewport: { value: "mobile1", isRotated: false } }
+
+/** On a phone, a dropdown takes the place of the list and shows the picked item's marks. */
 export const Phone = meta.story({
-  args: { picked: "radarr-4k" },
-  globals: { viewport: { value: "mobile1", isRotated: false } },
+  globals: PHONE,
   play: async ({ canvas }) => {
-    const back = canvas.getByRole("button", { name: "All instances" })
-    await expectSameLine(
-      back,
-      canvas.getByRole("link", { name: /Go to instance/ })
-    )
-    await userEvent.click(back)
+    await expect(canvas.queryByRole("navigation")).toBeNull()
+    await pickInSplit("Instances", /^radarr-main/)
+    await expect(canvas.getByText("The details of radarr-main.")).toBeVisible()
+    const items = canvas.getByRole("combobox", { name: "Instances" })
+    await expect(items).toHaveTextContent(/^radarr-main\s*Healthy/)
     await expect(
-      canvas.getByRole("navigation", { name: "Instances" })
+      within(items).getByRole("img", { name: "1 warning" })
     ).toBeVisible()
+  },
+})
+
+/** Open, the dropdown shows the marks of every item, as the list does; a long name is cut. */
+export const PhoneOpen = meta.story({
+  args: {
+    items: [
+      ...ITEMS,
+      item("radarr-4k-hdr-remux-living-room-media-server-primary", "healthy"),
+    ],
+  },
+  globals: PHONE,
+  parameters: SELECT_OPEN,
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("combobox", { name: "Instances" }))
+    await shown(
+      screen.findByRole("option", { name: "radarr-main Healthy 1 warning" })
+    )
   },
 })

@@ -20,7 +20,7 @@ import {
   saves,
   savesForever,
 } from "@/lib/story-config"
-import { shown } from "@/lib/story-queries"
+import { pickInSplit, SELECT_OPEN, shown } from "@/lib/story-queries"
 
 import preview from "../../../.storybook/preview"
 import {
@@ -70,14 +70,7 @@ const button = (name: string | RegExp) => screen.findByRole("button", { name })
 const field = (name: string) => screen.findByRole("textbox", { name })
 const save = async () => userEvent.click(await button("Save"))
 
-async function openPart(name: RegExp) {
-  const back = screen.queryByRole("button", { name: "All settings" })
-  if (back?.checkVisibility()) await userEvent.click(back)
-  const parts = await screen.findByRole("navigation", {
-    name: "Profile settings",
-  })
-  await userEvent.click(within(parts).getByRole("button", { name }))
-}
+const openPart = (name: RegExp) => pickInSplit("Profile settings", name)
 
 async function pick(select: string, option: string) {
   await userEvent.click(await screen.findByRole("combobox", { name: select }))
@@ -389,6 +382,32 @@ export const UnsavedChanges = meta.story({
     await userEvent.click(await button("Cancel"))
     await expect(await field("Upgrade until score")).toHaveValue("10000")
     await replace("Upgrade until score", "5000")
+  },
+})
+
+/** On a phone, a dropdown moves between the parts, and marks the ones with errors. */
+export const Phone = meta.story({
+  args: {
+    part: "general",
+    onSave: refuses(
+      { field: NAME_FIELD, message: "Already used" },
+      { field: scoreField(FREELEECH.id), message: "Too high" }
+    ),
+  },
+  globals: { viewport: { value: "mobile1", isRotated: false } },
+  parameters: SELECT_OPEN,
+  play: async () => {
+    await replace("Name", "Movies")
+    await save()
+    const parts = await screen.findByRole("combobox", {
+      name: "Profile settings",
+    })
+    await waitFor(() => expect(parts).toHaveTextContent("General"))
+    await expect(
+      await within(parts).findByRole("img", { name: "1 error" })
+    ).toBeVisible()
+    await userEvent.click(parts)
+    await shown(screen.findByRole("option", { name: "Custom Formats 1 error" }))
   },
 })
 

@@ -292,10 +292,7 @@ function SyncResultsRoute() {
       jobId={jobId}
       instance={instance}
       onInstanceChange={(name) =>
-        void navigate({
-          search: name === undefined ? {} : { instance: name },
-          replace: true,
-        })
+        void navigate({ search: { instance: name }, replace: true })
       }
     />
   )

@@ -309,7 +309,7 @@ function instanceItem(
 function Results(props: {
   view: SyncResultsView
   picked?: string
-  onPick: (name?: string) => void
+  onPick: (name: string) => void
 }) {
   const { view } = props
   return (
@@ -317,7 +317,6 @@ function Results(props: {
       {view.stoppedEarly && <StoppedEarly {...view.stoppedEarly} />}
       <ListDetail
         label="Instances"
-        backLabel="All instances"
         items={view.instances.map((i) => instanceItem(i, view))}
         picked={props.picked}
         onPick={props.onPick}
@@ -335,15 +334,15 @@ const isGone = (error: unknown) =>
 /**
  * One sync's results: for each instance, the result of each resource type and the items it
  * changed or could not change, and why. The instances form a list and detail split; `instance`
- * names the one the detail shows, and the page reports picking another, or going back to the
- * list, through `onInstanceChange`. A sync that waits or runs shows each instance's progress. A
- * sync the server no longer has, a skipped scheduled sync, and a failed request each show their
- * own message in place of the instances.
+ * names the one the detail shows, and the page reports picking another through `onInstanceChange`.
+ * A sync that waits or runs shows each instance's progress. A sync the server no longer has, a
+ * skipped scheduled sync, and a failed request each show their own message in place of the
+ * instances.
  */
 export function SyncResultsPage(props: {
   jobId: string
   instance?: string
-  onInstanceChange: (name?: string) => void
+  onInstanceChange: (name: string) => void
 }) {
   const job = useSyncGetJob(props.jobId, {
     query: {

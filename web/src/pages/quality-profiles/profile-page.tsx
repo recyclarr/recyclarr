@@ -89,7 +89,7 @@ function partItems(
 
 type PartChoice = {
   part?: PartKey
-  onPartChange: (part?: PartKey) => void
+  onPartChange: (part: PartKey) => void
 }
 
 function Editor(
@@ -128,7 +128,6 @@ function Editor(
   const parts: ReactNode = (
     <ListDetail
       label="Profile settings"
-      backLabel="All settings"
       items={PARTS.map(({ key, name: title }) => ({
         key,
         name: title,
@@ -136,7 +135,10 @@ function Editor(
         ...items[key],
       }))}
       picked={part}
-      onPick={(key) => onPartChange(PARTS.find((p) => p.key === key)?.key)}
+      onPick={(key) => {
+        const next = PARTS.find((p) => p.key === key)
+        if (next) onPartChange(next.key)
+      }}
     />
   )
   if (readOnly) return parts
@@ -159,9 +161,9 @@ function basisOf(view: ProfileView) {
  * One quality profile of an instance, as Recyclarr will sync it. Its settings are split into parts
  * with one Save, because they depend on each other: upgrades stop at a quality the profile allows.
  * A setting has the guide's value until the user changes it. `part` names the open part; the page
- * reports opening another, or going back to the list, through `onPartChange`, and opens the part
- * with an error itself when a save fails. The page is the same for every service and version: its
- * data says which settings exist and where the quality sizes come from.
+ * reports opening another through `onPartChange`, and opens the part with an error itself when a
+ * save fails. The page is the same for every service and version: its data says which settings
+ * exist and where the quality sizes come from.
  */
 export function ProfilePage(
   props: PartChoice & {

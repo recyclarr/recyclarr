@@ -70,9 +70,8 @@ Each page takes its shape from what the user comes to it for, never from a gener
   far edge of the row.
 - A control never shares a line with text that can wrap, so it keeps its place at every width. An
   item's own action, such as "Go to instance", sits at the top right of the item's header, beside a
-  column that holds the wrapping text. On a narrow page with a back button, it moves to the back
-  button's line, so the text keeps the full width. A control for a list, such as Collapse all, sits
-  directly above the list.
+  column that holds the wrapping text. A control for a list, such as Collapse all, sits directly
+  above the list.
 
 ## Lists
 
@@ -95,10 +94,11 @@ Each page takes its shape from what the user comes to it for, never from a gener
 - When users read a list's items one at a time, use a list and detail split (`ListDetail`): the list
   on the left shows each item's name and status only (with its `OutcomeIcon`, Status), and the
   picked item's details fill the rest of the page beside it, so the two never repeat each other. On
-  a narrow page one pane shows at a time: the list, then the picked item with a button back to the
-  list. The picked item is part of the page's address, so a link can open the page on one item.
-  Picking an item replaces the history entry, so the browser's Back button leaves the page instead
-  of stepping through picks.
+  a narrow page the list becomes a dropdown above the details, so moving to another item never leads
+  through another screen: closed, it shows the picked item's name and status in place of the
+  detail's heading; open, it shows every item as the list does. The picked item is part of the
+  page's address, so a link can open the page on one item. Picking an item replaces the history
+  entry, so the browser's Back button leaves the page instead of stepping through picks.
 - Expandable sections (`ExpandableList`) go one level deep. Content with more levels moves into a
   list and detail split or onto its own page. Sections start open when the user comes to read them,
   such as a sync's results, and closed when the user comes to scan them. Show details in place under

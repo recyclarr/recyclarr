@@ -1,6 +1,6 @@
 import { useState } from "react"
 import type { StoryContext } from "@storybook/react-vite"
-import { expect, userEvent, waitFor, within } from "storybook/test"
+import { expect, screen, userEvent, waitFor, within } from "storybook/test"
 
 import { AppFrame } from "@/components/app-frame"
 import {
@@ -19,7 +19,12 @@ import {
   SKIPPED_JOB,
   WAITING_JOB,
 } from "@/lib/sample-syncs"
-import { pageHeader } from "@/lib/story-queries"
+import {
+  pageHeader,
+  pickInSplit,
+  SELECT_OPEN,
+  shown,
+} from "@/lib/story-queries"
 import { withStoryRouter } from "@/lib/story-router"
 import { HOME, NAV } from "@/navigation"
 
@@ -54,9 +59,9 @@ async function detail(canvas: Canvas, name: string) {
   return within(section)
 }
 
-/** Picks the instance `name` in the list and returns its detail. */
+/** Picks the instance `name` and returns its detail. */
 async function pick(canvas: Canvas, name: string) {
-  await userEvent.click(await instanceButton(canvas, name))
+  await pickInSplit("Instances", new RegExp(`^${name}\\b`))
   return detail(canvas, name)
 }
 
@@ -374,9 +379,6 @@ async function expectStoppedInstances(canvas: Canvas) {
   await expect(
     during.getByText("The sync stopped during this instance.")
   ).toBeVisible()
-  // A narrow page shows the list again only after going back to it
-  const back = canvas.queryByRole("button", { name: "All instances" })
-  if (back) await userEvent.click(back)
   const before = await pick(canvas, "sonarr-main")
   await expect(
     before.getByText("The sync stopped before this instance.")
@@ -434,8 +436,6 @@ export const NothingChanged = meta.story({
     const sonarrMain = await pick(canvas, "sonarr-main")
     await expect(sonarrMain.getAllByText("1 warning").at(0)).toBeVisible()
     await expect(sonarrMain.getAllByText("1 note").at(0)).toBeVisible()
-    const back = canvas.queryByRole("button", { name: "All instances" })
-    if (back) await userEvent.click(back)
     const radarrKids = await pick(canvas, "radarr-kids")
     await expect(radarrKids.queryByText(/warning|note|error/)).toBeNull()
     await expect(radarrKids.getAllByText("No changes")).toHaveLength(3)
@@ -516,21 +516,35 @@ export const LongName = meta.story({
 
 const PHONE = { viewport: { value: "mobile1", isRotated: false } }
 
-/** On a phone the list shows first, with nothing selected. */
+/** On a phone, a dropdown takes the place of the list. Closed, it shows the instance's result. */
 export const Phone = meta.story({
   globals: PHONE,
   play: async ({ canvas }) => {
-    await expectOrder(canvas, ATTENTION_FIRST)
-    await expect(canvas.queryByRole("heading", { level: 2 })).toBeNull()
+    const anime = await pick(canvas, "sonarr-anime")
+    await expect(anime.getByText(/^Sonarr/)).toBeVisible()
+    const instances = canvas.getByRole("combobox", { name: "Instances" })
+    await expect(instances).toHaveTextContent(/^sonarr-anime/)
+    await expect(iconName(instances)).toBe("3 warnings")
   },
 })
 
-/** On a phone, picking an instance replaces the list with its results; going back shows the list. */
-export const PhoneInstancePicked = meta.story({
+/** Open, the dropdown shows every instance with the same marks as the list. */
+export const PhoneInstances = meta.story({
   globals: PHONE,
+  parameters: SELECT_OPEN,
   play: async ({ canvas }) => {
-    await pick(canvas, "radarr-4k")
-    await userEvent.click(canvas.getByRole("button", { name: "All instances" }))
-    await expectOrder(canvas, ATTENTION_FIRST)
+    await userEvent.click(
+      await canvas.findByRole("combobox", { name: "Instances" })
+    )
+    await shown(
+      screen.findByRole("option", {
+        name: /^radarr-4k .*3 warnings, 2 notes$/,
+      })
+    )
+    await expect(
+      screen
+        .getAllByRole("option")
+        .map((o) => ATTENTION_FIRST.find((n) => o.textContent.startsWith(n)))
+    ).toEqual(ATTENTION_FIRST)
   },
 })
