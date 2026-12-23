@@ -66,31 +66,40 @@ so later work adds behavior without changing what the user saw.
      the component, shadcn files included; re-add it when the shadcn CLI overwrites a file. The
      Storybook docs tools read neither `parameters.docs.description` nor a comment above a CSF 4
      `meta` (storybookjs/storybook#36315).
-2. Give each state in the spec its own story. Write stories in CSF 4 (`preview.meta`,
-   `meta.story`) like the existing files, even where Storybook's own docs show CSF 3.
-   Implement only the behavior needed to reach the state. A component that calls the API gets
-   its data from MSW handlers added with `msw.use()` in `beforeEach` (`parameters.msw` does not
-   work in CSF 4), never from a running server. When a file's stories set mocks in `beforeEach`
-   or show content fixed to the window (panels, dialogs, a fixed sidebar), set
-   `docs: { story: { inline: false, height } }` on its meta: inline Docs stories share one mock API
-   and one window, so they show each other's state. A frame does not grow to fit its story; set
-   `height` to fit the tallest story (`720px` for full pages). Leave other files inline, where
-   Docs controls keep updating the story. For pages and components outside
-   `components/ui/`, the first story is `Default`, the normal state with typical data; the rest
-   follow the spec's state order. In `components/ui/`, name each story for the state or variant it
-   shows (`Open`, `Hidden`); use `Default` only for the default variant or a single-state
-   component, and put the most common state first. A story belongs to the component whose
-   behavior produces the state it shows: a part's own states (validation, running, failure) go in
-   the part's stories; its parent's stories cover what the parent does with it, such as opening
-   it and the parent after its result.
-3. Keep the sidebar and docs pages to UI shapes. Compare each story's final screen, after its
-   `play`, with the other stories of its file and of the parts it shows:
-   - Clearly different, such as an error, empty, or read-only screen: leave it visible.
-   - Alike, but the story tests behavior no other story tests: add `tags: ["behavior"]`
-     (`.storybook/main.ts`), which hides it while `bun run test` still runs it. Write tags as
-     literals; Storybook reads them without running the file.
-   - Alike, and it asserts nothing new: delete it.
+
+2. Cover each state in the spec with a story, implementing only the behavior needed to reach it:
+   - Write CSF 4 (`preview.meta`, `meta.story`), even where Storybook's own docs show CSF 3.
+   - A component that calls the API gets its data from MSW handlers added with `msw.use()` in
+     `beforeEach` (`parameters.msw` does not work in CSF 4), never from a running server.
+   - When a file's stories set mocks in `beforeEach` or show content fixed to the window (panels,
+     dialogs, a fixed sidebar), set `docs: { story: { inline: false, height } }` on its meta:
+     inline Docs stories share one mock API and one window. Set `height` to fit the tallest story
+     (`720px` for full pages). Leave other files inline, where Docs controls keep working.
+   - Outside `components/ui/`, the first story is `Default`, the normal state with typical data;
+     the rest follow the spec's state order. Files split by variant (step 3) need no `Default`.
+   - In `components/ui/`, name each story for the state or variant it shows (`Open`, `Hidden`),
+     most common first; use `Default` only for the default variant or a single-state component.
+   - A story belongs to the component whose behavior produces its state: a part's own states
+     (validation, running, failure) go in the part's stories; its parent's stories cover what the
+     parent does with it, such as opening it and the parent after its result.
+
+3. Sort every story; one that fits neither kind is deleted:
+   - **Visible:** shows a screen clearly different from the other visible stories of its file and
+     of the parts it shows. It opens on that screen and stays there, because opening a story runs
+     its `play`: set the screen up with args or mock data. When only an action reaches it (an open
+     menu, a refused save), `play` takes just those steps, with `fill` (`src/lib/story-queries.ts`)
+     instead of typing. After that, only assertions and clicks that leave the screen as it is.
+   - **Hidden:** tests behavior no other story tests, such as an undo, a second save, or a rule
+     that decides what shows. Add `tags: ["behavior"]` (`.storybook/main.ts`), which hides it while
+     `bun run test` still runs it. Write tags as literals; Storybook reads them without running
+     the file. A check of fixed wording alone is not behavior.
+
+   When a page has variants worth comparing, give its stories a folder named after it, as in
+   `src/pages/quality-profiles/profile-page/`: one file per variant with only the screens that
+   differ, one for states any variant can have, and one for hidden stories.
+
 4. Run the visual check below.
+
 5. Stop for the user's review. List every visible story added, changed, or removed, each
    with its Storybook URL and what to look at, and only count the hidden ones. Apply feedback,
    repeat the visual check for affected states, and continue only after the user approves.
@@ -100,8 +109,8 @@ so later work adds behavior without changing what the user saw.
 1. Implement the behavior the spec defines. Connect the screen to the app only when the API it
    calls is on `master` or merges with it; until then it stays in Storybook (`feature-delivery`
    skill).
-2. Give each state story a `play` function that asserts its acceptance outcome, finding elements
-   by role and label. Then sort the new and changed stories again as in "Build the look", step 3.
+2. Assert each acceptance outcome in a `play` function, finding elements by role and label. Sort
+   the new and changed stories again as in "Build the look", step 3.
 3. Call the API only through the generated client. The server's HttpOnly cookie carries the
    session: never put credentials or tokens in `localStorage`, `sessionStorage`, script-readable
    cookies, or URLs. Password fields set `autocomplete`.

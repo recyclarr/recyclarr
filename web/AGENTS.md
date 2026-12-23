@@ -9,8 +9,9 @@ Build UI only from these sources; read them instead of guessing:
 
 - UX rules: `src/guidelines/ux-rules.mdx` (Storybook: Guidelines/UX rules).
 - Component catalog: each folder below is one Storybook section (mapping in `.storybook/main.ts`).
-  Every component and page has a `*.stories.tsx` beside it; story files set no `title`. When a page
-  needs a component the catalog lacks, add it to the catalog with stories first.
+  Every component and page has a `*.stories.tsx` beside it, or a folder of them named after it
+  (`web-ui` skill); story files set no `title`. When a page needs a component the catalog lacks, add
+  it to the catalog with stories first.
   - `src/components/ui/`: primitives, mostly shadcn/ui, with no knowledge of Recyclarr.
   - `src/components/`: Recyclarr parts used by more than one page or by the app frame.
   - `src/pages/`: one page per file. A page with any file of its own beyond its stories (parts,
