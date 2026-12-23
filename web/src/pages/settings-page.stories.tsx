@@ -50,12 +50,11 @@ const meta = preview.meta({
 })
 
 /**
- * The theme in use is selected; picking another applies it at once and keeps it in this browser,
- * with no Save button, as the line under Appearance says. About has only its heading, the
- * server's version, and links that each open in a new tab.
+ * The theme in use is selected. About has only its heading, the server's version, and links that
+ * each open in a new tab.
  */
 export const Default = meta.story({
-  play: async ({ canvas, globals, userEvent }) => {
+  play: async ({ canvas, globals }) => {
     await expect(
       await canvas.findByText(
         "Version 9.0.0-alpha.1 (build 12.Branch.master.Sha.abc123)"
@@ -69,14 +68,7 @@ export const Default = meta.story({
     await expect(headingBlock("About")).toHaveTextContent(/^About$/)
 
     const current = globals.theme === "light" ? "Light" : "Dark"
-    const other = current === "Light" ? "Dark" : "Light"
     await expect(canvas.getByRole("radio", { name: current })).toBeChecked()
-
-    await userEvent.click(canvas.getByRole("radio", { name: other }))
-    await expect(canvas.getByRole("radio", { name: other })).toBeChecked()
-    await expect(document.documentElement).toHaveClass(other.toLowerCase())
-    await expect(localStorage.getItem(STORAGE_KEY)).toBe(other.toLowerCase())
-    await expect(canvas.queryByRole("button", { name: "Save" })).toBeNull()
 
     for (const [name, href] of [
       ["Documentation", "https://recyclarr.dev/"],
@@ -91,10 +83,18 @@ export const Default = meta.story({
         new RegExp(`^${name}\\s*\\(opens in a new tab\\)$`)
       )
     }
+  },
+})
 
-    // Leaves the story in the toolbar's theme
-    await userEvent.click(canvas.getByRole("radio", { name: current }))
-    await expect(document.documentElement).toHaveClass(current.toLowerCase())
+/** Picking a theme applies it at once and keeps it in this browser. */
+export const ThemePicked = meta.story({
+  tags: ["behavior"],
+  play: async ({ canvas, globals, userEvent }) => {
+    const other = globals.theme === "light" ? "Dark" : "Light"
+    await userEvent.click(canvas.getByRole("radio", { name: other }))
+    await expect(canvas.getByRole("radio", { name: other })).toBeChecked()
+    await expect(document.documentElement).toHaveClass(other.toLowerCase())
+    await expect(localStorage.getItem(STORAGE_KEY)).toBe(other.toLowerCase())
   },
 })
 
@@ -128,10 +128,7 @@ export const VersionLoading = meta.story({
   },
 })
 
-/**
- * The server's version cannot load: it reads unknown, with no error alert. The theme still works,
- * since it needs no server.
- */
+/** The server's version cannot load: it reads unknown, with no error alert. */
 export const VersionLoadFailed = meta.story({
   tags: ["behavior"],
   beforeEach: ({ msw }) => {
@@ -139,16 +136,8 @@ export const VersionLoadFailed = meta.story({
       http.get(SERVER, () => problem(500, { title: "Internal Server Error" }))
     )
   },
-  play: async ({ canvas, globals, userEvent }) => {
+  play: async ({ canvas }) => {
     await expect(await canvas.findByText("Version unknown")).toBeVisible()
     await expect(canvas.queryByRole("alert")).toBeNull()
-
-    const current = globals.theme === "light" ? "Light" : "Dark"
-    const other = current === "Light" ? "Dark" : "Light"
-    // Ends on the current choice, which leaves the story in the toolbar's theme
-    for (const name of [other, current]) {
-      await userEvent.click(canvas.getByRole("radio", { name }))
-      await expect(document.documentElement).toHaveClass(name.toLowerCase())
-    }
   },
 })

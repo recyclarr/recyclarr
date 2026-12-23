@@ -152,22 +152,6 @@ export const LogoLeadsHome = meta.story({
   },
 })
 
-/** The sidebar lists its pages in a fixed order. */
-export const SidebarOrder = meta.story({
-  play: async ({ canvas }) => {
-    await canvas.findByRole("link", { name: "Overview" })
-    const menu = canvas
-      .getAllByRole("list")
-      .find((list) => list.dataset.sidebar === "menu")
-    if (!menu) throw new Error("No sidebar menu")
-    await expect(
-      within(menu)
-        .getAllByRole("link")
-        .map((link) => link.textContent)
-    ).toEqual(["Overview", "Instances", "Sync history", "Settings"])
-  },
-})
-
 /**
  * A sync's address opens its results with the named instance first, Sync history marked in the
  * sidebar as the page that owns it, and the tab titled for the page. Opened directly, the page

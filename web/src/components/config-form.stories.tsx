@@ -3,7 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test"
 
 import { useConfigForm, type SaveProblem } from "@/hooks/use-config-form"
 import { refuses, saves, savesForever } from "@/lib/story-config"
-import { shown } from "@/lib/story-queries"
+import { fill, shown } from "@/lib/story-queries"
 import { withStoryRouter } from "@/lib/story-router"
 
 import preview from "../../.storybook/preview"
@@ -60,11 +60,20 @@ const meta = preview.meta({
 const field = () => screen.findByRole("textbox", { name: "Name" })
 const button = (name: string) => screen.getByRole("button", { name })
 
-/** Save and Cancel wait for a change; Cancel restores the saved value. */
+/** Save and Cancel wait for a change. */
 export const Default = meta.story({
   play: async () => {
-    const name = await field()
+    await field()
     await expect(button("Save")).toBeDisabled()
+    await expect(button("Cancel")).toBeDisabled()
+  },
+})
+
+/** Cancel restores the saved value; Save keeps the new one. */
+export const Edited = meta.story({
+  tags: ["behavior"],
+  play: async () => {
+    const name = await field()
     await userEvent.type(name, " HD")
     await userEvent.click(button("Cancel"))
     await expect(name).toHaveValue("Kids 720p")
@@ -76,14 +85,24 @@ export const Default = meta.story({
   },
 })
 
-/** On a page longer than the screen, the buttons stay in view and never cover the focus. */
+/** On a page longer than the screen, the buttons stay in view. */
 export const LongPage = meta.story({
+  args: { links: 40 },
+  play: async () => {
+    await fill(await field(), "Kids 720p HD")
+    await expect(
+      button("Save").getBoundingClientRect().bottom
+    ).toBeLessThanOrEqual(innerHeight)
+  },
+})
+
+/** The buttons that stay in view never cover the setting in focus. */
+export const LongPageFocus = meta.story({
+  tags: ["behavior"],
   args: { links: 40 },
   play: async () => {
     await userEvent.type(await field(), " HD")
     const save = button("Save")
-    const bottom = () => save.getBoundingClientRect().bottom
-    await expect(bottom()).toBeLessThanOrEqual(innerHeight)
     const setting = screen.getByRole("link", { name: "Setting 30" })
     setting.focus()
     await waitFor(() =>
@@ -92,11 +111,13 @@ export const LongPage = meta.story({
       )
     )
     await expect(setting.getBoundingClientRect().top).toBeGreaterThan(0)
-    await expect(bottom()).toBeLessThanOrEqual(innerHeight)
+    await expect(save.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      innerHeight
+    )
   },
 })
 
-/** Save checks the settings first, moves to the first error, and checks again on each change. */
+/** Save checks the settings first and moves to the first error. */
 export const Invalid = meta.story({
   play: async () => {
     const name = await field()
@@ -104,6 +125,16 @@ export const Invalid = meta.story({
     await userEvent.click(button("Save"))
     await expect(name).toHaveAccessibleDescription("Enter a name")
     await expect(name).toHaveFocus()
+  },
+})
+
+/** After a refused save, every change is checked at once. */
+export const InvalidRechecked = meta.story({
+  tags: ["behavior"],
+  play: async () => {
+    const name = await field()
+    await userEvent.clear(name)
+    await userEvent.click(button("Save"))
     await userEvent.type(name, "K")
     await expect(name).not.toHaveAttribute("aria-invalid")
     await userEvent.clear(name)
@@ -130,7 +161,7 @@ export const Refused = meta.story({
 export const Saving = meta.story({
   args: { onSave: savesForever },
   play: async () => {
-    await userEvent.type(await field(), " HD")
+    await fill(await field(), "Kids 720p HD")
     await userEvent.click(button("Save"))
     await expect(
       await screen.findByRole("button", { name: "Saving" })
@@ -138,18 +169,25 @@ export const Saving = meta.story({
   },
 })
 
-/** Leaving with unsaved changes asks first, and Cancel stays on the page. */
+/** Leaving with unsaved changes asks first. */
 export const Leaving = meta.story({
+  play: async () => {
+    await fill(await field(), "Kids 720p HD")
+    await userEvent.click(screen.getByRole("link", { name: "Overview" }))
+    await shown(screen.findByRole("alertdialog"))
+  },
+})
+
+/** Cancel stays on the page and keeps the changes. */
+export const LeavingCanceled = meta.story({
+  tags: ["behavior"],
   play: async () => {
     const name = await field()
     await userEvent.type(name, " HD")
-    const leave = screen.getByRole("link", { name: "Overview" })
-    await userEvent.click(leave)
+    await userEvent.click(screen.getByRole("link", { name: "Overview" }))
     const dialog = within(await shown(screen.findByRole("alertdialog")))
     await userEvent.click(dialog.getByRole("button", { name: "Cancel" }))
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
     await expect(name).toHaveValue("Kids 720p HD")
-    await userEvent.click(leave)
-    await shown(screen.findByRole("alertdialog"))
   },
 })

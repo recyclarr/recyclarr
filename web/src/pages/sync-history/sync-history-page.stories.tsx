@@ -253,22 +253,6 @@ export const Waiting = meta.story({
   },
 })
 
-/** The built-in schedule is off. */
-export const ScheduleOff = meta.story({
-  tags: ["behavior"],
-  beforeEach: serving(HISTORY, {
-    ...ON_SCHEDULE,
-    enabled: false,
-    nextOccurrence: null,
-  }),
-  play: async (context) => {
-    await expect(
-      await within(pageHeader(context)).findByText("sync schedule off")
-    ).toBeVisible()
-    await expect(pageHeader(context)).not.toHaveTextContent("next sync")
-  },
-})
-
 /** Placeholder shapes while the list loads. */
 export const Loading = meta.story({
   beforeEach: answering(

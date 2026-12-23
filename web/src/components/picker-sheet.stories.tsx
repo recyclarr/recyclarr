@@ -11,7 +11,7 @@ import {
   PROFILES,
   UHD,
 } from "@/lib/sample-config"
-import { shown } from "@/lib/story-queries"
+import { fill, shown } from "@/lib/story-queries"
 import { withStoryRouter } from "@/lib/story-router"
 
 import preview from "../../.storybook/preview"
@@ -55,13 +55,6 @@ const meta = preview.meta({
 
 const panel = async () => within(await shown(screen.findByRole("dialog")))
 
-/** Opens the picker again once adding has closed it, so the story ends with it in view. */
-async function reopen() {
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
-  await userEvent.click(screen.getByRole("button", { name: "Open" }))
-  return panel()
-}
-
 /** Opens the list of profiles, checks or unchecks some, and closes it with Escape. */
 async function togglePicks(
   picker: Awaited<ReturnType<typeof panel>>,
@@ -79,13 +72,23 @@ async function togglePicks(
   )
 }
 
-/** Several custom formats at once, and the profiles that will use them. */
+/** Items the instance already has are checked and locked. */
 export const CustomFormats = meta.story({
-  play: async ({ args }) => {
+  play: async () => {
     const picker = await panel()
     await expect(
       picker.getByRole("checkbox", { name: "x265 (HD)" })
     ).toBeDisabled()
+    await userEvent.click(picker.getByRole("checkbox", { name: "IMAX" }))
+    await expect(picker.getByRole("status")).toHaveTextContent("1 selected")
+  },
+})
+
+/** A search keeps the picks. Adding closes the panel, which opens empty the next time. */
+export const Added = meta.story({
+  tags: ["behavior"],
+  play: async ({ args }) => {
+    const picker = await panel()
     await userEvent.click(picker.getByRole("checkbox", { name: "IMAX" }))
     await userEvent.type(picker.getByRole("searchbox"), "free")
     await userEvent.click(picker.getByRole("checkbox", { name: "FreeLeech" }))
@@ -102,10 +105,12 @@ export const CustomFormats = meta.story({
       { id: "imax", profiles: [HD.id, OWN.id] },
       { id: "freeleech", profiles: [HD.id, OWN.id] },
     ])
-    const again = await reopen()
-    const imax = again.getByRole("checkbox", { name: "IMAX" })
-    await expect(imax).not.toBeChecked()
-    await userEvent.click(imax)
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await userEvent.click(screen.getByRole("button", { name: "Open" }))
+    const again = await panel()
+    await expect(
+      again.getByRole("checkbox", { name: "IMAX" })
+    ).not.toBeChecked()
   },
 })
 
@@ -119,8 +124,23 @@ const GROUPS = {
   },
 }
 
-/** Each group goes to the profiles the guide suggests for it, unless the user chooses others. */
+/** Groups go to the profiles the guide suggests, unless the user chooses others. */
 export const Groups = meta.story({
+  args: GROUPS,
+  play: async () => {
+    const picker = await panel()
+    await userEvent.click(
+      picker.getByRole("checkbox", { name: "Movie Versions" })
+    )
+    await expect(
+      picker.getByRole("radio", { name: "Suggested profiles" })
+    ).toBeChecked()
+  },
+})
+
+/** Each group goes to its own suggested profiles. */
+export const GroupsAdded = meta.story({
+  tags: ["behavior"],
   args: GROUPS,
   play: async ({ args }) => {
     const picker = await panel()
@@ -128,23 +148,17 @@ export const Groups = meta.story({
       picker.getByRole("checkbox", { name: "Movie Versions" })
     )
     await userEvent.click(picker.getByRole("checkbox", { name: "Anime" }))
-    await expect(
-      picker.getByRole("radio", { name: "Suggested profiles" })
-    ).toBeChecked()
     await userEvent.click(picker.getByRole("button", { name: "Add 2" }))
     await expect(args.onAdd).toHaveBeenCalledWith([
       { id: "movie-versions", profiles: [HD.id, UHD.id] },
       { id: "streaming-anime", profiles: [ANIME.id] },
     ])
-    const again = await reopen()
-    await userEvent.click(
-      again.getByRole("checkbox", { name: "Movie Versions" })
-    )
   },
 })
 
 /** Choosing needs a profile. The suggestions stay one click away, and the picks survive that. */
 export const GroupsChosen = meta.story({
+  tags: ["behavior"],
   args: GROUPS,
   play: async ({ args }) => {
     const picker = await panel()
@@ -223,7 +237,7 @@ export const Profiles = meta.story({
 export const NoMatches = meta.story({
   play: async () => {
     const picker = await panel()
-    await userEvent.type(picker.getByRole("searchbox"), "dolby")
+    await fill(picker.getByRole("searchbox"), "dolby")
     await expect(
       picker.getByText('No custom formats match "dolby"')
     ).toBeVisible()

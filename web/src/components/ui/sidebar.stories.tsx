@@ -76,10 +76,19 @@ export const Expanded = meta.story({
 /** The sidebar is hidden until the menu button opens it. */
 export const Collapsed = meta.story({
   parameters: { open: false },
-  play: async ({ canvas, canvasElement, userEvent }) => {
+  play: async ({ canvasElement }) => {
     // Collapsed moves the sidebar past the window edge rather than hiding it
+    await expect(
+      canvasElement.querySelector("[data-slot=sidebar]")
+    ).toHaveAttribute("data-state", "collapsed")
+  },
+})
+
+export const Toggled = meta.story({
+  tags: ["behavior"],
+  parameters: { open: false },
+  play: async ({ canvas, canvasElement, userEvent }) => {
     const sidebar = canvasElement.querySelector("[data-slot=sidebar]")
-    await expect(sidebar).toHaveAttribute("data-state", "collapsed")
     await userEvent.click(
       canvas.getByRole("button", { name: "Toggle navigation" })
     )

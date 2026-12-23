@@ -40,8 +40,16 @@ export const TwoColumns = meta.story({
  */
 export const LongList = meta.story({
   args: { changes: resourceTypeView("sonarr-main", "customFormats").changes },
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas }) => {
     await expect(canvas.getAllByRole("listitem")).toHaveLength(36)
+  },
+})
+
+/** Show more reveals the rest of a group, and the filter box narrows every group. */
+export const LongListFiltered = meta.story({
+  tags: ["behavior"],
+  args: { changes: resourceTypeView("sonarr-main", "customFormats").changes },
+  play: async ({ canvas, userEvent }) => {
     await userEvent.click(
       canvas.getByRole("button", { name: "Show 22 more: Created" })
     )

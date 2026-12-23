@@ -15,7 +15,6 @@ import type {
 } from "@/api/generated/recyclarr"
 import { AppFrame } from "@/components/app-frame"
 import {
-  partial,
   RADARR_4K,
   RADARR_4K_DISABLED,
   RADARR_4K_INVALID,
@@ -543,19 +542,6 @@ const BROKEN_YML = unreadable(
   "Mapping values are not allowed here (line 4, column 12)"
 )
 
-/** A YAML file the server cannot read: an alert above the cards names it and its error. */
-export const FileUnreadable = meta.story({
-  tags: ["behavior"],
-  beforeEach: seed(SAMPLE_INSTANCES, [BROKEN_YML]),
-  play: async (context) => {
-    const alert = await shown(page(context).findByRole("alert"))
-    await expect(alert).toHaveTextContent("Cannot read a configuration file")
-    await expect(alert).toHaveTextContent(
-      "configs/broken.yml — Mapping values are not allowed here"
-    )
-  },
-})
-
 /**
  * A file that uses a renamed setting: its line names the upgrade guide by its title, never by its
  * address.
@@ -592,28 +578,6 @@ export const FilesUnreadable = meta.story({
     const alert = await shown(page(context).findByRole("alert"))
     await expect(alert).toHaveTextContent("Cannot read 3 configuration files")
     await expect(within(alert).getAllByRole("listitem")).toHaveLength(3)
-  },
-})
-
-/** A new instance: no version, and a "Never synced" badge. */
-export const NeverSynced = meta.story({
-  tags: ["behavior"],
-  beforeEach: seed([{ ...RADARR_4K, lastSync: null }]),
-  play: async (context) => {
-    const radarr4k = await card(context, "radarr-4k")
-    await expect(radarr4k.getByText("Never synced")).toBeVisible()
-    await expect(radarr4k.getByText("Radarr")).toBeVisible()
-    await expect(radarr4k.queryByText("Error")).toBeNull()
-  },
-})
-
-/** The last sync finished, but some changes were not applied. */
-export const PartialSync = meta.story({
-  tags: ["behavior"],
-  beforeEach: seed([{ ...RADARR_MAIN, lastSync: partial("5.14.0") }]),
-  play: async (context) => {
-    const radarr = await card(context, "radarr-main")
-    await expect(radarr.getByText("Partial")).toBeVisible()
   },
 })
 

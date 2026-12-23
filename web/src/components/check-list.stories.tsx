@@ -36,16 +36,23 @@ const meta = preview.meta({
   },
 })
 
-/** The name is part of the checkbox's click area; a warning describes its checkbox. */
+/** A warning describes its checkbox. */
 export const Default = meta.story({
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("checkbox", { name: "UHD Bluray + WEB" })
+    ).toHaveAccessibleDescription("Removes 2 custom scores")
+  },
+})
+
+/** The name is part of the checkbox's click area. */
+export const NameClicked = meta.story({
+  tags: ["behavior"],
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByText("HD Bluray + WEB"))
     await expect(
       canvas.getByRole("checkbox", { name: "HD Bluray + WEB" })
     ).not.toBeChecked()
-    await expect(
-      canvas.getByRole("checkbox", { name: "UHD Bluray + WEB" })
-    ).toHaveAccessibleDescription("Removes 2 custom scores")
   },
 })
 

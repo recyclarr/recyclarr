@@ -97,7 +97,13 @@ export const Default = meta.story({
       page(context).getByRole("button", { name: /^FreeLeech/ })
     ).toHaveTextContent("4 profiles")
     await expect(saveButton(context)).toBeDisabled()
+  },
+})
 
+/** A profile's row lists the custom formats that come with it. */
+export const ProfileFormats = meta.story({
+  tags: ["behavior"],
+  play: async (context) => {
     const panel = await openRow(context, /Anime\] Remux-1080p/)
     await expect(panel.getByText("Anime BD Tier 01")).toBeVisible()
     await userEvent.click(panel.getByRole("button", { name: "Close" }))
@@ -199,27 +205,27 @@ export const UncheckRemovesScores = meta.story({
   },
 })
 
+const refusesThree = refuses(
+  {
+    message: "This instance no longer exists.",
+    link: { label: "Go to Instances", to: "/instances" },
+  },
+  {
+    field: groupField(UNWANTED.id),
+    message: "Scene is no longer in this group. Turn it off.",
+  },
+  {
+    field: formatField("freeleech"),
+    message: "The guide no longer has this custom format. Remove it.",
+  }
+)
+
 /**
- * A row marks the setting that failed, and its panel says why. A problem that another page
- * fixes shows at the top with a link there.
+ * A row marks each setting that failed. A problem that another page fixes shows at the top with a
+ * link there.
  */
 export const SaveFailed = meta.story({
-  args: {
-    onSave: refuses(
-      {
-        message: "This instance no longer exists.",
-        link: { label: "Go to Instances", to: "/instances" },
-      },
-      {
-        field: groupField(UNWANTED.id),
-        message: "Scene is no longer in this group. Turn it off.",
-      },
-      {
-        field: formatField("freeleech"),
-        message: "The guide no longer has this custom format. Remove it.",
-      }
-    ),
-  },
+  args: { onSave: refusesThree },
   play: async (context) => {
     await turnOffDefaultGroup(context)
     await userEvent.click(saveButton(context))
@@ -230,10 +236,19 @@ export const SaveFailed = meta.story({
     await expect(
       within(row).getByRole("img", { name: "1 error" })
     ).toBeVisible()
+  },
+})
+
+/** The panel of a marked row says what is wrong. */
+export const SaveFailedPanel = meta.story({
+  tags: ["behavior"],
+  args: { onSave: refusesThree },
+  play: async (context) => {
+    await turnOffDefaultGroup(context)
+    await userEvent.click(saveButton(context))
+    await page(context).findByRole("alert")
     const panel = await openRow(context, /Unwanted Formats/)
     await expect(panel.getByText(/Scene is no longer/)).toBeVisible()
-    await userEvent.click(panel.getByRole("button", { name: "Cancel" }))
-    await closed(context)
   },
 })
 
@@ -245,6 +260,14 @@ export const YamlInstance = meta.story({
     await expect(
       page(context).queryByRole("button", { name: "Save" })
     ).toBeNull()
+  },
+})
+
+/** On a YAML instance, a row's panel only shows what the file says. */
+export const YamlPanel = meta.story({
+  tags: ["behavior"],
+  args: { instance: fromYaml(RADARR) },
+  play: async (context) => {
     const panel = await openRow(context, /Unwanted Formats/)
     await expect(panel.queryByRole("checkbox")).toBeNull()
     await expect(panel.queryByRole("button", { name: "Done" })).toBeNull()

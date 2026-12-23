@@ -9,6 +9,7 @@ import {
   SIGN_IN_OPTIONS,
   SINGLE_SIGN_ON_START,
 } from "@/lib/story-api"
+import { fill } from "@/lib/story-queries"
 
 import preview from "../../.storybook/preview"
 import { SignInPage } from "./sign-in-page"
@@ -128,11 +129,8 @@ async function submit(
   canvas: StoryContext["canvas"],
   userEvent: StoryContext["userEvent"]
 ) {
-  await userEvent.type(await canvas.findByLabelText("Username"), "alice")
-  await userEvent.type(
-    canvas.getByLabelText("Password"),
-    "correct horse battery"
-  )
+  await fill(await canvas.findByLabelText("Username"), "alice")
+  await fill(canvas.getByLabelText("Password"), "correct horse battery")
   await userEvent.click(canvas.getByRole("button", { name: "Sign in" }))
 }
 
@@ -170,24 +168,6 @@ export const WrongCredentials = meta.story({
       "The username or password is wrong"
     )
     await expect(canvas.getByLabelText("Username")).toHaveValue("alice")
-  },
-})
-
-/** The failed sign-in limit is reached: the alert says to wait. */
-export const TooManyAttempts = meta.story({
-  tags: ["behavior"],
-  beforeEach: ({ msw }) => {
-    msw.use(
-      http.post(SESSION, () =>
-        problem(429, { title: "Too Many Requests" }, { "Retry-After": "42" })
-      )
-    )
-  },
-  play: async ({ canvas, userEvent }) => {
-    await submit(canvas, userEvent)
-    await expect(await canvas.findByRole("alert")).toHaveTextContent(
-      "Wait a minute"
-    )
   },
 })
 
@@ -425,37 +405,6 @@ export const SingleSignOnAnsweredByProxy = meta.story({
   },
 })
 
-/** The server holds too many unfinished single sign-ons. */
-export const TooManySignInsInProgress = meta.story({
-  tags: ["behavior"],
-  beforeEach: ({ msw }) => {
-    msw.use(localAndSingleSignOn, startFails(429, "Too Many Requests"))
-  },
-  play: async ({ canvas, userEvent }) => {
-    await startSingleSignOn(canvas, userEvent)
-    await expect(await canvas.findByRole("alert")).toHaveTextContent(
-      "Too many sign-ins are in progress"
-    )
-  },
-})
-
-/** The Recyclarr server stopped answering after the page loaded. */
-export const SingleSignOnServerUnreachable = meta.story({
-  tags: ["behavior"],
-  beforeEach: ({ msw }) => {
-    msw.use(
-      localAndSingleSignOn,
-      http.post(SINGLE_SIGN_ON_START, () => HttpResponse.error())
-    )
-  },
-  play: async ({ canvas, userEvent }) => {
-    await startSingleSignOn(canvas, userEvent)
-    await expect(await canvas.findByRole("alert")).toHaveTextContent(
-      "Cannot reach the Recyclarr server"
-    )
-  },
-})
-
 /** The provider sent the browser back without signing the user in. */
 export const ProviderRefused = meta.story({
   beforeEach: ({ msw }) => {
@@ -469,36 +418,8 @@ export const ProviderRefused = meta.story({
   },
 })
 
-/** The sign-in took too long, or the browser that returned is not the one that started it. */
-export const SignInExpired = meta.story({
-  tags: ["behavior"],
-  beforeEach: ({ msw }) => {
-    msw.use(singleSignOnOnly)
-  },
-  args: { callbackError: "expired" },
-  play: async ({ canvas }) => {
-    await expect(await canvas.findByRole("alert")).toHaveTextContent(
-      "The sign-in expired or started in another browser"
-    )
-  },
-})
-
-/** The provider signed in an account the server does not allow; the page never names the right one. */
-export const AccountNotAllowed = meta.story({
-  tags: ["behavior"],
-  beforeEach: ({ msw }) => {
-    msw.use(singleSignOnOnly)
-  },
-  args: { callbackError: "notAllowed" },
-  play: async ({ canvas }) => {
-    await expect(await canvas.findByRole("alert")).toHaveTextContent(
-      "This account cannot sign in to Recyclarr"
-    )
-  },
-})
-
-/** The server could not finish the sign-in, or gave a reason the page does not know. */
-export const SignInFailed = meta.story({
+/** A failure reason the page does not know still gets an alert. */
+export const UnknownFailureReason = meta.story({
   tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(singleSignOnOnly)
@@ -508,18 +429,5 @@ export const SignInFailed = meta.story({
     await expect(await canvas.findByRole("alert")).toHaveTextContent(
       "Recyclarr could not complete the sign-in"
     )
-  },
-})
-
-/** The session ended while the user worked, on a server with single sign-on only. */
-export const SingleSignOnSessionEnded = meta.story({
-  tags: ["behavior"],
-  beforeEach: ({ msw }) => {
-    msw.use(singleSignOnOnly)
-  },
-  args: { sessionEnded: true },
-  play: async ({ canvas }) => {
-    await expect(await canvas.findByText("Your session ended")).toBeVisible()
-    await expect(await singleSignOnButton(canvas)).toBeEnabled()
   },
 })

@@ -1,4 +1,4 @@
-import { expect, userEvent } from "storybook/test"
+import { expect } from "storybook/test"
 
 import preview from "../../../.storybook/preview"
 import { Label } from "./label"
@@ -15,10 +15,11 @@ const meta = preview.meta({
 })
 
 export const Default = meta.story({
+  args: { defaultValue: "IMAX\nHybrid" },
   play: async ({ canvas }) => {
-    const field = canvas.getByRole("textbox", { name: "Names, one per line" })
-    await userEvent.type(field, "IMAX{enter}Hybrid")
-    await expect(field).toHaveValue("IMAX\nHybrid")
+    await expect(
+      canvas.getByRole("textbox", { name: "Names, one per line" })
+    ).toHaveValue("IMAX\nHybrid")
   },
 })
 

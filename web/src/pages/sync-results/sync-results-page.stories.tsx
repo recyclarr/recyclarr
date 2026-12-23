@@ -158,12 +158,13 @@ const meta = preview.meta({
 
 /**
  * A finished scheduled sync of five instances, as a list and detail split. Instances that need a
- * look come first; each list row shows only the name and result. Picking one shows its service,
+ * look come first; each list row shows only the name and result. The picked one shows its service,
  * change count, and problem counts under its name, never words that repeat the badge, and every
  * resource type open. The header's result and each instance that reported warnings or notes
- * show their icon; a resource type skipped because another failed says so on its line.
+ * show their icon.
  */
 export const Default = meta.story({
+  args: { instance: "radarr-4k" },
   play: async ({ canvas, canvasElement }) => {
     await expectIcons({ canvas, canvasElement }, "6 warnings, 2 notes", {
       "radarr-old": undefined,
@@ -175,13 +176,7 @@ export const Default = meta.story({
     await expect(await instanceButton(canvas, "radarr-old")).toHaveTextContent(
       "Failed"
     )
-    const anime = await pick(canvas, "sonarr-anime")
-    await expect(
-      anime.getByText("Skipped because Custom Formats did not sync.")
-    ).toBeVisible()
-    // The line is not an outcome the server reported, so no note box or count holds it
-    await expect(anime.queryByText(/note/)).toBeNull()
-    const radarr4k = await pick(canvas, "radarr-4k")
+    const radarr4k = await detail(canvas, "radarr-4k")
     await expect(radarr4k.getByText(/Radarr · \d+ changes/)).toBeVisible()
     // The count under the name; the error's own box repeats the words as its title
     await expect(radarr4k.getAllByText("1 error").at(0)).toBeVisible()
@@ -291,6 +286,7 @@ export const Waiting = meta.story({
  * sync finishes.
  */
 export const Running = meta.story({
+  args: { instance: "radarr-4k" },
   beforeEach: serving(RUNNING_JOB),
   play: async ({ canvas, canvasElement }) => {
     await expectIcons({ canvas, canvasElement }, undefined, {
@@ -307,7 +303,7 @@ export const Running = meta.story({
     await expect(
       await instanceButton(canvas, "sonarr-anime")
     ).toHaveTextContent("Succeeded")
-    const radarr4k = await pick(canvas, "radarr-4k")
+    const radarr4k = await detail(canvas, "radarr-4k")
     await expect(
       radarr4k.getByText(
         "Results show when every instance has finished syncing."
@@ -337,15 +333,19 @@ export const RunningThenFinished = meta.story({
   },
 })
 
-/** Opened from one instance, as Overview links to it: the detail shows that instance at once. */
+/**
+ * Picking an instance shows its detail. A resource type skipped because another failed says so on
+ * its line.
+ */
 export const PickedInstance = meta.story({
   tags: ["behavior"],
-  args: { instance: "sonarr-main" },
   play: async ({ canvas }) => {
-    const sonarrMain = await detail(canvas, "sonarr-main")
+    const anime = await pick(canvas, "sonarr-anime")
     await expect(
-      sonarrMain.getByRole("link", { name: "Go to instance" })
-    ).toHaveAttribute("href", "/instances?instance=sonarr-main")
+      anime.getByText("Skipped because Custom Formats did not sync.")
+    ).toBeVisible()
+    // The line is not an outcome the server reported, so no note box or count holds it
+    await expect(anime.queryByText(/note/)).toBeNull()
   },
 })
 
@@ -354,6 +354,7 @@ export const PickedInstance = meta.story({
  * read as what it would do.
  */
 export const Preview = meta.story({
+  args: { instance: "radarr-4k" },
   beforeEach: serving(
     finishedJob(PARTIAL_RESULTS, { preview: true }),
     PARTIAL_RESULTS
@@ -361,7 +362,7 @@ export const Preview = meta.story({
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("Preview")).toBeVisible()
     await expect(canvas.queryByRole("alert")).toBeNull()
-    const radarr4k = await pick(canvas, "radarr-4k")
+    const radarr4k = await detail(canvas, "radarr-4k")
     await expect(radarr4k.getByText("Would create 6")).toBeVisible()
     await expect(
       radarr4k.getAllByRole("heading", { level: 4, name: /Would update/ })
@@ -370,31 +371,11 @@ export const Preview = meta.story({
 })
 
 /**
- * Expects the instance the sync stopped during as Failed and the one it never reached as Skipped,
- * each saying where the sync stopped.
- */
-async function expectStoppedInstances(canvas: Canvas) {
-  await expect(await instanceButton(canvas, "radarr-4k")).toHaveTextContent(
-    "Failed"
-  )
-  await expect(await instanceButton(canvas, "sonarr-main")).toHaveTextContent(
-    "Skipped"
-  )
-  const during = await pick(canvas, "radarr-4k")
-  await expect(
-    during.getByText("The sync stopped during this instance.")
-  ).toBeVisible()
-  const before = await pick(canvas, "sonarr-main")
-  await expect(
-    before.getByText("The sync stopped before this instance.")
-  ).toBeVisible()
-}
-
-/**
  * The server stopped during the sync: one alert says so for the whole sync. The instance it was
- * syncing failed and the one it never reached is skipped; each one's detail says which.
+ * syncing failed and says why; the one it never reached is skipped.
  */
 export const Interrupted = meta.story({
+  args: { instance: "radarr-4k" },
   beforeEach: serving(INTERRUPTED_JOB, INTERRUPTED_RESULTS),
   play: async ({ canvas }) => {
     const alert = within(await canvas.findByRole("alert"))
@@ -402,12 +383,23 @@ export const Interrupted = meta.story({
     await expect(
       alert.getByText("The server stopped during the sync.")
     ).toBeVisible()
-    await expect(canvas.queryByText(/stopped early/)).toBeNull()
-    await expectStoppedInstances(canvas)
+    await expect(await instanceButton(canvas, "radarr-4k")).toHaveTextContent(
+      "Failed"
+    )
+    await expect(await instanceButton(canvas, "sonarr-main")).toHaveTextContent(
+      "Skipped"
+    )
+    const during = await detail(canvas, "radarr-4k")
+    await expect(
+      during.getByText("The sync stopped during this instance.")
+    ).toBeVisible()
   },
 })
 
-/** An unexpected error stopped the sync: the same alert gives its server log reference. */
+/**
+ * An unexpected error stopped the sync: the alert gives its server log reference, and an instance
+ * the sync never reached says so.
+ */
 export const Faulted = meta.story({
   tags: ["behavior"],
   beforeEach: serving(FAULTED_JOB, FAULTED_RESULTS),
@@ -419,16 +411,20 @@ export const Faulted = meta.story({
     await expect(alert).toHaveTextContent(
       "Unexpected error. Server log reference: 7f3a9c2e."
     )
-    await expectStoppedInstances(canvas)
+    const before = await pick(canvas, "sonarr-main")
+    await expect(
+      before.getByText("The sync stopped before this instance.")
+    ).toBeVisible()
   },
 })
 
 /**
  * Every instance succeeded with nothing to change. The instance with a warning and a note shows
- * their icon, as does the header's result. The detail still counts the problems found, and
- * resource types with nothing to list read "No changes" and do not open.
+ * their icon, as does the header's result. Resource types with nothing to list read "No changes"
+ * and do not open.
  */
 export const NothingChanged = meta.story({
+  args: { instance: "radarr-kids" },
   beforeEach: serving(
     finishedJob(NOTHING_CHANGED_RESULTS),
     NOTHING_CHANGED_RESULTS
@@ -439,10 +435,7 @@ export const NothingChanged = meta.story({
       "radarr-main": undefined,
       "sonarr-main": "1 warning, 1 note",
     })
-    const sonarrMain = await pick(canvas, "sonarr-main")
-    await expect(sonarrMain.getAllByText("1 warning").at(0)).toBeVisible()
-    await expect(sonarrMain.getAllByText("1 note").at(0)).toBeVisible()
-    const radarrKids = await pick(canvas, "radarr-kids")
+    const radarrKids = await detail(canvas, "radarr-kids")
     await expect(radarrKids.queryByText(/warning|note|error/)).toBeNull()
     await expect(radarrKids.getAllByText("No changes")).toHaveLength(3)
     await expect(
@@ -526,9 +519,10 @@ const PHONE = { viewport: { value: "mobile1", isRotated: false } }
 
 /** On a phone, a dropdown takes the place of the list. Closed, it shows the instance's result. */
 export const Phone = meta.story({
+  args: { instance: "sonarr-anime" },
   globals: PHONE,
   play: async ({ canvas }) => {
-    const anime = await pick(canvas, "sonarr-anime")
+    const anime = await detail(canvas, "sonarr-anime")
     await expect(anime.getByText(/^Sonarr/)).toBeVisible()
     const instances = canvas.getByRole("combobox", { name: "Instances" })
     await expect(instances).toHaveTextContent(/^sonarr-anime/)

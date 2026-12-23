@@ -8,6 +8,7 @@ import {
   serving,
 } from "@/lib/sample-syncs"
 import { answering, DIAGNOSTICS, INSTANCES } from "@/lib/story-api"
+import { shown } from "@/lib/story-queries"
 import { withStoryRouter } from "@/lib/story-router"
 import { HOME, NAV } from "@/navigation"
 import { InstancesPage } from "@/pages/instances/instances-page"
@@ -85,8 +86,20 @@ export const WithBackLink = meta.story({
   },
 })
 
+/** On a phone, the menu button opens the sidebar over the page. */
+export const PhoneMenu = meta.story({
+  globals: { viewport: { value: "mobile1", isRotated: false } },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Toggle navigation" })
+    )
+    await shown(within(document.body).findByRole("dialog"))
+  },
+})
+
 /** On a phone, picking a page in the menu closes the menu so that page shows. */
 export const PhoneMenuClosesOnNavigation = meta.story({
+  tags: ["behavior"],
   globals: { viewport: { value: "mobile1", isRotated: false } },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(

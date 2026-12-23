@@ -62,8 +62,8 @@ export default defineMain({
     },
   ],
   tags: {
-    // A story that tests behavior and ends on a screen another story already shows. Tests run it;
-    // the sidebar shows it only when the tag filter includes it.
+    // A story that tests behavior instead of showing a screen. Tests run it; the sidebar shows it
+    // only when the tag filter includes it.
     behavior: { defaultFilterSelection: "exclude", hideFromAutodocs: true },
   },
   addons: [

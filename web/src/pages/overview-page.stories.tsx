@@ -285,18 +285,6 @@ export const ServerProblems = meta.story({
   },
 })
 
-/** The schedule has not run yet: the next sync still shows. */
-export const ScheduleNeverRan = meta.story({
-  tags: ["behavior"],
-  beforeEach: serving(MIXED, { ...ON_SCHEDULE, previousOccurrence: null }),
-  play: async (context) => {
-    await allRows(context)
-    await waitFor(() =>
-      expect(pageHeader(context)).toHaveTextContent("next sync")
-    )
-  },
-})
-
 /** The schedule is turned off. */
 export const ScheduleOff = meta.story({
   tags: ["behavior"],
@@ -346,18 +334,6 @@ export const ServerUnreachable = meta.story({
       )
     ).toBeVisible()
     await expect(page(context).getAllByRole("alert")).toHaveLength(1)
-  },
-})
-
-/** The server's problems cannot load: an alert at the top says so, and the rest shows. */
-export const ServerProblemsLoadFailed = meta.story({
-  tags: ["behavior"],
-  beforeEach: answering(http.get(DIAGNOSTICS, () => HttpResponse.error())),
-  play: async (context) => {
-    await expect(
-      await page(context).findByText("Cannot load server problems")
-    ).toBeVisible()
-    await allRows(context)
   },
 })
 

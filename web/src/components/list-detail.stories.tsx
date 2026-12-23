@@ -60,16 +60,16 @@ const meta = preview.meta({
 })
 
 /**
- * Before a pick, the first item shows beside the list. Picking an item shows its details. An item's warning or note icon shows in the list only,
- * since its details count them in words.
+ * The picked item's details show beside the list; before a pick, the first item's. An item's
+ * warning or note icon shows in the list only, since its details count them in words.
  */
 export const Default = meta.story({
+  args: { picked: "radarr-main" },
   play: async ({ canvas }) => {
     const button = canvas.getByRole("button", { name: /^radarr-main/ })
     await expect(
       within(button).getByRole("img", { name: "1 warning" })
     ).toBeVisible()
-    await userEvent.click(button)
     const heading = await canvas.findByRole("heading", {
       level: 2,
       name: "radarr-main",
@@ -82,13 +82,13 @@ export const Default = meta.story({
   },
 })
 
-/** An item picked from the address shows at once, its list row selected. */
+/** Picking an item in the list shows its details. */
 export const Picked = meta.story({
   tags: ["behavior"],
-  args: { picked: "sonarr-main" },
   play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^radarr-main/ }))
     await expect(
-      canvas.getByRole("heading", { level: 2, name: "sonarr-main" })
+      await canvas.findByText("The details of radarr-main.")
     ).toBeVisible()
   },
 })
@@ -112,16 +112,26 @@ const PHONE = { viewport: { value: "mobile1", isRotated: false } }
 
 /** On a phone, a dropdown takes the place of the list and shows the picked item's marks. */
 export const Phone = meta.story({
+  args: { picked: "radarr-main" },
   globals: PHONE,
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole("navigation")).toBeNull()
-    await pickInSplit("Instances", /^radarr-main/)
     await expect(canvas.getByText("The details of radarr-main.")).toBeVisible()
     const items = canvas.getByRole("combobox", { name: "Instances" })
     await expect(items).toHaveTextContent(/^radarr-main\s*Healthy/)
     await expect(
       within(items).getByRole("img", { name: "1 warning" })
     ).toBeVisible()
+  },
+})
+
+/** On a phone, picking an item in the dropdown shows its details. */
+export const PhonePicked = meta.story({
+  tags: ["behavior"],
+  globals: PHONE,
+  play: async ({ canvas }) => {
+    await pickInSplit("Instances", /^radarr-main/)
+    await expect(canvas.getByText("The details of radarr-main.")).toBeVisible()
   },
 })
 

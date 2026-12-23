@@ -54,10 +54,17 @@ async function enter(field: HTMLElement, text: string) {
   await userEvent.tab()
 }
 
-/** The guide's sizes, and a preview of each type in the dropdown. */
+/** The guide's sizes. */
 export const Default = meta.story({
   play: async ({ canvas }) => {
     await expect(size(canvas, "Bluray-1080p Min")).toHaveValue("50.8")
+  },
+})
+
+/** The dropdown previews each type; picking one shows its sizes. */
+export const TypePicked = meta.story({
+  tags: ["behavior"],
+  play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("combobox", { name: "Type" }))
     const streaming = await screen.findByRole("option", {
       name: /sqp-streaming/,
@@ -70,8 +77,20 @@ export const Default = meta.story({
   },
 })
 
-/** A changed size offers a reset; an empty one is unlimited; the guide's own value is no change. */
+/** A changed size has a border and offers a reset. */
 export const Changed = meta.story({
+  args: { value: { ...MOVIE, changes: { "WEBDL-1080p": { min: "20" } } } },
+  play: async ({ canvas }) => {
+    await expect(size(canvas, "WEBDL-1080p Min")).toHaveValue("20")
+    await expect(
+      canvas.getByRole("button", { name: "Reset to guide: WEBDL-1080p" })
+    ).toBeVisible()
+  },
+})
+
+/** Typing the guide's own value is no change; an empty maximum is unlimited. */
+export const SizesTyped = meta.story({
+  tags: ["behavior"],
   play: async ({ canvas }) => {
     const min = size(canvas, "WEBDL-1080p Min")
     const reset = () =>
@@ -80,7 +99,6 @@ export const Changed = meta.story({
     await expect(reset()).toBeVisible()
     await enter(min, "12.5")
     await expect(reset()).toBeNull()
-    await enter(min, "20")
     const max = size(canvas, "Bluray-1080p Max")
     await enter(max, "")
     await expect(max).toHaveValue("Unlimited")
@@ -89,11 +107,8 @@ export const Changed = meta.story({
 
 /** A ratio places every preferred size, so those can no longer be typed. */
 export const PreferredRatio = meta.story({
+  args: { value: { ...MOVIE, ratio: "0.5" } },
   play: async ({ canvas }) => {
-    await userEvent.type(
-      canvas.getByRole("textbox", { name: /^Preferred ratio/ }),
-      "0.5"
-    )
     await expect(
       canvas.queryByRole("textbox", { name: "Bluray-1080p Preferred" })
     ).toBeNull()

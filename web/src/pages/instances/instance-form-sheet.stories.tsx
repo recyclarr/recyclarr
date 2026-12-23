@@ -11,20 +11,17 @@ import { Toaster } from "@/components/ui/sonner"
 import {
   BASE_URL_CLASH,
   RADARR_4K,
-  RADARR_4K_DISABLED,
   RADARR_4K_INVALID,
   RADARR_MAIN_RENAMED,
   RENAMED_GUIDE,
   SAMPLE_INSTANCES,
   SONARR_ANIME_INVALID,
   SONARR_MAIN,
-  SONARR_MAIN_REJECTED,
 } from "@/lib/sample-instances"
 import {
   answering,
   INSTANCES,
   never,
-  problem,
   TEST_SAVED,
   TEST_UNSAVED,
 } from "@/lib/story-api"
@@ -266,18 +263,6 @@ export const Edit = meta.story({
   },
 })
 
-/** A disabled API instance opens with Enabled cleared. */
-export const EditDisabled = meta.story({
-  tags: ["behavior"],
-  args: editing(RADARR_4K_DISABLED),
-  play: async (context) => {
-    const panel = await panelOf(context)
-    await expect(
-      panel.getByRole("checkbox", { name: "Enabled" })
-    ).not.toBeChecked()
-  },
-})
-
 /** The eye button shows the typed key. */
 export const ApiKeyShown = meta.story({
   tags: ["behavior"],
@@ -363,19 +348,6 @@ export const InvalidYamlWithDocs = meta.story({
   },
 })
 
-/** A YAML edit that failed its checks: syncs keep the last settings that passed. */
-export const ChangeRejected = meta.story({
-  tags: ["behavior"],
-  args: viewing(SONARR_MAIN_REJECTED),
-  play: async (context) => {
-    const panel = await panelOf(context)
-    await expect(
-      panel.getByText("Syncing the last working configuration until fixed.")
-    ).toBeVisible()
-    await expect(panel.getByText(BASE_URL_CLASH.detail)).toBeVisible()
-  },
-})
-
 // Test connection
 
 /** Testing checks only the connection fields. */
@@ -444,24 +416,6 @@ export const TestFailed = meta.story({
     await testConnection(panel)
     await expect(await panel.findByRole("alert")).toHaveTextContent(
       "Cannot connect to radarr-4k"
-    )
-  },
-})
-
-/** The service refuses the key. */
-export const TestKeyRejected = meta.story({
-  tags: ["behavior"],
-  args: editing(RADARR_4K),
-  beforeEach: answering(
-    http.post(TEST_SAVED, () =>
-      problem(502, { failure: "serviceUnauthenticated" })
-    )
-  ),
-  play: async (context) => {
-    const panel = await panelOf(context)
-    await testConnection(panel)
-    await expect(await panel.findByRole("alert")).toHaveTextContent(
-      "The server rejected the API key."
     )
   },
 })

@@ -6,6 +6,7 @@ import { userEvent, within } from "storybook/test"
 import type { SupportedServices } from "@/api/generated/recyclarr"
 import { SAMPLE_VERSIONS } from "@/lib/sample-instances"
 import { problem } from "@/lib/story-api"
+import { fill } from "@/lib/story-queries"
 
 /** The general problem of a sync request that names an instance left out of syncs. */
 export const LEFT_OUT_PROBLEM = {
@@ -50,12 +51,9 @@ export type Queries = ReturnType<typeof within>
 
 /** Fills the open add panel with a valid new instance, sonarr-anime. */
 export async function fillNewInstance(panel: Queries, page: Queries) {
-  await userEvent.type(panel.getByLabelText("Name"), "sonarr-anime")
+  await fill(panel.getByLabelText("Name"), "sonarr-anime")
   await userEvent.click(panel.getByLabelText("Service"))
   await userEvent.click(await page.findByRole("option", { name: "Sonarr" }))
-  await userEvent.type(
-    panel.getByLabelText("Base URL"),
-    "http://sonarr-anime:8989"
-  )
-  await userEvent.type(panel.getByLabelText("API key"), "a1b2c3d4e5f6")
+  await fill(panel.getByLabelText("Base URL"), "http://sonarr-anime:8989")
+  await fill(panel.getByLabelText("API key"), "a1b2c3d4e5f6")
 }

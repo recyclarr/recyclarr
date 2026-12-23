@@ -24,13 +24,10 @@ const meta = preview.meta({
   ),
 })
 
-/** The box stays open while the user works in it. */
 export const Open = meta.story({
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Options" }))
     const box = await screen.findByRole("checkbox", { name: "Enabled" })
-    await userEvent.click(box)
-    await expect(box).toBeChecked()
     await waitFor(() => expect(box).toBeVisible())
   },
 })

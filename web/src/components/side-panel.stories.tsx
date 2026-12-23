@@ -40,15 +40,21 @@ const meta = preview.meta({
   },
 })
 
-/** Closing the panel returns the focus to the button that opened it. */
 export const Default = meta.story({
+  args: { open: true },
+  play: async () => {
+    await shown(screen.findByRole("dialog", { name: "Unwanted Formats" }))
+  },
+})
+
+/** Closing the panel returns the focus to the button that opened it. */
+export const FocusReturned = meta.story({
+  tags: ["behavior"],
   play: async ({ canvas }) => {
     const opener = canvas.getByRole("button", { name: "Open" })
     await userEvent.click(opener)
     await shown(screen.findByRole("dialog", { name: "Unwanted Formats" }))
     await userEvent.click(screen.getByRole("button", { name: "Done" }))
     await waitFor(() => expect(opener).toHaveFocus())
-    await userEvent.click(opener)
-    await shown(screen.findByRole("dialog"))
   },
 })

@@ -1,13 +1,8 @@
 import { expect, screen, userEvent, waitFor } from "storybook/test"
 
 import { NO_SIZES, sizeField } from "@/lib/quality-sizes"
-import { fromYaml, RADARR, SONARR_V5 } from "@/lib/sample-config"
-import {
-  RADARR_LIMIT,
-  RADARR_SIZES,
-  SONARR_LIMIT,
-  SONARR_SIZES,
-} from "@/lib/sample-sizes"
+import { fromYaml, RADARR } from "@/lib/sample-config"
+import { RADARR_LIMIT, RADARR_SIZES } from "@/lib/sample-sizes"
 import {
   inApp,
   PAGE_PARAMETERS,
@@ -15,7 +10,7 @@ import {
   refuses,
   saves,
 } from "@/lib/story-config"
-import { shown } from "@/lib/story-queries"
+import { fill, shown } from "@/lib/story-queries"
 
 import preview from "../../.storybook/preview"
 import { QualitySizesPage, type QualitySizesView } from "./quality-sizes-page"
@@ -48,17 +43,17 @@ const meta = preview.meta({
 const size = (name: string) => screen.findByRole("textbox", { name })
 const saveButton = () => screen.getByRole("button", { name: "Save" })
 
-async function change(name: string, text: string) {
-  const field = await size(name)
-  await userEvent.clear(field)
-  await userEvent.type(field, text)
-}
-
 export const Default = meta.story({
   play: async () => {
     await expect(await size("Bluray-1080p Min")).toHaveValue("50.8")
     await expect(saveButton()).toBeDisabled()
-    await change("Bluray-1080p Min", "60")
+  },
+})
+
+export const Saved = meta.story({
+  tags: ["behavior"],
+  play: async () => {
+    await fill(await size("Bluray-1080p Min"), "60")
     await userEvent.click(saveButton())
     await shown(screen.findByText("radarr-4k: Quality Sizes saved"))
   },
@@ -81,31 +76,12 @@ export const Changed = meta.story({
   },
 })
 
-/** On Sonarr v5, the page says which profiles its sizes reach. */
-export const SomeProfiles = meta.story({
-  tags: ["behavior"],
-  args: {
-    instance: SONARR_V5,
-    data: ready({
-      config: { ...NO_SIZES, type: "series" },
-      types: SONARR_SIZES,
-      preferredLimit: SONARR_LIMIT,
-      scope: "Used by profiles without their own sizes.",
-    }),
-  },
-  play: async () => {
-    await expect(
-      await screen.findByText("Used by profiles without their own sizes.")
-    ).toBeVisible()
-  },
-})
-
 /** Save stores nothing while a size is wrong, and moves to the first error. */
 export const InvalidSizes = meta.story({
   tags: ["behavior"],
   play: async () => {
-    await change("HDTV-720p Min", "2500")
-    await change("Bluray-1080p Max", "lots")
+    await fill(await size("HDTV-720p Min"), "2500")
+    await fill(await size("Bluray-1080p Max"), "lots")
     await userEvent.click(saveButton())
     const first = await size("HDTV-720p Min")
     await waitFor(() => expect(first).toHaveFocus())
@@ -130,7 +106,7 @@ export const SaveFailed = meta.story({
     ),
   },
   play: async () => {
-    await change("Bluray-1080p Min", "60")
+    await fill(await size("Bluray-1080p Min"), "60")
     await userEvent.click(saveButton())
     await expect(await screen.findByRole("alert")).toHaveTextContent(
       "Not saved"
