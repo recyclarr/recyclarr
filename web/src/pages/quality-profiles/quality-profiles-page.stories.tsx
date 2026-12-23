@@ -121,6 +121,17 @@ export const AddFailed = meta.story({
 /** A new instance opens the picker, which can also start a profile without the guide. */
 export const Empty = meta.story({
   args: { data: ready(EMPTY) },
+  play: async () => {
+    const picker = await panel()
+    await expect(
+      picker.getByRole("button", { name: "Create your own" })
+    ).toBeEnabled()
+  },
+})
+
+export const OwnCreated = meta.story({
+  tags: ["behavior"],
+  args: { data: ready(EMPTY) },
   play: async ({ args }) => {
     const picker = await panel()
     await userEvent.click(

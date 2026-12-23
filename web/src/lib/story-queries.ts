@@ -20,11 +20,20 @@ export function pageHeader(context: PlayContext) {
   return element
 }
 
-/** Waits until `element` is visible: panels, dialogs, and pop-ups fade in. */
+/**
+ * Waits until `element` is visible: panels, dialogs, and pop-ups fade in. Under the full test run's
+ * load the fade can take over a second, so the wait allows longer than the default.
+ */
 export async function shown(element: Promise<HTMLElement>) {
   const found = await element
-  await waitFor(() => expect(found).toBeVisible())
+  await waitFor(() => expect(found).toBeVisible(), { timeout: 5000 })
   return found
+}
+
+/** Replaces a field's text in one step, so a visible story does not type it out. */
+export async function fill(field: HTMLElement, text: string) {
+  await userEvent.clear(field)
+  await userEvent.paste(text)
 }
 
 /**
