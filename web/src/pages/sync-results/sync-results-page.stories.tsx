@@ -209,6 +209,7 @@ export const Loading = meta.story({
 
 /** The sync cannot load: the reason and Try again, which loads it. */
 export const LoadFailed = meta.story({
+  tags: ["behavior"],
   beforeEach: jobUnreachableOnce,
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("Cannot load this sync")).toBeVisible()
@@ -262,6 +263,7 @@ export const Skipped = meta.story({
 
 /** The sync finished, but its results cannot load; Try again loads them. */
 export const ResultsUnreadable = meta.story({
+  tags: ["behavior"],
   beforeEach: resultsFailOnce,
   play: async ({ canvas }) => {
     await expect(
@@ -274,6 +276,7 @@ export const ResultsUnreadable = meta.story({
 
 /** The sync waits behind another one. */
 export const Waiting = meta.story({
+  tags: ["behavior"],
   beforeEach: serving(WAITING_JOB),
   play: async ({ canvas }) => {
     const list = await instanceList(canvas)
@@ -318,6 +321,7 @@ export const Running = meta.story({
 
 /** The page follows a running sync, and its results replace the progress without a reload. */
 export const RunningThenFinished = meta.story({
+  tags: ["behavior"],
   beforeEach: runningThenFinished,
   play: async ({ canvas }) => {
     await expect(
@@ -335,6 +339,7 @@ export const RunningThenFinished = meta.story({
 
 /** Opened from one instance, as Overview links to it: the detail shows that instance at once. */
 export const PickedInstance = meta.story({
+  tags: ["behavior"],
   args: { instance: "sonarr-main" },
   play: async ({ canvas }) => {
     const sonarrMain = await detail(canvas, "sonarr-main")
@@ -404,6 +409,7 @@ export const Interrupted = meta.story({
 
 /** An unexpected error stopped the sync: the same alert gives its server log reference. */
 export const Faulted = meta.story({
+  tags: ["behavior"],
   beforeEach: serving(FAULTED_JOB, FAULTED_RESULTS),
   play: async ({ canvas }) => {
     const alert = await canvas.findByRole("alert")
@@ -476,6 +482,7 @@ export const ManyAdopted = meta.story({
 
 /** Collapse all closes every resource type of the instance, then is dimmed. */
 export const CollapseAll = meta.story({
+  tags: ["behavior"],
   play: async ({ canvas }) => {
     const radarr4k = await pick(canvas, "radarr-4k")
     const collapse = radarr4k.getByRole("button", {
@@ -503,6 +510,7 @@ const LONG_NAME_RESULTS = {
  * other row; the detail heading shows the full name.
  */
 export const LongName = meta.story({
+  tags: ["behavior"],
   beforeEach: serving(finishedJob(LONG_NAME_RESULTS), LONG_NAME_RESULTS),
   play: async ({ canvas }) => {
     const list = await instanceList(canvas)

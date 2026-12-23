@@ -66,6 +66,8 @@ const pageRequests = [
 let router: AppRouter
 
 const meta = preview.meta({
+  // These stories test addresses, sessions, and history; the pages and AppFrame show the screens
+  tags: ["behavior"],
   parameters: {
     layout: "fullscreen",
     path: "/instances",
@@ -114,6 +116,7 @@ async function openSyncFromOverview(canvas: StoryContext["canvas"]) {
  * sidebar footer and the tab titled for the page.
  */
 export const Default = meta.story({
+  tags: ["!behavior"],
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("alice")).toBeVisible()
     await expect(

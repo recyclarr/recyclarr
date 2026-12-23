@@ -50,6 +50,7 @@ export const NotesOnly = meta.story({
 
 /** No warnings or notes, or errors only: nothing shows, the badge says enough. */
 export const None = meta.story({
+  tags: ["behavior"],
   args: { outcomes: { error: 1, warning: 0, info: 0 } },
   play: async ({ canvas }) => {
     await expect(canvas.queryByRole("img")).toBeNull()

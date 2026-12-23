@@ -238,6 +238,7 @@ export const Default = meta.story({
 
 /** A sync waits behind the one that runs. */
 export const Waiting = meta.story({
+  tags: ["behavior"],
   beforeEach: serving([
     ...HISTORY,
     job(at(0, 14, 5), "Pending", {
@@ -254,6 +255,7 @@ export const Waiting = meta.story({
 
 /** The built-in schedule is off. */
 export const ScheduleOff = meta.story({
+  tags: ["behavior"],
   beforeEach: serving(HISTORY, {
     ...ON_SCHEDULE,
     enabled: false,
@@ -326,6 +328,7 @@ const STARTED_LATER = job(at(0, 14, 9), "Pending", { trigger: "Manual" })
  * second while a sync runs, so the row turns Partial and the new sync appears without a reload.
  */
 export const SyncFinishes = meta.story({
+  tags: ["behavior"],
   beforeEach: answering(
     http.get(SYNC_JOBS, () => HttpResponse.json({ jobs: HISTORY }), {
       once: true,

@@ -29,6 +29,7 @@ export const WithLink = meta.story({
 
 /** HTML in the text shows as text, never as markup. */
 export const RawHtml = meta.story({
+  tags: ["behavior"],
   args: { text: "Instance <b>radarr-4k</b> is left out of syncs." },
   play: async ({ canvas, canvasElement }) => {
     await expect(

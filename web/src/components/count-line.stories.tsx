@@ -26,6 +26,7 @@ export const Default = meta.story({
 
 /** Without counts the line renders nothing. */
 export const Empty = meta.story({
+  tags: ["behavior"],
   args: { counts: [] },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.textContent).toBe("")

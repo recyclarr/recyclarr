@@ -199,6 +199,7 @@ export const Loading = meta.story({
  * Try again loads it.
  */
 export const LoadFailed = meta.story({
+  tags: ["behavior"],
   beforeEach: answering(
     http.get(INSTANCES, () => HttpResponse.error(), { once: true })
   ),
@@ -286,6 +287,7 @@ export const ServerProblems = meta.story({
 
 /** The schedule has not run yet: the next sync still shows. */
 export const ScheduleNeverRan = meta.story({
+  tags: ["behavior"],
   beforeEach: serving(MIXED, { ...ON_SCHEDULE, previousOccurrence: null }),
   play: async (context) => {
     await allRows(context)
@@ -297,6 +299,7 @@ export const ScheduleNeverRan = meta.story({
 
 /** The schedule is turned off. */
 export const ScheduleOff = meta.story({
+  tags: ["behavior"],
   beforeEach: serving(MIXED, {
     ...ON_SCHEDULE,
     enabled: false,
@@ -348,6 +351,7 @@ export const ServerUnreachable = meta.story({
 
 /** The server's problems cannot load: an alert at the top says so, and the rest shows. */
 export const ServerProblemsLoadFailed = meta.story({
+  tags: ["behavior"],
   beforeEach: answering(http.get(DIAGNOSTICS, () => HttpResponse.error())),
   play: async (context) => {
     await expect(
@@ -359,6 +363,7 @@ export const ServerProblemsLoadFailed = meta.story({
 
 /** A sync that includes an instance waits or runs. */
 export const Syncing = meta.story({
+  tags: ["behavior"],
   beforeEach: serving([
     SONARR_MAIN,
     {
@@ -381,6 +386,7 @@ let syncListRequests = 0
  * without a reload, and moves into the section of instances that need attention.
  */
 export const SyncEnds = meta.story({
+  tags: ["behavior"],
   beforeEach: [
     () => {
       syncListRequests = 0
@@ -419,6 +425,7 @@ export const SyncEnds = meta.story({
  * warning or note icon for that sync.
  */
 export const ConfigurationErrors = meta.story({
+  tags: ["behavior"],
   beforeEach: serving([
     SONARR_MAIN_REJECTED,
     SONARR_ANIME_INVALID,
@@ -586,6 +593,7 @@ export const SyncAllRunning = meta.story({
 
 /** Sync all ends and every instance synced: a pop-up says so, and no alert shows. */
 export const SyncAllSucceeded = meta.story({
+  tags: ["behavior"],
   beforeEach: syncAllServing(
     [SONARR_MAIN, RADARR_MAIN],
     [result(SONARR_MAIN, "succeeded"), result(RADARR_MAIN, "succeeded")]
@@ -627,6 +635,7 @@ export const SyncAllFailed = meta.story({
 
 /** The server cannot start Sync all: one alert line for all instances says why. */
 export const SyncAllRefused = meta.story({
+  tags: ["behavior"],
   beforeEach: answering(http.post(SYNC_JOBS, () => HttpResponse.error())),
   play: async (context) => {
     await syncAll(context)

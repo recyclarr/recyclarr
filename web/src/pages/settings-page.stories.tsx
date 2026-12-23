@@ -100,6 +100,7 @@ export const Default = meta.story({
 
 /** System follows the device's setting, which the description names. */
 export const SystemChosen = meta.story({
+  tags: ["behavior"],
   beforeEach: () => {
     localStorage.setItem(STORAGE_KEY, "system")
   },
@@ -117,6 +118,7 @@ export const SystemChosen = meta.story({
 
 /** While the server's version loads, a placeholder stands in for it. */
 export const VersionLoading = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(http.get(SERVER, never))
   },
@@ -131,6 +133,7 @@ export const VersionLoading = meta.story({
  * since it needs no server.
  */
 export const VersionLoadFailed = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(
       http.get(SERVER, () => problem(500, { title: "Internal Server Error" }))

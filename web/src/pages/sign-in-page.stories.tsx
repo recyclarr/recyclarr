@@ -85,6 +85,7 @@ const proxyRefusal = () =>
  * reload the page, so the proxy can show its own sign-in.
  */
 export const LoadAnsweredByProxy = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(http.get(SIGN_IN_OPTIONS, proxyRefusal))
   },
@@ -114,6 +115,7 @@ export const MissingFields = meta.story({
 
 /** The eye button shows the typed password. */
 export const PasswordShown = meta.story({
+  tags: ["behavior"],
   play: async ({ canvas, userEvent }) => {
     const password = await canvas.findByLabelText("Password")
     await userEvent.type(password, "correct horse battery")
@@ -136,6 +138,7 @@ async function submit(
 
 /** While the server checks the credentials, Sign in is disabled and shows a spinner. */
 export const SigningIn = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(http.post(SESSION, never))
   },
@@ -147,6 +150,7 @@ export const SigningIn = meta.story({
 
 /** Signing in with the right credentials hands the session to the app. */
 export const SignedIn = meta.story({
+  tags: ["behavior"],
   play: async ({ canvas, args, userEvent }) => {
     await submit(canvas, userEvent)
     await waitFor(() =>
@@ -171,6 +175,7 @@ export const WrongCredentials = meta.story({
 
 /** The failed sign-in limit is reached: the alert says to wait. */
 export const TooManyAttempts = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(
       http.post(SESSION, () =>
@@ -188,6 +193,7 @@ export const TooManyAttempts = meta.story({
 
 /** The server stopped answering after the page loaded. */
 export const SubmitUnreachable = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(http.post(SESSION, () => HttpResponse.error()))
   },
@@ -204,6 +210,7 @@ export const SubmitUnreachable = meta.story({
  * saying the username or password is wrong.
  */
 export const SubmitAnsweredByProxy = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(http.post(SESSION, proxyRefusal))
   },
@@ -297,6 +304,7 @@ export const LocalAndSingleSignOn = meta.story({
  * with; the button stays busy while the browser leaves.
  */
 export const OpensIdentityProvider = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     startBody = undefined
     msw.use(singleSignOnOnly)
@@ -314,6 +322,7 @@ export const OpensIdentityProvider = meta.story({
 
 /** The server asks for an automatic redirect: the page starts single sign-on as it opens. */
 export const AutomaticRedirect = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(
       http.get(SIGN_IN_OPTIONS, () =>
@@ -328,6 +337,7 @@ export const AutomaticRedirect = meta.story({
 
 /** After a failed return from the provider, the page stays put instead of redirecting again. */
 export const NoAutomaticRedirectAfterFailure = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(
       http.get(SIGN_IN_OPTIONS, () =>
@@ -344,6 +354,7 @@ export const NoAutomaticRedirectAfterFailure = meta.story({
 
 /** After the user signs out, the page stays put instead of signing them straight back in. */
 export const NoAutomaticRedirectAfterSignOut = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(
       http.get(SIGN_IN_OPTIONS, () =>
@@ -363,6 +374,7 @@ export const NoAutomaticRedirectAfterSignOut = meta.story({
  * a spinner; the form stays usable. An automatic redirect on load looks the same.
  */
 export const StartingSingleSignOn = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(localAndSingleSignOn, http.post(SINGLE_SIGN_ON_START, never))
   },
@@ -375,6 +387,7 @@ export const StartingSingleSignOn = meta.story({
 
 /** The server cannot reach the identity provider. */
 export const ProviderUnreachable = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(localAndSingleSignOn, startFails(502, "Bad Gateway"))
   },
@@ -392,6 +405,7 @@ export const ProviderUnreachable = meta.story({
  * proxy, not the identity provider, since the server never answered.
  */
 export const SingleSignOnAnsweredByProxy = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(
       localAndSingleSignOn,
@@ -413,6 +427,7 @@ export const SingleSignOnAnsweredByProxy = meta.story({
 
 /** The server holds too many unfinished single sign-ons. */
 export const TooManySignInsInProgress = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(localAndSingleSignOn, startFails(429, "Too Many Requests"))
   },
@@ -426,6 +441,7 @@ export const TooManySignInsInProgress = meta.story({
 
 /** The Recyclarr server stopped answering after the page loaded. */
 export const SingleSignOnServerUnreachable = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(
       localAndSingleSignOn,
@@ -455,6 +471,7 @@ export const ProviderRefused = meta.story({
 
 /** The sign-in took too long, or the browser that returned is not the one that started it. */
 export const SignInExpired = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(singleSignOnOnly)
   },
@@ -468,6 +485,7 @@ export const SignInExpired = meta.story({
 
 /** The provider signed in an account the server does not allow; the page never names the right one. */
 export const AccountNotAllowed = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(singleSignOnOnly)
   },
@@ -481,6 +499,7 @@ export const AccountNotAllowed = meta.story({
 
 /** The server could not finish the sign-in, or gave a reason the page does not know. */
 export const SignInFailed = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(singleSignOnOnly)
   },
@@ -494,6 +513,7 @@ export const SignInFailed = meta.story({
 
 /** The session ended while the user worked, on a server with single sign-on only. */
 export const SingleSignOnSessionEnded = meta.story({
+  tags: ["behavior"],
   beforeEach: ({ msw }) => {
     msw.use(singleSignOnOnly)
   },

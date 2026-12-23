@@ -394,6 +394,7 @@ export const Loading = meta.story({
 
 /** The list cannot load; "Try again" loads it. */
 export const LoadFailed = meta.story({
+  tags: ["behavior"],
   beforeEach: answering(
     http.get(INSTANCES, () => HttpResponse.error(), { once: true })
   ),
@@ -445,6 +446,7 @@ export const Empty = meta.story({
  * its details, which list the errors and their effect.
  */
 export const InvalidYaml = meta.story({
+  tags: ["behavior"],
   beforeEach: seed([SONARR_MAIN, SONARR_ANIME_INVALID]),
   play: async (context) => {
     const anime = await card(context, "sonarr-anime")
@@ -467,6 +469,7 @@ const invalidApi = seed([SONARR_MAIN, RADARR_4K_INVALID])
  * form with the error under its field.
  */
 export const InvalidApi = meta.story({
+  tags: ["behavior"],
   beforeEach: invalidApi,
   play: async (context) => {
     const radarr4k = await card(context, "radarr-4k")
@@ -483,6 +486,7 @@ export const InvalidApi = meta.story({
 
 /** Saving a fix to an invalid API instance makes it valid again; it has not synced yet. */
 export const InvalidApiFixed = meta.story({
+  tags: ["behavior"],
   beforeEach: invalidApi,
   play: async (context) => {
     const panel = await openEdit(context, "radarr-4k")
@@ -506,6 +510,7 @@ export const InvalidApiFixed = meta.story({
  * the last settings that passed; View says so.
  */
 export const ChangeRejected = meta.story({
+  tags: ["behavior"],
   beforeEach: seed([SONARR_MAIN_REJECTED, RADARR_MAIN]),
   play: async (context) => {
     const sonarr = await card(context, "sonarr-main")
@@ -540,6 +545,7 @@ const BROKEN_YML = unreadable(
 
 /** A YAML file the server cannot read: an alert above the cards names it and its error. */
 export const FileUnreadable = meta.story({
+  tags: ["behavior"],
   beforeEach: seed(SAMPLE_INSTANCES, [BROKEN_YML]),
   play: async (context) => {
     const alert = await shown(page(context).findByRole("alert"))
@@ -555,6 +561,7 @@ export const FileUnreadable = meta.story({
  * address.
  */
 export const FileUnreadableWithDocs = meta.story({
+  tags: ["behavior"],
   beforeEach: seed(SAMPLE_INSTANCES, [
     unreadable(
       "configs/radarr.yml",
@@ -590,6 +597,7 @@ export const FilesUnreadable = meta.story({
 
 /** A new instance: no version, and a "Never synced" badge. */
 export const NeverSynced = meta.story({
+  tags: ["behavior"],
   beforeEach: seed([{ ...RADARR_4K, lastSync: null }]),
   play: async (context) => {
     const radarr4k = await card(context, "radarr-4k")
@@ -601,6 +609,7 @@ export const NeverSynced = meta.story({
 
 /** The last sync finished, but some changes were not applied. */
 export const PartialSync = meta.story({
+  tags: ["behavior"],
   beforeEach: seed([{ ...RADARR_MAIN, lastSync: partial("5.14.0") }]),
   play: async (context) => {
     const radarr = await card(context, "radarr-main")
@@ -631,6 +640,7 @@ export const Disabled = meta.story({
 
 /** A YAML instance disabled in its file: View says so. */
 export const DisabledYaml = meta.story({
+  tags: ["behavior"],
   beforeEach: seed([RADARR_MAIN_DISABLED, RADARR_4K]),
   play: async (context) => {
     const radarr = await card(context, "radarr-main")
@@ -643,6 +653,7 @@ export const DisabledYaml = meta.story({
 
 /** Every instance is disabled, so Sync all has nothing to sync. */
 export const AllDisabled = meta.story({
+  tags: ["behavior"],
   beforeEach: seed([RADARR_MAIN_DISABLED, RADARR_4K_DISABLED]),
   play: async (context) => {
     await card(context, "radarr-4k")
@@ -657,6 +668,7 @@ export const AllDisabled = meta.story({
  * badge.
  */
 export const DisableSaved = meta.story({
+  tags: ["behavior"],
   play: async (context) => {
     const panel = await openEdit(context, "radarr-4k")
     const enabled = panel.getByRole("checkbox", { name: "Enabled" })
@@ -671,6 +683,7 @@ export const DisableSaved = meta.story({
 
 /** Turning a disabled API instance back on: Edit starts with Enabled cleared. */
 export const EnableSaved = meta.story({
+  tags: ["behavior"],
   beforeEach: seed([SONARR_MAIN, RADARR_4K_DISABLED]),
   play: async (context) => {
     const panel = await openEdit(context, "radarr-4k")
@@ -752,6 +765,7 @@ async function syncEnded(context: PlayContext, name: string, wait = SYNC_WAIT) {
 
 /** After Sync now, the card shows the sync until it ends: a Syncing badge and a busy button. */
 export const SyncRunning = meta.story({
+  tags: ["behavior"],
   beforeEach: syncing({}, { running: true }),
   play: async (context) => {
     const radarr = await syncNow(context, "radarr-main")
@@ -765,6 +779,7 @@ export const SyncRunning = meta.story({
 
 /** Sync now waits its turn behind a sync that already runs, and looks the same while it waits. */
 export const SyncQueued = meta.story({
+  tags: ["behavior"],
   beforeEach: syncing(
     {},
     {
@@ -785,6 +800,7 @@ export const SyncQueued = meta.story({
  * it; the page reports nothing until each ends, and neither fails.
  */
 export const SyncQueuedBehindUnseen = meta.story({
+  tags: ["behavior"],
   beforeEach: [
     syncing(
       { "radarr-main": [synced("radarr-main", "radarr")] },
@@ -818,6 +834,7 @@ export const SyncQueuedBehindUnseen = meta.story({
 
 /** A sync started elsewhere that starts and ends between two reloads of the list is reported. */
 export const SyncBetweenPolls = meta.story({
+  tags: ["behavior"],
   beforeEach: [
     syncing({ "radarr-4k": [KEY_REJECTED] }),
     answering(
@@ -835,6 +852,7 @@ export const SyncBetweenPolls = meta.story({
 
 /** A sync that succeeds shows a pop-up, and the card's badge returns to Healthy. */
 export const SyncSucceeded = meta.story({
+  tags: ["behavior"],
   beforeEach: syncing({ "radarr-main": [synced("radarr-main", "radarr")] }),
   play: async (context) => {
     await syncNow(context, "radarr-main")
@@ -858,6 +876,7 @@ async function expectDetailsLink(alert: Queries, name: string) {
  * reason and a link to the sync's results; the card's badge follows it.
  */
 export const SyncFailed = meta.story({
+  tags: ["behavior"],
   beforeEach: syncing({ "radarr-4k": [KEY_REJECTED] }),
   play: async (context) => {
     await syncNow(context, "radarr-4k")
@@ -876,6 +895,7 @@ export const SyncFailed = meta.story({
  * and links to the sync's results.
  */
 export const SyncPartial = meta.story({
+  tags: ["behavior"],
   beforeEach: syncing({
     "sonarr-main": [
       syncFailed("sonarr-main", "sonarr", {
@@ -910,6 +930,7 @@ export const SyncPartial = meta.story({
 
 /** An instance the sync never finished, such as after a server restart. */
 export const SyncInterrupted = meta.story({
+  tags: ["behavior"],
   beforeEach: syncing({}),
   play: async (context) => {
     await syncNow(context, "radarr-main")
@@ -969,6 +990,7 @@ export const SyncAllMixed = meta.story({
  * nothing about it.
  */
 export const SyncAllSkipsDisabled = meta.story({
+  tags: ["behavior"],
   beforeEach: syncing(
     {
       "sonarr-main": [synced("sonarr-main", "sonarr")],
@@ -990,6 +1012,7 @@ export const SyncAllSkipsDisabled = meta.story({
 
 /** A sync started elsewhere (schedule, CLI, another tab) shows on its card when the page loads. */
 export const SyncStartedElsewhere = meta.story({
+  tags: ["behavior"],
   beforeEach: seed([SONARR_MAIN, inSync(RADARR_MAIN), RADARR_4K]),
   play: async (context) => {
     const radarr = await card(context, "radarr-main")
@@ -1004,6 +1027,7 @@ export const SyncStartedElsewhere = meta.story({
  * never ran, so its line has no Details link.
  */
 export const SyncRejected = meta.story({
+  tags: ["behavior"],
   beforeEach: answering(
     http.post(SYNC_JOBS, () =>
       problem(400, {
@@ -1047,6 +1071,7 @@ export const SyncRejected = meta.story({
  * names the upgrade guide by its title.
  */
 export const SyncRejectedWithDocs = meta.story({
+  tags: ["behavior"],
   beforeEach: answering(
     http.post(SYNC_JOBS, () =>
       problem(400, {
@@ -1073,6 +1098,7 @@ export const SyncRejectedWithDocs = meta.story({
 
 /** Sync all while the Recyclarr server cannot be reached. */
 export const SyncUnreachable = meta.story({
+  tags: ["behavior"],
   beforeEach: answering(http.post(SYNC_JOBS, () => HttpResponse.error())),
   play: async (context) => {
     await syncAll(context)
@@ -1085,6 +1111,7 @@ export const SyncUnreachable = meta.story({
 
 /** Dismiss removes the alert; the next failure shows it again. */
 export const SyncAlertDismissed = meta.story({
+  tags: ["behavior"],
   beforeEach: syncing({ "radarr-4k": [KEY_REJECTED] }),
   play: async (context) => {
     await syncNow(context, "radarr-4k")
@@ -1099,6 +1126,7 @@ export const SyncAlertDismissed = meta.story({
 
 /** A later sync that succeeds removes that instance's line from the alert. */
 export const SyncFixed = meta.story({
+  tags: ["behavior"],
   beforeEach: syncing({
     "radarr-4k": [KEY_REJECTED, synced("radarr-4k", "radarr")],
   }),
@@ -1119,6 +1147,7 @@ export const SyncFixed = meta.story({
 
 /** A saved instance closes the panel and shows in the list. */
 export const AddSaved = meta.story({
+  tags: ["behavior"],
   play: async (context) => {
     const panel = await openAdd(context)
     await fillNewInstance(panel, page(context))
@@ -1131,6 +1160,7 @@ export const AddSaved = meta.story({
 
 /** Cancel discards the changes: opening the panel again shows the saved name. */
 export const EditCanceled = meta.story({
+  tags: ["behavior"],
   play: async (context) => {
     const panel = await openEdit(context, "radarr-4k")
     await userEvent.type(panel.getByLabelText("Name"), "-old")
@@ -1146,6 +1176,7 @@ export const EditCanceled = meta.story({
  * loads, in edit mode for an API instance.
  */
 export const OpenedFromAddress = meta.story({
+  tags: ["behavior"],
   args: { openInstance: "radarr-4k" },
   play: async (context) => {
     const panel = within(await shown(page(context).findByRole("dialog")))
@@ -1155,6 +1186,7 @@ export const OpenedFromAddress = meta.story({
 
 /** A YAML instance named in the address opens in view mode. */
 export const YamlOpenedFromAddress = meta.story({
+  tags: ["behavior"],
   args: { openInstance: "sonarr-main" },
   play: async (context) => {
     const panel = within(await shown(page(context).findByRole("dialog")))
@@ -1184,6 +1216,7 @@ export const UnknownInstanceInAddress = meta.story({
 
 /** Dismissing the alert about an unknown name removes it. */
 export const UnknownInstanceDismissed = meta.story({
+  tags: ["behavior"],
   args: { openInstance: "radarr-gone" },
   play: async (context) => {
     const alert = within(await page(context).findByRole("alert"))
@@ -1194,6 +1227,7 @@ export const UnknownInstanceDismissed = meta.story({
 
 /** A rename keeps the card's sync history under the new name. */
 export const EditSaved = meta.story({
+  tags: ["behavior"],
   play: async (context) => {
     const panel = await openEdit(context, "radarr-4k")
     const name = panel.getByLabelText("Name")
@@ -1208,6 +1242,7 @@ export const EditSaved = meta.story({
 
 /** A YAML instance's delete button explains why it is disabled. */
 export const YamlDeleteDisabled = meta.story({
+  tags: ["behavior"],
   play: async (context) => {
     const button = await page(context).findByRole("button", {
       name: "Delete sonarr-main",
@@ -1222,6 +1257,7 @@ export const YamlDeleteDisabled = meta.story({
 
 /** Cancel keeps the instance. */
 export const DeleteCanceled = meta.story({
+  tags: ["behavior"],
   play: async (context) => {
     const dialog = await openDelete(context, "radarr-4k")
     await userEvent.click(dialog.getByRole("button", { name: "Cancel" }))
@@ -1232,6 +1268,7 @@ export const DeleteCanceled = meta.story({
 
 /** A deleted instance leaves the list. */
 export const Deleted = meta.story({
+  tags: ["behavior"],
   play: async (context) => {
     const dialog = await openDelete(context, "radarr-4k")
     await userEvent.click(dialog.getByRole("button", { name: "Delete" }))

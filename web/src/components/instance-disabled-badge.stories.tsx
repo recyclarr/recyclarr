@@ -17,6 +17,7 @@ export const Default = meta.story({
 
 /** An enabled instance shows no badge. */
 export const Enabled = meta.story({
+  tags: ["behavior"],
   args: { enabled: true },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.textContent).toBe("")

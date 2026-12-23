@@ -28,8 +28,6 @@ const meta = preview.meta({
   ),
 })
 
-export const Closed = meta.story()
-
 export const Open = meta.story({
   args: { defaultOpen: true },
   // An open sheet covers the page, so the docs page shows it in its own frame

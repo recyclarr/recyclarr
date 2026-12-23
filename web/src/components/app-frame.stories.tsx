@@ -102,6 +102,7 @@ export const PhoneMenuClosesOnNavigation = meta.story({
 
 /** On a phone, the Recyclarr logo in the menu also closes the menu. */
 export const PhoneMenuClosesOnLogo = meta.story({
+  tags: ["behavior"],
   globals: { viewport: { value: "mobile1", isRotated: false } },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(
@@ -117,6 +118,7 @@ export const PhoneMenuClosesOnLogo = meta.story({
 
 /** A page under a sidebar item's address marks that item, its owner. */
 export const OwnerMarked = meta.story({
+  tags: ["behavior"],
   args: { currentHref: "/instances/radarr-4k" },
   play: async ({ canvas }) => {
     await expect(
@@ -142,6 +144,7 @@ export const SignedIn = meta.story({
 
 /** While signing out, the button is disabled and shows a spinner. */
 export const SigningOut = meta.story({
+  tags: ["behavior"],
   args: { user: { ...signedIn, signingOut: true } },
   play: async ({ canvas }) => {
     await expect(

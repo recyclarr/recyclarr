@@ -154,6 +154,7 @@ export const Default = meta.story({
 
 /** Clearing Enabled before saving adds the instance turned off. */
 export const AddDisabled = meta.story({
+  tags: ["behavior"],
   play: async (context) => {
     const panel = await fillNew(context)
     await userEvent.click(panel.getByRole("checkbox", { name: "Enabled" }))
@@ -180,6 +181,7 @@ export const AddInvalid = meta.story({
 
 /** A name another instance has, ignoring case, is refused before saving. */
 export const AddDuplicateName = meta.story({
+  tags: ["behavior"],
   play: async (context) => {
     const panel = await panelOf(context)
     await userEvent.type(panel.getByLabelText("Name"), "Radarr-Main")
@@ -192,6 +194,7 @@ export const AddDuplicateName = meta.story({
 
 /** While the server saves, Save is disabled and shows a spinner. */
 export const AddSaving = meta.story({
+  tags: ["behavior"],
   beforeEach: answering(http.post(INSTANCES, never)),
   play: async (context) => {
     const panel = await fillNew(context)
@@ -202,6 +205,7 @@ export const AddSaving = meta.story({
 
 /** A successful save hands the saved instance to the page, which closes the panel. */
 export const AddSaved = meta.story({
+  tags: ["behavior"],
   play: async (context) => {
     const panel = await fillNew(context)
     await save(panel)
@@ -213,6 +217,7 @@ export const AddSaved = meta.story({
 
 /** The server finds a base URL clash: the error shows under Base URL, not in an alert. */
 export const SaveClash = meta.story({
+  tags: ["behavior"],
   beforeEach: answering(http.post(INSTANCES, writeRejected)),
   play: async (context) => {
     const panel = await fillNew(context)
@@ -263,6 +268,7 @@ export const Edit = meta.story({
 
 /** A disabled API instance opens with Enabled cleared. */
 export const EditDisabled = meta.story({
+  tags: ["behavior"],
   args: editing(RADARR_4K_DISABLED),
   play: async (context) => {
     const panel = await panelOf(context)
@@ -274,6 +280,7 @@ export const EditDisabled = meta.story({
 
 /** The eye button shows the typed key. */
 export const ApiKeyShown = meta.story({
+  tags: ["behavior"],
   args: editing(RADARR_4K),
   play: async (context) => {
     const panel = await panelOf(context)
@@ -286,6 +293,7 @@ export const ApiKeyShown = meta.story({
 
 /** An API instance that fails a check: the error shows under the field it is about. */
 export const InvalidApi = meta.story({
+  tags: ["behavior"],
   args: editing(RADARR_4K_INVALID),
   play: async (context) => {
     const baseUrl = (await panelOf(context)).getByLabelText("Base URL")
@@ -296,6 +304,7 @@ export const InvalidApi = meta.story({
 
 /** Cancel asks the page to close the panel. */
 export const Canceled = meta.story({
+  tags: ["behavior"],
   args: editing(RADARR_4K),
   play: async (context) => {
     const panel = await panelOf(context)
@@ -343,6 +352,7 @@ export const InvalidYaml = meta.story({
  * by its title, never by its address.
  */
 export const InvalidYamlWithDocs = meta.story({
+  tags: ["behavior"],
   args: viewing(RADARR_MAIN_RENAMED),
   play: async (context) => {
     const panel = await panelOf(context)
@@ -355,6 +365,7 @@ export const InvalidYamlWithDocs = meta.story({
 
 /** A YAML edit that failed its checks: syncs keep the last settings that passed. */
 export const ChangeRejected = meta.story({
+  tags: ["behavior"],
   args: viewing(SONARR_MAIN_REJECTED),
   play: async (context) => {
     const panel = await panelOf(context)
@@ -369,6 +380,7 @@ export const ChangeRejected = meta.story({
 
 /** Testing checks only the connection fields. */
 export const TestInvalidFields = meta.story({
+  tags: ["behavior"],
   play: async (context) => {
     const panel = await panelOf(context)
     await userEvent.type(panel.getByLabelText("Base URL"), "sonarr:8989")
@@ -384,6 +396,7 @@ export const TestInvalidFields = meta.story({
 
 /** While the test runs, its button is disabled and shows a spinner. */
 export const TestRunning = meta.story({
+  tags: ["behavior"],
   args: editing(RADARR_4K),
   beforeEach: answering(http.post(TEST_SAVED, never)),
   play: async (context) => {
@@ -400,6 +413,7 @@ export const TestRunning = meta.story({
  * the version.
  */
 export const TestSucceeded = meta.story({
+  tags: ["behavior"],
   args: editing(RADARR_4K),
   play: async (context) => {
     const panel = await panelOf(context)
@@ -413,6 +427,7 @@ export const TestSucceeded = meta.story({
 
 /** A new instance tests with the typed settings before it is saved. */
 export const TestUnsavedSucceeded = meta.story({
+  tags: ["behavior"],
   play: async (context) => {
     const panel = await fillNew(context)
     await testConnection(panel)
@@ -422,6 +437,7 @@ export const TestUnsavedSucceeded = meta.story({
 
 /** The service cannot be reached: an alert in the panel says what to check. */
 export const TestFailed = meta.story({
+  tags: ["behavior"],
   args: editing(RADARR_4K),
   play: async (context) => {
     const panel = await panelOf(context)
@@ -434,6 +450,7 @@ export const TestFailed = meta.story({
 
 /** The service refuses the key. */
 export const TestKeyRejected = meta.story({
+  tags: ["behavior"],
   args: editing(RADARR_4K),
   beforeEach: answering(
     http.post(TEST_SAVED, () =>
