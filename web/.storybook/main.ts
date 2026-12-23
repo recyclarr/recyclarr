@@ -61,6 +61,11 @@ export default defineMain({
       order: ["Guidelines", "Primitives", "Components", "Pages"],
     },
   ],
+  tags: {
+    // A story that tests behavior and ends on a screen another story already shows. Tests run it;
+    // the sidebar shows it only when the tag filter includes it.
+    behavior: { defaultFilterSelection: "exclude", hideFromAutodocs: true },
+  },
   addons: [
     "@storybook/addon-a11y",
     "@storybook/addon-docs",

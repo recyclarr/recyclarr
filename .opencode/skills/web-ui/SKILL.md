@@ -82,12 +82,18 @@ so later work adds behavior without changing what the user saw.
    component, and put the most common state first. A story belongs to the component whose
    behavior produces the state it shows: a part's own states (validation, running, failure) go in
    the part's stories; its parent's stories cover what the parent does with it, such as opening
-   it and the parent after its result. After a refactor, remove stories that repeat another
-   story's state.
-3. Run the visual check below.
-4. Stop for the user's review. List every story added, changed, or removed, each with its
-   Storybook URL and what to look at. Apply feedback, repeat the visual check for affected
-   states, and continue only after the user approves.
+   it and the parent after its result.
+3. Keep the sidebar and docs pages to UI shapes. Compare each story's final screen, after its
+   `play`, with the other stories of its file and of the parts it shows:
+   - Clearly different, such as an error, empty, or read-only screen: leave it visible.
+   - Alike, but the story tests behavior no other story tests: add `tags: ["behavior"]`
+     (`.storybook/main.ts`), which hides it while `bun run test` still runs it. Write tags as
+     literals; Storybook reads them without running the file.
+   - Alike, and it asserts nothing new: delete it.
+4. Run the visual check below.
+5. Stop for the user's review. List every visible story added, changed, or removed, each
+   with its Storybook URL and what to look at, and only count the hidden ones. Apply feedback,
+   repeat the visual check for affected states, and continue only after the user approves.
 
 ## Build the behavior
 
@@ -95,7 +101,7 @@ so later work adds behavior without changing what the user saw.
    calls is on `master` or merges with it; until then it stays in Storybook (`feature-delivery`
    skill).
 2. Give each state story a `play` function that asserts its acceptance outcome, finding elements
-   by role and label.
+   by role and label. Then sort the new and changed stories again as in "Build the look", step 3.
 3. Call the API only through the generated client. The server's HttpOnly cookie carries the
    session: never put credentials or tokens in `localStorage`, `sessionStorage`, script-readable
    cookies, or URLs. Password fields set `autocomplete`.
