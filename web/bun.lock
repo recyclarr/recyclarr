@@ -31,6 +31,7 @@
         "@storybook/addon-a11y": "^11.0.3",
         "@storybook/addon-docs": "^11.0.3",
         "@storybook/addon-vitest": "^11.0.3",
+        "@storybook/icons": "^2.2.0",
         "@storybook/react-vite": "^11.0.3",
         "@types/node": "^26.6.11",
         "@types/react": "^19.3.3",

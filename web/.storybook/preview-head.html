@@ -6,7 +6,15 @@
   // (`initialGlobals` in preview.tsx). This frame's URL can be wrong: Storybook leaves the old value
   // in it when a choice returns to its default, and gives story frames on docs pages no choices at
   // all. Correct it before Storybook reads it.
-  const globals = new URLSearchParams(top.location.search).get("globals") ?? ""
+  //
+  // Old tabs and bookmarks can hold an empty theme (`theme:`), which meant the default. Kept, it
+  // would show light.
+  const globals = (
+    new URLSearchParams(top.location.search).get("globals") ?? ""
+  )
+    .split(";")
+    .filter((entry) => entry !== "theme:")
+    .join(";")
   if (top !== window) {
     const url = new URL(location.href)
     if (globals) url.searchParams.set("globals", globals)

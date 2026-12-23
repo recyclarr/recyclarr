@@ -124,18 +124,7 @@ export default definePreview({
       </StoryTheme>
     ),
   ],
-  globalTypes: {
-    theme: {
-      description: "Theme",
-      toolbar: {
-        items: [
-          { value: "dark", title: "Dark", icon: "moon" },
-          { value: "light", title: "Light", icon: "sun" },
-        ],
-      },
-    },
-  },
-  // preview-head.html assumes this default theme
+  // The toolbar's theme button (manager.tsx) changes this. preview-head.html assumes this default.
   initialGlobals: { theme: "dark" },
   // addonMsw: a component that calls the API gets its responses from `msw.use()` in `beforeEach`
   addons: [addonA11y(), addonDocs(), addonMsw(startMockApi)],
