@@ -11,9 +11,10 @@ import { ConfigForm } from "./config-form"
 import { Input } from "./ui/input"
 import { Label } from "./ui/label"
 
-/** A form with one setting, as a page builds it. */
+/** A form with one setting, as a page builds it, and as many `links` as it takes to scroll. */
 function Example(props: {
   onSave: (value: { name: string }) => Promise<SaveProblem[]>
+  links?: number
 }) {
   const form = useConfigForm({
     saved: { name: "Kids 720p" },
@@ -39,6 +40,11 @@ function Example(props: {
             {error}
           </p>
         </div>
+        {Array.from({ length: props.links ?? 0 }, (_, i) => (
+          <Link key={i} to="/overview">
+            Setting {i + 1}
+          </Link>
+        ))}
       </ConfigForm>
     </div>
   )
@@ -67,6 +73,26 @@ export const Default = meta.story({
     await userEvent.click(button("Save"))
     await waitFor(() => expect(button("Save")).toBeDisabled())
     await expect(name).toHaveValue("Kids 720p HD")
+  },
+})
+
+/** On a page longer than the screen, the buttons stay in view and never cover the focus. */
+export const LongPage = meta.story({
+  args: { links: 40 },
+  play: async () => {
+    await userEvent.type(await field(), " HD")
+    const save = button("Save")
+    const bottom = () => save.getBoundingClientRect().bottom
+    await expect(bottom()).toBeLessThanOrEqual(innerHeight)
+    const setting = screen.getByRole("link", { name: "Setting 30" })
+    setting.focus()
+    await waitFor(() =>
+      expect(setting.getBoundingClientRect().bottom).toBeLessThan(
+        save.getBoundingClientRect().top
+      )
+    )
+    await expect(setting.getBoundingClientRect().top).toBeGreaterThan(0)
+    await expect(bottom()).toBeLessThanOrEqual(innerHeight)
   },
 })
 

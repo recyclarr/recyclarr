@@ -21,6 +21,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       hotkey={[]}
       customAriaLabel="Notifications"
+      // Above the Save and Cancel buttons, which stay at the bottom of the screen
+      offset={{ bottom: 80 }}
+      mobileOffset={{ bottom: 80 }}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

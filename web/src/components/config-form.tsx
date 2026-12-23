@@ -51,7 +51,7 @@ function LeaveDialog(props: { title: string; dirty: boolean }) {
 
 /**
  * The form of a configuration page: the settings, then one Cancel and one Save for all of them at
- * the end. Both buttons wait for a change. Problems about no single setting show in an alert on
+ * the end, which stay in view while the user scrolls. Both buttons wait for a change. Problems about no single setting show in an alert on
  * top; the page shows the others beside their settings, from the same `form`. Leaving the page
  * with unsaved changes asks first. `title` names what the form edits. Render side panels outside
  * it, so their buttons never submit it.
@@ -102,20 +102,26 @@ export function ConfigForm<T>(props: {
           />
         </div>
       )}
-      {props.children}
-      <div className="grid grid-cols-2 gap-2 border-t pt-4 sm:flex sm:justify-end">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!form.dirty || form.saving}
-          onClick={form.cancel}
-        >
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!form.dirty || form.saving}>
-          {form.saving && <LoaderCircle className="animate-spin" />}
-          {form.saving ? "Saving" : "Save"}
-        </Button>
+      {/* The scroll margin keeps a control that gets the focus clear of the buttons */}
+      <div className="flex flex-col gap-8 **:scroll-mb-20">
+        {props.children}
+      </div>
+      {/* Slightly wider than the content, so focus outlines never show beside it */}
+      <div className="sticky bottom-0 z-10 -mx-1 bg-background px-1">
+        <div className="grid grid-cols-2 gap-2 border-t py-4 sm:flex sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!form.dirty || form.saving}
+            onClick={form.cancel}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={!form.dirty || form.saving}>
+            {form.saving && <LoaderCircle className="animate-spin" />}
+            {form.saving ? "Saving" : "Save"}
+          </Button>
+        </div>
       </div>
       <LeaveDialog title={props.title} dirty={form.dirty} />
     </form>

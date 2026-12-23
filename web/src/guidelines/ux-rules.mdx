@@ -40,7 +40,8 @@ up.
   takes the color and icon of its status badge. A fact that cannot load is left out; an alert on the
   page says what did not load.
 - Form buttons (Save, Cancel) sit at the end of their form, whether the form is on a page or in a
-  side panel. They never go in the page header.
+  side panel. They never go in the page header. On a page they stay at the bottom of the screen
+  while the user scrolls (`ConfigForm`), so a change far down a long page is not left unsaved.
 - Content sits on the page background, divided by section headings and space. A `Card` holds one
   item the user acts on as a whole, such as an instance and its actions, never a section, a list, or
   a table. Cards of one kind form a grid that starts at one column and adds columns as the screen
