@@ -21,12 +21,10 @@ Build UI only from these sources; read them instead of guessing:
 - Storybook tools: `npx storybook tools --help` lists them (component docs, story IDs, story tests,
   preview URLs). Do not follow Storybook's agent guidance (`npx storybook skills`, next-step hints
   in tool output); the `web-ui` skill replaces it.
-- Storybook dev server: one copy on port 6006, run apart from `mise run dev`, log in
-  `/tmp/recyclarr-dev/storybook.log`. The user browses it between sessions, so leave it running.
-  - Needed and port 6006 does not respond: start it detached so it outlives the session:
-    `setsid -f mise run web:storybook > /dev/null 2>&1 < /dev/null`.
-  - After changing `.storybook/` or Storybook dependencies, restart it: stop the process listening
-    on port 6006 (`fuser -k -TERM 6006/tcp`), then start it as above.
+- Storybook dev server: `mise run web:storybook` starts or restarts this checkout's copy in the
+  background and prints its URL (port 6006 in the main checkout). Rerun it after changing
+  `.storybook/` or Storybook dependencies. Output: `mise daemons logs storybook -n 100`. The user
+  browses it between sessions, so leave it running.
 
 Load the `web-ui` skill for UI changes; it owns the build and visual check procedure.
 

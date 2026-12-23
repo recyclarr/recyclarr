@@ -1,8 +1,12 @@
 # web/package.json defines the web UI's commands; these tasks only call them
 
-[vars]
-# Storybook (fixed port, one copy) writes its whole output here, overwritten on each start
-dev_logs = "/tmp/recyclarr-dev"
+# Runs apart from mise run dev and dev:stop. Ports work as for the dev servers (see dev.toml).
+[daemons.storybook]
+init = ["cd web", "bun install"]
+run = 'exec bun run storybook --port "$STORYBOOK_PORT" --no-open --quiet'
+port = { auto = true, base = 6006 }
+ready_cmd = { run = "curl -so /dev/null http://localhost:$STORYBOOK_PORT", timeout = "2m" }
+proxy = false
 
 [tasks."web:install"]
 description = "Install the web UI's packages"
@@ -10,12 +14,10 @@ dir = "web"
 run = "bun install"
 
 [tasks."web:storybook"]
-description = "Run the web UI component catalog (Storybook) on port 6006, apart from mise run dev"
-depends = ["web:install"]
-dir = "web"
+description = "Start or restart the web UI component catalog (Storybook) in the background"
 run = '''
-mkdir -p "{{vars.dev_logs}}"
-bun run storybook > "{{vars.dev_logs}}/storybook.log" 2>&1
+mise daemons restart storybook --quiet
+echo "Storybook: http://localhost:$STORYBOOK_PORT"
 '''
 
 [tasks."web:build"]

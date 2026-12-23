@@ -50,7 +50,7 @@ proxy = false
 alias = "dev"
 description = "Start compose.yaml services and this checkout's dev servers in the background"
 depends = ["services"]
-daemons = true
+daemons = ["server", "web"]
 run = '''
 cat <<EOF
 Web UI:         http://localhost:$WEB_PORT
@@ -66,8 +66,9 @@ EOF
 [tasks."dev:stop"]
 description = "Stop this checkout's dev servers, and compose.yaml services no other checkout uses"
 run = '''
-mise daemons stop
-if pitchfork list --status running --hide-header | grep -Eq '^recyclarr(-[0-9a-f]+)?/'; then
+mise daemons stop server web
+if pitchfork list --status running --hide-header |
+    grep -Eq '^recyclarr(-[0-9a-f]+)?/(server|web)\b'; then
     echo "Compose services left running for another checkout's dev servers"
 else
     docker compose -p recyclarr stop

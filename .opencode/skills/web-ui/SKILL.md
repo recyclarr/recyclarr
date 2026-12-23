@@ -109,12 +109,13 @@ screenshots under the session temp directory with `--filename`, never in the rep
 1. Get story IDs from Storybook's `stories changed`, `stories find-by-component`, or
    `docs list --withStoryIds true`.
 
-2. Open the first story, then use `goto <url>` for the rest. Without local Chrome, see
+2. Open the first story, then use `goto <url>` for the rest. Take Storybook's URL from
+   `mise daemons urls`; each worktree has its own port. Without local Chrome, see
    `bunx playwright-cli --help install-browser`.
 
    ```sh
    bunx playwright-cli open --browser chrome \
-     "http://localhost:6006/iframe.html?id=<story-id>&viewMode=story"
+     "<storybook-url>/iframe.html?id=<story-id>&viewMode=story"
    ```
 
 3. Wait for the story to render after each `open` or `goto`; an early screenshot shows only a

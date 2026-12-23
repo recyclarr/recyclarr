@@ -85,10 +85,14 @@ Each Git worktree runs its own servers on its own ports with its own database, s
 can run at once. They share the `compose.yaml` services, which `mise run dev:stop` stops only after
 the last worktree stops its servers.
 
-Storybook, the web UI's component catalog, runs separately on <http://localhost:6006>:
+Storybook, the web UI's component catalog, runs separately. This command starts it in the background
+and prints its URL (<http://localhost:6006> outside a worktree). To restart Storybook, run the same
+command again:
 
 ```bash
 mise run web:storybook
+mise daemons logs storybook
+mise daemons stop storybook
 ```
 
 Each push to `master` that changes the web UI publishes its Storybook to
