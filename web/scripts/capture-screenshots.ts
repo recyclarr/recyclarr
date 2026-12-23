@@ -117,8 +117,6 @@ try {
       `http://127.0.0.1:${port}/iframe.html?id=${shot.storyId}&viewMode=story&globals=theme:dark`
     )
     await shot.prepare(page)
-    // The theme decorator sets the class after the story's content first renders
-    await page.locator("html.dark").waitFor({ state: "attached" })
     // A string expression: this file type-checks without browser globals
     await page.evaluate("document.fonts.ready")
     const path = join(outDir, `${shot.name}.png`)

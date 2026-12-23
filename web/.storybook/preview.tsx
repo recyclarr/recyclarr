@@ -1,8 +1,13 @@
-import { useEffect, useState, type ComponentProps, type ReactNode } from "react"
+import {
+  useEffect,
+  useLayoutEffect,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react"
 import addonA11y from "@storybook/addon-a11y"
 import addonDocs from "@storybook/addon-docs"
 import { DocsContainer } from "@storybook/addon-docs/blocks"
-import addonThemes, { withThemeByClassName } from "@storybook/addon-themes"
 import { definePreview } from "@storybook/react-vite"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { setupWorker, type SetupWorker } from "msw/browser"
@@ -15,38 +20,53 @@ import "../src/index.css"
 
 trackInputModality()
 
-const DEFAULT_THEME = "dark"
-
-/** The theme selected in the toolbar, as carried in the preview URL (`globals=theme:light`). */
-function themeFromUrl() {
-  const globals = new URLSearchParams(location.search).get("globals") ?? ""
-  const entry = globals.split(";").find((g) => g.startsWith("theme:"))
-  return entry?.slice("theme:".length) || DEFAULT_THEME
+/**
+ * Applies the toolbar's theme the way the app does: the "dark" class on <html>. preview-head.html
+ * sets it for the first paint; this keeps it current. It runs before the browser paints and before
+ * the story's own effects and `play` function, so a story that switches themes itself is not
+ * overridden. Storybook's theme addon applies its class only after `play` and all animations end,
+ * which showed the wrong theme until then.
+ */
+function useThemeClass(theme: string) {
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark")
+  }, [theme])
 }
 
+function StoryTheme(props: { theme: string; children: ReactNode }) {
+  useThemeClass(props.theme)
+  return props.children
+}
+
+type GlobalsUpdate = { globals: { theme: string } }
+
 /**
- * Docs pages use Storybook's own theme, which stays light by default, and the theme decorator only
- * runs on pages that render a story. This container follows the toolbar's theme itself and sets the
- * same "dark" class on <html>, so every docs page, including story-less guideline pages, matches
- * the selected mode.
+ * Docs pages use Storybook's own theme, which stays light by default, and decorators only run on
+ * pages that render a story. This container follows the toolbar's theme itself, so every docs page,
+ * including story-less guideline pages, matches the selected mode.
  */
 function ThemedDocsContainer(props: ComponentProps<typeof DocsContainer>) {
   const { channel } = props.context
-  const [theme, setTheme] = useState(themeFromUrl)
+  // Storybook sends the globals before it renders each page
+  const [theme, setTheme] = useState(() => {
+    const [update] = channel.last(GLOBALS_UPDATED) as [GlobalsUpdate]
+    return update.globals.theme
+  })
 
   useEffect(() => {
-    const onGlobals = (payload: { globals: { theme?: string } }) =>
-      setTheme(payload.globals.theme || DEFAULT_THEME)
+    const onGlobals = (update: GlobalsUpdate) => setTheme(update.globals.theme)
     channel.on(GLOBALS_UPDATED, onGlobals)
     return () => channel.off(GLOBALS_UPDATED, onGlobals)
   }, [channel])
 
-  const dark = theme === "dark"
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark)
-  }, [dark])
+  useThemeClass(theme)
 
-  return <DocsContainer {...props} theme={dark ? themes.dark : themes.light} />
+  return (
+    <DocsContainer
+      {...props}
+      theme={theme === "dark" ? themes.dark : themes.light}
+    />
+  )
 }
 
 let worker: Promise<SetupWorker> | undefined
@@ -98,13 +118,25 @@ export default definePreview({
         <Story />
       </StoryQueryClient>
     ),
-    // Same light/dark mechanism as the app: the "dark" class on <html>
-    withThemeByClassName({
-      themes: { light: "", dark: "dark" },
-      defaultTheme: DEFAULT_THEME,
-      parentSelector: "html",
-    }),
+    (Story, { globals }) => (
+      <StoryTheme theme={globals.theme}>
+        <Story />
+      </StoryTheme>
+    ),
   ],
+  globalTypes: {
+    theme: {
+      description: "Theme",
+      toolbar: {
+        items: [
+          { value: "dark", title: "Dark", icon: "moon" },
+          { value: "light", title: "Light", icon: "sun" },
+        ],
+      },
+    },
+  },
+  // preview-head.html assumes this default theme
+  initialGlobals: { theme: "dark" },
   // addonMsw: a component that calls the API gets its responses from `msw.use()` in `beforeEach`
-  addons: [addonA11y(), addonDocs(), addonThemes(), addonMsw(startMockApi)],
+  addons: [addonA11y(), addonDocs(), addonMsw(startMockApi)],
 })

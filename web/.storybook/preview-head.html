@@ -1,0 +1,30 @@
+<script>
+  // Sets the toolbar's theme before the first paint, so a dark preview never shows light first.
+  // preview.tsx then keeps it current.
+  //
+  // The browser tab's own URL holds the toolbar's choices, and omits those that match the defaults
+  // (`initialGlobals` in preview.tsx). This frame's URL can be wrong: Storybook leaves the old value
+  // in it when a choice returns to its default, and gives story frames on docs pages no choices at
+  // all. Correct it before Storybook reads it.
+  const globals = new URLSearchParams(top.location.search).get("globals") ?? ""
+  if (top !== window) {
+    const url = new URL(location.href)
+    if (globals) url.searchParams.set("globals", globals)
+    else url.searchParams.delete("globals")
+    history.replaceState(history.state, "", url)
+  }
+  document.documentElement.classList.toggle(
+    "dark",
+    !globals.split(";").includes("theme:light")
+  )
+</script>
+<style>
+  /* The page and Storybook's loading screens, until the app's styles load */
+  html.dark {
+    color-scheme: dark;
+  }
+  html .sb-preparing-story,
+  html .sb-preparing-docs {
+    background-color: var(--background, Canvas);
+  }
+</style>

@@ -18,10 +18,8 @@ const STORAGE_KEY = "story-settings-theme"
 const VERSION = "9.0.0-alpha.1+12.Branch.master.Sha.abc123"
 
 // Starts in the toolbar's theme; picking another theme recolors the story as it would the app.
-// The toolbar leaves the global unset until the user picks a theme there, so unset means dark,
-// the toolbar's default.
 const withThemeProvider: Decorator = (Story, { globals }) => {
-  const theme: Theme = globals.theme === "light" ? "light" : "dark"
+  const theme = globals.theme as Theme
   return (
     <ThemeProvider key={theme} defaultTheme={theme} storageKey={STORAGE_KEY}>
       <Story />
@@ -93,6 +91,10 @@ export const Default = meta.story({
         new RegExp(`^${name}\\s*\\(opens in a new tab\\)$`)
       )
     }
+
+    // Leaves the story in the toolbar's theme
+    await userEvent.click(canvas.getByRole("radio", { name: current }))
+    await expect(document.documentElement).toHaveClass(current.toLowerCase())
   },
 })
 
@@ -138,10 +140,12 @@ export const VersionLoadFailed = meta.story({
     await expect(await canvas.findByText("Version unknown")).toBeVisible()
     await expect(canvas.queryByRole("alert")).toBeNull()
 
-    const other = globals.theme === "light" ? "dark" : "light"
-    await userEvent.click(
-      canvas.getByRole("radio", { name: new RegExp(`^${other}$`, "i") })
-    )
-    await expect(document.documentElement).toHaveClass(other)
+    const current = globals.theme === "light" ? "Light" : "Dark"
+    const other = current === "Light" ? "Dark" : "Light"
+    // Ends on the current choice, which leaves the story in the toolbar's theme
+    for (const name of [other, current]) {
+      await userEvent.click(canvas.getByRole("radio", { name }))
+      await expect(document.documentElement).toHaveClass(name.toLowerCase())
+    }
   },
 })
