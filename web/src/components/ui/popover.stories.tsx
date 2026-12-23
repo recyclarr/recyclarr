@@ -34,5 +34,3 @@ export const Open = meta.story({
     await waitFor(() => expect(box).toBeVisible())
   },
 })
-
-export const Closed = meta.story()

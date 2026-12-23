@@ -61,6 +61,7 @@ export const Deleting = meta.story({
 
 /** A finished delete tells the page, which closes the dialog and updates the list. */
 export const Deleted = meta.story({
+  tags: ["behavior"],
   play: async (context) => {
     await confirm(context)
     await waitFor(() => expect(context.args.onDeleted).toHaveBeenCalled())

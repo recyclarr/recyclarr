@@ -2,23 +2,13 @@ import { useState } from "react"
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test"
 
 import { NO_SIZES } from "@/lib/quality-sizes"
-import {
-  fromYaml,
-  neverConnected,
-  RADARR,
-  SONARR_V5,
-  UNWANTED,
-} from "@/lib/sample-config"
+import { fromYaml, RADARR, SONARR_V5, UNWANTED } from "@/lib/sample-config"
 import {
   inApp,
-  loadFailed,
-  LOADING,
-  notConnected,
   PAGE_PARAMETERS,
   ready,
   refuses,
   saves,
-  savesForever,
 } from "@/lib/story-config"
 import { pickInSplit, SELECT_OPEN, shown } from "@/lib/story-queries"
 
@@ -184,6 +174,7 @@ export const QualitiesChanged = meta.story({
 
 /** The qualities that neither the user nor the guide placed can come first. */
 export const OthersFirst = meta.story({
+  tags: ["behavior"],
   args: { data: ready(OWN_VIEW) },
   play: async () => {
     const names = () =>
@@ -245,6 +236,7 @@ export const GroupTurnedOff = meta.story({
 
 /** One custom format of a group is left out; a required one cannot be. */
 export const MemberExcluded = meta.story({
+  tags: ["behavior"],
   args: { part: "formats" },
   play: async () => {
     await userEvent.click(
@@ -259,6 +251,7 @@ export const MemberExcluded = meta.story({
 
 /** The user's own score offers a reset; emptying the field does the same. */
 export const ScoreChanged = meta.story({
+  tags: ["behavior"],
   args: { part: "formats" },
   play: async () => {
     await replace("FreeLeech score", "10")
@@ -345,6 +338,7 @@ export const SizesAfterUpgrade = meta.story({
 
 /** A Sonarr v5 profile that is not from the guide uses the instance's sizes. */
 export const SizesFromInstance = meta.story({
+  tags: ["behavior"],
   args: { instance: SONARR_V5, data: ready(OWN_SONARR_VIEW), part: "sizes" },
   play: async () => {
     await expect(
@@ -355,6 +349,7 @@ export const SizesFromInstance = meta.story({
 
 /** Turning off a quality breaks a setting in another part: Save opens that part. */
 export const ErrorInAnotherPart = meta.story({
+  tags: ["behavior"],
   play: async () => {
     await userEvent.click(
       await screen.findByRole("checkbox", { name: "Bluray-1080p" })
@@ -372,6 +367,7 @@ export const ErrorInAnotherPart = meta.story({
 
 /** Moving between the parts keeps what the user changed; Cancel restores all of it. */
 export const UnsavedChanges = meta.story({
+  tags: ["behavior"],
   args: { part: "upgrades" },
   play: async () => {
     await replace("Upgrade until score", "5000")
@@ -411,16 +407,8 @@ export const Phone = meta.story({
   },
 })
 
-export const Saving = meta.story({
-  args: { part: "upgrades", onSave: savesForever },
-  play: async () => {
-    await replace("Upgrade until score", "5000")
-    await save()
-    await expect(await button("Saving")).toBeDisabled()
-  },
-})
-
 export const Saved = meta.story({
+  tags: ["behavior"],
   args: { part: "upgrades" },
   play: async () => {
     await replace("Upgrade until score", "5000")
@@ -486,6 +474,7 @@ export const YamlQualities = meta.story({
 })
 
 export const YamlSizes = meta.story({
+  tags: ["behavior"],
   args: {
     instance: fromYaml(SONARR_V5),
     part: "sizes",
@@ -494,32 +483,5 @@ export const YamlSizes = meta.story({
   play: async () => {
     await expect(await screen.findByText("This profile")).toBeVisible()
     await expect(screen.queryByRole("combobox")).toBeNull()
-  },
-})
-
-export const NeverConnected = meta.story({
-  args: { instance: neverConnected(RADARR), data: notConnected() },
-  play: async () => {
-    await expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Cannot connect to radarr-4k"
-    )
-  },
-})
-
-export const Loading = meta.story({
-  args: { data: LOADING },
-  play: async ({ canvasElement }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelector("[aria-busy=true]")).not.toBeNull()
-    )
-  },
-})
-
-export const LoadFailed = meta.story({
-  args: { data: loadFailed() },
-  play: async () => {
-    await expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Cannot load Quality profile"
-    )
   },
 })

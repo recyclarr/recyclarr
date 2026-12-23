@@ -84,6 +84,7 @@ export const Default = meta.story({
 
 /** An item picked from the address shows at once, its list row selected. */
 export const Picked = meta.story({
+  tags: ["behavior"],
   args: { picked: "sonarr-main" },
   play: async ({ canvas }) => {
     await expect(

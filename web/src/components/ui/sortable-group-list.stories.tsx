@@ -154,6 +154,7 @@ export const Default = meta.story({
 })
 
 export const Reordered = meta.story({
+  tags: ["behavior"],
   play: async ({ canvas }) => {
     await drag(canvas, "WEBDL-720p", "Bluray-1080p")
     await waitFor(() =>
@@ -166,6 +167,7 @@ export const Reordered = meta.story({
 })
 
 export const GroupCreated = meta.story({
+  tags: ["behavior"],
   play: async ({ canvas, userEvent }) => {
     await pick(userEvent, canvas, "Bluray-720p", "Group with WEBDL-720p")
     const field = await canvas.findByRole("textbox", { name: "Group name" })
@@ -182,6 +184,7 @@ export const GroupCreated = meta.story({
 })
 
 export const GroupMemberAdded = meta.story({
+  tags: ["behavior"],
   play: async ({ canvas }) => {
     await drag(canvas, "Bluray-720p", "WEBRip-1080p")
     await waitFor(() =>
@@ -193,6 +196,7 @@ export const GroupMemberAdded = meta.story({
 })
 
 export const GroupMemberRemoved = meta.story({
+  tags: ["behavior"],
   play: async ({ canvas, userEvent }) => {
     await pick(userEvent, canvas, "HDTV-1080p", "Move out of group")
     await expect(outline(canvas).slice(1, 3)).toEqual([
@@ -218,6 +222,7 @@ export const GroupMemberRemoved = meta.story({
 })
 
 export const GroupSplit = meta.story({
+  tags: ["behavior"],
   play: async ({ canvas, userEvent }) => {
     await pick(userEvent, canvas, "WEB 1080p", "Split group")
     await expect(outline(canvas).slice(0, 4)).toEqual([
@@ -230,6 +235,7 @@ export const GroupSplit = meta.story({
 })
 
 export const TurnedOff = meta.story({
+  tags: ["behavior"],
   play: async ({ canvas, userEvent }) => {
     const group = canvas.getByRole("checkbox", { name: "WEB 1080p" })
     await userEvent.click(group)
@@ -249,6 +255,7 @@ export const NotInService = meta.story({
 })
 
 export const KeyboardReorder = meta.story({
+  tags: ["behavior"],
   play: async ({ canvas, userEvent }) => {
     canvas.getByRole("button", { name: "Drag DVD" }).focus()
     await userEvent.keyboard("[Space]")

@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router"
 import { expect, screen, userEvent, waitFor, within } from "storybook/test"
 
 import { useConfigForm, type SaveProblem } from "@/hooks/use-config-form"
-import { refuses, saves } from "@/lib/story-config"
+import { refuses, saves, savesForever } from "@/lib/story-config"
 import { shown } from "@/lib/story-queries"
 import { withStoryRouter } from "@/lib/story-router"
 
@@ -113,6 +113,7 @@ export const Invalid = meta.story({
 
 /** A problem the server reports about one setting clears when the user changes it. */
 export const Refused = meta.story({
+  tags: ["behavior"],
   args: { onSave: refuses({ field: "name", message: "Already used" }) },
   play: async () => {
     const name = await field()
@@ -123,6 +124,17 @@ export const Refused = meta.story({
     )
     await userEvent.type(name, "R")
     await expect(name).not.toHaveAttribute("aria-invalid")
+  },
+})
+
+export const Saving = meta.story({
+  args: { onSave: savesForever },
+  play: async () => {
+    await userEvent.type(await field(), " HD")
+    await userEvent.click(button("Save"))
+    await expect(
+      await screen.findByRole("button", { name: "Saving" })
+    ).toBeDisabled()
   },
 })
 

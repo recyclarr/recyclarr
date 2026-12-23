@@ -1,22 +1,7 @@
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test"
+import { expect, fn, screen, userEvent, within } from "storybook/test"
 
-import {
-  ANIME,
-  fromYaml,
-  HD,
-  neverConnected,
-  OWN,
-  RADARR,
-  UHD,
-} from "@/lib/sample-config"
-import {
-  inApp,
-  loadFailed,
-  LOADING,
-  notConnected,
-  PAGE_PARAMETERS,
-  ready,
-} from "@/lib/story-config"
+import { ANIME, fromYaml, HD, OWN, RADARR, UHD } from "@/lib/sample-config"
+import { inApp, PAGE_PARAMETERS, ready } from "@/lib/story-config"
 import { shown } from "@/lib/story-queries"
 
 import preview from "../../../.storybook/preview"
@@ -96,6 +81,7 @@ export const Default = meta.story({
 
 /** Adding takes effect at once, since the page has no Save. */
 export const Added = meta.story({
+  tags: ["behavior"],
   play: async ({ args }) => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Add profiles" })
@@ -113,6 +99,7 @@ export const Added = meta.story({
 
 /** The server refuses the profile: the panel stays open with the reason. */
 export const AddFailed = meta.story({
+  tags: ["behavior"],
   args: {
     onAdd: () => Promise.reject(new Error("The guide no longer has it.")),
   },
@@ -145,6 +132,7 @@ export const Empty = meta.story({
 
 /** The dialog says what goes with the profile. */
 export const DeleteConfirm = meta.story({
+  tags: ["behavior"],
   play: async () => {
     const dialog = await openDelete()
     await expect(
@@ -156,6 +144,7 @@ export const DeleteConfirm = meta.story({
 })
 
 export const Deleted = meta.story({
+  tags: ["behavior"],
   play: async ({ args }) => {
     const dialog = await openDelete()
     await userEvent.click(dialog.getByRole("button", { name: "Delete" }))
@@ -171,32 +160,5 @@ export const YamlInstance = meta.story({
     await expect(
       screen.queryByRole("button", { name: /^(Add|Delete)/ })
     ).toBeNull()
-  },
-})
-
-export const NeverConnected = meta.story({
-  args: { instance: neverConnected(RADARR), data: notConnected() },
-  play: async () => {
-    await expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Cannot connect to radarr-4k"
-    )
-  },
-})
-
-export const Loading = meta.story({
-  args: { data: LOADING },
-  play: async ({ canvasElement }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelector("[aria-busy=true]")).not.toBeNull()
-    )
-  },
-})
-
-export const LoadFailed = meta.story({
-  args: { data: loadFailed() },
-  play: async () => {
-    await expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Cannot load Quality Profiles"
-    )
   },
 })

@@ -1,12 +1,7 @@
 import { expect, screen, userEvent, waitFor } from "storybook/test"
 
 import { NO_SIZES, sizeField } from "@/lib/quality-sizes"
-import {
-  fromYaml,
-  neverConnected,
-  RADARR,
-  SONARR_V5,
-} from "@/lib/sample-config"
+import { fromYaml, RADARR, SONARR_V5 } from "@/lib/sample-config"
 import {
   RADARR_LIMIT,
   RADARR_SIZES,
@@ -15,14 +10,10 @@ import {
 } from "@/lib/sample-sizes"
 import {
   inApp,
-  loadFailed,
-  LOADING,
-  notConnected,
   PAGE_PARAMETERS,
   ready,
   refuses,
   saves,
-  savesForever,
 } from "@/lib/story-config"
 import { shown } from "@/lib/story-queries"
 
@@ -73,18 +64,9 @@ export const Default = meta.story({
   },
 })
 
-/** Recyclarr leaves the sizes alone until the user picks a type. */
-export const NotSet = meta.story({
-  args: { data: ready({ ...VIEW, config: NO_SIZES }) },
-  play: async () => {
-    await expect(
-      await screen.findByRole("combobox", { name: "Type" })
-    ).toHaveTextContent("Not managed")
-  },
-})
-
 /** Changed sizes have a border and a reset; one reset returns them all to the guide. */
 export const Changed = meta.story({
+  tags: ["behavior"],
   args: { data: ready(CHANGED) },
   play: async () => {
     await userEvent.click(
@@ -101,6 +83,7 @@ export const Changed = meta.story({
 
 /** On Sonarr v5, the page says which profiles its sizes reach. */
 export const SomeProfiles = meta.story({
+  tags: ["behavior"],
   args: {
     instance: SONARR_V5,
     data: ready({
@@ -119,6 +102,7 @@ export const SomeProfiles = meta.story({
 
 /** Save stores nothing while a size is wrong, and moves to the first error. */
 export const InvalidSizes = meta.story({
+  tags: ["behavior"],
   play: async () => {
     await change("HDTV-720p Min", "2500")
     await change("Bluray-1080p Max", "lots")
@@ -131,17 +115,6 @@ export const InvalidSizes = meta.story({
     await expect(await size("Bluray-1080p Max")).toHaveAccessibleDescription(
       "Enter a number"
     )
-  },
-})
-
-export const Saving = meta.story({
-  args: { onSave: savesForever },
-  play: async () => {
-    await change("Bluray-1080p Min", "60")
-    await userEvent.click(saveButton())
-    await expect(
-      await screen.findByRole("button", { name: "Saving" })
-    ).toBeDisabled()
   },
 })
 
@@ -174,32 +147,5 @@ export const YamlInstance = meta.story({
     await expect(await screen.findByText("recyclarr.yml")).toBeVisible()
     await expect(screen.queryByRole("textbox")).toBeNull()
     await expect(screen.queryByRole("button", { name: "Save" })).toBeNull()
-  },
-})
-
-export const NeverConnected = meta.story({
-  args: { instance: neverConnected(RADARR), data: notConnected() },
-  play: async () => {
-    await expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Cannot connect to radarr-4k"
-    )
-  },
-})
-
-export const Loading = meta.story({
-  args: { data: LOADING },
-  play: async ({ canvasElement }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelector("[aria-busy=true]")).not.toBeNull()
-    )
-  },
-})
-
-export const LoadFailed = meta.story({
-  args: { data: loadFailed() },
-  play: async () => {
-    await expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Cannot load Quality Sizes"
-    )
   },
 })

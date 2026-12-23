@@ -7,7 +7,6 @@ import {
   GUIDE_FORMATS,
   GUIDE_GROUPS,
   HD,
-  neverConnected,
   OWN,
   PROFILE_SCORES,
   PROFILES,
@@ -18,14 +17,10 @@ import {
 } from "@/lib/sample-config"
 import {
   inApp,
-  loadFailed,
-  LOADING,
-  notConnected,
   PAGE_PARAMETERS,
   ready,
   refuses,
   saves,
-  savesForever,
 } from "@/lib/story-config"
 import { body, shown, type PlayContext } from "@/lib/story-queries"
 
@@ -133,6 +128,7 @@ export const Empty = meta.story({
 
 /** A custom format that no profile uses is allowed. */
 export const Unused = meta.story({
+  tags: ["behavior"],
   play: async (context) => {
     const panel = await openRow(context, /^FreeLeech/)
     for (const { name } of PROFILES) {
@@ -148,6 +144,7 @@ export const Unused = meta.story({
 
 /** Custom formats picked in the panel join the list; the page's Save stores them. */
 export const Added = meta.story({
+  tags: ["behavior"],
   args: { onSave: fn(saves) },
   play: async (context) => {
     await userEvent.click(
@@ -168,8 +165,10 @@ export const Added = meta.story({
 
 /** A group the guide turns on by default stays listed when it is off. */
 export const DefaultGroupTurnedOff = meta.story({
+  tags: ["behavior"],
   play: async (context) => {
     await turnOffDefaultGroup(context)
+    await expect(saveButton(context)).toBeEnabled()
     await expect(
       page(context).getByRole("button", { name: /Audio Formats/ })
     ).toHaveTextContent("Off")
@@ -189,6 +188,7 @@ export const RequiredMembers = meta.story({
 
 /** Unchecking a profile says what that removes from it. */
 export const UncheckRemovesScores = meta.story({
+  tags: ["behavior"],
   play: async (context) => {
     const panel = await openRow(context, /Unwanted Formats/)
     const hd = panel.getByRole("checkbox", { name: HD.name })
@@ -196,31 +196,6 @@ export const UncheckRemovesScores = meta.story({
     await expect(hd).toHaveAccessibleDescription(
       "Removes 2 custom scores and 1 exclusion"
     )
-  },
-})
-
-/** Leaving with unsaved changes asks first; Cancel in the question keeps them. */
-export const UnsavedChanges = meta.story({
-  play: async (context) => {
-    await turnOffDefaultGroup(context)
-    await expect(saveButton(context)).toBeEnabled()
-    // Phones keep the sidebar in a menu, so the page's logo leads away at every width
-    await userEvent.click(
-      page(context).getAllByRole("link", { name: "Recyclarr" })[0]
-    )
-    const dialog = within(await shown(page(context).findByRole("alertdialog")))
-    await expect(dialog.getByText("Discard changes?")).toBeVisible()
-  },
-})
-
-export const Saving = meta.story({
-  args: { onSave: savesForever },
-  play: async (context) => {
-    await turnOffDefaultGroup(context)
-    await userEvent.click(saveButton(context))
-    await expect(
-      await page(context).findByRole("button", { name: "Saving" })
-    ).toBeDisabled()
   },
 })
 
@@ -273,32 +248,5 @@ export const YamlInstance = meta.story({
     const panel = await openRow(context, /Unwanted Formats/)
     await expect(panel.queryByRole("checkbox")).toBeNull()
     await expect(panel.queryByRole("button", { name: "Done" })).toBeNull()
-  },
-})
-
-export const NeverConnected = meta.story({
-  args: { instance: neverConnected(RADARR), data: notConnected() },
-  play: async (context) => {
-    await expect(await page(context).findByRole("alert")).toHaveTextContent(
-      "Cannot connect to radarr-4k"
-    )
-  },
-})
-
-export const Loading = meta.story({
-  args: { data: LOADING },
-  play: async ({ canvasElement }) => {
-    await waitFor(() =>
-      expect(canvasElement.querySelector("[aria-busy=true]")).not.toBeNull()
-    )
-  },
-})
-
-export const LoadFailed = meta.story({
-  args: { data: loadFailed() },
-  play: async (context) => {
-    await expect(await page(context).findByRole("alert")).toHaveTextContent(
-      "Cannot load Custom Formats"
-    )
   },
 })

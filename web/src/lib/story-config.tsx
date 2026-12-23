@@ -2,7 +2,6 @@
 // a save can end
 
 import type { ComponentType } from "react"
-import { fn } from "storybook/test"
 
 import { AppFrame } from "@/components/app-frame"
 import type { ConfigData } from "@/components/config-page"
@@ -35,21 +34,6 @@ export const PAGE_PARAMETERS = {
 export const ready = <T,>(value: T): ConfigData<T> => ({
   state: "ready",
   value,
-})
-
-export const LOADING: ConfigData<never> = { state: "loading" }
-
-export const loadFailed = (): ConfigData<never> => ({
-  state: "failed",
-  reason:
-    "Cannot reach the Recyclarr server. Check that it runs, then try again.",
-  onRetry: fn(),
-})
-
-export const notConnected = (): ConfigData<never> => ({
-  state: "neverConnected",
-  reason: "The server could not be reached.",
-  onRetry: fn(),
 })
 
 export const saves = (): Promise<SaveProblem[]> => Promise.resolve([])

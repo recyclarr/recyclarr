@@ -1,4 +1,4 @@
-import { expect, fn, userEvent } from "storybook/test"
+import { expect, fn, userEvent, waitFor } from "storybook/test"
 
 import { fromYaml, neverConnected, SONARR_V4 } from "@/lib/sample-config"
 import { ready } from "@/lib/story-config"
@@ -34,6 +34,34 @@ export const Yaml = meta.story({
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("YAML")).toBeVisible()
     await expect(canvas.getByText("recyclarr.yml")).toBeVisible()
+  },
+})
+
+export const Loading = meta.story({
+  args: { data: { state: "loading" } },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(canvasElement.querySelector("[aria-busy=true]")).not.toBeNull()
+    )
+  },
+})
+
+export const LoadFailed = meta.story({
+  args: {
+    data: {
+      state: "failed",
+      reason:
+        "Cannot reach the Recyclarr server. Check that it runs, then try again.",
+      onRetry: fn(),
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "Cannot load Quality Sizes"
+    )
+    await expect(
+      canvas.getByRole("button", { name: "Try again" })
+    ).toBeEnabled()
   },
 })
 
