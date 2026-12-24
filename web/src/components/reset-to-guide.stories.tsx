@@ -24,13 +24,3 @@ export const Default = meta.story({
     await expect(args.onReset).toHaveBeenCalled()
   },
 })
-
-/** The icon alone, at the end of a table row. */
-export const Compact = meta.story({
-  args: { subject: "Bluray-1080p", compact: true },
-  play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole("button", { name: "Reset to guide: Bluray-1080p" })
-    ).toBeVisible()
-  },
-})

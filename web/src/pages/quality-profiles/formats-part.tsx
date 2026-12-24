@@ -5,8 +5,8 @@ import { cn } from "cn"
 import { ResetToGuide } from "@/components/reset-to-guide"
 import { STATUS_TONES } from "@/components/status-badge"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { NumberInput } from "@/components/ui/number-input"
 import { Textarea } from "@/components/ui/textarea"
 import { lossText, toggled } from "@/lib/guide-config"
 
@@ -83,21 +83,19 @@ function ScoreField(props: PartProps & { format: ProfileFormat }) {
   return (
     <span className="flex shrink-0 flex-col items-end gap-1">
       <span className="flex items-center gap-1">
-        <Input
+        <NumberInput
           className="w-24 text-right tabular-nums"
-          inputMode="numeric"
           aria-label={`${format.name} score`}
           aria-invalid={error ? true : undefined}
           aria-describedby={error && id}
           placeholder={NO_SCORE}
           value={text}
-          onChange={(e) => change(e.target.value)}
+          onChange={change}
           onBlur={() => {
             if (own?.trim() === "") change()
           }}
         />
         <ResetToGuide
-          compact
           hidden={own === undefined}
           subject={`${format.name} score`}
           onReset={() => change()}
@@ -362,13 +360,13 @@ export function FormatsPart(props: PartProps & { emptyAction: ReactNode }) {
           editor={editor}
           field="formats:scoreSet"
           label="Score set"
-          unset="Default"
+          fallback={DEFAULT_SCORE_SET}
           choices={view.scoreSets.map((set) => ({
             value: set,
             name: set === DEFAULT_SCORE_SET ? "Default" : set,
           }))}
           own={form.value.scoreSet}
-          guide={view.guide?.scoreSet}
+          guide={view.guide && (view.guide.scoreSet ?? DEFAULT_SCORE_SET)}
           onChange={(scoreSet) => update(editor, { scoreSet })}
         />
         <ResetOthers editor={editor} />

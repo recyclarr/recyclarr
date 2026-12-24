@@ -48,8 +48,11 @@ export function GeneralPart({ editor }: PartProps) {
         label="Name"
         text={config.name ?? guide?.name ?? ""}
         error={form.errorOf(NAME_FIELD)}
-        onReset={
-          guide && config.name !== undefined ? () => changeName() : undefined
+        guideReset={
+          guide && {
+            changed: config.name !== undefined,
+            onReset: () => changeName(),
+          }
         }
       >
         {readOnly

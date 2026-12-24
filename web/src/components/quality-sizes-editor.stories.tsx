@@ -124,7 +124,7 @@ export const Invalid = meta.story({
       type: "movie",
       ratio: "2",
       changes: {
-        "HDTV-720p": { min: "a lot" },
+        "HDTV-720p": { min: "." },
         "WEBDL-720p": { min: "300", preferred: "200" },
         "Bluray-1080p": { max: "1500" },
       },

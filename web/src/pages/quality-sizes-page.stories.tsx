@@ -81,7 +81,7 @@ export const InvalidSizes = meta.story({
   tags: ["behavior"],
   play: async () => {
     await fill(await size("HDTV-720p Min"), "2500")
-    await fill(await size("Bluray-1080p Max"), "lots")
+    await fill(await size("Bluray-1080p Max"), ".")
     await userEvent.click(saveButton())
     const first = await size("HDTV-720p Min")
     await waitFor(() => expect(first).toHaveFocus())

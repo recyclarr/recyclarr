@@ -1,8 +1,8 @@
 import { useId, type ReactNode } from "react"
 
 import { ResetToGuide } from "@/components/reset-to-guide"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { NumberInput } from "@/components/ui/number-input"
 import {
   Select,
   SelectContent,
@@ -45,19 +45,20 @@ type ControlProps = {
 }
 
 /**
- * One setting: its label, with "Reset to guide" beside it once the user replaced the guide's value,
- * the control, and its hint and error. Without `children`, for a YAML instance, `text` shows.
+ * One setting: its label, the control with its "Reset to guide", and its hint and error. Without
+ * `children`, for a YAML instance, `text` shows.
  */
 export function SettingField(props: {
   label: string
   text: string
   hint?: string
   error?: string
-  onReset?: () => void
+  /** Absent when the guide has no value; `changed` says the user replaced the one it has. */
+  guideReset?: { changed: boolean; onReset: () => void }
   children?: (control: ControlProps) => ReactNode
 }) {
   const id = useId()
-  const { label, hint, error, children } = props
+  const { label, hint, error, guideReset, children } = props
   if (!children) {
     return (
       <div className="flex max-w-md justify-between gap-4 text-sm">
@@ -70,19 +71,22 @@ export function SettingField(props: {
     .filter(Boolean)
     .join(" ")
   return (
-    <div className="flex max-w-md flex-col gap-1">
-      {/* One height with and without the reset, so the fields below stay in place */}
-      <div className="flex min-h-7 items-center justify-between gap-2 any-pointer-coarse:min-h-11">
-        <Label htmlFor={id}>{label}</Label>
-        {props.onReset && (
-          <ResetToGuide subject={label.toLowerCase()} onReset={props.onReset} />
+    <div className="flex max-w-md flex-col gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <div className="flex items-center gap-1">
+        {children({
+          id,
+          "aria-invalid": error ? true : undefined,
+          "aria-describedby": describedBy || undefined,
+        })}
+        {guideReset && (
+          <ResetToGuide
+            subject={label.toLowerCase()}
+            hidden={!guideReset.changed}
+            onReset={guideReset.onReset}
+          />
         )}
       </div>
-      {children({
-        id,
-        "aria-invalid": error ? true : undefined,
-        "aria-describedby": describedBy || undefined,
-      })}
       {hint && (
         <p id={`${id}-hint`} className="text-sm text-muted-foreground">
           {hint}
@@ -117,20 +121,21 @@ export function NumberSetting(props: {
       hint={props.hint}
       text={own ?? guide ?? NOT_MANAGED}
       error={form.errorOf(field)}
-      onReset={
-        guide !== undefined && own !== undefined ? () => change() : undefined
+      guideReset={
+        guide === undefined
+          ? undefined
+          : { changed: own !== undefined, onReset: () => change() }
       }
     >
       {readOnly
         ? undefined
         : (control) => (
-            <Input
+            <NumberInput
               {...control}
-              inputMode="numeric"
               className="tabular-nums sm:w-40"
               placeholder={NOT_MANAGED}
               value={own ?? guide ?? ""}
-              onChange={(e) => change(e.target.value)}
+              onChange={change}
               onBlur={() => {
                 if (own?.trim() === "") change()
               }}
@@ -143,7 +148,7 @@ export function NumberSetting(props: {
 // Radix reserves the empty string for "nothing picked"
 const UNSET = "unset"
 
-/** A choice from a list. Without a guide value, the first choice is "Not managed". */
+/** A choice from a list. With no guide value or `fallback`, the first choice is "Not managed". */
 export function ChoiceSetting(props: {
   editor: ProfileEditor
   field: string
@@ -153,11 +158,14 @@ export function ChoiceSetting(props: {
   guide?: string
   /** What an unset choice means; the default is "Not managed". */
   unset?: string
+  /** The choice that applies when neither the user nor the guide sets one. */
+  fallback?: string
   onChange: (value?: string) => void
 }) {
   const { editor, choices, own, guide, onChange } = props
   const unset = props.unset ?? NOT_MANAGED
-  const value = own ?? guide
+  const inherited = guide ?? props.fallback
+  const value = own ?? inherited
   const nameOf = (v?: string) =>
     v === undefined ? unset : (choices.find((c) => c.value === v)?.name ?? v)
   return (
@@ -165,8 +173,10 @@ export function ChoiceSetting(props: {
       label={props.label}
       text={nameOf(value)}
       error={editor.form.errorOf(props.field)}
-      onReset={
-        guide !== undefined && own !== undefined ? () => onChange() : undefined
+      guideReset={
+        guide === undefined
+          ? undefined
+          : { changed: own !== undefined, onReset: () => onChange() }
       }
     >
       {editor.readOnly
@@ -175,14 +185,16 @@ export function ChoiceSetting(props: {
             <Select
               value={value ?? UNSET}
               onValueChange={(next) =>
-                onChange(next === UNSET || next === guide ? undefined : next)
+                onChange(
+                  next === UNSET || next === inherited ? undefined : next
+                )
               }
             >
               <SelectTrigger {...control} className="w-full sm:w-64">
                 <SelectValue>{nameOf(value)}</SelectValue>
               </SelectTrigger>
               <SelectContent position="popper">
-                {guide === undefined && (
+                {inherited === undefined && (
                   <SelectItem value={UNSET}>{unset}</SelectItem>
                 )}
                 {choices.map((c) => (

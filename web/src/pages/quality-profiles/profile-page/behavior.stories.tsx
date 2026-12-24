@@ -132,6 +132,28 @@ export const ScoreReset = meta.story({
   },
 })
 
+/** Without a score set the default one applies, so picking it again leaves nothing to save. */
+export const ScoreSetDefault = meta.story({
+  args: { data: ready(OWN_VIEW), part: "formats" },
+  play: async () => {
+    await pick("Score set", "german")
+    await expect(await button("Save")).toBeEnabled()
+    await pick("Score set", "Default")
+    await expect(await button("Save")).toBeDisabled()
+  },
+})
+
+/** A guide profile that names no score set uses the default one, and can go back to it. */
+export const ScoreSetReset = meta.story({
+  args: { part: "formats" },
+  play: async () => {
+    await pick("Score set", "german")
+    await userEvent.click(await button("Reset to guide: score set"))
+    await expect(await select("Score set")).toHaveTextContent("Default")
+    await expect(await button("Save")).toBeDisabled()
+  },
+})
+
 /** The profile's own sizes start from the ones in effect. */
 export const OwnSizesStart = meta.story({
   args: { instance: SONARR_V5, data: ready(WEB_VIEW), part: "sizes" },

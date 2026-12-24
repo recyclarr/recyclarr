@@ -19,8 +19,8 @@ import {
 } from "@/lib/quality-sizes"
 
 import { ResetToGuide } from "./reset-to-guide"
-import { Input } from "./ui/input"
 import { Label } from "./ui/label"
+import { NumberInput } from "./ui/number-input"
 import {
   Select,
   SelectContent,
@@ -134,14 +134,12 @@ function Options(props: EditorProps & { onChange: Change }) {
           label="Preferred ratio (0 to 1)"
           error={ratioError}
         >
-          <Input
+          <NumberInput
             id={`${id}-ratio`}
-            inputMode="decimal"
+            decimal
             placeholder="0.5"
             value={value.ratio}
-            onChange={(e) =>
-              onChange({ ...value, ratio: e.target.value }, RATIO_FIELD)
-            }
+            onChange={(ratio) => onChange({ ...value, ratio }, RATIO_FIELD)}
             aria-invalid={ratioError ? true : undefined}
             aria-describedby={ratioError && `${id}-ratio-error`}
           />
@@ -169,9 +167,9 @@ function SizeInput(props: {
         <span className="sr-only">{guide.quality} </span>
         {COLUMN_NAMES[column]}
       </Label>
-      <Input
+      <NumberInput
         id={id}
-        inputMode="decimal"
+        decimal
         className={cn(
           "text-right tabular-nums",
           props.changed && "border-primary"
@@ -180,7 +178,7 @@ function SizeInput(props: {
           props.text.toLowerCase() === "unlimited" ? UNLIMITED : props.text
         }
         onFocus={(e) => e.target.select()}
-        onChange={(e) => props.onChange(e.target.value)}
+        onChange={props.onChange}
         onBlur={() => {
           if (props.text.trim()) return
           props.onChange(column === "min" ? String(guide.min) : UNLIMITED)
@@ -217,7 +215,6 @@ function SizeRow(props: {
           </span>
           <div className="@xl:order-last">
             <ResetToGuide
-              compact
               hidden={!changes}
               subject={quality}
               onReset={() =>
@@ -273,7 +270,7 @@ function EditableSizes(
   return (
     // The cap keeps each quality's name near its sizes on a wide page
     <section aria-label="Sizes" className="@container flex max-w-2xl flex-col">
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4">
+      <div className="flex items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground">
           MB per minute. Leave empty for unlimited.
         </p>

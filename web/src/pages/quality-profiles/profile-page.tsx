@@ -48,21 +48,25 @@ function qualitiesLine({ view, form, readOnly }: ProfileEditor) {
 function partItems(
   editor: ProfileEditor,
   links: Links
-): Record<PartKey, Pick<ListDetailItem, "line" | "action" | "content">> {
+): Record<PartKey, Pick<ListDetailItem, "line" | "content">> {
   const { view, form, readOnly } = editor
   const line = qualitiesLine(editor)
   const listIsChanged = view.guide && form.value.qualities && !readOnly
   return {
     general: { content: <GeneralPart editor={editor} /> },
     qualities: {
-      line: line && <p className="text-sm text-muted-foreground">{line}</p>,
-      action: listIsChanged && (
-        <ResetToGuide
-          subject="qualities"
-          onReset={() =>
-            update(editor, { qualities: undefined }, QUALITIES_FIELD)
-          }
-        />
+      line: line && (
+        <div className="flex items-center gap-1">
+          <p className="text-sm text-muted-foreground">{line}</p>
+          {listIsChanged && (
+            <ResetToGuide
+              subject="qualities"
+              onReset={() =>
+                update(editor, { qualities: undefined }, QUALITIES_FIELD)
+              }
+            />
+          )}
+        </div>
       ),
       content: <QualitiesPart editor={editor} />,
     },
