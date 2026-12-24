@@ -8,6 +8,7 @@ import preview from "../../.storybook/preview"
 import { CountLine } from "./count-line"
 import { InstanceStatusBadge } from "./instance-status-badge"
 import { ListDetail, type ListDetailItem } from "./list-detail"
+import { PageHeader } from "./page-header"
 import { TextLink } from "./text-link"
 import { TooltipProvider } from "./ui/tooltip"
 
@@ -34,16 +35,22 @@ const ITEMS = [
   item("sonarr-main", "healthy"),
 ]
 
-/** The split with its picked item held in state, as a page holds it in its address. */
+/**
+ * The split under a page header, which its dropdown joins on a phone. The picked item is held in
+ * state, as a page holds it in its address.
+ */
 function Split(props: { picked?: string; items?: ListDetailItem[] }) {
   const [picked, setPicked] = useState(props.picked)
   return (
-    <ListDetail
-      label="Instances"
-      items={props.items ?? ITEMS}
-      picked={picked}
-      onPick={setPicked}
-    />
+    <div className="flex flex-col gap-6">
+      <PageHeader title="Sync results" />
+      <ListDetail
+        label="Instances"
+        items={props.items ?? ITEMS}
+        picked={picked}
+        onPick={setPicked}
+      />
+    </div>
   )
 }
 

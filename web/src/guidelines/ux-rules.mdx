@@ -96,10 +96,11 @@ Each page takes its shape from what the user comes to it for, never from a gener
   on the left shows each item's name and status only (with its `OutcomeIcon`, Status), and the
   picked item's details fill the rest of the page beside it, so the two never repeat each other. On
   a narrow page the list becomes a dropdown above the details, so moving to another item never leads
-  through another screen: closed, it shows the picked item's name and status in place of the
-  detail's heading; open, it shows every item as the list does. The picked item is part of the
-  page's address, so a link can open the page on one item. Picking an item replaces the history
-  entry, so the browser's Back button leaves the page instead of stepping through picks.
+  through another screen. The page header's line goes below the dropdown, so it does not look like
+  part of the details. Closed, it shows the picked item's name and status in place of the detail's
+  heading; open, it shows every item as the list does. The picked item is part of the page's
+  address, so a link can open the page on one item. Picking an item replaces the history entry, so
+  the browser's Back button leaves the page instead of stepping through picks.
 - Expandable sections (`ExpandableList`) go one level deep. Content with more levels moves into a
   list and detail split or onto its own page. Sections start open when the user comes to read them,
   such as a sync's results, and closed when the user comes to scan them. Show details in place under

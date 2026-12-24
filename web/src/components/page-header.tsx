@@ -68,10 +68,11 @@ function Facts(props: { facts: PageFact[] }) {
 /**
  * The top of every page inside `AppFrame`: the page title (`h1`), the page's main actions on the
  * right, and a thin line that separates both from the content. On narrow screens the actions wrap
- * below the title. `facts` is a line under the title with what the user checks on every visit,
- * such as counts and the next sync; a status, such as a sync's result, is a fact with a `tone`. Leave
- * out a fact whose data cannot load; an alert on the page says why. Add a `description` only when
- * the title alone does not say what the page covers; never repeat the title in it. `label` is a
+ * below the title, and on a page with a `ListDetail` the line moves below its dropdown. `facts` is
+ * a line under the title with what the user checks on every visit, such as counts and the next
+ * sync; a status, such as a sync's result, is a fact with a `tone`. Leave out a fact whose data
+ * cannot load; an alert on the page says why. Add a `description` only when the title alone does
+ * not say what the page covers; never repeat the title in it. `label` is a
  * `LabelTag` beside the title for a mode that changes how to read the whole page, such as a
  * preview sync; never a status.
  */
@@ -83,8 +84,15 @@ export function PageHeader(props: {
   actions?: ReactNode
 }) {
   return (
-    <header className="flex flex-col gap-4 border-b pb-4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <header className="group/header @container">
+      <div
+        className={cn(
+          "flex flex-wrap items-start justify-between gap-4 border-b pb-4",
+          // The dropdown of a narrow `ListDetail` draws the line instead
+          "group-has-[~[data-slot=list-detail],~*_[data-slot=list-detail]]/header:@max-3xl:border-b-0",
+          "group-has-[~[data-slot=list-detail],~*_[data-slot=list-detail]]/header:@max-3xl:pb-0"
+        )}
+      >
         <div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="font-heading text-2xl font-semibold">
