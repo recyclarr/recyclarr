@@ -1,5 +1,5 @@
 import { LayoutDashboard, Server } from "lucide-react"
-import { expect } from "storybook/test"
+import { expect, waitFor } from "storybook/test"
 
 import preview from "../../../.storybook/preview"
 import {
@@ -73,25 +73,30 @@ export const Expanded = meta.story({
   },
 })
 
-/** The sidebar is hidden until the menu button opens it. */
+/** Whether a link is inside the window; a closed sidebar moves past its edge, not hidden. */
+const inWindow = (link: HTMLElement) => {
+  const { left, right } = link.getBoundingClientRect()
+  return left >= 0 && right > 0 && right <= window.innerWidth
+}
+
+/** The sidebar is out of view until the menu button opens it. */
 export const Collapsed = meta.story({
   parameters: { open: false },
-  play: async ({ canvasElement }) => {
-    // Collapsed moves the sidebar past the window edge rather than hiding it
-    await expect(
-      canvasElement.querySelector("[data-slot=sidebar]")
-    ).toHaveAttribute("data-state", "collapsed")
+  play: async ({ canvas }) => {
+    const link = canvas.getByRole("link", { name: "Instances" })
+    await expect(inWindow(link)).toBe(false)
   },
 })
 
 export const Toggled = meta.story({
   tags: ["behavior"],
   parameters: { open: false },
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    const sidebar = canvasElement.querySelector("[data-slot=sidebar]")
-    await userEvent.click(
-      canvas.getByRole("button", { name: "Toggle navigation" })
-    )
-    await expect(sidebar).toHaveAttribute("data-state", "expanded")
+  play: async ({ canvas, userEvent }) => {
+    const link = canvas.getByRole("link", { name: "Instances" })
+    const toggle = canvas.getByRole("button", { name: "Toggle navigation" })
+    await userEvent.click(toggle)
+    await waitFor(() => expect(inWindow(link)).toBe(true))
+    await userEvent.click(toggle)
+    await waitFor(() => expect(inWindow(link)).toBe(false))
   },
 })

@@ -171,6 +171,24 @@ export const WrongCredentials = meta.story({
   },
 })
 
+/** The failed sign-in limit is reached: the alert says to wait. */
+export const TooManyAttempts = meta.story({
+  tags: ["behavior"],
+  beforeEach: ({ msw }) => {
+    msw.use(
+      http.post(SESSION, () =>
+        problem(429, { title: "Too Many Requests" }, { "Retry-After": "42" })
+      )
+    )
+  },
+  play: async ({ canvas, userEvent }) => {
+    await submit(canvas, userEvent)
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "Wait a minute"
+    )
+  },
+})
+
 /** The server stopped answering after the page loaded. */
 export const SubmitUnreachable = meta.story({
   tags: ["behavior"],
@@ -402,6 +420,51 @@ export const SingleSignOnAnsweredByProxy = meta.story({
     await expect(alert).toHaveTextContent("Cannot sign in")
     await expect(alert).toHaveTextContent("HTTP 502")
     await expect(alert).not.toHaveTextContent("identity provider")
+  },
+})
+
+/** The server holds too many unfinished single sign-ons. */
+export const TooManySignInsInProgress = meta.story({
+  tags: ["behavior"],
+  beforeEach: ({ msw }) => {
+    msw.use(localAndSingleSignOn, startFails(429, "Too Many Requests"))
+  },
+  play: async ({ canvas, userEvent }) => {
+    await startSingleSignOn(canvas, userEvent)
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "Too many sign-ins are in progress"
+    )
+  },
+})
+
+/** The Recyclarr server stopped answering after the page loaded. */
+export const SingleSignOnServerUnreachable = meta.story({
+  tags: ["behavior"],
+  beforeEach: ({ msw }) => {
+    msw.use(
+      localAndSingleSignOn,
+      http.post(SINGLE_SIGN_ON_START, () => HttpResponse.error())
+    )
+  },
+  play: async ({ canvas, userEvent }) => {
+    await startSingleSignOn(canvas, userEvent)
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "Cannot reach the Recyclarr server"
+    )
+  },
+})
+
+/** The sign-in took too long, or the browser that returned is not the one that started it. */
+export const SignInExpired = meta.story({
+  tags: ["behavior"],
+  beforeEach: ({ msw }) => {
+    msw.use(singleSignOnOnly)
+  },
+  args: { callbackError: "expired" },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "The sign-in expired or started in another browser"
+    )
   },
 })
 
