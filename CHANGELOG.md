@@ -27,6 +27,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Web UI: Sync results lists the instances beside the results of the one you pick, or in a dropdown
   above them on narrow screens, with every resource type open. Two or more notes of the same kind,
   such as custom formats Recyclarr now manages, show as one line with a button that lists them
+- API: On publicly reachable servers, the API reference page no longer shows links that open an
+  operation in AI chat services such as ChatGPT
 
 ### Deprecated
 
