@@ -1135,6 +1135,27 @@ export const EditCanceled = meta.story({
   },
 })
 
+/** Closing a panel or dialog returns the focus to the button that opened it. */
+export const FocusReturned = meta.story({
+  tags: ["behavior"],
+  play: async (context) => {
+    const panel = await openEdit(context, "radarr-4k")
+    await userEvent.click(panel.getByRole("button", { name: "Cancel" }))
+    await waitFor(() =>
+      expect(
+        page(context).getByRole("button", { name: "Edit radarr-4k" })
+      ).toHaveFocus()
+    )
+    const dialog = await openDelete(context, "radarr-4k")
+    await userEvent.click(dialog.getByRole("button", { name: "Cancel" }))
+    await waitFor(() =>
+      expect(
+        page(context).getByRole("button", { name: "Delete radarr-4k" })
+      ).toHaveFocus()
+    )
+  },
+})
+
 /**
  * The page's address names an instance, as other pages link to it: its panel opens once the list
  * loads, in edit mode for an API instance.

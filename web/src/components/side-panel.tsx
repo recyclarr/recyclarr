@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react"
+import type { ReactNode } from "react"
 
 import {
   Sheet,
@@ -24,20 +24,10 @@ export function SidePanel(props: {
   footer?: ReactNode
   children: ReactNode
 }) {
-  const opener = useRef<Element>(null)
   return (
     <Sheet open={props.open} onOpenChange={props.onOpenChange}>
       <SheetContent
         className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
-        onOpenAutoFocus={() => {
-          opener.current = document.activeElement
-        }}
-        onCloseAutoFocus={(event) => {
-          // Radix returns the focus only to a trigger inside the sheet, and pages open it by state
-          if (!(opener.current instanceof HTMLElement)) return
-          event.preventDefault()
-          opener.current.focus()
-        }}
         // Radix links the panel to its description; without one, it must be told there is none
         {...(!props.description && { "aria-describedby": undefined })}
       >
