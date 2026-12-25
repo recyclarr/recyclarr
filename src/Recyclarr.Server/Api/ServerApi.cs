@@ -83,6 +83,7 @@ internal static class ServerApi
                     .DisableAgent()
                     .DisableMcp()
                     .HideDeveloperTools()
+                    .HideOpenInAiLinks()
                     .EnablePersistentAuthentication();
 
                 foreach (var version in ApiVersions.All)
