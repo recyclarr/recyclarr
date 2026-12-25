@@ -84,9 +84,9 @@
   --destructive: oklch(0.5 0.2 27);
   /* Amber for states that need a look but still work, such as a partial sync */
   --warning: oklch(0.55 0.13 60);
-  /* Status text on a 10% tint of its own color. Amber needs a darker shade than its base color to
-     read at WCAG AA contrast; green and red already do. */
-  --success-text: var(--primary);
+  /* Status text on a 10% tint of its own color, also over a hovered row (muted). Green and amber
+     need a darker shade than their base color to read at WCAG AA contrast there; red does not. */
+  --success-text: oklch(0.48 0.11 165);
   --warning-text: oklch(0.47 0.12 60);
   --destructive-text: var(--destructive);
   --border: oklch(0.9 0.01 240);
@@ -130,7 +130,8 @@
   --warning: oklch(0.8 0.14 75);
   --success-text: var(--primary);
   --warning-text: var(--warning);
-  --destructive-text: var(--destructive);
+  /* Lighter than its base color, for the same contrast over a hovered row */
+  --destructive-text: oklch(0.72 0.18 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 10%);
   --ring: oklch(0.5 0.06 165);
