@@ -208,9 +208,15 @@ component's defaults. Remove a shortcut that a shadcn component brings with it.
 
 ## Forms and validation
 
-- Each field has a visible `Label` linked to it. Placeholders show examples, never labels.
+- Each field has a visible `Label` linked to it. Placeholders show examples, never labels. Two other
+  uses are allowed: a search box says what it searches (`SearchInput`), and an empty optional field
+  says what being empty means, such as "None" or "Not managed".
+- A number is typed in a `NumberInput`, which ignores characters that cannot be part of a number. It
+  has no up and down arrows.
 - Changes apply only when the user clicks Save. Cancel discards them. While saving, the Save button
   is disabled and shows a spinner.
+- On a page, Save and Cancel are disabled until something differs from what is saved. Leaving with
+  unsaved changes asks first (`ConfigForm`).
 - The exception: a preference kept only in this browser, such as the theme, applies as soon as the
   user picks it, with no Save button. Its control shows every choice at once (a segmented
   `ToggleGroup`), and the selected choice plus the visible change confirm it; no pop-up message.
@@ -220,6 +226,36 @@ component's defaults. Remove a shortcut that a shadcn component brings with it.
 - Check fields when the user saves, then again as each invalid field changes. An invalid field has
   `aria-invalid` and its error text directly below it.
 - Error text says what to change, for example "Start the URL with http:// or https://".
+- When a field with an error is out of sight, in a closed panel or another part of the page, the row
+  that leads to it shows an error mark with the count (`ErrorMark`). An error that only another page
+  can fix shows at the top of the form with a link to that page.
+
+## Configuration pages
+
+Pages that edit an instance's configuration also follow these rules:
+
+- Each page is a `ConfigPage` that owns one kind of setting. Another page may show that setting's
+  result, with a link to the page that owns it, but never edits it.
+- A change affects only the item it is made on. A group added to one profile never changes another
+  profile.
+- A field shows the value in effect, whether it comes from the guide or the user. When the user
+  changed it, the "Reset to guide" icon shows (`ResetToGuide`): right after an input, or after the
+  text above a list that resets as a whole. A value the user never changed keeps following the
+  guide.
+- A setting that neither the guide nor the user sets reads "Not managed": Sonarr or Radarr keeps its
+  own value.
+- A single checkbox has no reset icon, since clicking it again undoes the change. In a list that
+  resets as a whole, a checkbox that differs from the guide says "On in guide" or "Off in guide".
+- Guide items are added in one kind of side panel (`PickerSheet`), with a search box and checkboxes
+  for several items at once. Items already there stay in the list, checked and locked, with "Added".
+- A list the user adds to has its Add button beside its heading, or in the page header when the list
+  is the page. Without items, a section under a heading reads "None".
+- Each row the user can take out ends in a `RemoveButton`. "Remove" takes an item out of the place
+  that shows it; "Delete" removes the item itself.
+- An instance from a YAML file uses the same pages as plain text, without edit controls. The header
+  names the file.
+- When a page depends on the version of Sonarr or Radarr and Recyclarr has never read it, the page
+  shows the reason and Try again in place of its settings. A YAML instance's page never locks.
 
 ## Status
 
@@ -264,6 +300,9 @@ component's defaults. Remove a shortcut that a shadcn component brings with it.
   from your config."
 - The confirm button uses the `destructive` variant and repeats the action ("Delete"). Cancel closes
   the dialog and changes nothing.
+- Removing something from a form that is not saved yet asks only when values the user entered go
+  with it, and the dialog names them. Otherwise it happens at once, since adding the item again or
+  Cancel brings it back.
 
 ## Errors
 
