@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.EntityFrameworkCore;
 using Recyclarr.Common;
 using Recyclarr.Migration;
@@ -69,6 +70,12 @@ internal sealed class ServerBootstrapService(
     public async Task StartingAsync(CancellationToken ct)
     {
         logger.Reload();
+        log.Information(
+            "Recyclarr server {Version} on {OperatingSystem} ({RuntimeIdentifier})",
+            ServerVersion.Informational,
+            RuntimeInformation.OSDescription,
+            RuntimeInformation.RuntimeIdentifier
+        );
 
         // Settings and environment variables are read only at startup, so these entries last until
         // the next restart. Logged once the configured outputs exist; settings errors stopped

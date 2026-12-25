@@ -19,8 +19,10 @@ Only the HTTP server writes log files (ADR-022). The CLI logs to the console, an
   turns them off where stdout is collected instead (for example, Kubernetes).
 
 Each run that writes files writes a `debug` log (Debug and above) and a `verbose` log (Verbose
-events only) to `<data>/logs/server`. The CLI logs each server request at Debug and request and
-response bodies at Verbose; it never logs headers.
+events only) to `<data>/logs/server`. The debug log starts with the server's version, operating
+system, and .NET runtime identifier (such as `linux-musl-x64`), so a bug report shows what ran. The
+CLI logs each server request at Debug and request and response bodies at Verbose; it never logs
+headers.
 
 `log_janitor.max_files` counts server log files. The server cleans its logs during startup and never
 deletes the files of the current run.

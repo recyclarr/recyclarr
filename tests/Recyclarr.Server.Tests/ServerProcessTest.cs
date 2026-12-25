@@ -8,6 +8,7 @@ using System.Text.Json;
 using Autofac;
 using AwesomeAssertions.Execution;
 using Microsoft.Data.Sqlite;
+using Recyclarr.Server.Hosting;
 using Recyclarr.Server.Persistence;
 using Recyclarr.Server.TestLibrary;
 using TUnit.Core.Enums;
@@ -134,6 +135,27 @@ internal sealed class ServerProcessTest
         remainingOutput.Should().BeEmpty();
         (await errors).Should().BeEmpty();
         StateDatabase.Exists.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// Bug reports attach the debug log, and reporters often misstate the version they run.
+    /// </summary>
+    [Test]
+    public async Task The_debug_log_starts_with_the_server_version()
+    {
+        using var server = Start($"--parent-pid={Environment.ProcessId}", "--ephemeral=true");
+        await WaitForReadyAsync(server);
+        server.StandardInput.Close();
+        await WaitForExitAsync(server);
+
+        var debugLog = ConfigDirectory
+            .SubDirectory("logs", "server")
+            .GetFiles("*.debug.log")
+            .Should()
+            .ContainSingle()
+            .Which;
+        using var reader = debugLog.OpenText();
+        (await reader.ReadLineAsync()).Should().Contain(ServerVersion.Informational);
     }
 
     [Test]
