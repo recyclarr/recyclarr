@@ -38,6 +38,10 @@ workstream deletes them. The spec sets the scope. Per screen, panel, or dialog, 
   that a real server could return, so its state can be built and tested.
 - One observable acceptance outcome per state, each mapped to the story that proves it.
 
+When the UX rules do not settle a layout, wording, or interaction question, get published guidance
+(design systems, usability research) through the `researcher` before choosing. Once the user
+approves a choice that other screens will meet, add it to the UX rules, without the sources.
+
 Make "Build the look" the plan's first workstream, ahead of server, API, and behavior work, so the
 user reviews the UI in Storybook before other implementation starts. Stories mock any planned API
 with MSW. When the look cannot come first, the plan's order of work says why.
@@ -151,8 +155,10 @@ screenshots under the session temp directory with `--filename`, never in the rep
 
 6. For hover and keyboard focus, use `hover <ref>` and `press Tab`, with refs from `snapshot`.
 
-7. Compare each screenshot against every UX rule that applies to it. Fix each failure and repeat
-   the check for that state.
+7. Compare each screenshot against every UX rule that applies to it, then read it as a first-time
+   user who hovers over nothing: what each label refers to, which item each control acts on, where
+   each group ends, and what the user has changed must all be clear. Fix each failure and repeat the
+   check for that state.
 
 8. Run `bunx playwright-cli close`.
 

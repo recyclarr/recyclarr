@@ -46,15 +46,20 @@ up.
 - Form buttons (Save, Cancel) sit at the end of their form, whether the form is on a page or in a
   side panel. They never go in the page header. On a page they stay at the bottom of the screen
   while the user scrolls (`ConfigForm`), so a change far down a long page is not left unsaved.
-- Content sits on the page background, divided by section headings and space. A `Card` holds one
-  item the user acts on as a whole, such as an instance and its actions, never a section, a list, or
-  a table. Cards of one kind form a grid that starts at one column and adds columns as the screen
-  widens. In a card, the status badge takes the top right corner. A page's empty state is the one
-  card that is not an item (Empty states).
+- Content sits on the page background, divided by section headings and space. A card is for three
+  things only:
+  - One item the user acts on as a whole, such as an instance and its actions (`Card`). Cards of one
+    kind form a grid that starts at one column and adds columns as the screen widens. The status
+    badge takes the top right corner.
+  - One group of rows the user edits, on a page with several such groups (`RowCard`). There,
+    headings and space alone do not show where one group ends. A section heading sits above its
+    cards, never inside one.
+  - A page's empty state (Empty states).
 - Boxes never nest. A card, an alert, or a tinted row sits directly on the page, in the details
   under a row, or in a dialog or side panel, never inside another box.
 - Use one `default` (sea green) button per area for its main action. Other actions use `outline`,
-  `secondary`, or `ghost`.
+  `secondary`, or `ghost`. A form with all its sections is one area whose main action is Save, so a
+  section's Add button is `outline`.
 - The Settings page is one column. Each section has a one-word heading ("Appearance"); a section of
   settings adds one line that says how its changes apply. About, with the server's version and links
   to the documentation, GitHub, and Discord, is always the last section and has only its heading.
@@ -72,7 +77,11 @@ Each page takes its shape from what the user comes to it for, never from a gener
   pixels), so the page header's line and actions end at the same place on every page. `AppFrame`
   sets the width; pages never set their own. A page fits its columns inside it.
 - A row's parts stay together: its status badge follows the name it describes, never pushed to the
-  far edge of the row.
+  far edge of the row. People miss a control that is far from its item, so rows of a name and one
+  input stop at `max-w-lg` (512 pixels), and so do their section's heading and Add button. A table
+  with more columns is only as wide as its columns need.
+- Inputs of the same kind, such as scores, line up in one column down the whole page, across
+  sections and cards. Icons that come and go keep their space, so nothing moves.
 - A control never shares a line with text that can wrap, so it keeps its place at every width. An
   item's own action, such as "Go to instance", sits at the top right of the item's header, beside a
   column that holds the wrapping text. A control for a list, such as Collapse all, sits directly
@@ -110,6 +119,9 @@ Each page takes its shape from what the user comes to it for, never from a gener
   such as a sync's results, and closed when the user comes to scan them. Show details in place under
   the row that opens them, indented and joined to it by a line on the left, not in a box. With two
   or more sections, Collapse all sits directly above them; there is no Expand all.
+- A search box (`SearchInput`) sits directly above the list it filters. Each result shows why it
+  matched, with the matching text highlighted (`SearchMatch`). When the match is in something the
+  row does not usually show, the row adds it.
 - A list ordered by time groups its rows under day headings ("Today", "Yesterday", "Mon 14 Dec"),
   and each row shows its clock time.
 - Two or more messages of the same kind about different items, such as custom formats that already
@@ -124,6 +136,14 @@ Each page takes its shape from what the user comes to it for, never from a gener
   shows an underline on hover (`TextLink`). Two kinds of link keep their own look: a sidebar item,
   and a row that opens its item, which ends in a chevron (or an external link icon when it leaves
   the app).
+- When each row of a list leads to another page, the whole row is the link (`ListRowLink`), in a
+  side panel too. Never repeat a link or button such as "Go to profile" at the end of every row.
+- A row's own remove or delete is an icon at its end (`RemoveButton`), after its input. An action on
+  a whole card, such as removing a group, is a labeled button in the card's header, so the two never
+  look alike.
+- A tooltip names an icon button or repeats detail that shows elsewhere. It is never the only place
+  for something the user needs to decide, such as the value a reset returns to; touch screens do not
+  show it.
 - Every control outside a sentence (link, button, toggle) can be tapped across at least 24 pixels of
   height, and about 44 on touch screens, even when it looks like plain text. Padding grows the tap
   area without changing the look.
@@ -162,6 +182,8 @@ side panel or on its own page.
   does from its words and its place, without an explanation. Use words the user already knows from
   the app, the guide, Sonarr, or Radarr. When no short name is clear, change what is grouped
   together.
+- A heading says what kind of thing its list holds: "Used by profiles", not "Used by". Where an
+  instance's name could pass for a profile's, name the kind: "Already in this instance".
 - Write a sentence only for what a phrase cannot say: a cause, a consequence, or what to do next.
   Keep it to one short sentence for each.
 - Cut words, never facts the user needs: an alert about a failed sync says what failed.
@@ -238,20 +260,22 @@ Pages that edit an instance's configuration also follow these rules:
   result, with a link to the page that owns it, but never edits it.
 - A change affects only the item it is made on. A group added to one profile never changes another
   profile.
-- A field shows the value in effect, whether it comes from the guide or the user. When the user
-  changed it, the "Reset to guide" icon shows (`ResetToGuide`): right after an input, or after the
-  text above a list that resets as a whole. A value the user never changed keeps following the
-  guide.
+- A field shows the value in effect, whether it comes from the guide or the user. A value the user
+  never changed keeps following the guide and has no mark.
+- A value the user changed shows two things beside it: the guide's value as text, such as "Default:
+  -10000", and the reset icon, whose tooltip says what it returns to, "Reset to -10000"
+  (`ResetToDefault`). "Default" always means the guide's value. A value too long to show, such as a
+  list, has the icon after the text above it, with "Reset to default".
+- A single checkbox has no reset icon, since clicking it again undoes the change. In a list that
+  resets as a whole, a checkbox that differs says "Default: on" or "Default: off".
 - A setting that neither the guide nor the user sets reads "Not managed": Sonarr or Radarr keeps its
   own value.
-- A single checkbox has no reset icon, since clicking it again undoes the change. In a list that
-  resets as a whole, a checkbox that differs from the guide says "On in guide" or "Off in guide".
 - Guide items are added in one kind of side panel (`PickerSheet`), with a search box and checkboxes
-  for several items at once. Items already there stay in the list, checked and locked, with "Added".
+  for several items at once. An item that can be there only once stays in the list, checked and
+  locked, with "Added", for as long as it is there.
 - A list the user adds to has its Add button beside its heading, or in the page header when the list
   is the page. Without items, a section under a heading reads "None".
-- Each row the user can take out ends in a `RemoveButton`. "Remove" takes an item out of the place
-  that shows it; "Delete" removes the item itself.
+- "Remove" takes an item out of the place that shows it; "Delete" removes the item itself.
 - An instance from a YAML file uses the same pages as plain text, without edit controls. The header
   names the file.
 - When a page depends on the version of Sonarr or Radarr and Recyclarr has never read it, the page
@@ -296,10 +320,10 @@ Pages that edit an instance's configuration also follow these rules:
 ## Destructive actions
 
 - An action that removes data or cannot be undone, such as Delete, asks for confirmation in a dialog
-  first. The dialog names the item and the result, for example "Delete radarr-4k? This removes it
-  from your config."
-- The confirm button uses the `destructive` variant and repeats the action ("Delete"). Cancel closes
-  the dialog and changes nothing.
+  first (`DeleteDialog`). The title is the action and the kind of item, "Delete instance?". The text
+  names the item in quotes and says what happens: '"radarr-4k" will be removed from your config.'
+- The confirm button uses the `destructive` variant and repeats the title ("Delete instance").
+  Cancel closes the dialog and changes nothing.
 - Removing something from a form that is not saved yet asks only when values the user entered go
   with it, and the dialog names them. Otherwise it happens at once, since adding the item again or
   Cancel brings it back.
