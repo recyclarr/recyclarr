@@ -29,7 +29,7 @@ const GROUP_ITEMS: PickerItem[] = GUIDE_GROUPS.map((g) => ({
   name: g.name,
   added: g === UNWANTED,
   inInstance: g === UNWANTED || g === ANIME_STREAMING,
-  note: g.suggestedProfiles.includes(HD.id) ? "Suggested" : undefined,
+  note: g.suggestedProfiles.includes(HD.id) ? "Suggested by guide" : undefined,
 }))
 
 const meta = preview.meta({
@@ -94,13 +94,13 @@ export const Added = meta.story({
 export const Groups = meta.story({
   args: {
     noun: "groups",
-    instance: "radarr-4k",
+    instanceFirst: true,
     items: { state: "ready", items: GROUP_ITEMS },
   },
   play: async () => {
     const picker = await panel()
     const here = within(
-      picker.getByRole("list", { name: "Already in radarr-4k" })
+      picker.getByRole("list", { name: "Already in this instance" })
     )
     await expect(
       here.getByRole("checkbox", { name: UNWANTED.name })
@@ -110,7 +110,7 @@ export const Groups = meta.story({
     ).toBeEnabled()
     await expect(
       picker.getByRole("list", { name: "More from the guide" })
-    ).toHaveTextContent("Suggested")
+    ).toHaveTextContent("Suggested by guide")
   },
 })
 
@@ -118,7 +118,7 @@ export const Groups = meta.story({
 export const FormatsForProfile = meta.story({
   tags: ["behavior"],
   args: {
-    instance: "radarr-4k",
+    instanceFirst: true,
     items: {
       state: "ready",
       items: FORMAT_ITEMS.map((f) => ({
@@ -134,7 +134,7 @@ export const FormatsForProfile = meta.story({
     ).toBeVisible()
     await userEvent.type(picker.getByRole("searchbox"), "imax")
     await expect(
-      picker.getByRole("list", { name: "Already in radarr-4k" })
+      picker.getByRole("list", { name: "Already in this instance" })
     ).toBeVisible()
     await expect(picker.queryByText("More from the guide")).toBeNull()
   },
@@ -150,7 +150,7 @@ export const Profiles = meta.story({
         id: p.id,
         ...splitGuideName(p.name),
         category: splitGuideName(p.name).category ?? "Standard",
-        added: p === HD,
+        note: p === HD ? "Already added" : undefined,
       })),
     },
     onAdd: () =>

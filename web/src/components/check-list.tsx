@@ -2,6 +2,7 @@ import { useId } from "react"
 
 import { cn } from "cn"
 
+import { SearchMatch } from "./search-match"
 import { Checkbox } from "./ui/checkbox"
 
 /**
@@ -18,17 +19,19 @@ export type CheckItem = {
 
 /**
  * Names the user turns on or off, such as the custom formats to add. `heading` names the list;
- * `headingHidden` leaves it to screen readers where a title above the list already shows it.
+ * `headingHidden` leaves it to screen readers where a title above the list already shows it. `search`
+ * is what the user searched for, highlighted in the heading and the names.
  */
 export function CheckList(props: {
   heading: string
   headingHidden?: boolean
   /** 4 under a title of its own. */
   headingLevel?: 3 | 4
+  search?: string
   items: CheckItem[]
   onChange: (id: string, checked: boolean) => void
 }) {
-  const { onChange } = props
+  const { search, onChange } = props
   const listId = useId()
   const Heading = props.headingLevel === 4 ? "h4" : "h3"
   return (
@@ -37,7 +40,10 @@ export function CheckList(props: {
         id={listId}
         className={cn("font-medium", props.headingHidden && "sr-only")}
       >
-        {props.heading}
+        <SearchMatch
+          text={props.heading}
+          term={props.headingHidden ? undefined : search}
+        />
       </Heading>
       <ul aria-labelledby={listId} className="flex flex-col">
         {props.items.map((item) => {
@@ -56,7 +62,7 @@ export function CheckList(props: {
               />
               <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
                 <label htmlFor={id} className="min-w-0 wrap-anywhere">
-                  {item.name}
+                  <SearchMatch text={item.name} term={search} />
                 </label>
                 {item.note && (
                   <span className="text-xs text-muted-foreground">

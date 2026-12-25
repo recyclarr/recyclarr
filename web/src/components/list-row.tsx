@@ -4,6 +4,8 @@ import { ChevronRight, ExternalLink } from "lucide-react"
 
 import { cn } from "cn"
 
+import { SearchMatch } from "./search-match"
+
 /**
  * What a row shows: an optional icon, the name on one line (ending in an ellipsis when too long,
  * the full name on hover), `status` badges right after the name, and an optional second `line`
@@ -16,6 +18,8 @@ export type ListRowContent = {
   line?: ReactNode
   /** The ID of the name, for a control that the name labels. */
   nameId?: string
+  /** What the user searched the list for, highlighted in the name. */
+  search?: string
 }
 
 /** The tinted surface of a page's top-level rows (UX rules, Lists). */
@@ -37,7 +41,7 @@ export function RowContent(props: ListRowContent) {
             title={props.name}
             className="min-w-0 truncate font-semibold"
           >
-            {props.name}
+            <SearchMatch text={props.name} term={props.search} />
           </span>
           {props.status}
         </span>
@@ -113,6 +117,7 @@ export function ListRowAnchor({
   name,
   status,
   line,
+  search,
   external,
   className,
   ...anchor
@@ -128,7 +133,7 @@ export function ListRowAnchor({
         className
       )}
     >
-      <RowContent icon={icon} name={name} status={status} line={line} />
+      <RowContent {...{ icon, name, status, line, search }} />
       <RowEnd icon={external ? "external" : "chevron"} />
     </a>
   )
@@ -143,6 +148,7 @@ export function ListRowButton({
   name,
   status,
   line,
+  search,
   className,
   ...button
 }: ListRowContent & Omit<ComponentProps<"button">, "name">) {
@@ -157,7 +163,7 @@ export function ListRowButton({
         className
       )}
     >
-      <RowContent icon={icon} name={name} status={status} line={line} />
+      <RowContent {...{ icon, name, status, line, search }} />
       <RowEnd icon="chevron" />
     </button>
   )

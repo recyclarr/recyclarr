@@ -77,13 +77,14 @@ export const TypePicked = meta.story({
   },
 })
 
-/** A changed size has a border and offers a reset. */
+/** A changed size has a border, shows the guide's size, and offers a reset. */
 export const Changed = meta.story({
   args: { value: { ...MOVIE, changes: { "WEBDL-1080p": { min: "20" } } } },
   play: async ({ canvas }) => {
     await expect(size(canvas, "WEBDL-1080p Min")).toHaveValue("20")
+    await expect(canvas.getByText("Default: 12.5")).toBeVisible()
     await expect(
-      canvas.getByRole("button", { name: "Reset to guide: WEBDL-1080p" })
+      canvas.getByRole("button", { name: "Reset WEBDL-1080p to default" })
     ).toBeVisible()
   },
 })
@@ -94,7 +95,7 @@ export const SizesTyped = meta.story({
   play: async ({ canvas }) => {
     const min = size(canvas, "WEBDL-1080p Min")
     const reset = () =>
-      canvas.queryByRole("button", { name: "Reset to guide: WEBDL-1080p" })
+      canvas.queryByRole("button", { name: "Reset WEBDL-1080p to default" })
     await enter(min, "20")
     await expect(reset()).toBeVisible()
     await enter(min, "12.5")

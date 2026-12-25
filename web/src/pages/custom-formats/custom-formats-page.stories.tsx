@@ -129,8 +129,11 @@ export const UsedBy = meta.story({
     await expect(
       panel.getByText(`${UNWANTED.name}, Added individually`)
     ).toBeVisible()
+    const profiles = within(
+      panel.getByRole("list", { name: "Used by profiles" })
+    )
     await expect(
-      panel.getByRole("link", { name: `Go to profile ${HD.name}` })
+      profiles.getByRole("link", { name: /^HD Bluray/ })
     ).toHaveAttribute(
       "href",
       "/instances/radarr-4k/quality-profiles/hd?part=formats"
@@ -152,8 +155,18 @@ export const Searched = meta.story({
   },
 })
 
-/** A profile's name finds all it uses, and a cut line shows the source that matched. */
+/** A profile's name finds all it uses. A row that does not name the profile adds it. */
 export const SearchedProfile = meta.story({
+  play: async (context) => {
+    await fill(await page(context).findByRole("searchbox"), "hd bluray")
+    await expect(await button(context, /^3D/)).toHaveTextContent(
+      `Used by ${HD.name}`
+    )
+  },
+})
+
+/** A cut line shows the source that matched. */
+export const SearchedCutLine = meta.story({
   tags: ["behavior"],
   args: {
     data: ready({

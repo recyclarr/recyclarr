@@ -365,8 +365,9 @@ export function InstancesPage(props: {
         onSaved={saved}
       />
       <DeleteDialog
+        kind="instance"
         name={deleteName}
-        result="This removes it from your config."
+        result="will be removed from your config."
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         remove={() => instancesDelete(deleteName)}

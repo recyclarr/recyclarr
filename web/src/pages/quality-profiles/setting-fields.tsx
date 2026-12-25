@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react"
 
-import { ResetToGuide } from "@/components/reset-to-guide"
+import { DefaultValue, ResetToDefault } from "@/components/reset-to-default"
 import { Label } from "@/components/ui/label"
 import { NumberInput } from "@/components/ui/number-input"
 import {
@@ -45,16 +45,16 @@ type ControlProps = {
 }
 
 /**
- * One setting: its label, the control with its "Reset to guide", and its hint and error. Without
- * `children`, for a YAML instance, `text` shows.
+ * One setting: its label, the control with its reset, and its hint and error. A changed one names the
+ * guide's value beside the label. Without `children`, for a YAML instance, `text` shows.
  */
 export function SettingField(props: {
   label: string
   text: string
   hint?: string
   error?: string
-  /** Absent when the guide has no value; `changed` says the user replaced the one it has. */
-  guideReset?: { changed: boolean; onReset: () => void }
+  /** Absent when the guide has no value; `changed` says the user replaced its `value`. */
+  guideReset?: { value: string; changed: boolean; onReset: () => void }
   children?: (control: ControlProps) => ReactNode
 }) {
   const id = useId()
@@ -72,7 +72,10 @@ export function SettingField(props: {
     .join(" ")
   return (
     <div className="flex max-w-md flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <Label htmlFor={id}>{label}</Label>
+        {guideReset?.changed && <DefaultValue value={guideReset.value} />}
+      </div>
       <div className="flex items-center gap-1">
         {children({
           id,
@@ -80,8 +83,9 @@ export function SettingField(props: {
           "aria-describedby": describedBy || undefined,
         })}
         {guideReset && (
-          <ResetToGuide
+          <ResetToDefault
             subject={label.toLowerCase()}
+            value={guideReset.value}
             hidden={!guideReset.changed}
             onReset={guideReset.onReset}
           />
@@ -124,7 +128,11 @@ export function NumberSetting(props: {
       guideReset={
         guide === undefined
           ? undefined
-          : { changed: own !== undefined, onReset: () => change() }
+          : {
+              value: guide,
+              changed: own !== undefined,
+              onReset: () => change(),
+            }
       }
     >
       {readOnly
@@ -176,7 +184,11 @@ export function ChoiceSetting(props: {
       guideReset={
         guide === undefined
           ? undefined
-          : { changed: own !== undefined, onReset: () => onChange() }
+          : {
+              value: nameOf(guide),
+              changed: own !== undefined,
+              onReset: () => onChange(),
+            }
       }
     >
       {editor.readOnly

@@ -41,7 +41,19 @@ export const QualitiesChanged = meta.story({
     await expect(
       await screen.findByText("Your list. Guide updates no longer change it.")
     ).toBeVisible()
-    await expect(await button("Reset to guide: qualities")).toBeVisible()
+    await expect(await button("Reset qualities to default")).toBeVisible()
+  },
+})
+
+/** Settings the user changed show the guide's value and a reset. */
+export const SettingsChanged = meta.story({
+  args: {
+    part: "general",
+    data: changed(HD_VIEW, { name: "Movies" }),
+  },
+  play: async () => {
+    await expect(await field("Name")).toHaveValue("Movies")
+    await expect(screen.getByText("Default: HD Bluray + WEB")).toBeVisible()
   },
 })
 
@@ -90,12 +102,15 @@ export const GroupCustomized = meta.story({
   args: CUSTOMIZED,
   play: async () => {
     await expect(await checkbox("Extras")).toHaveAccessibleDescription(
-      "On in guide"
+      "Default: on"
     )
     await expect(await checkbox("Scene")).toHaveAccessibleDescription(
-      "Off in guide"
+      "Default: off"
     )
-    await expect(await button(`Reset to guide: ${UNWANTED.name}`)).toBeVisible()
+    await expect(screen.getByText("Default: -10000")).toBeVisible()
+    await expect(
+      await button(`Reset ${UNWANTED.name} to default`)
+    ).toBeVisible()
   },
 })
 
@@ -106,7 +121,7 @@ export const GroupRemoveConfirm = meta.story({
     await userEvent.click(await button(`Remove ${UNWANTED.name}`))
     const dialog = await shown(screen.findByRole("alertdialog"))
     await expect(dialog).toHaveTextContent(
-      "Also removes 1 custom score and your choices in this group."
+      `"${UNWANTED.name}" will be removed from this profile, with 1 custom score and your choices in it.`
     )
   },
 })
@@ -124,7 +139,7 @@ export const AddGroups = meta.story({
       within(
         panel.getByRole("list", { name: "More from the guide" })
       ).getAllByRole("listitem")[0]
-    ).toHaveTextContent("Suggested")
+    ).toHaveTextContent("Suggested by guide")
   },
 })
 

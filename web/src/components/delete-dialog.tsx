@@ -18,12 +18,14 @@ import { Button } from "./ui/button"
 const BUSY = { Delete: "Deleting", Remove: "Removing" }
 
 /**
- * Asks the user to confirm deleting an item, such as an instance or a quality profile (UX rules,
- * Destructive actions). `result` says what deleting it does. The dialog stays open while the
- * delete runs and when it fails, so the failure shows beside the action that caused it. With
- * `action` "Remove", the item only leaves the place that shows it, such as a group in a profile.
+ * Asks the user to confirm deleting an item (UX rules, Destructive actions). `kind` says what the
+ * item is, such as "instance", since its name alone may not. `result` finishes the sentence that
+ * starts with the name: "will be removed from your config." The dialog stays open while the delete
+ * runs and when it fails, so the failure shows beside the action that caused it. With `action`
+ * "Remove", the item only leaves the place that shows it, such as a group in a profile.
  */
 export function DeleteDialog(props: {
+  kind: string
   name: string
   action?: "Delete" | "Remove"
   result: string
@@ -60,9 +62,11 @@ export function DeleteDialog(props: {
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {action} {props.name}?
+            {action} {props.kind}?
           </AlertDialogTitle>
-          <AlertDialogDescription>{props.result}</AlertDialogDescription>
+          <AlertDialogDescription className="wrap-anywhere">
+            &quot;{props.name}&quot; {props.result}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         {error && (
           <MessageAlert
@@ -74,7 +78,7 @@ export function DeleteDialog(props: {
           <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
           <Button variant="destructive" disabled={deleting} onClick={confirm}>
             {deleting && <LoaderCircle className="animate-spin" />}
-            {deleting ? BUSY[action] : action}
+            {deleting ? BUSY[action] : `${action} ${props.kind}`}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

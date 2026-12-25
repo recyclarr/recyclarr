@@ -32,17 +32,17 @@ const VIEW: QualityProfilesView = {
     row(OWN, { customFormats: 13, fromGuide: false }),
   ],
   guide: [
-    { ...HD, category: "Standard", added: true },
-    { ...UHD, category: "Standard", added: true },
+    { ...HD, category: "Standard", inInstance: true },
+    { ...UHD, category: "Standard", inInstance: true },
     { id: "remux-web", name: "Remux + WEB 1080p", category: "Standard" },
     { id: "remux-uhd", name: "Remux + WEB 2160p", category: "Standard" },
-    { ...ANIME, category: "Anime", added: true },
+    { ...ANIME, category: "Anime", inInstance: true },
   ],
 }
 
 const EMPTY: QualityProfilesView = {
   profiles: [],
-  guide: VIEW.guide.map((p) => ({ ...p, added: false })),
+  guide: VIEW.guide.map((p) => ({ ...p, inInstance: false })),
 }
 
 const meta = preview.meta({
@@ -79,6 +79,19 @@ export const Default = meta.story({
   },
 })
 
+/** A guide profile the instance already has says so and can be picked again. */
+export const Adding = meta.story({
+  play: async () => {
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Add profiles" })
+    )
+    const picker = await panel()
+    await expect(picker.getAllByText("Already added")).toHaveLength(3)
+    await userEvent.click(picker.getByRole("checkbox", { name: HD.name }))
+    await expect(picker.getByRole("status")).toHaveTextContent("1 selected")
+  },
+})
+
 /** Adding takes effect at once, since the page has no Save. */
 export const Added = meta.story({
   tags: ["behavior"],
@@ -87,13 +100,13 @@ export const Added = meta.story({
       await screen.findByRole("button", { name: "Add profiles" })
     )
     const picker = await panel()
-    await expect(picker.getByRole("checkbox", { name: HD.name })).toBeDisabled()
+    await userEvent.click(picker.getByRole("checkbox", { name: HD.name }))
     await userEvent.click(
       picker.getByRole("checkbox", { name: "Remux + WEB 1080p" })
     )
-    await userEvent.click(picker.getByRole("button", { name: "Add 1" }))
-    await shown(screen.findByText("radarr-4k: 1 profile added"))
-    await expect(args.onAdd).toHaveBeenCalledWith(["remux-web"])
+    await userEvent.click(picker.getByRole("button", { name: "Add 2" }))
+    await shown(screen.findByText("radarr-4k: 2 profiles added"))
+    await expect(args.onAdd).toHaveBeenCalledWith(["hd", "remux-web"])
   },
 })
 
@@ -143,12 +156,11 @@ export const OwnCreated = meta.story({
 
 /** The dialog says what goes with the profile. */
 export const DeleteConfirm = meta.story({
-  tags: ["behavior"],
   play: async () => {
     const dialog = await openDelete()
     await expect(
       dialog.getByText(
-        "Also removes 2 custom scores. The profile stays in Radarr."
+        '"HD Bluray + WEB" will be removed from your config, with 2 custom scores. The profile stays in Radarr.'
       )
     ).toBeVisible()
   },
@@ -158,7 +170,9 @@ export const Deleted = meta.story({
   tags: ["behavior"],
   play: async ({ args }) => {
     const dialog = await openDelete()
-    await userEvent.click(dialog.getByRole("button", { name: "Delete" }))
+    await userEvent.click(
+      dialog.getByRole("button", { name: "Delete quality profile" })
+    )
     await shown(screen.findByText("HD Bluray + WEB: deleted"))
     await expect(args.onDelete).toHaveBeenCalledWith("hd")
   },

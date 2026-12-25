@@ -38,12 +38,16 @@ export type ProfileRow = {
 
 export type QualityProfilesView = {
   profiles: ProfileRow[]
-  /** The guide's profiles; the ones the instance has are `added`. */
+  /** The guide's profiles; `inInstance` marks the ones the instance has at least once. */
   guide: PickerItem[]
 }
 
 type Actions = {
-  /** Adds guide profiles and stores them at once. Throws an `Error` with a plain sentence. */
+  /**
+   * Adds guide profiles and stores them at once. One that the instance already has is added again,
+   * with the guide's settings and a name that is still free, such as "HD Bluray + WEB (2)". Throws an
+   * `Error` with a plain sentence.
+   */
   onAdd: (ids: string[]) => Promise<void>
   /** Opens the page of a new profile that is not from the guide. */
   onCreate: () => void
@@ -106,13 +110,12 @@ function DeleteProfile(props: {
   if (!profile) return null
   const { name, customScores } = profile
   const scores =
-    customScores > 0
-      ? `Also removes ${counted(customScores, "custom score")}. `
-      : ""
+    customScores > 0 ? `, with ${counted(customScores, "custom score")}` : ""
   return (
     <DeleteDialog
+      kind="quality profile"
       name={name}
-      result={`${scores}The profile stays in ${service}.`}
+      result={`will be removed from your config${scores}. The profile stays in ${service}.`}
       open={props.open}
       onOpenChange={onOpenChange}
       remove={() => props.onDelete(profile.id)}
@@ -182,7 +185,14 @@ export function QualityProfilesPage(
               open={picking ?? profiles.length === 0}
               onOpenChange={setPicking}
               noun="profiles"
-              items={{ state: "ready", items: guide }}
+              items={{
+                state: "ready",
+                // Not `added`: the same guide profile can be there more than once
+                items: guide.map((g) => ({
+                  ...g,
+                  note: g.inInstance ? "Already added" : g.note,
+                })),
+              }}
               other={
                 <Button
                   type="button"

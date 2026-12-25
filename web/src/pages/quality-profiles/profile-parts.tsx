@@ -50,6 +50,7 @@ export function GeneralPart({ editor }: PartProps) {
         error={form.errorOf(NAME_FIELD)}
         guideReset={
           guide && {
+            value: guide.name,
             changed: config.name !== undefined,
             onReset: () => changeName(),
           }

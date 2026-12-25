@@ -65,7 +65,13 @@ export const matches = (format: UsedFormat, term: string) =>
     ]),
   ].some((text) => includes(text, term))
 
-const MOST_SOURCES = 2
+const MOST_NAMES = 2
+
+function shortList(names: string[]) {
+  const more = names.length - MOST_NAMES
+  const shown = names.slice(0, MOST_NAMES).join(", ")
+  return more > 0 ? `${shown}, and ${more} more` : shown
+}
 
 /**
  * Where a custom format comes from in the whole instance: each group and guide profile once, by
@@ -81,8 +87,13 @@ export function sourcesLine({ usedBy }: UsedFormat, term: string) {
     )
   )
   const found = (name: string) => Number(term !== "" && includes(name, term))
-  const all = [...names].sort((a, b) => found(b) - found(a))
-  const more = all.length - MOST_SOURCES
-  const shown = all.slice(0, MOST_SOURCES).join(", ")
-  return more > 0 ? `${shown}, and ${more} more` : shown
+  return shortList([...names].sort((a, b) => found(b) - found(a)))
+}
+
+/** The profiles a search found, when nothing else in the row shows why the row is a result. */
+export function foundProfiles(format: UsedFormat, term: string) {
+  const shown = [format.name, sourcesLine(format, term)]
+  if (shown.some((text) => includes(text, term))) return undefined
+  const names = format.usedBy.map((use) => use.profile)
+  return `Used by ${shortList(names.filter((name) => includes(name, term)))}`
 }

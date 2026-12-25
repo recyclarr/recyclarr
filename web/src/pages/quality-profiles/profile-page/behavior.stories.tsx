@@ -54,7 +54,8 @@ async function add(opener: string, name: string) {
 export const NameReset = meta.story({
   play: async () => {
     await replace("Name", "Movies")
-    await userEvent.click(await button("Reset to guide: name"))
+    await expect(screen.getByText("Default: HD Bluray + WEB")).toBeVisible()
+    await userEvent.click(await button("Reset name to HD Bluray + WEB"))
     await expect(await field("Name")).toHaveValue("HD Bluray + WEB")
   },
 })
@@ -68,7 +69,7 @@ export const UpgradesNotAllowed = meta.story({
     await expect(
       screen.queryByRole("textbox", { name: "Upgrade until score" })
     ).toBeNull()
-    await userEvent.click(await button("Reset to guide: upgrades"))
+    await userEvent.click(await button("Reset upgrades to Allowed"))
     await expect(await field("Upgrade until score")).toBeVisible()
   },
 })
@@ -98,7 +99,7 @@ export const QualitiesEdited = meta.story({
     await userEvent.click(remux)
     await expect(await button("Save")).toBeDisabled()
     await userEvent.click(remux)
-    await userEvent.click(await button("Reset to guide: qualities"))
+    await userEvent.click(await button("Reset qualities to default"))
     await expect(remux).not.toBeChecked()
   },
 })
@@ -132,7 +133,7 @@ export const GroupReset = meta.story({
     ).toBeNull()
     await expect(await field("Scene score")).toBeVisible()
     await expect(await checkbox("AMZN")).toBeDisabled()
-    await userEvent.click(await button(`Reset to guide: ${UNWANTED.name}`))
+    await userEvent.click(await button(`Reset ${UNWANTED.name} to default`))
     await expect(await checkbox("Extras")).toBeChecked()
     await expect(await checkbox("Scene")).not.toBeChecked()
     await expect(await button("Save")).toBeDisabled()
@@ -163,8 +164,12 @@ export const RemoveConfirmed = meta.story({
   play: async () => {
     await userEvent.click(await button(`Remove ${UNWANTED.name}`))
     const dialog = within(await shown(screen.findByRole("alertdialog")))
-    await expect(dialog.getByText("Also removes 1 custom score.")).toBeVisible()
-    await userEvent.click(dialog.getByRole("button", { name: "Remove" }))
+    await expect(
+      dialog.getByText(
+        `"${UNWANTED.name}" will be removed from this profile, with 1 custom score.`
+      )
+    ).toBeVisible()
+    await userEvent.click(dialog.getByRole("button", { name: "Remove group" }))
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
     await expect(await field("BR-DISK score")).toHaveValue("-500")
     await add("Add groups", UNWANTED.name)
@@ -216,7 +221,7 @@ export const ScoreReset = meta.story({
   args: { part: "formats" },
   play: async () => {
     await replace("FreeLeech score", "10")
-    await userEvent.click(await button("Reset to guide: FreeLeech score"))
+    await userEvent.click(await button("Reset FreeLeech score to 1"))
     await expect(await field("FreeLeech score")).toHaveValue("1")
     await replace("FreeLeech score", "10")
     await userEvent.clear(await field("FreeLeech score"))
@@ -231,7 +236,7 @@ export const ScoreSetDefault = meta.story({
   play: async () => {
     await pick("Score set", "german")
     await expect(await button("Save")).toBeEnabled()
-    await pick("Score set", "Default")
+    await pick("Score set", "Standard")
     await expect(await button("Save")).toBeDisabled()
   },
 })
@@ -241,8 +246,8 @@ export const ScoreSetReset = meta.story({
   args: { part: "formats" },
   play: async () => {
     await pick("Score set", "german")
-    await userEvent.click(await button("Reset to guide: score set"))
-    await expect(await select("Score set")).toHaveTextContent("Default")
+    await userEvent.click(await button("Reset score set to Standard"))
+    await expect(await select("Score set")).toHaveTextContent("Standard")
     await expect(await button("Save")).toBeDisabled()
   },
 })

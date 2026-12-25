@@ -1235,7 +1235,9 @@ export const Deleted = meta.story({
   tags: ["behavior"],
   play: async (context) => {
     const dialog = await openDelete(context, "radarr-4k")
-    await userEvent.click(dialog.getByRole("button", { name: "Delete" }))
+    await userEvent.click(
+      dialog.getByRole("button", { name: "Delete instance" })
+    )
     await expectToast(context, "radarr-4k: deleted")
     await waitFor(() =>
       expect(

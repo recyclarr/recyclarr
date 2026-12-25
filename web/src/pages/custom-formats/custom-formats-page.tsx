@@ -9,11 +9,11 @@ import {
   type ConfigInstance,
 } from "@/components/config-page"
 import { ErrorMark } from "@/components/error-mark"
-import { ListRowButton, RowList } from "@/components/list-row"
+import { ListRowButton, ListRowLink, RowList } from "@/components/list-row"
 import { PickerSheet } from "@/components/picker-sheet"
 import { SearchInput } from "@/components/search-input"
+import { SearchMatch } from "@/components/search-match"
 import { SidePanel } from "@/components/side-panel"
-import { TextLink } from "@/components/text-link"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -34,6 +34,7 @@ import { SERVICE_NAMES } from "@/lib/instance-display"
 
 import {
   formatField,
+  foundProfiles,
   instanceFormats,
   matches,
   sourcesLine,
@@ -67,6 +68,22 @@ function NothingYet(props: { onAdd?: () => void }) {
   )
 }
 
+/** Where a custom format comes from, and why the search found it. */
+function FormatLine(props: { format: UsedFormat; search: string }) {
+  const { format, search } = props
+  const profiles = foundProfiles(format, search)
+  return (
+    <>
+      <SearchMatch text={sourcesLine(format, search)} term={search} />
+      {profiles && (
+        <span className="block">
+          <SearchMatch text={profiles} term={search} />
+        </span>
+      )}
+    </>
+  )
+}
+
 /** Every custom format in the instance, with the search that filters them. */
 function Formats(props: {
   formats: UsedFormat[]
@@ -97,7 +114,8 @@ function Formats(props: {
                 <ListRowButton
                   name={format.name}
                   status={<ErrorMark count={errors} />}
-                  line={sourcesLine(format, search)}
+                  search={search}
+                  line={<FormatLine format={format} search={search} />}
                   data-invalid={errors > 0}
                   onClick={() => onOpen(format)}
                 />
@@ -179,25 +197,21 @@ function FormatPanel(props: {
           Unused. It gets a score once a profile adds it.
         </p>
       ) : (
-        <section className="flex flex-col gap-1 text-sm">
-          <h3 id="used-by" className="font-medium">
-            Used by
+        <section className="flex flex-col gap-2 text-sm">
+          <h3 className="font-heading text-base font-semibold">
+            Used by profiles
           </h3>
-          <ul aria-labelledby="used-by" className="flex flex-col divide-y">
+          <RowList label="Used by profiles">
             {format.usedBy.map(({ profile, href, sources }) => (
-              <li key={profile} className="flex items-start gap-4 py-2">
-                <div className="min-w-0 flex-1 wrap-anywhere">
-                  {profile}
-                  <p className="text-muted-foreground">
-                    {sources.map(sourceText).join(", ")}
-                  </p>
-                </div>
-                <TextLink to={href} aria-label={`Go to profile ${profile}`}>
-                  Go to profile
-                </TextLink>
+              <li key={profile}>
+                <ListRowLink
+                  to={href}
+                  name={profile}
+                  line={sources.map(sourceText).join(", ")}
+                />
               </li>
             ))}
-          </ul>
+          </RowList>
         </section>
       )}
     </SidePanel>

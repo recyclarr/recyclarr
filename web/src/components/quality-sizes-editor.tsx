@@ -18,7 +18,7 @@ import {
   type SizeType,
 } from "@/lib/quality-sizes"
 
-import { ResetToGuide } from "./reset-to-guide"
+import { DefaultValue, ResetToDefault } from "./reset-to-default"
 import { Label } from "./ui/label"
 import { NumberInput } from "./ui/number-input"
 import {
@@ -154,7 +154,8 @@ function SizeInput(props: {
   guide: GuideSize
   column: SizeColumn
   text: string
-  changed: boolean
+  /** The guide's size, when the user changed it. */
+  replaced?: string
   invalid: boolean
   errorId: string
   onChange: (text: string) => void
@@ -172,7 +173,7 @@ function SizeInput(props: {
         decimal
         className={cn(
           "text-right tabular-nums",
-          props.changed && "border-primary"
+          props.replaced !== undefined && "border-primary"
         )}
         value={
           props.text.toLowerCase() === "unlimited" ? UNLIMITED : props.text
@@ -186,6 +187,9 @@ function SizeInput(props: {
         aria-invalid={props.invalid || undefined}
         aria-describedby={props.invalid ? props.errorId : undefined}
       />
+      {props.replaced !== undefined && (
+        <DefaultValue value={props.replaced} className="text-right" />
+      )}
     </div>
   )
 }
@@ -201,6 +205,8 @@ function SizeRow(props: {
   const { quality } = guide
   const errorId = useId()
   const texts = effectiveSizes(guide, config, props.preferredLimit)
+  const unchanged = withoutChanges(config, quality)
+  const defaults = effectiveSizes(guide, unchanged, props.preferredLimit)
   const changes = config.changes[quality]
   const fields = SIZE_COLUMNS.map((c) => sizeField(quality, c))
   const error = fields.map(props.errorOf).find(Boolean)
@@ -208,18 +214,16 @@ function SizeRow(props: {
 
   return (
     <li className="flex flex-col gap-2 py-3 @xl:py-1.5">
-      <div className="grid grid-cols-3 items-end gap-2 @xl:flex @xl:items-center">
+      <div className="grid grid-cols-3 items-start gap-2 @xl:flex">
         <div className="col-span-3 flex min-h-8 items-center justify-between gap-2 @xl:contents">
-          <span className="min-w-0 flex-1 truncate text-sm font-medium">
+          <span className="min-w-0 flex-1 truncate text-sm font-medium @xl:leading-8">
             {quality}
           </span>
           <div className="@xl:order-last">
-            <ResetToGuide
+            <ResetToDefault
               hidden={!changes}
               subject={quality}
-              onReset={() =>
-                onChange(withoutChanges(config, quality), ...fields)
-              }
+              onReset={() => onChange(unchanged, ...fields)}
             />
           </div>
         </div>
@@ -242,7 +246,9 @@ function SizeRow(props: {
               guide={guide}
               column={column}
               text={texts[column]}
-              changed={changes?.[column] !== undefined}
+              replaced={
+                changes?.[column] === undefined ? undefined : defaults[column]
+              }
               invalid={props.errorOf(sizeField(quality, column)) !== undefined}
               errorId={errorId}
               onChange={(text) =>
@@ -270,11 +276,11 @@ function EditableSizes(
   return (
     // The cap keeps each quality's name near its sizes on a wide page
     <section aria-label="Sizes" className="@container flex max-w-2xl flex-col">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center gap-1">
         <p className="text-sm text-muted-foreground">
           MB per minute. Leave empty for unlimited.
         </p>
-        <ResetToGuide
+        <ResetToDefault
           subject="all sizes"
           hidden={!changedAny}
           onReset={() => onChange({ ...value, changes: {} })}

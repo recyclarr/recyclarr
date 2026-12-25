@@ -62,7 +62,7 @@ const checkItem = (
 
 type ResultsProps = {
   items: PickerItem[]
-  instance?: string
+  instanceFirst?: boolean
   noun: string
   search: string
   picked: ReadonlySet<string>
@@ -88,6 +88,7 @@ function Items(props: ResultsProps & { title?: string }) {
       heading={heading}
       headingHidden={heading === title}
       headingLevel={title ? 4 : 3}
+      search={props.search}
       items={some.map((item) => checkItem(item, props.picked))}
       onChange={props.onPick}
     />
@@ -97,7 +98,6 @@ function Items(props: ResultsProps & { title?: string }) {
 }
 
 function Results(props: ResultsProps) {
-  const { instance } = props
   const term = props.search.trim().toLowerCase()
   const found = props.items.filter((i) =>
     `${i.category ?? ""} ${i.name}`.toLowerCase().includes(term)
@@ -109,13 +109,17 @@ function Results(props: ResultsProps) {
       </p>
     )
   }
-  if (!instance) return <Items {...props} items={found} />
-  // One flat list: the instance has few of them
+  if (!props.instanceFirst) return <Items {...props} items={found} />
+  // One flat list, since the instance has few of them. A category shows only where it alone matched.
   const here = found
     .filter((i) => i.inInstance)
-    .map((i) => ({ ...i, category: undefined }))
+    .map((i) => ({
+      ...i,
+      category: undefined,
+      note: i.name.toLowerCase().includes(term) ? i.note : i.category,
+    }))
   const lists = [
-    { title: `Already in ${instance}`, items: here },
+    { title: "Already in this instance", items: here },
     { title: "More from the guide", items: found.filter((i) => !i.inInstance) },
   ]
   return lists
@@ -141,8 +145,8 @@ type PickerProps = {
   /** What it adds, in the plural: "custom formats". */
   noun: string
   items: PickerItems
-  /** The instance's name, when adding to one of its profiles: lists its own items first. */
-  instance?: string
+  /** Lists what the instance has before the rest, when adding to one of its profiles. */
+  instanceFirst?: boolean
   /** Another way to add one, such as a profile that is not from the guide. */
   other?: ReactNode
   /** Gets the IDs. Throws an `Error` with a plain sentence when adding fails. */
@@ -243,7 +247,7 @@ function OpenPicker(
           </div>
           <Results
             items={items.items}
-            instance={props.instance}
+            instanceFirst={props.instanceFirst}
             noun={noun}
             search={picker.search}
             picked={picker.picked}
@@ -258,9 +262,9 @@ function OpenPicker(
 /**
  * The side panel that adds items from the guide to an instance or to one of its profiles: custom
  * formats, groups, or quality profiles. The user searches and picks several. Items already there
- * read "Added". With `instance`, for a profile, what the instance already has comes before the rest
- * of the guide, so reusing an item takes no search. The panel closes once `onAdd` finishes and stays
- * open with the reason when it fails.
+ * read "Added". With `instanceFirst`, for a profile, what the instance already has comes before the
+ * rest of the guide, so reusing an item takes no search. The panel closes once `onAdd` finishes and
+ * stays open with the reason when it fails.
  */
 export function PickerSheet(
   props: PickerProps & { open: boolean; onOpenChange: (open: boolean) => void }

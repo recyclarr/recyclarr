@@ -59,17 +59,18 @@ export const Saved = meta.story({
   },
 })
 
-/** Changed sizes have a border and a reset; one reset returns them all to the guide. */
+/** Changed sizes show the guide's size and a reset; one reset returns them all to the guide. */
 export const Changed = meta.story({
-  tags: ["behavior"],
   args: { data: ready(CHANGED) },
   play: async () => {
     await userEvent.click(
-      await screen.findByRole("button", { name: "Reset to guide: WEBDL-1080p" })
+      await screen.findByRole("button", {
+        name: "Reset WEBDL-1080p to default",
+      })
     )
     await expect(await size("WEBDL-1080p Min")).toHaveValue("12.5")
     await expect(
-      screen.getByRole("button", { name: "Reset to guide: all sizes" })
+      screen.getByRole("button", { name: "Reset all sizes to default" })
     ).toBeVisible()
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }))
     await expect(await size("WEBDL-1080p Min")).toHaveValue("20")

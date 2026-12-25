@@ -8,7 +8,7 @@ import {
   type ConfigInstance,
 } from "@/components/config-page"
 import { ListDetail, type ListDetailItem } from "@/components/list-detail"
-import { ResetToGuide } from "@/components/reset-to-guide"
+import { ResetToDefault } from "@/components/reset-to-default"
 import { useConfigForm, type SaveProblem } from "@/hooks/use-config-form"
 import { SERVICE_NAMES } from "@/lib/instance-display"
 
@@ -59,7 +59,7 @@ function partItems(
         <div className="flex items-center gap-1">
           <p className="text-sm text-muted-foreground">{line}</p>
           {listIsChanged && (
-            <ResetToGuide
+            <ResetToDefault
               subject="qualities"
               onReset={() =>
                 update(editor, { qualities: undefined }, QUALITIES_FIELD)
@@ -145,7 +145,6 @@ function Editor(
       </ConfigForm>
       <FormatPickers
         editor={editor}
-        instance={instance.name}
         adding={adding}
         onAddingChange={setAdding}
       />

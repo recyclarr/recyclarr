@@ -25,14 +25,16 @@ const meta = preview.meta({
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete radarr-4k?</AlertDialogTitle>
+          <AlertDialogTitle>Delete instance?</AlertDialogTitle>
           <AlertDialogDescription>
-            This removes it from your config.
+            &quot;radarr-4k&quot; will be removed from your config.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="destructive">Delete</AlertDialogAction>
+          <AlertDialogAction variant="destructive">
+            Delete instance
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

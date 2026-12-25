@@ -14,8 +14,9 @@ const meta = preview.meta({
     },
   },
   args: {
+    kind: "instance",
     name: "radarr-4k",
-    result: "This removes it from your config.",
+    result: "will be removed from your config.",
     open: true,
     onOpenChange: fn(),
     remove: fn(async () => undefined),
@@ -30,19 +31,19 @@ async function dialogOf({ canvasElement }: PlayContext) {
 
 async function confirm(context: PlayContext) {
   const dialog = await dialogOf(context)
-  await userEvent.click(dialog.getByRole("button", { name: "Delete" }))
+  await userEvent.click(dialog.getByRole("button", { name: "Delete instance" }))
   return dialog
 }
 
-/** The confirmation names the item and says what deleting it does. */
+/** The title says what kind of item it is; the text names it and says what deleting it does. */
 export const Default = meta.story({
   play: async (context) => {
     const dialog = await dialogOf(context)
     await expect(
-      dialog.getByRole("heading", { name: "Delete radarr-4k?" })
+      dialog.getByRole("heading", { name: "Delete instance?" })
     ).toBeVisible()
     await expect(
-      dialog.getByText("This removes it from your config.")
+      dialog.getByText('"radarr-4k" will be removed from your config.')
     ).toBeVisible()
   },
 })

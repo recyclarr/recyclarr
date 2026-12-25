@@ -43,9 +43,7 @@ export const Upgrades = meta.story({
       "placeholder",
       "Not managed"
     )
-    await expect(
-      screen.queryByRole("button", { name: /^Reset to guide/ })
-    ).toBeNull()
+    await expect(screen.queryByRole("button", { name: /^Reset/ })).toBeNull()
   },
 })
 
