@@ -54,25 +54,30 @@ body:
         server's version, shown on the web UI's Settings page or by `recyclarr-server --version`.
       placeholder: v9.0.0
   - type: dropdown
-    id: recyclarr-build
+    id: install-method
     validations: { required: true }
     attributes:
-      label: Recyclarr Build
-      description: How did you install or run Recyclarr?
+      label: Installation Method
+      description: How did you install Recyclarr?
       options:
         - Docker
         - Helm (Kubernetes)
-        - linux-x64
-        - linux-arm64
-        - linux-arm
-        - linux-musl-x64
-        - linux-musl-arm64
-        - linux-musl-arm
-        - osx-arm64
-        - osx-x64
-        - win-x64
-        - win-arm64
-        - Other (built from source)
+        - Homebrew or mise
+        - Download from GitHub releases
+        - Other (say how under "Describe the Bug")
+  - type: dropdown
+    id: server-mode
+    validations: { required: true }
+    attributes:
+      label: How Does Recyclarr Run?
+      description: >
+        The Docker image and Helm chart keep a server running unless you set them up to run one
+        command and exit.
+      options:
+        - A server that keeps running
+        - Only while a command runs (cron, Kubernetes CronJob, or by hand)
+        - The CLI connects to a server on another machine or container
+        - Not sure
   - type: input
     id: servarr-version
     attributes:
@@ -83,8 +88,10 @@ body:
     id: os
     attributes:
       label: Operating System
-      description: If relevant (e.g. `Ubuntu 24.04`, `macOS 15.3`, `Windows 11`).
-      placeholder: Ubuntu 24.04
+      description: >
+        If relevant, the system Recyclarr runs on and its processor type (e.g. `Ubuntu 24.04 arm64`,
+        `Windows 11 x64`). For a container, give the host's.
+      placeholder: Ubuntu 24.04 arm64
   - type: textarea
     id: log-files
     validations: { required: true }
@@ -92,10 +99,13 @@ body:
       label: Recyclarr Logs
       placeholder: Drag & Drop your Recyclarr log file(s) here.
       description: >
-        Attach the server's
-        [`debug.log`](https://recyclarr.dev/guide/troubleshooting/help/#obtaining-debug-logs) file.
-        If the problem is in the CLI itself, run the command again with `--log verbose` and attach
-        that output. Due to the size of these logs, I do not recommend pasting them here.
+        Attach the server's debug log from when the problem happened. Its name looks like
+        `recyclarr-server_2026-12-01_09-19-05.debug.log`. Look in `/config/logs/server` in Docker,
+        `/data/logs/server` with Helm, or the
+        [log folder for your system](https://recyclarr.dev/guide/troubleshooting/help/#obtaining-debug-logs).
+        If there is no log file, such as after a failed startup or a finished Kubernetes CronJob
+        run, give the console, container, or pod output instead. If the problem is in the CLI
+        itself, also run the command again with `--log verbose` and attach that output.
   - type: textarea
     id: config-yaml
     attributes:
@@ -103,8 +113,10 @@ body:
       render: YAML
       description: >
         Provide your [redacted](https://recyclarr.dev/guide/troubleshooting/help/#redact-config)
-        configuration YAML here (e.g. `recyclarr.yml`). If the instance was added in the web UI,
-        leave this empty and describe its settings under "Describe the Bug".
+        configuration YAML here (e.g. `recyclarr.yml`). For schedule, notification, or server
+        problems, add your `settings.yml` without its passwords, keys, and notification URLs. If
+        the instance was added in the web UI, describe its settings under "Describe the Bug"
+        instead.
   - type: textarea
     id: servarr-logs
     attributes:
