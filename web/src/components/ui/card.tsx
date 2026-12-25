@@ -5,7 +5,7 @@ import { cn } from "cn"
  * One item the user acts on as a whole, such as an instance and its actions, or a page's empty
  * state, or one of several tables the user edits (UX rules, Page layout). The header holds a title,
  * an optional description, and an optional `CardAction` (for a status or a small action). Actions for
- * the whole card go in `CardFooter`.
+ * the whole card go in `CardFooter`, or in the heading row of a card that holds a table.
  */
 function Card({
   className,

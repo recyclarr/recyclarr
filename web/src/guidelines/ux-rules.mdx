@@ -11,264 +11,202 @@ Rules that every page and catalog component follows.
 
 ## Screen sizes
 
-Every page and component works on phones, tablets, and desktops, from a screen width of 360 pixels
-up.
+Every page and component works on phones, tablets, and desktops, from 360 pixels wide up.
 
-- Build for the narrow screen first, then add Tailwind breakpoint prefixes (`sm:`, `md:`, `lg:`) for
-  wider screens. A part whose layout depends on the width of its column rather than the screen, such
-  as a list and detail split, uses container query prefixes (`@container`, `@3xl:`).
-- Content never scrolls sideways at 360 pixels. Wide content, such as a table, scrolls inside its
-  own container.
-- Navigation collapses into a menu button on narrow screens.
-- Controls stay large enough to tap (Links and buttons).
-- Check each change at phone, tablet, and desktop sizes with the viewport button in the Storybook
-  toolbar.
+- Style the narrow screen first, then add `sm:`, `md:`, and `lg:`. A part whose layout depends on
+  its column's width, such as a list and detail split, uses container queries (`@container`,
+  `@3xl:`).
+- Pages never scroll sideways. Wide content, such as a table, scrolls inside its own container.
 
 ## Page layout
 
-- Every page renders inside `AppFrame`. Pages never build their own navigation or outer frame. The
-  sign-in page is the only exception: there is no navigation before sign-in.
-- A page starts with `PageHeader`: the page title (`h1`) and a line that separates it from the
-  content. Add a one-line description only when the title alone does not say what the page covers;
-  never repeat the title in it. A gray label beside the title marks a mode that changes how to read
-  the whole page, such as "Preview" on a preview sync. It is never a status; statuses go in the
-  page's facts.
-- The header has buttons on the right only when users come to the page to do something that affects
-  the whole page, such as "Add instance"; a page without such an action has none. The last button is
-  the page's main action and the only `default` (sea green) one in the header; the others use
-  `outline`. An action on one section or item sits beside that section or item instead. On narrow
-  screens the buttons wrap below the title.
-- What the user checks on every visit, such as counts and the next sync, goes in one line of facts
-  under the title, joined by middle dots ("4 instances · next sync 5:00 PM"). Pages pass the facts
-  as data to `PageHeader`, which decides how they look. A status fact, such as a sync's result,
-  takes the color and icon of its status badge. A fact that cannot load is left out; an alert on the
-  page says what did not load.
-- Form buttons (Save, Cancel) sit at the end of their form, whether the form is on a page or in a
-  side panel. They never go in the page header. On a page they stay at the bottom of the screen
-  while the user scrolls (`ConfigForm`), so a change far down a long page is not left unsaved.
-- Content sits on the page background, divided by section headings and space. A card is for three
-  things only:
-  - One item the user acts on as a whole, such as an instance and its actions (`Card`). Cards of one
-    kind form a grid that starts at one column and adds columns as the screen widens. The status
-    badge takes the top right corner.
-  - One table of rows the user edits, on a page with several such tables. There, headings and space
-    alone do not show where one table ends. Only the heading row is shaded, and no lines divide the
-    rows. A group's name is the first column heading; a section heading sits above its cards, never
-    inside one.
-  - A page's empty state (Empty states).
+- Every page renders inside `AppFrame` and never builds its own navigation or outer frame. Only the
+  sign-in page goes without it.
+- A page starts with `PageHeader`. A gray label beside its title marks a mode that changes how to
+  read the whole page, such as "Preview", never a status.
+- The header has buttons only for what users come to do to the whole page, such as "Add instance".
+  The main action comes last. An action on one section or item sits beside that section or item.
+- What the user checks on every visit, such as counts, the next sync, or a sync's result, goes in
+  the header's facts line ("4 instances · next sync 5:00 PM"). Leave out a fact that cannot load; an
+  alert on the page says what did not load.
+- Save and Cancel sit at the end of their form, never in the page header. On a page they stay in
+  view while the user scrolls (`ConfigForm`).
+- Content sits on the page background, divided by section headings and space. A `Card` is only for:
+  - One item the user acts on as a whole, such as an instance. Cards of one kind form a grid that
+    starts at one column and adds columns as the screen widens. The status badge takes the top right
+    corner.
+  - One of several tables of rows the user edits on a page. Only its heading row is shaded, no lines
+    divide the rows, and a group's name is the first column heading. A section heading sits above
+    its cards, never inside one.
+  - A page's empty state.
 - Boxes never nest. A card, an alert, or a tinted row sits directly on the page, in the details
-  under a row, or in a dialog or side panel, never inside another box.
-- Use one `default` (sea green) button per area for its main action. Other actions use `outline`,
-  `secondary`, or `ghost`. A form with all its sections is one area whose main action is Save, so a
-  section's Add button is `outline`.
+  under a row, or in a dialog or side panel.
+- Each area has one `default` (sea green) button, for its main action; others use `outline`,
+  `secondary`, or `ghost`, and in the page header always `outline`. A form with all its sections is
+  one area whose main action is Save, so a section's Add button is `outline`.
 - The Settings page is one column. Each section has a one-word heading ("Appearance"); a section of
   settings adds one line that says how its changes apply. About, with the server's version and links
-  to the documentation, GitHub, and Discord, is always the last section and has only its heading.
+  to the documentation, GitHub, and Discord, is always last and has only its heading.
 
 ## Page shape
 
-Each page takes its shape from what the user comes to it for, never from a generic dashboard layout.
-
 - A page answers one question the user opens it with, such as "does anything need attention?" or
   "what did this sync change?". The first content under the header answers it.
-- No dashboard parts: no row of number cards, no chart that only decorates, and no short copy of
-  another page's list with a "View all" link. Numbers go in the facts line or beside the item they
-  count; to reach a full list, link to the page that owns it.
-- Every page uses the same width: it fills the space beside the sidebar up to `max-w-5xl` (1024
-  pixels), so the page header's line and actions end at the same place on every page. `AppFrame`
-  sets the width; pages never set their own. A page fits its columns inside it.
-- A row's parts stay together: its status badge follows the name it describes, never pushed to the
-  far edge of the row. People miss a control that is far from its item, so rows of a name and one
-  input stop at `max-w-lg` (512 pixels), and so do their section's heading and Add button. A table
+- No dashboard parts: no row of number cards, no decorative chart, and no short copy of another
+  page's list with a "View all" link. Numbers go in the facts line or beside the item they count; to
+  reach a full list, link to the page that owns it.
+- Every page has the width `AppFrame` sets, up to 1024 pixels, and never sets its own.
+- A row's parts stay together: its status badge follows the name, never at the far edge. Rows of a
+  name and one input stop at `max-w-lg`, and so do their section's heading and Add button. A table
   with more columns is only as wide as its columns need.
 - Inputs of the same kind, such as scores, line up in one column down the whole page, across
   sections and cards. Icons that come and go keep their space, so nothing moves.
-- A control never shares a line with text that can wrap, so it keeps its place at every width. An
-  item's own action, such as "Go to instance", sits at the top right of the item's header, beside a
-  column that holds the wrapping text. A control for a list, such as Collapse all, sits directly
-  above the list.
+- A control never shares a line with text that can wrap. An item's own action, such as "Go to
+  instance", sits at the top right of the item's header, beside a column that holds the wrapping
+  text. A control for a list, such as Collapse all, sits directly above the list.
 
 ## Lists
 
-- A list is a set of rows. Each row names its item, shows its state, and opens or links to its
-  details.
-- A row's first line holds its name and status. An optional second line adds what the user checks in
-  that list: counts ("2 warnings · 6 created"), or in a list for checking health, the service and
-  last sync. Use a table with column headings only when users compare one value down many rows, such
-  as sizes or scores.
-- Counts are words joined by middle dots (`CountLine`), never icon-and-number chips. Error and
-  warning counts take their status color; other counts stay gray.
+- A list is a set of rows. Use a table with column headings only when users compare one value down
+  many rows, such as sizes or scores.
+- A row's first line holds its name and status, never the reason for the status; the row opens or
+  links to the details that explain it. An optional second line adds what the user checks in that
+  list: counts, or in a list for checking health, the service and last sync.
+- Counts are words joined by middle dots, such as "2 warnings · 6 created" (`CountLine`), never
+  icon-and-number chips.
 - Rows of one list, and cards of one grid, keep one height. A name in a row or card title stays on
-  one line and ends in an ellipsis when too long, with the full name on hover. A heading shows the
-  full name and wraps.
-- Each level of a list looks different, so its structure shows at a glance. A page's top-level rows
-  each sit on a tinted surface, with space between them, whatever the page (`RowList` with `ListRow`
-  or `ListRowLink`). Rows inside one item, under an opened row or in the detail pane of a list and
-  detail split, sit on the page background, divided by thin lines. A tinted row holds only its own
-  lines, never its details.
-- When users read a list's items one at a time, use a list and detail split (`ListDetail`): the list
-  on the left shows each item's name and status only (with its `OutcomeIcon`, Status), and the
-  picked item's details fill the rest of the page beside it, so the two never repeat each other. On
-  a narrow page the list becomes a dropdown above the details, so moving to another item never leads
-  through another screen. The page header's line goes below the dropdown, so it does not look like
-  part of the details. Closed, it shows the picked item's name and status in place of the detail's
-  heading; open, it shows every item as the list does. The picked item is part of the page's
-  address, so a link can open the page on one item. Picking an item replaces the history entry, so
-  the browser's Back button leaves the page instead of stepping through picks.
-- Expandable sections (`ExpandableList`) go one level deep. Content with more levels moves into a
+  one line and ends in an ellipsis when too long, with the full name on hover. A heading wraps.
+- A page's top-level rows each sit on a tinted surface with space between them (`RowList` with
+  `ListRow` or `ListRowLink`). Rows inside one item, under an opened row or in a detail pane, sit on
+  the page background, divided by thin lines. A tinted row never holds its details.
+- When users read a list's items one at a time, use a list and detail split (`ListDetail`). The list
+  shows only names and statuses, so it never repeats the details. The picked item is part of the
+  page's address, and picking one replaces the history entry, so Back leaves the page.
+- Expandable sections (`ExpandableList`) go one level deep; content with more levels moves into a
   list and detail split or onto its own page. Sections start open when the user comes to read them,
-  such as a sync's results, and closed when the user comes to scan them. Show details in place under
-  the row that opens them, indented and joined to it by a line on the left, not in a box. With two
-  or more sections, Collapse all sits directly above them; there is no Expand all.
-- A search box (`SearchInput`) sits directly above the list it filters. Each result shows why it
-  matched, with the matching text highlighted (`SearchMatch`). When the match is in something the
-  row does not usually show, the row adds it. A search matches and highlights names only, never the
-  page's own words, such as "Added individually".
-- When a row's second line mixes names of different kinds, a label says which is which, and middle
-  dots join the kinds: "Group: Audio · Profiles: Anime, Movies · Added individually".
+  such as a sync's results, and closed when the user comes to scan them. Collapse all needs two or
+  more sections; there is no Expand all.
+- A search box (`SearchInput`) sits directly above the list it filters. Each result highlights the
+  matching text (`SearchMatch`), and adds it when the row does not usually show it. A search matches
+  names only, never the page's own words, such as "Added individually".
+- When a row's second line mixes names of different kinds, label them and join the kinds with middle
+  dots: "Group: Audio · Profiles: Anime, Movies · Added individually".
 - A list ordered by time groups its rows under day headings ("Today", "Yesterday", "Mon 14 Dec"),
   and each row shows its clock time.
 - Two or more messages of the same kind about different items, such as custom formats that already
-  existed, show as one line that counts them. A Show list button under it opens a side panel with a
-  table of the items. A message of a kind that appears once keeps its own line.
+  existed, show as one line that counts them, with a Show list button under it that opens a side
+  panel with a table of the items.
 
 ## Links and buttons
 
 - A link goes to another page; a button does something on this page. A link may look like a button
   when it is the main next step of its area.
-- A text link outside a sentence, such as "Manage instances", stands out by its sea green color and
-  shows an underline on hover (`TextLink`). Two kinds of link keep their own look: a sidebar item,
-  and a row that opens its item, which ends in a chevron (or an external link icon when it leaves
-  the app).
+- A text link outside a sentence, such as "Manage instances", is a `TextLink`.
 - When each row of a list leads to another page, the whole row is the link (`ListRowLink`), in a
   side panel too. Never repeat a link or button such as "Go to profile" at the end of every row.
 - A row's own remove or delete is an icon at its end (`RemoveButton`), after its input. An action on
-  a whole card, such as removing a group, is a labeled button in the card's header, so the two never
-  look alike.
-- A tooltip names an icon button or repeats detail that shows elsewhere. It is never the only place
-  for something the user needs to decide, such as the value a reset returns to; touch screens do not
-  show it.
-- Every control outside a sentence (link, button, toggle) can be tapped across at least 24 pixels of
-  height, and 44 on touch screens, even when it looks like plain text. Links, checkboxes, and
-  switches grow their tap area without changing the look; buttons and fields grow themselves
-  (Control sizes).
+  a whole table card, such as removing a group, is a labeled button in its heading row. Other cards
+  hold their actions in the footer.
+- A tooltip only names an icon button or repeats detail that shows elsewhere, since touch screens do
+  not show it.
 
 ## Control sizes
 
-- A control's size follows its job, never the space left for it:
+- A control's `size` follows its job, never the space left for it. Pages never set a control's
+  height; `src/index.css` does.
   - Default (40 pixels): a field with its label above it, a search or filter box, and the buttons of
     a form, dialog, side panel, or page header.
   - Small (32 pixels): a control that repeats in every row of a table or list or every card of a
     grid, and a button beside a section or group heading or inside an alert.
   - Extra small (24 pixels): a control that only changes how a list shows, such as Collapse all.
 - Controls side by side have the same height.
+- Every control outside a sentence can be tapped across at least 24 pixels of height, and 44 on
+  touch screens. There, buttons and fields grow to 44 pixels; links, checkboxes, and switches grow
+  their tap area without changing the look.
 - The Cancel and main buttons that end a form, dialog, or side panel are equally wide, with the main
   button on the right (`ButtonPair`). In a dialog on a phone they stack, with the main button on
   top.
-- On touch screens, buttons and fields of every size are 44 pixels high.
-- The heights are set once, in `src/index.css`. Pages pick a `size` and never set a control's
-  height.
 
 ## Dialogs and side panels
 
 Choose where content opens by what the user does with it:
 
 - In place, under the row or line that opens it: details only some users need, a few lines or rows
-  long. This is the default.
+  long. This is the default. They are indented and joined to the row by a line on the left, not in a
+  box.
 - Side panel (`Sheet`): one item or one long list the user reads or edits while the page stays
   behind it, such as an instance's form or the full list behind a one-line summary.
 - Dialog (`AlertDialog`): a short decision the user must make before going on, such as confirming a
-  Delete (Destructive actions). Never for reading content, lists, tables, or forms.
+  Delete. Never for reading content, lists, tables, or forms.
 - Its own page: work with several steps, or content worth linking to.
-
-Every dialog and side panel:
-
-- Opens alone. The one exception is a dialog that confirms an action taken in a side panel.
-- Has a visible title and a visible close or Cancel button.
-- Is built from the catalog's `Sheet` or `AlertDialog`. They move focus inside on open, keep Tab
-  inside, close on Escape, return focus to the control that opened them, and block the page behind.
-  Never build an overlay another way.
-- Keeps its title and buttons in place when its content is taller than the screen; only the body
-  scrolls.
 
 Content the user reads never scrolls up and down in a box inside the page; a long list goes in a
 side panel or on its own page.
 
+Every dialog and side panel:
+
+- Is built from the catalog's `Sheet` or `AlertDialog`, which handle focus, Escape, and blocking the
+  page behind. Never build an overlay another way.
+- Opens alone, except a dialog that confirms an action taken in a side panel.
+- Has a visible title and a visible close or Cancel button.
+- Keeps its title and buttons in place; only the body scrolls.
+
 ## Text
 
-- Use the fewest words that are still clear where they appear. Prefer a word, a count, or a short
-  phrase to a sentence: "5 unchanged", not "5 items already matched and did not change". Leave out
-  what the layout, the heading, or the control already tells the user.
+- Use the fewest words that are still clear where they appear: "5 unchanged", not "5 items already
+  matched and did not change".
 - Clear comes before short. A person new to the page knows what a heading, label, or button holds or
-  does from its words and its place, without an explanation. Use words the user already knows from
-  the app, the guide, Sonarr, or Radarr. When no short name is clear, change what is grouped
-  together.
+  does from its words and its place. Use words the user already knows from the app, the guide,
+  Sonarr, or Radarr. When no short name is clear, change what is grouped together.
 - A heading says what kind of thing its list holds: "Used by profiles", not "Used by". Where an
   instance's name could pass for a profile's, name the kind: "Already in this instance".
-- Write a sentence only for what a phrase cannot say: a cause, a consequence, or what to do next.
-  Keep it to one short sentence for each.
+- Write a sentence only for a cause, a consequence, or what to do next, one short sentence for each.
 - Cut words, never facts the user needs: an alert about a failed sync says what failed.
-- Say each fact once per screen. Text never repeats what a badge, label, title, or heading on the
-  same screen already says, such as a line "Some changes were not applied" beside a Partial badge.
-- A description under a title, in a card, panel, dialog, or link, appears only when it adds what the
-  title does not say.
+- Say each fact once per screen. Text never repeats what the layout, a control, badge, label, title,
+  or heading already says, such as "Some changes were not applied" beside a Partial badge. A
+  description under any title appears only when it adds what the title does not say.
 
 ## Navigation
 
-- The main navigation is the sidebar in `AppFrame`. The item that owns the current page shows with
-  sea green text on a tinted background. Settings is always the last item.
-- The sidebar holds only the navigation and the signed-in user. Statuses and counts go on pages.
-- Below 768 pixels the sidebar hides. A top bar shows the logo and a menu button that slides the
-  sidebar in over the page.
+- The sidebar in `AppFrame` holds only the navigation, with Settings last, and the signed-in user.
+  Statuses and counts go on pages.
 - Every page with its own address inside `AppFrame` belongs to one sidebar page, its owner, however
   many pages link to it. A page outside the sidebar has an address that starts with its owner's
-  address. The sidebar marks the item whose address is the longest start of the current address, so
-  no page declares its owner. When no item's address starts the current address, no item is marked.
-- A page outside the sidebar shows a back link above its title, such as "Back to Overview", naming
-  the page the user came from; it does what the browser's Back button does. `AppFrame` shows it from
-  the route titles, so pages never add it. There is no link when the page was opened directly (a
-  shared link, a new tab). The back link follows where the user came from; the sidebar follows the
-  owner.
-- A redirect, and a form that leads to another page after saving, replaces its history entry instead
-  of adding one, so it never becomes the page a back link names.
-- Use tabs only to switch between views of the same kind of data on one page, never for page
-  navigation.
+  address, which is how the sidebar marks the owner. An address without an owner, such as an unknown
+  one, marks no item.
+- A page outside the sidebar gets a back link to the page the user came from, which may not be the
+  owner. `AppFrame` shows it from the route titles; pages never add it.
+- A redirect, and a form that leads to another page after saving, replaces its history entry, so it
+  never becomes the page a back link names.
+- Use tabs only to switch between views of the same kind of data on one page.
 
 ## Interaction states
 
-Every interactive component follows the same state model:
-
 - Not selected: muted text.
-- Hover: a weaker form of the selected look (brighter text, a gray hint of the selected shape). A
-  hover is never as strong as the selection.
+- Hover: a weaker form of the selected look (brighter text, a gray hint of the selected shape).
 - Selected: sea green, and no change on hover. A selected row that holds status badges keeps its
   tint and shows a sea green outline and name, since badges lose contrast on a green background.
 - Keyboard focus: the soft sea green focus outline, shown only after keyboard use.
 - Disabled: dimmed and not clickable.
 
-Keyboard shortcuts are designed and approved like any other feature, never inherited from a
-component's defaults. Remove a shortcut that a shadcn component brings with it.
+Keyboard shortcuts are designed and approved like any other feature. Remove a shortcut that a shadcn
+component brings with it.
 
 ## Forms and validation
 
-- Each field has a visible `Label` linked to it. Placeholders show examples, never labels. Two other
-  uses are allowed: a search box says what it searches (`SearchInput`), and an empty optional field
-  says what being empty means, such as "None" or "Not managed".
-- A number is typed in a `NumberInput`, which ignores characters that cannot be part of a number. It
-  has no up and down arrows.
-- Changes apply only when the user clicks Save. Cancel discards them. While saving, the Save button
-  is disabled and shows a spinner.
-- On a page, Save and Cancel are disabled until something differs from what is saved. Leaving with
-  unsaved changes asks first (`ConfigForm`).
+- Each field has a visible `Label` linked to it. A placeholder shows an example, what a search box
+  searches (`SearchInput`), or what an empty optional field means, such as "None" or "Not managed".
+- A number is typed in a `NumberInput`, without up and down arrows.
+- Changes apply only when the user clicks Save; Cancel discards them. On a page, both are disabled
+  until something differs from what is saved, and leaving with unsaved changes asks first
+  (`ConfigForm`).
 - The exception: a preference kept only in this browser, such as the theme, applies as soon as the
-  user picks it, with no Save button. Its control shows every choice at once (a segmented
-  `ToggleGroup`), and the selected choice plus the visible change confirm it; no pop-up message.
-- Never mix the two in one card or section. Preferences that apply at once get their own section,
-  whose description says that changes apply right away and stay in this browser; settings that need
-  Save keep their Save and Cancel buttons at the end of their own form.
+  user picks it, with no Save button and no pop-up message. Its control shows every choice at once
+  (`ToggleGroup`). Such preferences get their own section, never shared with settings that need
+  Save, whose description says that changes apply right away and stay in this browser.
 - Check fields when the user saves, then again as each invalid field changes. An invalid field has
-  `aria-invalid` and its error text directly below it.
-- Error text says what to change, for example "Start the URL with http:// or https://".
+  `aria-invalid` and, directly below it, text that says what to change: "Start the URL with http://
+  or https://".
 - When a field with an error is out of sight, in a closed panel or another part of the page, the row
   that leads to it shows an error mark with the count (`ErrorMark`). An error that only another page
   can fix shows at the top of the form with a link to that page.
@@ -281,28 +219,22 @@ Pages that edit an instance's configuration also follow these rules:
   result, with a link to the page that owns it, but never edits it.
 - A change affects only the item it is made on. A group added to one profile never changes another
   profile.
-- A field shows the value in effect, whether it comes from the guide or the user. A value the user
-  never changed keeps following the guide and has no mark.
-- A value the user changed shows two things beside it: the guide's value as text, such as "Default:
-  -10000", and the reset icon, whose tooltip says what it returns to, "Reset to -10000"
-  (`ResetToDefault`). "Default" always means the guide's value. A value too long to show, such as a
-  list, has the icon after the text above it, with "Reset to default".
-- A single checkbox has no reset icon, since clicking it again undoes the change. In a list that
-  resets as a whole, a checkbox that differs says "Default: on" or "Default: off". That reset also
-  brings back every other value the list shows, such as scores.
+- A field shows the value in effect, from the guide or the user. A value the user never changed
+  keeps following the guide and has no mark.
+- A value the user changed shows beside it the guide's value as text, "Default: -10000"
+  (`DefaultValue`), and a reset icon (`ResetToDefault`). "Default" always means the guide's value. A
+  value too long to show, such as a list, has only the icon, after the text above it.
+- A single checkbox has no reset icon. In a list that resets as a whole, a checkbox that differs
+  says "Default: on" or "Default: off". That reset also brings back every other value the list
+  shows, such as scores.
 - In a table, a "Default" column shows the guide's value of the input beside it without the word,
   only in rows the user changed. On a narrow screen the column goes away, and "Default: -10000" sits
-  under the name. A row's checkbox has its "Default: off" beside the name at every width, since one
-  row can have both.
-- A quality profile is a "guide-backed profile" or a "user-defined profile", in full wherever the
-  text around it does not say that it describes a profile.
+  under the name. A row's checkbox has its "Default: off" beside the name at every width.
+- A quality profile is a "guide-backed profile" or a "user-defined profile", in full unless the text
+  around it says that it describes a profile.
 - A setting that neither the guide nor the user sets reads "Not managed": Sonarr or Radarr keeps its
   own value.
-- Guide items are added in one kind of side panel (`PickerSheet`), with a search box and checkboxes
-  for several items at once. An item that can be there only once stays in the list, checked and
-  locked, with "Added", for as long as it is there. In "Already in this instance", what the profile
-  gets another way comes after what is new to it, and "Added" items come last. Under a guide
-  category, items keep their place.
+- Guide items are added in a `PickerSheet`, several at once.
 - A list the user adds to has its Add button beside its heading, or in the page header when the list
   is the page. Without items, a section under a heading reads "None".
 - "Remove" takes an item out of the place that shows it; "Delete" removes the item itself.
@@ -313,68 +245,59 @@ Pages that edit an instance's configuration also follow these rules:
 
 ## Status
 
-- Status badges use colored text and an icon on a soft tint of the same color, so color is never the
-  only signal: sea green for healthy, amber for a state that needs a look but still works, red for
-  errors, and gray for running or neutral states. The light theme darkens the text so it stays
-  readable.
-- Every status badge is built on `StatusBadge`, so the same state has the same color and icon
-  everywhere.
-- An instance's current sync status always shows as `InstanceStatusBadge`, on every page. Lists
-  meant for checking health, such as the Overview, add when the instance last synced; instance cards
-  show the badge alone. Pages never derive or word instance status themselves.
-- A list meant for checking health puts the instances that need attention (enabled, with Error or
-  Partial) in their own section above the rest, headed with their count ("2 need attention"). When
-  none does, one section lists every instance.
-- A list row shows state, never the reason for it. The row links to the page that explains it: the
-  sync results for a sync problem, the instance's panel for a configuration problem.
-- A card or row shows each state once. A disabled instance shows the Disabled badge after its status
-  badge: under it in a card, beside it in a row. The Enabled field lives in the instance's panel,
-  not on the card.
-- The results of one sync, for an instance or a resource type, show as the sync result badge
-  (Succeeded, Partial, Failed, Skipped, and Waiting or Syncing while it runs), never as
-  `InstanceStatusBadge`: they describe that sync, not the instance today.
-- Warnings and notes never change a status, so a finished sync that reported them shows
-  `OutcomeIcon` right after its status at every level above the one that counts them in words: the
-  Overview row of the instance's last sync (when the row leads to that sync), each Sync history row,
-  the result in the sync results header, and each instance in its list. The user follows the icon
-  down to the message. Its hover text gives the counts ("2 warnings, 1 note"); the icon never shows
-  where the counts already show.
+- Every status badge is built on `StatusBadge`: sea green for healthy, amber for a state that needs
+  a look but still works, red for errors, and gray for running or neutral states. Color is never the
+  only signal; an icon goes with it.
+- An instance's current sync status always shows as `InstanceStatusBadge`; pages never derive or
+  word it themselves. Lists for checking health, such as the Overview, add when the instance last
+  synced; instance cards show the badge alone.
+- A list for checking health puts the instances that need attention (enabled, with Error or Partial)
+  in their own section above the rest, headed with their count ("2 need attention"). When none does,
+  one section lists every instance.
+- Its rows link to the page that explains the state: the sync results for a sync problem, the
+  instance's panel for a configuration problem.
+- A disabled instance shows the Disabled badge after its status badge: under it in a card, beside it
+  in a row. The Enabled field lives in the instance's panel, not on the card.
+- The result of one sync, for an instance or a resource type, shows as `SyncResultBadge`, never as
+  `InstanceStatusBadge`: it describes that sync, not the instance today.
+- Warnings and notes never change a status. A finished sync that reported them shows `OutcomeIcon`
+  right after its status at every level above the one that counts them in words, so the user can
+  follow it down to the message: the Overview row (when it leads to that sync), the Sync history
+  row, the sync results header, and the instance in its list. The icon never shows where the counts
+  already show.
 
 ## Result messages
 
-- Success (saved, sync finished): a short pop-up message that fades out on its own.
+- Success (saved, sync finished): a short pop-up message (`toast.success()`) that fades out.
 - Failure: a `MessageAlert` on the page that stays until the problem is fixed or the user dismisses
   it. Errors about one field show under that field instead.
-- Messages name the item and the outcome, for example "radarr-4k: sync failed".
+- Messages name the item and the outcome: "radarr-4k: sync failed".
 
 ## Destructive actions
 
-- An action that removes data or cannot be undone, such as Delete, asks for confirmation in a dialog
-  first (`DeleteDialog`). The title is the action and the kind of item, "Delete instance?". The text
-  names the item in quotes and says what happens: '"radarr-4k" will be removed from your config.'
-- The confirm button uses the `destructive` variant and repeats the title ("Delete instance").
-  Cancel closes the dialog and changes nothing.
+- An action that removes data or cannot be undone, such as Delete, asks for confirmation first
+  (`DeleteDialog`). The title is the action and the kind of item, "Delete instance?", and the
+  `destructive` confirm button repeats it. The text names the item in quotes and says what happens:
+  '"radarr-4k" will be removed from your config.'
 - Removing something from a form that is not saved yet asks only when values the user entered go
-  with it, and the dialog names them. Otherwise it happens at once, since adding the item again or
-  Cancel brings it back.
+  with it, and the dialog names them.
 
 ## Errors
 
-- If a page cannot load its data, it shows a `MessageAlert` in place of the content, with the reason
+- A page that cannot load its data shows a `MessageAlert` in place of the content, with the reason
   and Try again.
 - The exception: the Settings page shows no error alerts. A value it cannot load from the server,
-  such as the server's version, reads "unknown" in place of the value.
-- Never show raw error codes or stack traces alone. Add a plain sentence about what happened and
+  such as the server's version, reads "unknown".
+- Never show a raw error code or stack trace alone. Add a plain sentence about what happened and
   what to do.
 
 ## Empty states
 
-When a list or page has no data yet, show a `Card` in its place with a short sentence that says why
-it is empty and a button for the first step, for example "No instances yet" with an "Add instance"
-button.
+A list or page without data yet shows a `Card` in its place that says why it is empty, with a button
+for the first step: "No instances yet" with "Add instance".
 
 ## Loading states
 
 - While a page or card loads its data, show placeholder shapes (`Skeleton`) in the layout of the
-  content, not a blank area.
+  content.
 - While an action runs, disable its button and show a spinner in it. Do not block the whole page.

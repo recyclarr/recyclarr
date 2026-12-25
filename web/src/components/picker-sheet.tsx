@@ -296,10 +296,12 @@ function OpenPicker(
 
 /**
  * The side panel that adds items from the guide to an instance or to one of its profiles: custom
- * formats, groups, or quality profiles. The user searches and picks several. Items already there
- * read "Added". With `instanceFirst`, for a profile, what the instance already has comes before the
- * rest of the guide, so reusing an item takes no search. The panel closes once `onAdd` finishes and
- * stays open with the reason when it fails.
+ * formats, groups, or quality profiles. The user searches and picks several. `added` marks an item
+ * that is already there and can be there only once: it stays in the list, checked and locked, and
+ * reads "Added". With `instanceFirst`, for a profile, what the instance already has comes before
+ * the rest of the guide, so reusing an item takes no search; `added` items come last there, and
+ * keep their place under a guide category. The panel closes once `onAdd` finishes and stays open
+ * with the reason when it fails.
  */
 export function PickerSheet(
   props: PickerProps & { open: boolean; onOpenChange: (open: boolean) => void }

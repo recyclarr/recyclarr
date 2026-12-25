@@ -6,11 +6,11 @@ import { Button } from "@/components/ui/button"
 import { useFocusReturn } from "@/hooks/use-focus-return"
 
 /**
- * Asks the user to confirm an action that removes data or cannot be undone. The title names the
- * item and the action; the description says what happens. The confirm button uses the
- * `destructive` variant and repeats the action. Cancel changes nothing. When the action can fail,
- * use a plain `Button` in place of `AlertDialogAction` so the dialog stays open to show the
- * failure.
+ * Asks the user to confirm an action that removes data or cannot be undone. The title is the
+ * action and the kind of thing it acts on; the description says what happens. The confirm button
+ * uses the `destructive` variant and repeats the action. Cancel changes nothing. When the action
+ * can fail, use a plain `Button` in place of `AlertDialogAction` so the dialog stays open to show
+ * the failure.
  */
 function AlertDialog({
   ...props
