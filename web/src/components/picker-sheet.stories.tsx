@@ -90,7 +90,10 @@ export const Added = meta.story({
   },
 })
 
-/** Groups to add to a profile: what the instance already has comes before the rest of the guide. */
+/**
+ * Groups to add to a profile: what the instance already has comes before the rest of the guide, and
+ * what the profile itself has is last there.
+ */
 export const Groups = meta.story({
   args: {
     noun: "groups",
@@ -102,12 +105,11 @@ export const Groups = meta.story({
     const here = within(
       picker.getByRole("list", { name: "Already in this instance" })
     )
-    await expect(
-      here.getByRole("checkbox", { name: UNWANTED.name })
-    ).toBeDisabled()
-    await expect(
-      here.getByRole("checkbox", { name: ANIME_STREAMING.name })
-    ).toBeEnabled()
+    const [first, last] = here.getAllByRole("checkbox")
+    await expect(first).toHaveAccessibleName(ANIME_STREAMING.name)
+    await expect(first).toBeEnabled()
+    await expect(last).toHaveAccessibleName(UNWANTED.name)
+    await expect(last).toBeDisabled()
     await expect(
       picker.getByRole("list", { name: "More from the guide" })
     ).toHaveTextContent("Suggested by guide")

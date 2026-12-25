@@ -118,9 +118,11 @@ function Results(props: ResultsProps) {
     )
   }
   if (!props.instanceFirst) return <Items {...props} items={found} />
-  // One flat list, since the instance has few of them. A category shows only where it alone matched.
+  // One flat list, since the instance has few of them, with the ones left to pick first. A category
+  // shows only where it alone matched.
   const here = found
     .filter((i) => i.inInstance)
+    .sort((a, b) => Number(a.added ?? false) - Number(b.added ?? false))
     .map((i) => ({
       ...i,
       category: undefined,
