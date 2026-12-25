@@ -366,4 +366,5 @@ limited line range (e.g. 50 lines) to capture the `[Unreleased]` section. The fi
 Changelog, so the newest entries are always at the top.
 
 Leave `CHANGELOG.md` out of plans and workstreams. After the last workstream and before the
-acceptance audit, load the `changelog` skill and update `[Unreleased]` for the work as a whole.
+acceptance audit, load the `changelog` skill and decide whether the work as a whole needs an entry;
+many changes need none. MUST NOT list the changelog as a remaining step before deciding.
