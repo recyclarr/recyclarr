@@ -85,8 +85,8 @@ internal abstract class CliServerHttpFixture : ServerHttpFixture
     /// <summary>
     /// Cancels when the running test times out or the test run is aborted.
     /// </summary>
-    // non-null: TUnit sets TestContext.Current for the test that is running
-    protected static CancellationToken Ct => TestContext.Current!.Execution.CancellationToken;
+    protected static CancellationToken Ct =>
+        TestContext.GetRequiredCurrent().Execution.CancellationToken;
 
     /// <summary>
     /// Writes a config the server can load, so a sync request has something to act on. The server
