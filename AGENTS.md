@@ -276,8 +276,9 @@ log.Information(message);
 ## Tooling Requirements
 
 - CSharpier is the only C# formatter; do not format code with `dotnet format` or other tools.
-  `dotnet format analyzers` may apply analyzer code fixes; run CSharpier afterward.
-- MUST run `pre-commit run --files <file1> <file2> ...` for all changes
+  `dotnet format analyzers` may apply analyzer code fixes.
+- MUST run `pre-commit run --files <file1> <file2> ...` for all changes, after the last edit. It
+  runs CSharpier; do not run CSharpier separately.
 - Gitignore: add a pattern only for output this repository's tools produce; OS and editor files
   belong in each developer's global excludes. Ignore by file pattern (`*.pyc`). Use a directory
   pattern only when its contents share file types with tracked files (`obj/` holds `.json` and
