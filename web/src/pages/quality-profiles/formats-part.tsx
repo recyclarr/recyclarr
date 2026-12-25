@@ -551,6 +551,16 @@ export function FormatPickers(
   const suggestedFirst = [...view.groups].sort(
     (a, b) => Number(b.suggested ?? false) - Number(a.suggested ?? false)
   )
+  const formatItems = view.formats
+    .map((f) => {
+      const note = otherWay(editor, f.id)
+      const added = formats.includes(f.id)
+      // What this profile has, also since the last save, is in the instance too
+      const inInstance = f.inInstance === true || added || note !== undefined
+      return { ...f, added, inInstance, note }
+    })
+    // What this profile already gets another way comes after what is new to it
+    .sort((a, b) => Number(!!a.note) - Number(!!b.note))
   return (
     <>
       <PickerSheet
@@ -558,16 +568,7 @@ export function FormatPickers(
         onOpenChange={onOpenChange}
         noun="custom formats"
         instanceFirst
-        items={{
-          state: "ready",
-          items: view.formats.map((f) => ({
-            ...f,
-            added: formats.includes(f.id),
-            // What the user just added is in the instance too
-            inInstance: f.inInstance === true || formats.includes(f.id),
-            note: otherWay(editor, f.id),
-          })),
-        }}
+        items={{ state: "ready", items: formatItems }}
         onAdd={(picked) =>
           update(editor, {
             formats: view.formats

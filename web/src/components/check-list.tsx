@@ -13,7 +13,7 @@ export type CheckItem = {
   id: string
   name: string
   checked: boolean
-  note?: string
+  note?: ReactNode
   locked?: boolean
 }
 

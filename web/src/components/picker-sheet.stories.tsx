@@ -139,6 +139,15 @@ export const FormatsForProfile = meta.story({
       picker.getByRole("list", { name: "Already in this instance" })
     ).toBeVisible()
     await expect(picker.queryByText("More from the guide")).toBeNull()
+
+    // Without its category's heading, an item that only the category matched names it
+    await fill(picker.getByRole("searchbox"), "movie")
+    const imax = picker.getByText("IMAX").closest("li")
+    await expect(imax).toHaveTextContent("Movie Versions")
+    await expect(imax?.querySelector("mark")).toHaveTextContent("Movie")
+    await fill(picker.getByRole("searchbox"), "unwanted")
+    const added = picker.getByText("x265 (HD)").closest("li")
+    await expect(added).toHaveTextContent("Unwanted · Added")
   },
 })
 

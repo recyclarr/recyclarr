@@ -141,6 +141,9 @@ function scoresOf(name: string, fallback?: number): Record<string, number> {
   return score === undefined ? {} : { default: score }
 }
 
+/** The groups that other profiles of the instance use. */
+const INSTANCE_GROUPS = [UNWANTED, STREAMING, AUDIO, ANIME_STREAMING]
+
 /** The guide's groups as a profile sees them. */
 const groupsFor = (profileId: string): ProfileGroup[] =>
   GUIDE_GROUPS.map((group) => ({
@@ -151,17 +154,25 @@ const groupsFor = (profileId: string): ProfileGroup[] =>
       scores: scoresOf(m.name, group === UNWANTED ? -10000 : undefined),
     })),
     suggested: group.suggestedProfiles.includes(profileId),
-    inInstance: [UNWANTED, STREAMING, AUDIO, ANIME_STREAMING].includes(group),
+    inInstance: INSTANCE_GROUPS.includes(group),
   }))
 
 export const FREELEECH = { id: "freeleech", name: "FreeLeech" }
 const X265 = { id: "x265-hd-", name: "x265 (HD)" }
 const IMAX = { id: "imax", name: "IMAX" }
 
+/** The custom formats that sync, through a group or by themselves. */
+const INSTANCE_FORMATS = new Set([
+  ...[FREELEECH, X265, IMAX].map((f) => f.id),
+  ...INSTANCE_GROUPS.flatMap((g) => g.members)
+    .filter((m) => m.required || m.onByDefault)
+    .map((m) => m.id),
+])
+
 const SINGLE_FORMATS = GUIDE_FORMATS.map((f): SingleFormat => ({
   ...f,
   scores: scoresOf(f.name, f.category === "Unwanted" ? -10000 : undefined),
-  inInstance: [FREELEECH, X265, IMAX].some((here) => here.id === f.id),
+  inInstance: INSTANCE_FORMATS.has(f.id),
 }))
 
 /** The groups a new guide profile starts with, as the guide has them. */

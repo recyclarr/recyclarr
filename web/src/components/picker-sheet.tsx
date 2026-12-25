@@ -50,19 +50,41 @@ function byCategory(items: PickerItem[]) {
     }))
 }
 
+/** An item to list; `matched` is its category when only that matched the search. */
+type FoundItem = PickerItem & { matched?: string }
+
+/** The gray text beside a name: the category that matched, then what the item says of itself. */
+function ItemNote(props: { item: FoundItem; search: string }) {
+  const { item, search } = props
+  const own = item.added ? "Added" : item.note
+  if (!item.matched) return own
+  return (
+    <>
+      <SearchMatch text={item.matched} term={search} />
+      {own && ` · ${own}`}
+    </>
+  )
+}
+
 const checkItem = (
-  item: PickerItem,
-  picked: ReadonlySet<string>
+  item: FoundItem,
+  picked: ReadonlySet<string>,
+  search: string
 ): CheckItem => ({
   id: item.id,
   name: item.name,
   checked: item.added === true || picked.has(item.id),
   locked: item.added,
-  note: item.added ? "Added" : item.note,
+  note: (item.matched || item.added || item.note) && (
+    <ItemNote item={item} search={search} />
+  ),
 })
 
+const includes = (text: string | undefined, term: string) =>
+  text !== undefined && text.toLowerCase().includes(term.trim().toLowerCase())
+
 type ResultsProps = {
-  items: PickerItem[]
+  items: FoundItem[]
   instanceFirst?: boolean
   noun: string
   search: string
@@ -97,7 +119,7 @@ function Items(props: ResultsProps & { title?: string }) {
       headingHidden={heading === title}
       headingLevel={title ? 4 : 3}
       search={props.search}
-      items={some.map((item) => checkItem(item, props.picked))}
+      items={some.map((item) => checkItem(item, props.picked, props.search))}
       onChange={props.onPick}
     />
   )
@@ -106,9 +128,9 @@ function Items(props: ResultsProps & { title?: string }) {
 }
 
 function Results(props: ResultsProps) {
-  const term = props.search.trim().toLowerCase()
-  const found = props.items.filter((i) =>
-    `${i.category ?? ""} ${i.name}`.toLowerCase().includes(term)
+  const { search } = props
+  const found = props.items.filter(
+    (i) => includes(i.name, search) || includes(i.category, search)
   )
   if (found.length === 0) {
     return (
@@ -126,7 +148,7 @@ function Results(props: ResultsProps) {
     .map((i) => ({
       ...i,
       category: undefined,
-      note: i.name.toLowerCase().includes(term) ? i.note : i.category,
+      matched: includes(i.name, search) ? undefined : i.category,
     }))
   const lists = [
     { title: "Already in this instance", items: here },

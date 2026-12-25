@@ -184,13 +184,30 @@ export const RemoveConfirmed = meta.story({
   },
 })
 
-/** The panel says when the profile already gets a custom format another way. */
+/**
+ * The panel says when the profile already gets a custom format another way, and lists it after the
+ * ones that are new to the profile.
+ */
 export const FormatAdded = meta.story({
-  args: { part: "formats" },
+  args: {
+    part: "formats",
+    // Only this profile uses its groups
+    data: ready({
+      ...HD_VIEW,
+      formats: HD_VIEW.formats.map((f) => ({
+        ...f,
+        inInstance: f.name === "IMAX",
+      })),
+    }),
+  },
   play: async () => {
     await userEvent.click(await button("Add custom formats"))
     const panel = within(await shown(screen.findByRole("dialog")))
-    await expect(panel.getByText("BR-DISK").closest("li")).toHaveTextContent(
+    const here = within(
+      panel.getByRole("list", { name: "Already in this instance" })
+    )
+    await expect(here.getAllByRole("listitem")[0]).toHaveTextContent("IMAX")
+    await expect(here.getByText("BR-DISK").closest("li")).toHaveTextContent(
       `In ${UNWANTED.name}`
     )
     await userEvent.click(panel.getByRole("button", { name: "Close" }))
