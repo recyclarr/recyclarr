@@ -30,10 +30,14 @@ up.
   sign-in page is the only exception: there is no navigation before sign-in.
 - A page starts with `PageHeader`: the page title (`h1`) and a line that separates it from the
   content. Add a one-line description only when the title alone does not say what the page covers;
-  never repeat the title in it. When the page has a main action for the whole page, such as "Add
-  instance", it sits on the right of the header. On narrow screens the action wraps below the title.
-  A gray label beside the title marks a mode that changes how to read the whole page, such as
-  "Preview" on a preview sync. It is never a status; statuses go in the page's facts.
+  never repeat the title in it. A gray label beside the title marks a mode that changes how to read
+  the whole page, such as "Preview" on a preview sync. It is never a status; statuses go in the
+  page's facts.
+- The header has buttons on the right only when users come to the page to do something that affects
+  the whole page, such as "Add instance"; a page without such an action has none. The last button is
+  the page's main action and the only `default` (sea green) one in the header; the others use
+  `outline`. An action on one section or item sits beside that section or item instead. On narrow
+  screens the buttons wrap below the title.
 - What the user checks on every visit, such as counts and the next sync, goes in one line of facts
   under the title, joined by middle dots ("4 instances · next sync 5:00 PM"). Pages pass the facts
   as data to `PageHeader`, which decides how they look. A status fact, such as a sync's result,
@@ -154,6 +158,10 @@ side panel or on its own page.
 - Use the fewest words that are still clear where they appear. Prefer a word, a count, or a short
   phrase to a sentence: "5 unchanged", not "5 items already matched and did not change". Leave out
   what the layout, the heading, or the control already tells the user.
+- Clear comes before short. A person new to the page knows what a heading, label, or button holds or
+  does from its words and its place, without an explanation. Use words the user already knows from
+  the app, the guide, Sonarr, or Radarr. When no short name is clear, change what is grouped
+  together.
 - Write a sentence only for what a phrase cannot say: a cause, a consequence, or what to do next.
   Keep it to one short sentence for each.
 - Cut words, never facts the user needs: an alert about a failed sync says what failed.

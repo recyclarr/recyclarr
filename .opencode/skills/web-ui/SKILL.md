@@ -2,7 +2,8 @@
 name: web-ui
 description: >-
   Use when planning, building, changing, testing, or reviewing the web UI under `web/`: UI specs,
-  pages, catalog components, stories and their play-function tests, styles, or theme tokens.
+  pages, catalog components, stories and their play-function tests, styles, or theme tokens; and
+  before suggesting or judging a layout, interaction, or interface text in chat.
   Triggers on "build a screen", "add a page", "new component", "fix the layout", "check the UI",
   "write a UI spec", "story test", or Storybook and screenshot work.
 ---

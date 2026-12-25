@@ -66,9 +66,10 @@ function Facts(props: { facts: PageFact[] }) {
 }
 
 /**
- * The top of every page inside `AppFrame`: the page title (`h1`), the page's main actions on the
- * right, and a thin line that separates both from the content. On narrow screens the actions wrap
- * below the title, and on a page with a `ListDetail` the line moves below its dropdown. `facts` is
+ * The top of every page inside `AppFrame`: the page title (`h1`), optional `actions` for the whole
+ * page on the right (main action last; UX rules, Page layout), and a thin line that separates both
+ * from the content. On narrow screens the actions wrap below the title, and on a page with a
+ * `ListDetail` the line moves below its dropdown. `facts` is
  * a line under the title with what the user checks on every visit, such as counts and the next
  * sync; a status, such as a sync's result, is a fact with a `tone`. Leave out a fact whose data
  * cannot load; an alert on the page says why. Add a `description` only when the title alone does
