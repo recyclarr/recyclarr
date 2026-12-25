@@ -22,6 +22,7 @@ export const General = meta.story({
     await expect(
       await screen.findByRole("heading", { level: 1, name: "New profile" })
     ).toBeVisible()
+    await expect(screen.getByText("User-defined profile")).toBeVisible()
     await expect(await field("Name")).toHaveValue("")
     await expect(await select("Language")).toHaveTextContent("Not managed")
   },
@@ -53,7 +54,7 @@ export const CustomFormats = meta.story({
   play: async () => {
     await expect(await button("Add custom formats")).toBeVisible()
     await expect(await button("Add groups")).toBeVisible()
-    await expect(screen.queryByText("From the guide profile")).toBeNull()
+    await expect(screen.queryByText("From the guide-backed profile")).toBeNull()
   },
 })
 

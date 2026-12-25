@@ -71,7 +71,7 @@ async function openDelete() {
 export const Default = meta.story({
   play: async () => {
     const link = await screen.findByRole("link", { name: /^HD Bluray/ })
-    await expect(link).toHaveTextContent("Guide·33 custom formats")
+    await expect(link).toHaveTextContent("Guide-backed·33 custom formats")
     await expect(link).toHaveAttribute(
       "href",
       "/instances/radarr-4k/quality-profiles/hd"
@@ -137,7 +137,7 @@ export const Empty = meta.story({
   play: async () => {
     const picker = await panel()
     await expect(
-      picker.getByRole("button", { name: "Create your own" })
+      picker.getByRole("button", { name: "Create user-defined profile" })
     ).toBeEnabled()
   },
 })
@@ -148,7 +148,7 @@ export const OwnCreated = meta.story({
   play: async ({ args }) => {
     const picker = await panel()
     await userEvent.click(
-      picker.getByRole("button", { name: "Create your own" })
+      picker.getByRole("button", { name: "Create user-defined profile" })
     )
     await expect(args.onCreate).toHaveBeenCalled()
   },

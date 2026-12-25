@@ -36,7 +36,7 @@ const INDIVIDUAL = "Added individually"
 /** One profile's sources in words; the profile is already named beside them. */
 export const sourceText = (source: Source) => {
   if (source.kind === "individual") return INDIVIDUAL
-  return source.kind === "group" ? source.name : "From the guide profile"
+  return source.kind === "group" ? source.name : "From the guide-backed profile"
 }
 
 /** Every custom format in the instance, in the order of their names. */

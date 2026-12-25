@@ -194,7 +194,7 @@ function FormatTable(props: {
 function ScoreCells(
   props: PartProps & {
     format: ProfileFormat
-    /** The guide's value, where the user changed it. */
+    /** The guide's score, where the user changed it. */
     changedFrom?: string
     /** Whether the custom format is off, so it has no score. */
     off?: boolean
@@ -356,9 +356,7 @@ function MemberRow(
   const { editor, member, on } = props
   const id = useId()
   const switched = !member.required && member.onByDefault !== on
-  const score = on ? changedScore(editor, member) : undefined
-  const guideState = member.onByDefault ? "on" : "off"
-  const changedFrom = switched ? guideState : score
+  const changedFrom = on ? changedScore(editor, member) : undefined
   return (
     <TableRow className="border-0 hover:bg-transparent">
       <TableCell className={CELL}>
@@ -390,14 +388,13 @@ function MemberRow(
                 Required
               </span>
             )}
-            {changedFrom && (
-              // Describes the checkbox even where the Default column hides it
-              <span
-                id={switched ? `${id}-note` : undefined}
-                className="sm:hidden"
-              >
-                <DefaultValue value={changedFrom} />
+            {switched && (
+              <span id={`${id}-note`}>
+                <DefaultValue value={member.onByDefault ? "on" : "off"} />
               </span>
+            )}
+            {changedFrom && (
+              <DefaultValue value={changedFrom} className="sm:hidden" />
             )}
           </span>
         </div>
@@ -533,7 +530,7 @@ function otherWay({ view, form }: ProfileEditor, id: string) {
   const groups = groupsWith(view, form.value, id)
   if (groups.length > 0) return `In ${groups.join(", ")}`
   return view.guideFormats.some((f) => f.id === id)
-    ? "From the guide profile"
+    ? "From the guide-backed profile"
     : undefined
 }
 
@@ -799,11 +796,11 @@ export function FormatsPart(
       </Section>
       {view.guide && (
         <Section
-          title="From the guide profile"
+          title="From the guide-backed profile"
           empty={view.guideFormats.length === 0}
         >
           <FormatTable
-            label="From the guide profile"
+            label="From the guide-backed profile"
             title="Name"
             readOnly={readOnly}
           >

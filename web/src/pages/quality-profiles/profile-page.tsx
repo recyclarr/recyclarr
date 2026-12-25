@@ -152,12 +152,13 @@ function Editor(
   )
 }
 
-function basisOf(view: ProfileView) {
+/** What kind of profile it is, with the guide's name for it when the user gave it another one. */
+function kindOf(view: ProfileView) {
   const { guide } = view
-  if (!guide) return undefined
+  if (!guide) return "User-defined profile"
   return profileName(view) === guide.name
-    ? "Based on the guide"
-    : `Based on the guide's ${guide.name}`
+    ? "Guide-backed profile"
+    : `Guide-backed profile (${guide.name})`
 }
 
 /**
@@ -181,7 +182,7 @@ export function ProfilePage(
   return (
     <ConfigPage
       title={view ? profileName(view) || "New profile" : "Quality profile"}
-      description={view && basisOf(view)}
+      description={view && kindOf(view)}
       instance={instance}
       data={data}
     >

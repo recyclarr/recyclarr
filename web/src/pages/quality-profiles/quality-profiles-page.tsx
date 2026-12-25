@@ -49,7 +49,7 @@ type Actions = {
    * `Error` with a plain sentence.
    */
   onAdd: (ids: string[]) => Promise<void>
-  /** Opens the page of a new profile that is not from the guide. */
+  /** Opens the page of a new user-defined profile. */
   onCreate: () => void
   /** Deletes a profile at once. Throws an `Error` with a plain sentence. */
   onDelete: (id: string) => Promise<void>
@@ -86,7 +86,7 @@ function Row(props: { profile: ProfileRow; onDelete?: () => void }) {
         line={
           <CountLine
             counts={[
-              ...(profile.fromGuide ? [{ text: "Guide" }] : []),
+              { text: profile.fromGuide ? "Guide-backed" : "User-defined" },
               { text: counted(profile.customFormats, "custom format") },
             ]}
           />
@@ -200,7 +200,7 @@ export function QualityProfilesPage(
                   className="self-start"
                   onClick={props.onCreate}
                 >
-                  <Plus /> Create your own
+                  <Plus /> Create user-defined profile
                 </Button>
               }
               onAdd={async (picked) => {

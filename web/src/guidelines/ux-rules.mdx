@@ -270,8 +270,12 @@ Pages that edit an instance's configuration also follow these rules:
 - A single checkbox has no reset icon, since clicking it again undoes the change. In a list that
   resets as a whole, a checkbox that differs says "Default: on" or "Default: off". That reset also
   brings back every other value the list shows, such as scores.
-- In a table, a "Default" column shows the guide's value without the word, only in rows the user
-  changed. On a narrow screen the column goes away, and "Default: -10000" sits under the name.
+- In a table, a "Default" column shows the guide's value of the input beside it without the word,
+  only in rows the user changed. On a narrow screen the column goes away, and "Default: -10000" sits
+  under the name. A row's checkbox has its "Default: off" beside the name at every width, since one
+  row can have both.
+- A quality profile is a "guide-backed profile" or a "user-defined profile", in full wherever the
+  text around it does not say that it describes a profile.
 - A setting that neither the guide nor the user sets reads "Not managed": Sonarr or Radarr keeps its
   own value.
 - Guide items are added in one kind of side panel (`PickerSheet`), with a search box and checkboxes

@@ -54,6 +54,9 @@ export const SettingsChanged = meta.story({
   play: async () => {
     await expect(await field("Name")).toHaveValue("Movies")
     await expect(screen.getByText("Default: HD Bluray + WEB")).toBeVisible()
+    await expect(
+      screen.getByText("Guide-backed profile (HD Bluray + WEB)")
+    ).toBeVisible()
   },
 })
 
@@ -92,7 +95,7 @@ export const OtherScoresReset = meta.story({
 const CUSTOMIZED = {
   part: "formats" as const,
   data: changed(HD_VIEW, {
-    scores: { "br-disk": "-500", freeleech: "10" },
+    scores: { "br-disk": "-500", scene: "-200", freeleech: "10" },
     groups: CUSTOMIZED_GROUPS,
   }),
 }
@@ -107,9 +110,10 @@ export const GroupCustomized = meta.story({
     await expect(await checkbox("Scene")).toHaveAccessibleDescription(
       "Default: off"
     )
-    await expect(
-      screen.getByRole("row", { name: /BR-DISK/ })
-    ).toHaveTextContent("-10000")
+    // One off by default shows that and its default score
+    const scene = within(screen.getByRole("row", { name: /Scene/ }))
+    await expect(scene.getByText("Default: off")).toBeVisible()
+    await expect(scene.getByRole("cell", { name: "-10000" })).toBeVisible()
     await expect(
       await button(`Reset ${UNWANTED.name} to default`)
     ).toBeVisible()
@@ -123,7 +127,7 @@ export const GroupRemoveConfirm = meta.story({
     await userEvent.click(await button(`Remove ${UNWANTED.name}`))
     const dialog = await shown(screen.findByRole("alertdialog"))
     await expect(dialog).toHaveTextContent(
-      `"${UNWANTED.name}" will be removed from this profile, with 1 custom score and your choices in it.`
+      `"${UNWANTED.name}" will be removed from this profile, with 2 custom scores and your choices in it.`
     )
   },
 })
