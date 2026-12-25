@@ -5,7 +5,7 @@ import { fromYaml, RADARR, SONARR_V5, UNWANTED } from "@/lib/sample-config"
 
 import preview from "../../../../.storybook/preview"
 import { ProfilePage } from "../profile-page"
-import { FREELEECH, HD_VIEW, WEB_VIEW } from "../sample-profiles"
+import { CUSTOMIZED_GROUPS, HD_VIEW, WEB_VIEW } from "../sample-profiles"
 import { changed, PROFILE_PAGE } from "./story-setup"
 
 // General and Upgrades are left out: like Custom Formats, they show each setting as plain text
@@ -24,19 +24,24 @@ export const Qualities = meta.story({
   },
 })
 
-/** Plain text. The user's own scores show like any other value. */
+/** Plain text: a group lists what is on, and what the file turns off although the guide has it on. */
 export const CustomFormats = meta.story({
   args: {
     part: "formats",
     data: changed(HD_VIEW, {
       scores: { freeleech: "10" },
-      used: [FREELEECH.id, UNWANTED.id],
+      groups: CUSTOMIZED_GROUPS,
       resetOthers: true,
       resetExcept: "My format",
     }),
   },
   play: async () => {
     await expect(await screen.findByText("recyclarr.yml")).toBeVisible()
+    const group = within(screen.getByRole("list", { name: UNWANTED.name }))
+    await expect(group.getByText("Scene")).toBeVisible()
+    await expect(group.getByText("Extras")).toBeVisible()
+    await expect(group.queryByText("Retags")).toBeNull()
+    await expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull()
     await expect(screen.queryByRole("textbox")).toBeNull()
     await expect(screen.queryByRole("checkbox")).toBeNull()
     await expect(screen.queryByRole("button", { name: "Save" })).toBeNull()

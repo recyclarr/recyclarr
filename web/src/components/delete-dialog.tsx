@@ -15,19 +15,24 @@ import {
 } from "./ui/alert-dialog"
 import { Button } from "./ui/button"
 
+const BUSY = { Delete: "Deleting", Remove: "Removing" }
+
 /**
  * Asks the user to confirm deleting an item, such as an instance or a quality profile (UX rules,
  * Destructive actions). `result` says what deleting it does. The dialog stays open while the
- * delete runs and when it fails, so the failure shows beside the action that caused it.
+ * delete runs and when it fails, so the failure shows beside the action that caused it. With
+ * `action` "Remove", the item only leaves the place that shows it, such as a group in a profile.
  */
 export function DeleteDialog(props: {
   name: string
+  action?: "Delete" | "Remove"
   result: string
   open: boolean
   onOpenChange: (open: boolean) => void
   remove: () => Promise<unknown>
   onDeleted: () => void
 }) {
+  const { action = "Delete" } = props
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string>()
 
@@ -54,12 +59,14 @@ export function DeleteDialog(props: {
     <AlertDialog open={props.open} onOpenChange={changeOpen}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {props.name}?</AlertDialogTitle>
+          <AlertDialogTitle>
+            {action} {props.name}?
+          </AlertDialogTitle>
           <AlertDialogDescription>{props.result}</AlertDialogDescription>
         </AlertDialogHeader>
         {error && (
           <MessageAlert
-            title={`${props.name}: delete failed`}
+            title={`${props.name}: ${action.toLowerCase()} failed`}
             messages={[error]}
           />
         )}
@@ -67,7 +74,7 @@ export function DeleteDialog(props: {
           <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
           <Button variant="destructive" disabled={deleting} onClick={confirm}>
             {deleting && <LoaderCircle className="animate-spin" />}
-            {deleting ? "Deleting" : "Delete"}
+            {deleting ? BUSY[action] : action}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

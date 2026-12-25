@@ -20,10 +20,7 @@ export const PROFILE_PAGE = {
     data: ready(HD_VIEW),
     part: "general" as const,
     onPartChange: fn(),
-    links: {
-      customFormats: "/instances/radarr-4k/custom-formats",
-      qualitySizes: "/instances/radarr-4k/quality-sizes",
-    },
+    links: { qualitySizes: "/instances/radarr-4k/quality-sizes" },
     onSave: saves,
   },
   // The app keeps the open part in the address; here it is state

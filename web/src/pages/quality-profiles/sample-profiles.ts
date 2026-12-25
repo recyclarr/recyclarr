@@ -6,7 +6,10 @@ import type { GuideGroup } from "@/lib/guide-config"
 import { NO_SIZES } from "@/lib/quality-sizes"
 import {
   ANIME,
+  ANIME_STREAMING,
   AUDIO,
+  GUIDE_FORMATS,
+  GUIDE_GROUPS,
   HD,
   OWN,
   PROFILE_SCORES,
@@ -18,10 +21,12 @@ import { SONARR_LIMIT, SONARR_SIZES } from "@/lib/sample-sizes"
 
 import {
   EMPTY_PROFILE,
+  guideChoice,
   type ProfileFormat,
   type ProfileGroup,
   type ProfileSizes,
   type ProfileView,
+  type SingleFormat,
 } from "./profile-model"
 
 const quality = (name: string, enabled = false): SortableEntry => ({
@@ -127,38 +132,43 @@ const SCORES: Record<string, number> = {
   DD: 750,
   CRiT: 20,
   BCORE: 15,
+  FreeLeech: 1,
 }
 
-/** The members a group includes, all with `fallback` as their score when the guide has none here. */
-const groupFormats = (source: GuideGroup, fallback?: number): ProfileGroup => ({
-  id: source.id,
-  name: source.name,
-  formats: source.members
-    .filter((m) => m.required || m.onByDefault)
-    .map(({ id, name, required }) => {
-      const score = SCORES[name] ?? fallback
-      return {
-        id,
-        name,
-        required,
-        scores: (score === undefined ? {} : { default: score }) as Record<
-          string,
-          number
-        >,
-      }
-    }),
-})
+/** The guide's scores for a custom format, with `fallback` when `SCORES` has none. */
+function scoresOf(name: string, fallback?: number): Record<string, number> {
+  const score = SCORES[name] ?? fallback
+  return score === undefined ? {} : { default: score }
+}
 
-export const FREELEECH: ProfileFormat = {
-  id: "freeleech",
-  name: "FreeLeech",
-  scores: { default: 1 },
-}
-const X265: ProfileFormat = {
-  id: "x265-hd-",
-  name: "x265 (HD)",
-  scores: { default: -10000 },
-}
+/** The guide's groups as a profile sees them. */
+const groupsFor = (profileId: string): ProfileGroup[] =>
+  GUIDE_GROUPS.map((group) => ({
+    id: group.id,
+    name: group.name,
+    formats: group.members.map((m) => ({
+      ...m,
+      scores: scoresOf(m.name, group === UNWANTED ? -10000 : undefined),
+    })),
+    suggested: group.suggestedProfiles.includes(profileId),
+    inInstance: [UNWANTED, STREAMING, AUDIO, ANIME_STREAMING].includes(group),
+  }))
+
+export const FREELEECH = { id: "freeleech", name: "FreeLeech" }
+const X265 = { id: "x265-hd-", name: "x265 (HD)" }
+const IMAX = { id: "imax", name: "IMAX" }
+
+const SINGLE_FORMATS = GUIDE_FORMATS.map((f): SingleFormat => ({
+  ...f,
+  scores: scoresOf(f.name, f.category === "Unwanted" ? -10000 : undefined),
+  inInstance: [FREELEECH, X265, IMAX].some((here) => here.id === f.id),
+}))
+
+/** The groups a new guide profile starts with, as the guide has them. */
+const startGroups = (...groups: GuideGroup[]) =>
+  groupsFor(HD.id)
+    .filter((g) => groups.some((s) => s.id === g.id))
+    .map((g) => ({ id: g.id, included: guideChoice(g) }))
 
 const guideFormats = (profileId: string): ProfileFormat[] =>
   Object.entries(PROFILE_SCORES[profileId]).map(([name, score]) => ({
@@ -167,17 +177,12 @@ const guideFormats = (profileId: string): ProfileFormat[] =>
     scores: { default: score },
   }))
 
-const GROUPS = [
-  groupFormats(UNWANTED, -10000),
-  groupFormats(STREAMING),
-  groupFormats(AUDIO),
-]
-
-/** A Radarr profile from the guide, as it is right after the user added it. */
+/** A Radarr profile from the guide with its groups, and one custom format the user added. */
 export const HD_VIEW: ProfileView = {
   config: {
     ...EMPTY_PROFILE,
-    used: [FREELEECH.id, X265.id, UNWANTED.id, STREAMING.id],
+    formats: [FREELEECH.id],
+    groups: startGroups(UNWANTED, STREAMING),
   },
   guide: {
     name: HD.name,
@@ -199,11 +204,24 @@ export const HD_VIEW: ProfileView = {
     "german",
     "sqp-1-1080p",
   ],
-  groups: GROUPS,
+  groups: groupsFor(HD.id),
+  formats: SINGLE_FORMATS,
   guideFormats: guideFormats(HD.id),
-  individualFormats: [FREELEECH, X265],
   sizes: { kind: "shared", instanceType: "movie" },
 }
+
+/** The groups of `HD_VIEW` with the user's own choices: without Extras, and with Scene. */
+export const CUSTOMIZED_GROUPS = HD_VIEW.config.groups.map((g) =>
+  g.id === UNWANTED.id
+    ? {
+        ...g,
+        included: UNWANTED.members
+          .filter((m) => m.name === "Scene" || m.onByDefault)
+          .filter((m) => m.name !== "Extras")
+          .map((m) => m.id),
+      }
+    : g
+)
 
 /** A Radarr profile of the user's own: nothing comes from the guide. */
 export const OWN_VIEW: ProfileView = {
@@ -218,9 +236,9 @@ export const OWN_VIEW: ProfileView = {
     ],
     upgrades: true,
     untilQuality: "Bluray-720p",
-    used: [FREELEECH.id, UNWANTED.id],
   },
   guide: undefined,
+  groups: groupsFor(OWN.id),
   takenNames: [HD.name, UHD.name, ANIME.name],
   guideFormats: [],
 }
@@ -247,7 +265,7 @@ export const SIZES_PER_PROFILE = {
 /** A Sonarr v5 profile from the guide, which brings its own quality sizes. */
 export const WEB_VIEW: ProfileView = {
   ...HD_VIEW,
-  config: { ...EMPTY_PROFILE, used: [FREELEECH.id] },
+  config: { ...EMPTY_PROFILE, formats: [FREELEECH.id] },
   guide: {
     name: "WEB-1080p",
     qualities: SONARR_WEB,
@@ -260,18 +278,13 @@ export const WEB_VIEW: ProfileView = {
   serviceQualities: SONARR_QUALITIES,
   languages: undefined,
   scoreSets: ["default", "anime-sonarr", "french-multi-vf", "german"],
-  groups: [],
-  individualFormats: [FREELEECH],
   sizes: { ...SIZES_PER_PROFILE, guideType: "series" },
 }
 
 /** A Sonarr v5 profile of the user's own, which uses the instance's sizes. */
 export const OWN_SONARR_VIEW: ProfileView = {
   ...WEB_VIEW,
-  config: {
-    ...OWN_VIEW.config,
-    used: [FREELEECH.id],
-  },
+  config: OWN_VIEW.config,
   guide: undefined,
   guideFormats: [],
   sizes: SIZES_PER_PROFILE,

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Plus, Trash2 } from "lucide-react"
+import { Plus } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -11,6 +11,7 @@ import { CountLine } from "@/components/count-line"
 import { DeleteDialog } from "@/components/delete-dialog"
 import { ListRowLink, RowList } from "@/components/list-row"
 import { PickerSheet, type PickerItem } from "@/components/picker-sheet"
+import { RemoveButton } from "@/components/remove-button"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -19,11 +20,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 import { counted } from "@/lib/guide-config"
 import { SERVICE_NAMES } from "@/lib/instance-display"
 
@@ -77,7 +73,6 @@ function NoProfiles(props: { onAdd?: () => void }) {
 
 function Row(props: { profile: ProfileRow; onDelete?: () => void }) {
   const { profile, onDelete } = props
-  const label = `Delete ${profile.name}`
   return (
     <li className="flex items-center gap-1">
       <ListRowLink
@@ -94,20 +89,7 @@ function Row(props: { profile: ProfileRow; onDelete?: () => void }) {
         }
       />
       {onDelete && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="any-pointer-coarse:size-11"
-              aria-label={label}
-              onClick={onDelete}
-            >
-              <Trash2 />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{label}</TooltipContent>
-        </Tooltip>
+        <RemoveButton label={`Delete ${profile.name}`} onClick={onDelete} />
       )}
     </li>
   )

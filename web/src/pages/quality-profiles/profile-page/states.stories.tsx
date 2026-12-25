@@ -1,14 +1,15 @@
-import { expect, screen, userEvent } from "storybook/test"
+import { expect, screen, userEvent, within } from "storybook/test"
 
 import { NO_SIZES } from "@/lib/quality-sizes"
 import { SONARR_V5, UNWANTED } from "@/lib/sample-config"
 import { ready, refuses } from "@/lib/story-config"
-import { fill } from "@/lib/story-queries"
+import { fill, shown } from "@/lib/story-queries"
 
 import preview from "../../../../.storybook/preview"
-import { memberKey, NAME_FIELD, scoreField } from "../profile-model"
+import { NAME_FIELD, scoreField } from "../profile-model"
 import { ProfilePage } from "../profile-page"
 import {
+  CUSTOMIZED_GROUPS,
   FREELEECH,
   HD_VIEW,
   SIZES_PER_PROFILE,
@@ -75,24 +76,55 @@ export const OtherScoresReset = meta.story({
   },
 })
 
-/** Before the save, the row of a group just turned off says what that removes. */
-export const GroupTurnedOff = meta.story({
-  args: {
-    part: "formats",
-    data: changed(HD_VIEW, {
-      scores: { "br-disk": "-500", lq: "-500" },
-      excluded: [memberKey(UNWANTED.id, "extras")],
-    }),
-  },
+/** The user's own scores and choices in a group. */
+const CUSTOMIZED = {
+  part: "formats" as const,
+  data: changed(HD_VIEW, {
+    scores: { "br-disk": "-500", freeleech: "10" },
+    groups: CUSTOMIZED_GROUPS,
+  }),
+}
+
+/** Each choice in a group that differs from the guide says so; one reset undoes them all. */
+export const GroupCustomized = meta.story({
+  args: CUSTOMIZED,
   play: async () => {
-    const group = await checkbox(UNWANTED.name)
-    await userEvent.click(group)
-    await expect(group).toHaveAccessibleDescription(
-      "Removes 2 custom scores and 1 exclusion"
+    await expect(await checkbox("Extras")).toHaveAccessibleDescription(
+      "On in guide"
     )
+    await expect(await checkbox("Scene")).toHaveAccessibleDescription(
+      "Off in guide"
+    )
+    await expect(await button(`Reset to guide: ${UNWANTED.name}`)).toBeVisible()
+  },
+})
+
+/** Removing a group asks first when the user's own scores or choices go with it. */
+export const GroupRemoveConfirm = meta.story({
+  args: CUSTOMIZED,
+  play: async () => {
+    await userEvent.click(await button(`Remove ${UNWANTED.name}`))
+    const dialog = await shown(screen.findByRole("alertdialog"))
+    await expect(dialog).toHaveTextContent(
+      "Also removes 1 custom score and your choices in this group."
+    )
+  },
+})
+
+/** The panel that adds groups to this profile, with what the instance already has first. */
+export const AddGroups = meta.story({
+  args: { part: "formats" },
+  play: async () => {
+    await userEvent.click(await button("Add groups"))
+    const panel = within(await shown(screen.findByRole("dialog")))
     await expect(
-      screen.queryByRole("textbox", { name: "BR-DISK score" })
-    ).toBeNull()
+      panel.getByRole("checkbox", { name: UNWANTED.name })
+    ).toBeDisabled()
+    await expect(
+      within(
+        panel.getByRole("list", { name: "More from the guide" })
+      ).getAllByRole("listitem")[0]
+    ).toHaveTextContent("Suggested")
   },
 })
 

@@ -98,13 +98,11 @@ const members = (names: string[], flags: Flags = {}) =>
 const group = (
   id: string,
   name: string,
-  onByDefault: boolean,
   suggested: ProfileRef[],
   groupMembers: GroupMember[]
 ): GuideGroup => ({
   id,
   name,
-  onByDefault,
   members: groupMembers,
   suggestedProfiles: suggested.map((p) => p.id),
 })
@@ -112,7 +110,6 @@ const group = (
 export const UNWANTED = group(
   "unwanted",
   "[Unwanted] Unwanted Formats",
-  true,
   [HD, UHD],
   [
     ...members(
@@ -138,7 +135,6 @@ export const UNWANTED = group(
 export const AUDIO = group(
   "audio",
   "[Audio] Audio Formats",
-  true,
   [UHD],
   [
     ...members(
@@ -167,7 +163,6 @@ export const AUDIO = group(
 export const MOVIE_VERSIONS = group(
   "movie-versions",
   "[Optional] Movie Versions",
-  false,
   [HD, UHD],
   members([
     "4K Remaster",
@@ -187,7 +182,6 @@ export const MOVIE_VERSIONS = group(
 export const STREAMING = group(
   "streaming",
   "[Streaming Services] General",
-  true,
   [HD, UHD],
   members(
     ["AMZN", "ATVP", "BCORE", "CRiT", "DSNP", "HMAX", "Hulu", "iT", "MA", "NF"],
@@ -198,7 +192,6 @@ export const STREAMING = group(
 export const AUDIO_CHANNELS = group(
   "audio-channels",
   "[Audio] Audio Channels",
-  false,
   [HD, UHD],
   members(["1.0 Mono", "2.0 Stereo", "5.1 Surround", "7.1 Surround"])
 )
@@ -206,7 +199,6 @@ export const AUDIO_CHANNELS = group(
 export const ANIME_STREAMING = group(
   "streaming-anime",
   "[Streaming Services] Anime",
-  false,
   [ANIME],
   members(["VRV"], { required: true, onByDefault: true })
 )

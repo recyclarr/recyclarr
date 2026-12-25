@@ -31,15 +31,20 @@ export type ProfileConfig = Partial<Record<NumberKey, string>> & {
   resetExcept: string
   /** Regular expressions, one per line. */
   resetExceptPatterns: string
-  /** IDs of the groups and custom formats that this profile uses. */
-  used: string[]
-  /** The group members this profile leaves out, as `memberKey`. */
-  excluded: string[]
-  /** The user's own scores by custom format, wherever the custom format comes from. */
+  /** IDs of the custom formats added individually. */
+  formats: string[]
+  groups: GroupChoice[]
+  /**
+   * The user's own scores by custom format, wherever the custom format comes from. The score of one
+   * that is off in its group has no effect; it stays for when the user turns it on again.
+   */
   scores: Record<string, string>
   /** The profile's own sizes, which replace the guide's and the instance's. */
   sizes?: SizesConfig
 }
+
+/** A group this profile uses. `included` holds the members that are on, without the required ones. */
+export type GroupChoice = { id: string; included: string[] }
 
 /** The values of the guide profile this one is based on. */
 export type GuideProfile = Record<NumberKey, number> & {
@@ -58,12 +63,23 @@ export type ProfileFormat = {
   scores: Record<string, number>
 }
 
-/** A group in the instance with the custom formats it includes. */
-export type ProfileGroup = {
+/** Whether another profile uses the item, or it is in the instance unused. */
+type InInstance = { inInstance?: boolean }
+
+/**
+ * A guide group. A `required` custom format always comes with it; the guide turns on the ones that
+ * are `onByDefault` until the user changes them. `suggested` groups are the ones the guide means
+ * for this profile.
+ */
+export type ProfileGroup = InInstance & {
   id: string
   name: string
-  formats: (ProfileFormat & { required: boolean })[]
+  formats: (ProfileFormat & { required: boolean; onByDefault: boolean })[]
+  suggested?: boolean
 }
+
+/** A guide custom format that can be added individually. */
+export type SingleFormat = ProfileFormat & InInstance & { category?: string }
 
 /**
  * Where a profile's quality sizes come from. `shared`: every profile uses the instance's.
@@ -92,9 +108,11 @@ export type ProfileView = {
   /** Absent when the service's profiles have no language. */
   languages?: string[]
   scoreSets: string[]
+  /** Every group and custom format of the guide, used by this profile or not. */
   groups: ProfileGroup[]
+  formats: SingleFormat[]
+  /** What the guide profile brings. */
   guideFormats: ProfileFormat[]
-  individualFormats: ProfileFormat[]
   sizes: ProfileSizes
 }
 
@@ -105,8 +123,8 @@ export const EMPTY_PROFILE: ProfileConfig = {
   resetOthers: false,
   resetExcept: "",
   resetExceptPatterns: "",
-  used: [],
-  excluded: [],
+  formats: [],
+  groups: [],
   scores: {},
 }
 
@@ -135,9 +153,8 @@ export const NUMBER_FIELDS: Record<NumberKey, string> = {
   minScore: "formats:minScore",
 }
 export const scoreField = (formatId: string) => `formats:score:${formatId}`
-
-export const memberKey = (groupId: string, formatId: string) =>
-  `${groupId}/${formatId}`
+export const formatField = (formatId: string) => `formats:single:${formatId}`
+export const groupField = (groupId: string) => `formats:group:${groupId}`
 
 export const profileName = ({ config, guide }: ProfileView) =>
   config.name ?? guide?.name ?? ""
@@ -256,22 +273,76 @@ export function guideScore(
   return format.scores[set] ?? format.scores[DEFAULT_SCORE_SET]
 }
 
-/** Whether a custom format gets into the profile in any way. */
-export function usesFormat(
+// Custom formats
+
+/** The members of a group that the guide turns on and the user can turn off. */
+export const guideChoice = (group: ProfileGroup) =>
+  group.formats.filter((f) => f.onByDefault && !f.required).map((f) => f.id)
+
+/** The names of the groups through which a custom format gets into the profile. */
+export const groupsWith = (
   view: ProfileView,
-  { used, excluded }: ProfileConfig,
+  config: ProfileConfig,
   id: string
-) {
-  return (
-    view.guideFormats.some((f) => f.id === id) ||
-    view.individualFormats.some((f) => f.id === id && used.includes(id)) ||
-    view.groups.some(
-      (group) =>
-        used.includes(group.id) &&
-        !excluded.includes(memberKey(group.id, id)) &&
-        group.formats.some((f) => f.id === id)
-    )
-  )
+) =>
+  view.groups
+    .filter((group) => {
+      const choice = config.groups.find((c) => c.id === group.id)
+      const member = group.formats.find((f) => f.id === id)
+      return (
+        choice && member && (member.required || choice.included.includes(id))
+      )
+    })
+    .map((group) => group.name)
+
+/** Whether a custom format gets into the profile in any way. */
+export const usesFormat = (
+  view: ProfileView,
+  config: ProfileConfig,
+  id: string
+) =>
+  view.guideFormats.some((f) => f.id === id) ||
+  config.formats.includes(id) ||
+  groupsWith(view, config, id).length > 0
+
+/** `config` with groups added as the guide has them, whatever other profiles changed. */
+export const withGroups = (
+  view: ProfileView,
+  config: ProfileConfig,
+  ids: string[]
+): ProfileConfig => ({
+  ...config,
+  // The guide's order, so removing a group and adding it again changes nothing
+  groups: view.groups.flatMap((group) => {
+    const current = config.groups.find((c) => c.id === group.id)
+    if (current) return [current]
+    return ids.includes(group.id)
+      ? [{ id: group.id, included: guideChoice(group) }]
+      : []
+  }),
+})
+
+/** `config` without a group or an individual custom format, and without the scores nothing uses. */
+export function without(
+  view: ProfileView,
+  config: ProfileConfig,
+  id: string
+): ProfileConfig {
+  const next = {
+    ...config,
+    formats: config.formats.filter((f) => f !== id),
+    groups: config.groups.filter((g) => g.id !== id),
+  }
+  const group = view.groups.find((g) => g.id === id)
+  const removed = [id, ...(group?.formats.map((f) => f.id) ?? [])]
+  const lost = (format: string) =>
+    removed.includes(format) && !usesFormat(view, next, format)
+  return {
+    ...next,
+    scores: Object.fromEntries(
+      Object.entries(config.scores).filter(([format]) => !lost(format))
+    ),
+  }
 }
 
 // Checks

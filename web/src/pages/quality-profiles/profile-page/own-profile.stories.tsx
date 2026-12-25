@@ -7,9 +7,8 @@ import preview from "../../../../.storybook/preview"
 import { EMPTY_PROFILE } from "../profile-model"
 import { ProfilePage } from "../profile-page"
 import { OWN_SONARR_VIEW, OWN_VIEW } from "../sample-profiles"
-import { checkbox, field, PROFILE_PAGE, select } from "./story-setup"
+import { button, checkbox, field, PROFILE_PAGE, select } from "./story-setup"
 
-// Custom Formats is left out: it looks the same as in a guide profile
 const meta = preview.meta({
   component: ProfilePage,
   ...PROFILE_PAGE,
@@ -47,6 +46,16 @@ export const Upgrades = meta.story({
     await expect(
       screen.queryByRole("button", { name: /^Reset to guide/ })
     ).toBeNull()
+  },
+})
+
+/** Nothing added yet: both Add buttons, and no section for a guide profile. */
+export const CustomFormats = meta.story({
+  args: { part: "formats" },
+  play: async () => {
+    await expect(await button("Add custom formats")).toBeVisible()
+    await expect(await button("Add groups")).toBeVisible()
+    await expect(screen.queryByText("From the guide profile")).toBeNull()
   },
 })
 

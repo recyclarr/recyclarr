@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { toast } from "sonner"
 
 import { ConfigForm } from "@/components/config-form"
@@ -9,11 +9,10 @@ import {
 } from "@/components/config-page"
 import { ListDetail, type ListDetailItem } from "@/components/list-detail"
 import { ResetToGuide } from "@/components/reset-to-guide"
-import { TextLink } from "@/components/text-link"
 import { useConfigForm, type SaveProblem } from "@/hooks/use-config-form"
 import { SERVICE_NAMES } from "@/lib/instance-display"
 
-import { FormatsPart } from "./formats-part"
+import { FormatPickers, FormatsPart, type Adding } from "./formats-part"
 import {
   partOf,
   PARTS,
@@ -33,7 +32,7 @@ import {
 import { NOT_MANAGED, update, type ProfileEditor } from "./setting-fields"
 
 /** Addresses of the instance's other pages, which some parts lead to. */
-type Links = { customFormats: string; qualitySizes: string }
+type Links = { qualitySizes: string }
 
 /** Who decides the quality list, when that is not the guide. */
 function qualitiesLine({ view, form, readOnly }: ProfileEditor) {
@@ -47,7 +46,8 @@ function qualitiesLine({ view, form, readOnly }: ProfileEditor) {
 
 function partItems(
   editor: ProfileEditor,
-  links: Links
+  links: Links,
+  onAdd: (adding: Adding) => void
 ): Record<PartKey, Pick<ListDetailItem, "line" | "content">> {
   const { view, form, readOnly } = editor
   const line = qualitiesLine(editor)
@@ -72,16 +72,7 @@ function partItems(
     },
     upgrades: { content: <UpgradesPart editor={editor} /> },
     formats: {
-      content: (
-        <FormatsPart
-          editor={editor}
-          emptyAction={
-            <TextLink to={links.customFormats} className="self-start">
-              Add custom formats
-            </TextLink>
-          }
-        />
-      ),
+      content: <FormatsPart editor={editor} onAdd={onAdd} />,
     },
     sizes: {
       content: (
@@ -128,7 +119,8 @@ function Editor(
     readOnly,
     service: SERVICE_NAMES[instance.service],
   }
-  const items = partItems(editor, props.links)
+  const [adding, setAdding] = useState<Adding>()
+  const items = partItems(editor, props.links, setAdding)
   const parts: ReactNode = (
     <ListDetail
       label="Profile settings"
@@ -147,9 +139,17 @@ function Editor(
   )
   if (readOnly) return parts
   return (
-    <ConfigForm title={name} form={form}>
-      {parts}
-    </ConfigForm>
+    <>
+      <ConfigForm title={name} form={form}>
+        {parts}
+      </ConfigForm>
+      <FormatPickers
+        editor={editor}
+        instance={instance.name}
+        adding={adding}
+        onAddingChange={setAdding}
+      />
+    </>
   )
 }
 

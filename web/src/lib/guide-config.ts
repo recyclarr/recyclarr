@@ -16,14 +16,10 @@ export type GroupMember = {
   onByDefault: boolean
 }
 
-/**
- * A guide group. One that is `onByDefault` applies without being added. `suggestedProfiles` are
- * the instance's profiles that the guide means it for.
- */
+/** A guide group. `suggestedProfiles` are the instance's profiles that the guide means it for. */
 export type GuideGroup = {
   id: string
   name: string
-  onByDefault: boolean
   members: GroupMember[]
   suggestedProfiles: string[]
 }
@@ -40,15 +36,6 @@ export function splitGuideName(name: string) {
 /** A count with its noun, such as "1 profile" or "3 profiles". */
 export const counted = (count: number, noun: string) =>
   `${count} ${noun}${count === 1 ? "" : "s"}`
-
-/** What a profile loses when it stops using an item, such as "Removes 2 custom scores". */
-export function lossText(scores: number, exclusions: number) {
-  const parts = [
-    ...(scores > 0 ? [counted(scores, "custom score")] : []),
-    ...(exclusions > 0 ? [counted(exclusions, "exclusion")] : []),
-  ]
-  return parts.length > 0 ? `Removes ${parts.join(" and ")}` : undefined
-}
 
 /** `ids` with one turned on or off, in the order of `all`, so undoing a change restores the list. */
 export function toggled(

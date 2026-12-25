@@ -1,15 +1,21 @@
 import { expect, screen, userEvent, waitFor, within } from "storybook/test"
 
-import { SONARR_V5 } from "@/lib/sample-config"
+import { SONARR_V5, UNWANTED } from "@/lib/sample-config"
 import { ready, refuses } from "@/lib/story-config"
 import { pickInSplit, SELECT_OPEN, shown } from "@/lib/story-queries"
 
 import preview from "../../../../.storybook/preview"
-import { EMPTY_PROFILE, NAME_FIELD, scoreField } from "../profile-model"
+import {
+  EMPTY_PROFILE,
+  groupField,
+  NAME_FIELD,
+  scoreField,
+} from "../profile-model"
 import { ProfilePage } from "../profile-page"
-import { FREELEECH, OWN_VIEW, WEB_VIEW } from "../sample-profiles"
+import { FREELEECH, HD_VIEW, OWN_VIEW, WEB_VIEW } from "../sample-profiles"
 import {
   button,
+  changed,
   checkbox,
   field,
   PROFILE_PAGE,
@@ -34,6 +40,15 @@ async function replace(name: string, text: string) {
   const input = await field(name)
   await userEvent.clear(input)
   await userEvent.type(input, text)
+}
+
+/** Adds one item through the panel that `opener` opens. */
+async function add(opener: string, name: string) {
+  await userEvent.click(await button(opener))
+  const panel = within(await shown(screen.findByRole("dialog")))
+  await userEvent.click(panel.getByRole("checkbox", { name }))
+  await userEvent.click(panel.getByRole("button", { name: "Add 1" }))
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
 }
 
 export const NameReset = meta.story({
@@ -106,15 +121,93 @@ export const OthersFirst = meta.story({
   },
 })
 
-/** One custom format of a group is left out; a required one cannot be. */
-export const MemberExcluded = meta.story({
+/** A group's custom formats turn on and off, except required ones; the reset undoes all of it. */
+export const GroupReset = meta.story({
   args: { part: "formats" },
   play: async () => {
     await userEvent.click(await checkbox("Extras"))
+    await userEvent.click(await checkbox("Scene"))
     await expect(
       screen.queryByRole("textbox", { name: "Extras score" })
     ).toBeNull()
+    await expect(await field("Scene score")).toBeVisible()
     await expect(await checkbox("AMZN")).toBeDisabled()
+    await userEvent.click(await button(`Reset to guide: ${UNWANTED.name}`))
+    await expect(await checkbox("Extras")).toBeChecked()
+    await expect(await checkbox("Scene")).not.toBeChecked()
+    await expect(await button("Save")).toBeDisabled()
+  },
+})
+
+/** Without own scores or choices, a group goes at once, and adding it again changes nothing. */
+export const GroupRemovedAndAdded = meta.story({
+  args: { part: "formats" },
+  play: async () => {
+    await userEvent.click(await button(`Remove ${UNWANTED.name}`))
+    await expect(screen.queryByRole("list", { name: UNWANTED.name })).toBeNull()
+    await add("Add groups", UNWANTED.name)
+    await expect(await checkbox("BR-DISK")).toBeChecked()
+    await expect(await button("Save")).toBeDisabled()
+  },
+})
+
+/** After the confirmation, the scores that nothing uses anymore go too, and only those. */
+export const RemoveConfirmed = meta.story({
+  args: {
+    part: "formats",
+    data: changed(HD_VIEW, {
+      scores: { "br-disk": "-500", lq: "-600" },
+      formats: ["br-disk"],
+    }),
+  },
+  play: async () => {
+    await userEvent.click(await button(`Remove ${UNWANTED.name}`))
+    const dialog = within(await shown(screen.findByRole("alertdialog")))
+    await expect(dialog.getByText("Also removes 1 custom score.")).toBeVisible()
+    await userEvent.click(dialog.getByRole("button", { name: "Remove" }))
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    await expect(await field("BR-DISK score")).toHaveValue("-500")
+    await add("Add groups", UNWANTED.name)
+    await expect(await field("LQ score")).toHaveValue("-10000")
+  },
+})
+
+/** The panel says when the profile already gets a custom format another way. */
+export const FormatAdded = meta.story({
+  args: { part: "formats" },
+  play: async () => {
+    await userEvent.click(await button("Add custom formats"))
+    const panel = within(await shown(screen.findByRole("dialog")))
+    await expect(panel.getByText("BR-DISK").closest("li")).toHaveTextContent(
+      `In ${UNWANTED.name}`
+    )
+    await userEvent.click(panel.getByRole("button", { name: "Close" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    await add("Add custom formats", "IMAX")
+    await expect(await field("IMAX score")).toBeVisible()
+  },
+})
+
+/** What the server refuses about a group shows under it, until the user removes the group. */
+export const GroupRefused = meta.story({
+  args: {
+    part: "formats",
+    onSave: refuses({
+      field: groupField(UNWANTED.id),
+      message: "The guide no longer has this group. Remove it.",
+    }),
+  },
+  play: async () => {
+    await replace("FreeLeech score", "10")
+    await save()
+    const remove = await button(`Remove ${UNWANTED.name}`)
+    await waitFor(() =>
+      expect(remove).toHaveAccessibleDescription(
+        /The guide no longer has this group. Remove it./
+      )
+    )
+    await userEvent.click(remove)
+    await expect(screen.queryByText(/no longer has this group/)).toBeNull()
   },
 })
 
