@@ -51,9 +51,10 @@ up.
   - One item the user acts on as a whole, such as an instance and its actions (`Card`). Cards of one
     kind form a grid that starts at one column and adds columns as the screen widens. The status
     badge takes the top right corner.
-  - One group of rows the user edits, on a page with several such groups (`RowCard`). There,
-    headings and space alone do not show where one group ends. A section heading sits above its
-    cards, never inside one.
+  - One table of rows the user edits, on a page with several such tables. There, headings and space
+    alone do not show where one table ends. Only the heading row is shaded, and no lines divide the
+    rows. A group's name is the first column heading; a section heading sits above its cards, never
+    inside one.
   - A page's empty state (Empty states).
 - Boxes never nest. A card, an alert, or a tinted row sits directly on the page, in the details
   under a row, or in a dialog or side panel, never inside another box.
@@ -81,8 +82,7 @@ Each page takes its shape from what the user comes to it for, never from a gener
   input stop at `max-w-lg` (512 pixels), and so do their section's heading and Add button. A table
   with more columns is only as wide as its columns need.
 - Inputs of the same kind, such as scores, line up in one column down the whole page, across
-  sections and cards. Icons that come and go keep their space, so nothing moves. On a narrow screen,
-  a row without a remove icon gives that space to its name.
+  sections and cards. Icons that come and go keep their space, so nothing moves.
 - A control never shares a line with text that can wrap, so it keeps its place at every width. An
   item's own action, such as "Go to instance", sits at the top right of the item's header, beside a
   column that holds the wrapping text. A control for a list, such as Collapse all, sits directly
@@ -268,7 +268,10 @@ Pages that edit an instance's configuration also follow these rules:
   (`ResetToDefault`). "Default" always means the guide's value. A value too long to show, such as a
   list, has the icon after the text above it, with "Reset to default".
 - A single checkbox has no reset icon, since clicking it again undoes the change. In a list that
-  resets as a whole, a checkbox that differs says "Default: on" or "Default: off".
+  resets as a whole, a checkbox that differs says "Default: on" or "Default: off". That reset also
+  brings back every other value the list shows, such as scores.
+- In a table, a "Default" column shows the guide's value without the word, only in rows the user
+  changed. On a narrow screen the column goes away, and "Default: -10000" sits under the name.
 - A setting that neither the guide nor the user sets reads "Not managed": Sonarr or Radarr keeps its
   own value.
 - Guide items are added in one kind of side panel (`PickerSheet`), with a search box and checkboxes

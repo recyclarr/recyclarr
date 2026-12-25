@@ -37,7 +37,7 @@ export const CustomFormats = meta.story({
   },
   play: async () => {
     await expect(await screen.findByText("recyclarr.yml")).toBeVisible()
-    const group = within(screen.getByRole("list", { name: UNWANTED.name }))
+    const group = within(screen.getByRole("table", { name: UNWANTED.name }))
     await expect(group.getByText("Scene")).toBeVisible()
     await expect(group.getByText("Extras")).toBeVisible()
     await expect(group.queryByText("Retags")).toBeNull()

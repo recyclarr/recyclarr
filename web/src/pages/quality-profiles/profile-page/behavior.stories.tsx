@@ -122,10 +122,14 @@ export const OthersFirst = meta.story({
   },
 })
 
-/** A group's custom formats turn on and off, except required ones; the reset undoes all of it. */
+/** A group's custom formats turn on and off, except required ones; the reset undoes that and scores. */
 export const GroupReset = meta.story({
   args: { part: "formats" },
   play: async () => {
+    await replace("BR-DISK score", "-500")
+    await expect(
+      await button(`Reset ${UNWANTED.name} to default`)
+    ).toBeVisible()
     await userEvent.click(await checkbox("Extras"))
     await userEvent.click(await checkbox("Scene"))
     await expect(
@@ -134,6 +138,7 @@ export const GroupReset = meta.story({
     await expect(await field("Scene score")).toBeVisible()
     await expect(await checkbox("AMZN")).toBeDisabled()
     await userEvent.click(await button(`Reset ${UNWANTED.name} to default`))
+    await expect(await field("BR-DISK score")).toHaveValue("-10000")
     await expect(await checkbox("Extras")).toBeChecked()
     await expect(await checkbox("Scene")).not.toBeChecked()
     await expect(await button("Save")).toBeDisabled()
@@ -145,7 +150,9 @@ export const GroupRemovedAndAdded = meta.story({
   args: { part: "formats" },
   play: async () => {
     await userEvent.click(await button(`Remove ${UNWANTED.name}`))
-    await expect(screen.queryByRole("list", { name: UNWANTED.name })).toBeNull()
+    await expect(
+      screen.queryByRole("table", { name: UNWANTED.name })
+    ).toBeNull()
     await add("Add groups", UNWANTED.name)
     await expect(await checkbox("BR-DISK")).toBeChecked()
     await expect(await button("Save")).toBeDisabled()

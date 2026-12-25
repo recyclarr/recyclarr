@@ -107,7 +107,9 @@ export const GroupCustomized = meta.story({
     await expect(await checkbox("Scene")).toHaveAccessibleDescription(
       "Default: off"
     )
-    await expect(screen.getByText("Default: -10000")).toBeVisible()
+    await expect(
+      screen.getByRole("row", { name: /BR-DISK/ })
+    ).toHaveTextContent("-10000")
     await expect(
       await button(`Reset ${UNWANTED.name} to default`)
     ).toBeVisible()

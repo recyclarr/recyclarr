@@ -4,7 +4,8 @@ import { cn } from "cn"
 /**
  * Shows rows of data with the same columns, for values users compare down many rows, such as
  * sizes or scores; other lists are rows (UX rules, Lists). Right-align number columns and use
- * `tabular-nums` so digits line up. The table sits on the page, never inside a `Card`.
+ * `tabular-nums` so digits line up. The table sits on the page; only one of several tables the user
+ * edits sits in a `Card` (UX rules, Page layout).
  */
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
