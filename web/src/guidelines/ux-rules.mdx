@@ -122,7 +122,10 @@ Each page takes its shape from what the user comes to it for, never from a gener
   or more sections, Collapse all sits directly above them; there is no Expand all.
 - A search box (`SearchInput`) sits directly above the list it filters. Each result shows why it
   matched, with the matching text highlighted (`SearchMatch`). When the match is in something the
-  row does not usually show, the row adds it.
+  row does not usually show, the row adds it. A search matches and highlights names only, never the
+  page's own words, such as "Added individually".
+- When a row's second line mixes names of different kinds, a label says which is which, and middle
+  dots join the kinds: "Group: Audio · Profiles: Anime, Movies · Added individually".
 - A list ordered by time groups its rows under day headings ("Today", "Yesterday", "Mon 14 Dec"),
   and each row shows its clock time.
 - Two or more messages of the same kind about different items, such as custom formats that already

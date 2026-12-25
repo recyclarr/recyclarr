@@ -113,9 +113,14 @@ async function saveChange(context: PlayContext) {
 /** Each row says where its custom format comes from: by itself, a group, or a guide profile. */
 export const Default = meta.story({
   play: async (context) => {
-    await expect(await button(context, /^3D/)).toHaveTextContent(UNWANTED.name)
+    await expect(await button(context, /^3D/)).toHaveTextContent(
+      `Group: ${UNWANTED.name}`
+    )
     await expect(await button(context, /^FreeLeech/)).toHaveTextContent(
       "Added individually"
+    )
+    await expect(await button(context, /^WEB Tier 01/)).toHaveTextContent(
+      `Profiles: ${HD.name}, ${UHD.name}`
     )
     await expect(await button(context, /^IMAX/)).toHaveTextContent("Unused")
     await expect(await button(context, "Save")).toBeDisabled()
@@ -127,7 +132,7 @@ export const UsedBy = meta.story({
   play: async (context) => {
     const panel = await openRow(context, /^BR-DISK/)
     await expect(
-      panel.getByText(`${UNWANTED.name}, Added individually`)
+      panel.getByText(`Group: ${UNWANTED.name} · Added individually`)
     ).toBeVisible()
     const profiles = within(
       panel.getByRole("list", { name: "Used by profiles" })
@@ -195,13 +200,48 @@ export const SearchedCutLine = meta.story({
   },
 })
 
+/** The page's own words, such as "Group" and "Added individually", are never search results. */
 export const NoMatches = meta.story({
   tags: ["behavior"],
   play: async (context) => {
-    await fill(await page(context).findByRole("searchbox"), "nothing")
-    await expect(
-      page(context).getByText('No custom formats match "nothing"')
-    ).toBeVisible()
+    const search = await page(context).findByRole("searchbox")
+    // "group" alone is part of some names, such as "Bad Dual Groups"
+    for (const term of ["group:", "profile", "individually", "unused"]) {
+      await fill(search, term)
+      await expect(
+        page(context).getByText(`No custom formats match "${term}"`)
+      ).toBeVisible()
+    }
+  },
+})
+
+/** Only names are highlighted, also where the page's own words contain the search. */
+export const SearchedOwnWords = meta.story({
+  tags: ["behavior"],
+  args: {
+    data: ready({
+      ...VIEW,
+      used: [
+        {
+          id: "groupies",
+          name: "Groupies",
+          usedBy: [
+            {
+              profile: HD.name,
+              href: "/",
+              sources: [{ kind: "group", name: UNWANTED.name }],
+            },
+          ],
+        },
+      ],
+    }),
+  },
+  play: async (context) => {
+    await fill(await page(context).findByRole("searchbox"), "group")
+    const row = await button(context, /^Groupies/)
+    await expect(row).toHaveTextContent(`Group: ${UNWANTED.name}`)
+    const marks = [...row.querySelectorAll("mark")].map((m) => m.textContent)
+    await expect(marks).toEqual(["Group"])
   },
 })
 

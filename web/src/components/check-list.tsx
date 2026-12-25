@@ -1,4 +1,4 @@
-import { useId } from "react"
+import { useId, type ReactNode } from "react"
 
 import { cn } from "cn"
 
@@ -20,10 +20,11 @@ export type CheckItem = {
 /**
  * Names the user turns on or off, such as the custom formats to add. `heading` names the list;
  * `headingHidden` leaves it to screen readers where a title above the list already shows it. `search`
- * is what the user searched for, highlighted in the heading and the names.
+ * is what the user searched for, highlighted in the names. A heading that the search also matches
+ * brings its own `SearchMatch`.
  */
 export function CheckList(props: {
-  heading: string
+  heading: ReactNode
   headingHidden?: boolean
   /** 4 under a title of its own. */
   headingLevel?: 3 | 4
@@ -40,10 +41,7 @@ export function CheckList(props: {
         id={listId}
         className={cn("font-medium", props.headingHidden && "sr-only")}
       >
-        <SearchMatch
-          text={props.heading}
-          term={props.headingHidden ? undefined : search}
-        />
+        {props.heading}
       </Heading>
       <ul aria-labelledby={listId} className="flex flex-col">
         {props.items.map((item) => {

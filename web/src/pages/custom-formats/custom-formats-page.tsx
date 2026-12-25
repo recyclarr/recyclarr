@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { Fragment, useId, useState } from "react"
 import { Plus } from "lucide-react"
 import { toast } from "sonner"
 
@@ -36,11 +36,13 @@ import {
   formatField,
   foundProfiles,
   instanceFormats,
+  instanceParts,
   matches,
-  sourcesLine,
-  sourceText,
+  profileParts,
   type CustomFormatsConfig,
   type CustomFormatsView,
+  type Names,
+  type SourcePart,
   type UsedFormat,
 } from "./custom-formats-model"
 
@@ -68,16 +70,42 @@ function NothingYet(props: { onAdd?: () => void }) {
   )
 }
 
+function NameList(props: { names: Names; search?: string }) {
+  const { shown, more } = props.names
+  return (
+    <>
+      <SearchMatch text={shown.join(", ")} term={props.search} />
+      {more > 0 && `, and ${more} more`}
+    </>
+  )
+}
+
+/** The ways a custom format comes in, such as "Group: Audio · Added individually". */
+function SourceLine(props: { parts: SourcePart[]; search?: string }) {
+  return props.parts.map(({ label, names }, i) => (
+    <Fragment key={label}>
+      {/* The dot stays at the end of a line that wraps */}
+      {i > 0 && "\u00a0· "}
+      {label}
+      {names && (
+        <>
+          : <NameList names={names} search={props.search} />
+        </>
+      )}
+    </Fragment>
+  ))
+}
+
 /** Where a custom format comes from, and why the search found it. */
 function FormatLine(props: { format: UsedFormat; search: string }) {
   const { format, search } = props
   const profiles = foundProfiles(format, search)
   return (
     <>
-      <SearchMatch text={sourcesLine(format, search)} term={search} />
+      <SourceLine parts={instanceParts(format, search)} search={search} />
       {profiles && (
         <span className="block">
-          <SearchMatch text={profiles} term={search} />
+          Used by <NameList names={profiles} search={search} />
         </span>
       )}
     </>
@@ -207,7 +235,7 @@ function FormatPanel(props: {
                 <ListRowLink
                   to={href}
                   name={profile}
-                  line={sources.map(sourceText).join(", ")}
+                  line={<SourceLine parts={profileParts(sources)} />}
                 />
               </li>
             ))}

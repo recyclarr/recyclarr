@@ -31,13 +31,37 @@ export type CustomFormatsView = {
 
 export const formatField = (id: string) => `format:${id}`
 
-const INDIVIDUAL = "Added individually"
+/** Names that a search can match; `more` counts the ones left out to keep the line short. */
+export type Names = { shown: string[]; more: number }
 
-/** One profile's sources in words; the profile is already named beside them. */
-export const sourceText = (source: Source) => {
-  if (source.kind === "individual") return INDIVIDUAL
-  return source.kind === "group" ? source.name : "From the guide-backed profile"
+/**
+ * One way a custom format comes in. The label is the page's own words, so a search never matches
+ * or highlights it.
+ */
+export type SourcePart = { label: string; names?: Names }
+
+const INDIVIDUAL: SourcePart = { label: "Added individually" }
+
+const named = (label: string, { shown, more }: Names): SourcePart[] => {
+  if (shown.length === 0) return []
+  const one = shown.length + more === 1
+  return [{ label: one ? label : `${label}s`, names: { shown, more } }]
 }
+
+const groupNames = (sources: Source[]) =>
+  sources.flatMap((s) => (s.kind === "group" ? [s.name] : []))
+
+const has = (sources: Source[], kind: Source["kind"]) =>
+  sources.some((s) => s.kind === kind)
+
+/** How a custom format gets into one profile, which is already named beside it. */
+export const profileParts = (sources: Source[]): SourcePart[] => [
+  ...named("Group", { shown: groupNames(sources), more: 0 }),
+  ...(has(sources, "guideProfile")
+    ? [{ label: "From the guide-backed profile" }]
+    : []),
+  ...(has(sources, "individual") ? [INDIVIDUAL] : []),
+]
 
 /** Every custom format in the instance, in the order of their names. */
 export function instanceFormats(
@@ -55,45 +79,54 @@ export function instanceFormats(
 const includes = (text: string, term: string) =>
   text.toLowerCase().includes(term.trim().toLowerCase())
 
+/** The groups that bring a custom format, and the guide-backed profiles that do so themselves. */
+const sourceNames = ({ usedBy }: UsedFormat) => ({
+  groups: usedBy.flatMap((use) => groupNames(use.sources)),
+  profiles: usedBy
+    .filter((use) => has(use.sources, "guideProfile"))
+    .map((use) => use.profile),
+})
+
 /** Whether a search finds a custom format: by its name, its groups, or the profiles that use it. */
 export const matches = (format: UsedFormat, term: string) =>
   [
     format.name,
-    ...format.usedBy.flatMap((use) => [
-      use.profile,
-      ...use.sources.map((s) => (s.kind === "group" ? s.name : "")),
-    ]),
-  ].some((text) => includes(text, term))
+    ...sourceNames(format).groups,
+    ...format.usedBy.map((use) => use.profile),
+  ].some((name) => includes(name, term))
 
 const MOST_NAMES = 2
 
-function shortList(names: string[]) {
-  const more = names.length - MOST_NAMES
-  const shown = names.slice(0, MOST_NAMES).join(", ")
-  return more > 0 ? `${shown}, and ${more} more` : shown
+/** Each name once, cut when there are many, with the ones the search found first. */
+function shortList(names: string[], term: string): Names {
+  const found = (name: string) => Number(includes(name, term))
+  const all = [...new Set(names)].sort((a, b) => found(b) - found(a))
+  return {
+    shown: all.slice(0, MOST_NAMES),
+    more: Math.max(0, all.length - MOST_NAMES),
+  }
 }
 
-/**
- * Where a custom format comes from in the whole instance: each group and guide profile once, by
- * name. A long line is cut, with the sources the search found first, so a match shows why.
- */
-export function sourcesLine({ usedBy }: UsedFormat, term: string) {
-  if (usedBy.length === 0) return "Unused"
-  const names = new Set(
-    usedBy.flatMap((use) =>
-      use.sources.map((s) =>
-        s.kind === "guideProfile" ? use.profile : sourceText(s)
-      )
-    )
-  )
-  const found = (name: string) => Number(term !== "" && includes(name, term))
-  return shortList([...names].sort((a, b) => found(b) - found(a)))
+/** Where a custom format comes from in the whole instance. */
+export function instanceParts(format: UsedFormat, term: string): SourcePart[] {
+  if (format.usedBy.length === 0) return [{ label: "Unused" }]
+  const { groups, profiles } = sourceNames(format)
+  const individual = format.usedBy.some((u) => has(u.sources, "individual"))
+  return [
+    ...named("Group", shortList(groups, term)),
+    ...named("Profile", shortList(profiles, term)),
+    ...(individual ? [INDIVIDUAL] : []),
+  ]
 }
 
 /** The profiles a search found, when nothing else in the row shows why the row is a result. */
 export function foundProfiles(format: UsedFormat, term: string) {
-  const shown = [format.name, sourcesLine(format, term)]
-  if (shown.some((text) => includes(text, term))) return undefined
+  const { groups, profiles } = sourceNames(format)
+  const shown = [format.name, ...groups, ...profiles]
+  if (shown.some((name) => includes(name, term))) return undefined
   const names = format.usedBy.map((use) => use.profile)
-  return `Used by ${shortList(names.filter((name) => includes(name, term)))}`
+  return shortList(
+    names.filter((name) => includes(name, term)),
+    term
+  )
 }

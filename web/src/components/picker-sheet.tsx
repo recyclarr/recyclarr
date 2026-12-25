@@ -4,6 +4,7 @@ import { LoaderCircle } from "lucide-react"
 import { CheckList, type CheckItem } from "./check-list"
 import { MessageAlert } from "./message-alert"
 import { SearchInput } from "./search-input"
+import { SearchMatch } from "./search-match"
 import { SidePanel } from "./side-panel"
 import { Button } from "./ui/button"
 import { Skeleton } from "./ui/skeleton"
@@ -85,7 +86,14 @@ function Items(props: ResultsProps & { title?: string }) {
   const list = (heading: string, some: PickerItem[]) => (
     <CheckList
       key={heading}
-      heading={heading}
+      heading={
+        // The search matches the guide's categories, not the panel's own words
+        heading === title || heading === OTHER ? (
+          heading
+        ) : (
+          <SearchMatch text={heading} term={props.search} />
+        )
+      }
       headingHidden={heading === title}
       headingLevel={title ? 4 : 3}
       search={props.search}
