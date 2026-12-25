@@ -99,6 +99,10 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.5rem;
+  /* The only heights of buttons and fields (UX rules, Control sizes) */
+  --control: 2.5rem;
+  --control-sm: 2rem;
+  --control-xs: 1.5rem;
   --sidebar: oklch(1 0 0);
   --sidebar-foreground: oklch(0.2 0.02 250);
   --sidebar-primary: var(--primary);
@@ -107,6 +111,15 @@
   --sidebar-accent-foreground: oklch(0.2 0.02 250);
   --sidebar-border: oklch(0.9 0.01 240);
   --sidebar-ring: oklch(0.72 0.06 165);
+}
+
+/* 44 pixels on touch screens (UX rules, Control sizes) */
+@media (any-pointer: coarse) {
+  :root {
+    --control: 2.75rem;
+    --control-sm: 2.75rem;
+    --control-xs: 2.75rem;
+  }
 }
 
 .dark {

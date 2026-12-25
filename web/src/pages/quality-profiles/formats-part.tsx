@@ -141,6 +141,8 @@ const changedScore = (editor: ProfileEditor, format: ProfileFormat) =>
     : undefined
 
 const CELL = "px-0 py-1 align-top whitespace-normal first:pl-2.5 last:pr-1"
+/** A cell of plain text, which sits level with the text of a score field in the same row. */
+const TEXT_CELL = "pt-2.5 any-pointer-coarse:pt-4"
 const HEAD =
   "h-auto px-0 py-1 align-middle text-xs text-muted-foreground first:pl-2.5 last:pr-1"
 
@@ -208,7 +210,8 @@ function ScoreCells(
       <TableCell
         className={cn(
           CELL,
-          "hidden pt-2.5 text-right text-muted-foreground tabular-nums sm:table-cell"
+          TEXT_CELL,
+          "hidden text-right text-muted-foreground tabular-nums sm:table-cell"
         )}
       >
         {props.changedFrom}
@@ -218,7 +221,8 @@ function ScoreCells(
           colSpan={readOnly ? 1 : 3}
           className={cn(
             CELL,
-            "h-10 pt-2.5 text-right text-muted-foreground last:pr-2.5"
+            TEXT_CELL,
+            "h-10 text-right text-muted-foreground last:pr-2.5 any-pointer-coarse:h-13"
           )}
         >
           {readOnly && "Off"}
@@ -255,7 +259,7 @@ function ScoreField(props: PartProps & { format: ProfileFormat }) {
   if (readOnly) {
     return (
       <TableCell
-        className={cn(CELL, "pt-2.5 text-right tabular-nums last:pr-2.5")}
+        className={cn(CELL, TEXT_CELL, "text-right tabular-nums last:pr-2.5")}
       >
         {text || NO_SCORE}
       </TableCell>
@@ -265,7 +269,8 @@ function ScoreField(props: PartProps & { format: ProfileFormat }) {
     <>
       <TableCell className={cn(CELL, "pl-2")}>
         <NumberInput
-          className="w-full text-right tabular-nums"
+          size="sm"
+          className="text-right tabular-nums"
           aria-label={`${format.name} score`}
           aria-invalid={error ? true : undefined}
           aria-describedby={error && id}
@@ -295,7 +300,8 @@ function ScoreField(props: PartProps & { format: ProfileFormat }) {
 }
 
 /** The first cell of a row: the name, then what is worth knowing about it. */
-const NAME = "flex min-w-0 flex-wrap items-baseline gap-x-3 py-1.5"
+const NAME =
+  "flex min-w-0 flex-wrap items-baseline gap-x-3 py-1.5 any-pointer-coarse:py-3"
 
 /** The problem the server found with an item that the profile uses. */
 function ItemError(props: { id: string; error?: string }) {
@@ -364,7 +370,7 @@ function MemberRow(
           {!editor.readOnly && (
             <Checkbox
               id={id}
-              className="mt-2"
+              className="mt-2 any-pointer-coarse:mt-3.5"
               checked={on}
               disabled={member.required}
               onCheckedChange={(checked) => props.onToggle(checked === true)}
@@ -428,7 +434,7 @@ function Group(
       readOnly={readOnly}
       title={
         <>
-          <span className="flex min-h-8 items-center gap-1">
+          <span className="flex min-h-(--control-sm) items-center gap-1">
             <h4 className="min-w-0 text-sm leading-snug font-semibold wrap-anywhere text-foreground">
               {group.name}
             </h4>
@@ -449,7 +455,6 @@ function Group(
             type="button"
             variant="outline"
             size="sm"
-            className="any-pointer-coarse:h-11"
             aria-label={`Remove ${group.name}`}
             onClick={props.onRemove}
             aria-invalid={error ? true : undefined}
@@ -496,7 +501,7 @@ function Section(props: {
       aria-labelledby={id}
       className="flex max-w-lg flex-col gap-2 text-sm"
     >
-      <div className="flex min-h-8 items-center gap-4">
+      <div className="flex min-h-(--control-sm) items-center gap-4">
         <h3
           id={id}
           className="min-w-0 flex-1 font-heading text-base font-semibold"
@@ -508,7 +513,6 @@ function Section(props: {
             type="button"
             variant="outline"
             size="sm"
-            className="any-pointer-coarse:h-11"
             aria-label={props.addLabel}
             onClick={props.onAdd}
           >

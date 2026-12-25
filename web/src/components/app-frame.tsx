@@ -49,7 +49,6 @@ function UserFooter({ user }: { user: SignedInUser }) {
       </p>
       <Button
         variant="outline"
-        size="lg"
         disabled={user.signingOut}
         onClick={user.onSignOut}
       >
@@ -85,7 +84,7 @@ function Brand(props: { home: string }) {
     <Link
       to={props.home}
       onClick={() => setOpenMobile(false)}
-      className="-m-1 flex w-fit items-center gap-2 rounded-md p-1 font-heading text-lg font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="-m-1 flex w-fit items-center gap-2 rounded-md p-1 font-heading text-lg font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring/50 any-pointer-coarse:-my-2 any-pointer-coarse:py-2"
     >
       <img src={logo} alt="" className="size-7" />
       Recyclarr
@@ -190,7 +189,7 @@ export function AppFrame(props: {
         <SidebarInset className="min-w-0">
           <header className="flex h-14 items-center gap-2 border-b px-4 md:hidden">
             {/* A 44px tap target; the negative margin lines the icon up with the page content */}
-            <SidebarTrigger className="-ml-2.5 size-11 [&_svg:not([class*='size-'])]:size-6" />
+            <SidebarTrigger className="-ml-2 size-(--control) any-pointer-coarse:-ml-2.5 [&_svg:not([class*='size-'])]:size-6" />
             <Brand home={props.home} />
           </header>
           <div className="flex-1 px-4 py-6 md:px-8">

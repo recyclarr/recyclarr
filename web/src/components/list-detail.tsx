@@ -98,10 +98,7 @@ function ItemSelect({ label, items, shown, onPick }: PickerProps) {
   return (
     <div className="border-b pb-4 @3xl:hidden">
       <Select value={shown.key} onValueChange={onPick}>
-        <SelectTrigger
-          aria-label={label}
-          className="w-full text-left data-[size=default]:h-11"
-        >
+        <SelectTrigger aria-label={label} className="w-full text-left">
           <SelectValue>
             <ItemSummary item={shown} />
           </SelectValue>

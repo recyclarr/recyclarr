@@ -171,6 +171,7 @@ function SizeInput(props: {
       <NumberInput
         id={id}
         decimal
+        size="sm"
         className={cn(
           "text-right tabular-nums",
           props.replaced !== undefined && "border-primary"
@@ -215,8 +216,8 @@ function SizeRow(props: {
   return (
     <li className="flex flex-col gap-2 py-3 @xl:py-1.5">
       <div className="grid grid-cols-3 items-start gap-2 @xl:flex">
-        <div className="col-span-3 flex min-h-8 items-center justify-between gap-2 @xl:contents">
-          <span className="min-w-0 flex-1 truncate text-sm font-medium @xl:leading-8">
+        <div className="col-span-3 flex min-h-(--control-sm) items-center justify-between gap-2 @xl:contents">
+          <span className="min-w-0 flex-1 truncate text-sm font-medium @xl:leading-(--control-sm)">
             {quality}
           </span>
           <div className="@xl:order-last">
@@ -236,7 +237,7 @@ function SizeRow(props: {
               <span className="text-xs leading-none @xl:sr-only">
                 {COLUMN_NAMES[column]}
               </span>
-              <span className="px-2.5 py-1.5 text-right tabular-nums">
+              <span className="px-2.5 text-right leading-(--control-sm) tabular-nums">
                 {texts[column]}
               </span>
             </div>
@@ -297,7 +298,7 @@ function EditableSizes(
             {COLUMN_NAMES[c]}
           </span>
         ))}
-        <span className="w-8 any-pointer-coarse:w-11" />
+        <span className="w-(--control-sm)" />
       </div>
       <ul className="flex flex-col divide-y @xl:divide-y-0">
         {sizes.map((guide) => (

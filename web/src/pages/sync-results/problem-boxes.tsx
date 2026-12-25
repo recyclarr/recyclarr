@@ -49,7 +49,7 @@ function OutcomeListPanel(props: { list: OutcomeList }) {
       </SheetTrigger>
       <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
         {/* Right padding keeps a wrapping title clear of the close button */}
-        <SheetHeader className="pr-12">
+        <SheetHeader className="pr-14">
           <SheetTitle>{list.title}</SheetTitle>
           <SheetDescription>{list.description}</SheetDescription>
         </SheetHeader>

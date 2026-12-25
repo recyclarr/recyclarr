@@ -6,21 +6,26 @@ import { Lock } from "lucide-react"
  * A one-line text field. Always pair it with a `Label` linked by `htmlFor` and `id`. For an
  * invalid value, set `aria-invalid` and show the error text under the field with
  * `text-destructive`. A `readOnly` field shows a faded lock at its right end; screen readers
- * announce read-only from the attribute itself, so the lock is hidden from them.
+ * announce read-only from the attribute itself, so the lock is hidden from them. Use `size` "sm"
+ * in the rows of a table or list; the default is for a field with its label above it.
  */
 function Input({
   className,
   type,
   readOnly,
+  size = "default",
   ...props
-}: React.ComponentProps<"input">) {
+}: Omit<React.ComponentProps<"input">, "size"> & {
+  size?: "default" | "sm"
+}) {
   const input = (
     <input
       type={type}
       readOnly={readOnly}
       data-slot="input"
       className={cn(
-        "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground read-only:cursor-default read-only:border-transparent read-only:bg-muted read-only:pr-8 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:read-only:bg-muted dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
+        size === "sm" ? "h-(--control-sm) px-2.5" : "h-(--control) px-3",
+        "w-full min-w-0 rounded-lg border border-input bg-transparent py-1 text-base transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground read-only:cursor-default read-only:border-transparent read-only:bg-muted read-only:pr-8 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30 dark:read-only:bg-muted dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40",
         className
       )}
       {...props}

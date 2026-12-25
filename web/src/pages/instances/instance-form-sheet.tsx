@@ -16,6 +16,7 @@ import {
 } from "@/api/generated/recyclarr"
 import { MessageAlert, type AlertLine } from "@/components/message-alert"
 import { Button } from "@/components/ui/button"
+import { ButtonPair } from "@/components/ui/button-pair"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -427,35 +428,32 @@ function InstanceForm({ instance, takenNames, onSaved }: InstanceFormProps) {
             onDismiss={write.reset}
           />
         )}
-        {/* One row when the panel fits all three buttons; otherwise Test connection spans the
-            top and Cancel and Save share the row below */}
-        <div className="@container">
-          <div className="flex flex-col gap-2 @xs:flex-row">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={test.isPending}
-              onClick={runTest}
-            >
-              {test.isPending ? (
-                <LoaderCircle className="animate-spin" />
-              ) : (
-                <PlugZap />
-              )}
-              {test.isPending ? "Testing connection" : "Test connection"}
-            </Button>
-            <div className="grid grid-cols-2 gap-2 @xs:ml-auto @xs:flex">
-              <SheetClose asChild>
-                <Button type="button" variant="outline">
-                  Cancel
-                </Button>
-              </SheetClose>
-              <Button type="submit" disabled={write.isPending}>
-                {write.isPending && <LoaderCircle className="animate-spin" />}
-                {write.isPending ? "Saving" : "Save"}
+        {/* On a phone, Test connection spans the top and Cancel and Save share the row below */}
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={test.isPending}
+            onClick={runTest}
+          >
+            {test.isPending ? (
+              <LoaderCircle className="animate-spin" />
+            ) : (
+              <PlugZap />
+            )}
+            {test.isPending ? "Testing connection" : "Test connection"}
+          </Button>
+          <ButtonPair>
+            <SheetClose asChild>
+              <Button type="button" variant="outline">
+                Cancel
               </Button>
-            </div>
-          </div>
+            </SheetClose>
+            <Button type="submit" disabled={write.isPending}>
+              {write.isPending && <LoaderCircle className="animate-spin" />}
+              {write.isPending ? "Saving" : "Save"}
+            </Button>
+          </ButtonPair>
         </div>
       </SheetFooter>
     </form>
@@ -541,11 +539,12 @@ export function InstanceFormSheet(
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
-        className="gap-0 data-[side=right]:w-full"
+        className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
         // Radix links the panel to its description; without one, it must be told there is none
         {...(!description && { "aria-describedby": undefined })}
       >
-        <SheetHeader>
+        {/* Right padding keeps a wrapping title clear of the close button */}
+        <SheetHeader className="pr-14">
           <SheetTitle>{SHEET_TITLES[target.mode](instance?.name)}</SheetTitle>
           {description && <SheetDescription>{description}</SheetDescription>}
         </SheetHeader>

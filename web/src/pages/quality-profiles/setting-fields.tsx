@@ -84,6 +84,7 @@ export function SettingField(props: {
         })}
         {guideReset && (
           <ResetToDefault
+            size="default"
             subject={label.toLowerCase()}
             value={guideReset.value}
             hidden={!guideReset.changed}

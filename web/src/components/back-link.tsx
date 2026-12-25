@@ -33,7 +33,7 @@ export function BackLink(props: BackLinkProps) {
     <a
       href={props.href}
       onClick={onClick}
-      className="-mx-1 inline-flex items-center gap-1.5 rounded-sm px-1 py-1 text-sm text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+      className="-mx-1 inline-flex items-center gap-1.5 rounded-sm px-1 py-1 text-sm text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none any-pointer-coarse:-my-2 any-pointer-coarse:py-3"
     >
       <ArrowLeft aria-hidden className="size-4" />
       Back to {props.title}

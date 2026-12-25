@@ -24,12 +24,35 @@ function storybookProject(theme: "light" | "dark") {
   }
 }
 
+// Runs the stories tagged "touch" again in a browser with a touch screen, where controls grow
+const touchProject = {
+  extends: true,
+  plugins: [
+    storybookTest({ configDir: ".storybook", tags: { include: ["touch"] } }),
+  ],
+  test: {
+    name: "storybook-touch",
+    browser: {
+      enabled: true,
+      headless: true,
+      provider: playwright({
+        contextOptions: { hasTouch: true, isMobile: true },
+      }),
+      instances: [{ browser: "chromium" as const }],
+    },
+  },
+}
+
 // Every story runs in both themes, so a contrast problem in either one fails the run
 export default mergeConfig(
   viteConfig,
   defineConfig({
     test: {
-      projects: [storybookProject("dark"), storybookProject("light")],
+      projects: [
+        storybookProject("dark"),
+        storybookProject("light"),
+        touchProject,
+      ],
     },
   })
 )

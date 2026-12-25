@@ -25,26 +25,33 @@ export function DefaultValue(props: { value: string; className?: string }) {
  * single checkbox needs none, since clicking it again undoes the change. `subject` names the setting
  * and `value` is what it returns to; show that value with `DefaultValue` too, since touch screens
  * have no tooltips. Leave `value` out when it is too long to show, such as a list. With `hidden` it
- * keeps its space, so nothing moves when the user changes a value.
+ * keeps its space, so nothing moves when the user changes a value. `size` is the size of the field
+ * beside it; the default, `sm`, fits rows and text above a list.
  */
 export function ResetToDefault(props: {
   subject: string
   value?: string
   hidden?: boolean
+  size?: "default" | "sm"
   onReset: () => void
 }) {
-  const { subject, value = "default" } = props
-  // 44 pixels on touch screens (UX rules, Links and buttons)
-  const size = "size-8 shrink-0 any-pointer-coarse:size-11"
-  if (props.hidden) return <span className={cn("block", size)} />
+  const { subject, value = "default", size = "sm" } = props
+  if (props.hidden)
+    return (
+      <span
+        className={cn(
+          "block shrink-0",
+          size === "sm" ? "size-(--control-sm)" : "size-(--control)"
+        )}
+      />
+    )
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
           type="button"
           variant="ghost"
-          size="icon"
-          className={size}
+          size={size === "sm" ? "icon-sm" : "icon"}
           aria-label={`Reset ${subject} to ${value}`}
           onClick={props.onReset}
         >

@@ -151,8 +151,8 @@ function LoadingCards() {
         <Skeleton className="h-4 w-48" />
       </CardContent>
       <CardFooter className="gap-2">
-        <Skeleton className="h-7 w-24" />
-        <Skeleton className="h-7 w-16" />
+        <Skeleton className="h-(--control-sm) w-24" />
+        <Skeleton className="h-(--control-sm) w-16" />
       </CardFooter>
     </Card>
   ))

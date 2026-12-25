@@ -59,9 +59,9 @@ function LoadingCard() {
     >
       <Skeleton className="h-6 w-24" />
       <Skeleton className="h-4 w-48" />
-      <Skeleton className="h-9 w-full" />
-      <Skeleton className="h-9 w-full" />
-      <Skeleton className="h-9 w-full" />
+      <Skeleton className="h-(--control) w-full" />
+      <Skeleton className="h-(--control) w-full" />
+      <Skeleton className="h-(--control) w-full" />
     </CardContent>
   )
 }

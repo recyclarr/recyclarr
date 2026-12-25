@@ -18,11 +18,15 @@ const meta = preview.meta({
         "link",
       ],
     },
-    size: { control: "select", options: ["default", "xs", "sm", "lg"] },
+    size: { control: "select", options: ["default", "sm", "xs"] },
   },
 })
 
 export const Default = meta.story()
+
+export const Small = meta.story({ args: { size: "sm" } })
+
+export const ExtraSmall = meta.story({ args: { size: "xs" } })
 
 export const Outline = meta.story({ args: { variant: "outline" } })
 

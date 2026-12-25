@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
 } from "./ui/alert-dialog"
 import { Button } from "./ui/button"
+import { ButtonPair } from "./ui/button-pair"
 
 /** Asks before the user leaves the page, or closes the tab, with unsaved changes. */
 function LeaveDialog(props: { title: string; dirty: boolean }) {
@@ -108,19 +109,21 @@ export function ConfigForm<T>(props: {
       </div>
       {/* Slightly wider than the content, so focus outlines never show beside it */}
       <div className="sticky bottom-0 z-10 -mx-1 bg-background px-1">
-        <div className="grid grid-cols-2 gap-2 border-t py-4 sm:flex sm:justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!form.dirty || form.saving}
-            onClick={form.cancel}
-          >
-            Cancel
-          </Button>
-          <Button type="submit" disabled={!form.dirty || form.saving}>
-            {form.saving && <LoaderCircle className="animate-spin" />}
-            {form.saving ? "Saving" : "Save"}
-          </Button>
+        <div className="border-t py-4">
+          <ButtonPair>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!form.dirty || form.saving}
+              onClick={form.cancel}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!form.dirty || form.saving}>
+              {form.saving && <LoaderCircle className="animate-spin" />}
+              {form.saving ? "Saving" : "Save"}
+            </Button>
+          </ButtonPair>
         </div>
       </div>
       <LeaveDialog title={props.title} dirty={form.dirty} />

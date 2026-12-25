@@ -44,6 +44,40 @@ const restrictPrimitives = (owner) => ({
   ],
 })
 
+const CLASS_TEXT = ["Literal[value", "TemplateElement[value.raw"]
+
+const CONTROLS =
+  "Button|Input|NumberInput|SecretInput|SelectTrigger|Toggle|ToggleGroupItem|AlertDialogAction|AlertDialogCancel"
+
+const NO_CONTROL_HEIGHTS = CLASS_TEXT.map((node) => ({
+  selector: `JSXOpeningElement[name.name=/^(${CONTROLS})$/] > JSXAttribute[name.name='className'] ${node}=/(^|\\s|:)(min-|max-)?(h|size)-/]`,
+  message:
+    "Pick the control's `size` instead; src/index.css sets every control's height (UX rules, Control sizes).",
+}))
+
+// The rule above reads only classes written on the control, so a constant may not supply them:
+// alone, as an argument of `cn`, or as the result of a condition
+const CLASS_CONSTANT = [
+  "JSXExpressionContainer > Identifier",
+  "CallExpression > Identifier.arguments",
+  "ConditionalExpression > Identifier.consequent",
+  "ConditionalExpression > Identifier.alternate",
+  "LogicalExpression > Identifier.right",
+].join(", ")
+
+const NO_CONTROL_CLASS_CONSTANTS = {
+  selector: `JSXOpeningElement[name.name=/^(${CONTROLS})$/] > JSXAttribute[name.name='className'] :matches(${CLASS_CONSTANT})`,
+  message:
+    "Write the control's classes in place, so lint can check them for heights (UX rules, Control sizes).",
+}
+
+// AppFrame sets the one page width (UX rules, Page shape); a part may still cap a narrow box
+const NO_PAGE_WIDTHS = CLASS_TEXT.map((node) => ({
+  selector: `${node}=/(^|\\s|:)max-w-(xl|[2-7]xl|full|screen)/]`,
+  message:
+    "Pages never set their own width; AppFrame gives every page the same one (UX rules, Page shape).",
+}))
+
 export default defineConfig([
   globalIgnores([
     "dist",
@@ -89,17 +123,19 @@ export default defineConfig([
     rules: restrictPrimitives(owner),
   })),
   {
-    // AppFrame sets the one page width (UX rules, Page shape); a part may still cap a narrow box
+    files: ["src/**/*.tsx"],
+    rules: { "no-restricted-syntax": ["error", ...NO_CONTROL_HEIGHTS] },
+  },
+  {
+    // Replaces the options above for pages, so it repeats them
     files: ["src/pages/**/*.tsx"],
     ignores: ["**/*.stories.tsx"],
     rules: {
       "no-restricted-syntax": [
         "error",
-        ...["Literal[value", "TemplateElement[value.raw"].map((node) => ({
-          selector: `${node}=/(^|\\s|:)max-w-(xl|[2-7]xl|full|screen)/]`,
-          message:
-            "Pages never set their own width; AppFrame gives every page the same one (UX rules, Page shape).",
-        })),
+        ...NO_CONTROL_HEIGHTS,
+        NO_CONTROL_CLASS_CONSTANTS,
+        ...NO_PAGE_WIDTHS,
       ],
     },
   },

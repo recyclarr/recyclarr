@@ -32,7 +32,7 @@ export function SidePanel(props: {
         {...(!props.description && { "aria-describedby": undefined })}
       >
         {/* Right padding keeps a wrapping title clear of the close button */}
-        <SheetHeader className="pr-12">
+        <SheetHeader className="pr-14">
           <SheetTitle>{props.title}</SheetTitle>
           {props.description && (
             <SheetDescription>{props.description}</SheetDescription>

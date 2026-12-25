@@ -45,8 +45,7 @@ const ACCEPT_ALL = ["item", "group"]
 const ACCEPT_ITEMS = ["item"]
 const ACCEPT_GROUPS = ["group"]
 
-// 44 pixels on touch screens (UX rules, Links and buttons)
-const CONTROL = "text-muted-foreground any-pointer-coarse:size-11"
+const CONTROL = "text-muted-foreground"
 
 type Operation = DragOverEvent["operation"]
 
@@ -170,7 +169,6 @@ function ActionMenu(props: {
         keepFocus.current = true
         action.run()
       }}
-      className="any-pointer-coarse:py-3"
     >
       <span className="truncate">{action.label}</span>
     </DropdownMenuItem>
@@ -297,6 +295,7 @@ function NameField(props: {
     <span className="flex min-w-0 flex-1 flex-col gap-1">
       <Input
         ref={input}
+        size="sm"
         value={name}
         aria-label="Group name"
         aria-invalid={error ? true : undefined}

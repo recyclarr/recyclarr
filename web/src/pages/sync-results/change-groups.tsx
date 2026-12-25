@@ -108,8 +108,8 @@ function ActionGroup(props: {
         {hidden > 0 && (
           <Button
             variant="link"
-            size="sm"
-            className="h-auto self-start p-0"
+            size="xs"
+            className="self-start px-0"
             aria-label={`Show ${hidden} more: ${label}`}
             onClick={() => setAll(true)}
           >

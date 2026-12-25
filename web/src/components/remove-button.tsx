@@ -22,8 +22,7 @@ export function RemoveButton({
           {...button}
           type="button"
           variant="ghost"
-          size="icon"
-          className="shrink-0 any-pointer-coarse:size-11"
+          size="icon-sm"
           aria-label={label}
         >
           <Trash2 />

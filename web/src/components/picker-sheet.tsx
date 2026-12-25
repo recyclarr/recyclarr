@@ -7,6 +7,7 @@ import { SearchInput } from "./search-input"
 import { SearchMatch } from "./search-match"
 import { SidePanel } from "./side-panel"
 import { Button } from "./ui/button"
+import { ButtonPair } from "./ui/button-pair"
 import { Skeleton } from "./ui/skeleton"
 
 /**
@@ -237,21 +238,23 @@ function OpenPicker(
             <span role="status" className="flex-1 text-sm">
               {count > 0 && `${count} selected`}
             </span>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => props.onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              disabled={count === 0 || picker.adding}
-              onClick={() => void picker.add()}
-            >
-              {picker.adding && <LoaderCircle className="animate-spin" />}
-              {picker.adding ? "Adding" : count > 0 ? `Add ${count}` : "Add"}
-            </Button>
+            <ButtonPair>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => props.onOpenChange(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={count === 0 || picker.adding}
+                onClick={() => void picker.add()}
+              >
+                {picker.adding && <LoaderCircle className="animate-spin" />}
+                {picker.adding ? "Adding" : count > 0 ? `Add ${count}` : "Add"}
+              </Button>
+            </ButtonPair>
           </div>
         </>
       }

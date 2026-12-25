@@ -149,8 +149,25 @@ Each page takes its shape from what the user comes to it for, never from a gener
   for something the user needs to decide, such as the value a reset returns to; touch screens do not
   show it.
 - Every control outside a sentence (link, button, toggle) can be tapped across at least 24 pixels of
-  height, and about 44 on touch screens, even when it looks like plain text. Padding grows the tap
-  area without changing the look.
+  height, and 44 on touch screens, even when it looks like plain text. Links, checkboxes, and
+  switches grow their tap area without changing the look; buttons and fields grow themselves
+  (Control sizes).
+
+## Control sizes
+
+- A control's size follows its job, never the space left for it:
+  - Default (40 pixels): a field with its label above it, a search or filter box, and the buttons of
+    a form, dialog, side panel, or page header.
+  - Small (32 pixels): a control that repeats in every row of a table or list or every card of a
+    grid, and a button beside a section or group heading or inside an alert.
+  - Extra small (24 pixels): a control that only changes how a list shows, such as Collapse all.
+- Controls side by side have the same height.
+- The Cancel and main buttons that end a form, dialog, or side panel are equally wide, with the main
+  button on the right (`ButtonPair`). In a dialog on a phone they stack, with the main button on
+  top.
+- On touch screens, buttons and fields of every size are 44 pixels high.
+- The heights are set once, in `src/index.css`. Pages pick a `size` and never set a control's
+  height.
 
 ## Dialogs and side panels
 
