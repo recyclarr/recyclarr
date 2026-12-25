@@ -212,7 +212,7 @@ export function QualityProfilesPage(
                 </Button>
               }
               onAdd={async (picked) => {
-                await props.onAdd(picked.map((p) => p.id))
+                await props.onAdd(picked)
                 toast.success(
                   `${instance.name}: ${counted(picked.length, "profile")} added`
                 )

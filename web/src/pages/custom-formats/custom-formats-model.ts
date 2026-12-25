@@ -1,68 +1,88 @@
-import type {
-  GuideCustomFormat,
-  GuideGroup,
-  ProfileRef,
-} from "@/lib/guide-config"
-import { lossText } from "@/lib/guide-config"
+import type { GuideCustomFormat } from "@/lib/guide-config"
 
-/** A custom format the user added by itself, and the profiles that use it; none is allowed. */
-export type FormatUse = { id: string; profiles: string[] }
+/** How a custom format gets into a profile. */
+export type Source =
+  | { kind: "individual" }
+  | { kind: "group"; name: string }
+  | { kind: "guideProfile" }
 
-/**
- * A group in the instance: the profiles that use it and the custom formats it includes. A group
- * that the guide turns on by default is always listed; without profiles it is off.
- */
-export type GroupUse = { id: string; profiles: string[]; included: string[] }
-
-export type CustomFormatsConfig = {
-  formats: FormatUse[]
-  groups: GroupUse[]
-  deleteOld: boolean
+/** A profile that uses a custom format, and each way the custom format gets into it. */
+export type ProfileUse = {
+  profile: string
+  /** The address of the Custom Formats part of the profile's page. */
+  href: string
+  sources: Source[]
 }
 
-/** Scores and exclusions a profile sets for one custom format or group. */
-export type Customization = {
-  itemId: string
-  profileId: string
-  scores: number
-  exclusions: number
+export type UsedFormat = { id: string; name: string; usedBy: ProfileUse[] }
+
+export type CustomFormatsConfig = {
+  /** IDs of the custom formats that sync although no profile uses them. */
+  unused: string[]
+  deleteOld: boolean
 }
 
 /** Everything the page shows; only `config` is what the page saves. */
 export type CustomFormatsView = {
   config: CustomFormatsConfig
-  profiles: ProfileRef[]
-  guide: { customFormats: GuideCustomFormat[]; groups: GuideGroup[] }
-  /** The names of the custom formats that each guide profile brings. */
-  byProfile: { profile: ProfileRef; customFormats: string[] }[]
-  customizations: Customization[]
+  used: UsedFormat[]
+  guide: GuideCustomFormat[]
 }
 
 export const formatField = (id: string) => `format:${id}`
-export const groupField = (id: string) => `group:${id}`
 
-/** What the named profile loses when it stops using the item. */
-export function lossWarning(
-  customizations: Customization[],
-  itemId: string,
-  profileId: string
-) {
-  const found = customizations.find(
-    (c) => c.itemId === itemId && c.profileId === profileId
-  )
-  return found && lossText(found.scores, found.exclusions)
+const INDIVIDUAL = "Added individually"
+
+/** One profile's sources in words; the profile is already named beside them. */
+export const sourceText = (source: Source) => {
+  if (source.kind === "individual") return INDIVIDUAL
+  return source.kind === "group" ? source.name : "From the guide profile"
 }
 
-/** The items with `next` in place of the one with its ID. */
-export const replaced = <T extends { id: string }>(items: T[], next: T) =>
-  items.map((item) => (item.id === next.id ? next : item))
+/** Every custom format in the instance, in the order of their names. */
+export function instanceFormats(
+  view: CustomFormatsView,
+  { unused }: CustomFormatsConfig
+): UsedFormat[] {
+  const added = unused.map((id) => ({
+    id,
+    name: view.guide.find((f) => f.id === id)?.name ?? id,
+    usedBy: [],
+  }))
+  return [...view.used, ...added].sort((a, b) => a.name.localeCompare(b.name))
+}
 
-/** A group as the user adds it: with the custom formats the guide includes. */
-export const addedGroup = (
-  group: GuideGroup,
-  profiles: string[]
-): GroupUse => ({
-  id: group.id,
-  profiles,
-  included: group.members.filter((m) => m.onByDefault).map((m) => m.id),
-})
+const includes = (text: string, term: string) =>
+  text.toLowerCase().includes(term.trim().toLowerCase())
+
+/** Whether a search finds a custom format: by its name, its groups, or the profiles that use it. */
+export const matches = (format: UsedFormat, term: string) =>
+  [
+    format.name,
+    ...format.usedBy.flatMap((use) => [
+      use.profile,
+      ...use.sources.map((s) => (s.kind === "group" ? s.name : "")),
+    ]),
+  ].some((text) => includes(text, term))
+
+const MOST_SOURCES = 2
+
+/**
+ * Where a custom format comes from in the whole instance: each group and guide profile once, by
+ * name. A long line is cut, with the sources the search found first, so a match shows why.
+ */
+export function sourcesLine({ usedBy }: UsedFormat, term: string) {
+  if (usedBy.length === 0) return "Unused"
+  const names = new Set(
+    usedBy.flatMap((use) =>
+      use.sources.map((s) =>
+        s.kind === "guideProfile" ? use.profile : sourceText(s)
+      )
+    )
+  )
+  const found = (name: string) => Number(term !== "" && includes(name, term))
+  const all = [...names].sort((a, b) => found(b) - found(a))
+  const more = all.length - MOST_SOURCES
+  const shown = all.slice(0, MOST_SOURCES).join(", ")
+  return more > 0 ? `${shown}, and ${more} more` : shown
+}

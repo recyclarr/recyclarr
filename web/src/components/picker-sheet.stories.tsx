@@ -4,12 +4,12 @@ import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test"
 import { splitGuideName } from "@/lib/guide-config"
 import {
   ANIME,
+  ANIME_STREAMING,
   GUIDE_FORMATS,
   GUIDE_GROUPS,
   HD,
-  OWN,
-  PROFILES,
   UHD,
+  UNWANTED,
 } from "@/lib/sample-config"
 import { fill, shown } from "@/lib/story-queries"
 import { withStoryRouter } from "@/lib/story-router"
@@ -26,8 +26,10 @@ const FORMAT_ITEMS: PickerItem[] = GUIDE_FORMATS.map((f) => ({
 
 const GROUP_ITEMS: PickerItem[] = GUIDE_GROUPS.map((g) => ({
   id: g.id,
-  ...splitGuideName(g.name),
-  added: g.onByDefault,
+  name: g.name,
+  added: g === UNWANTED,
+  inInstance: g === UNWANTED || g === ANIME_STREAMING,
+  note: g.suggestedProfiles.includes(HD.id) ? "Suggested" : undefined,
 }))
 
 const meta = preview.meta({
@@ -39,7 +41,6 @@ const meta = preview.meta({
     onOpenChange: () => {},
     noun: "custom formats",
     items: { state: "ready", items: FORMAT_ITEMS },
-    useIn: { profiles: PROFILES },
     onAdd: fn(),
   },
   render: function Render(args) {
@@ -54,23 +55,6 @@ const meta = preview.meta({
 })
 
 const panel = async () => within(await shown(screen.findByRole("dialog")))
-
-/** Opens the list of profiles, checks or unchecks some, and closes it with Escape. */
-async function togglePicks(
-  picker: Awaited<ReturnType<typeof panel>>,
-  button: string,
-  profiles: string[]
-) {
-  await userEvent.click(picker.getByRole("button", { name: button }))
-  const list = within(await screen.findByRole("dialog", { name: "Use in" }))
-  for (const name of profiles) {
-    await userEvent.click(list.getByRole("checkbox", { name }))
-  }
-  await userEvent.keyboard("{Escape}")
-  await waitFor(() =>
-    expect(screen.queryByRole("dialog", { name: "Use in" })).toBeNull()
-  )
-}
 
 /** Items the instance already has are checked and locked. */
 export const CustomFormats = meta.story({
@@ -95,16 +79,8 @@ export const Added = meta.story({
     await userEvent.clear(picker.getByRole("searchbox"))
     await expect(picker.getByRole("status")).toHaveTextContent("2 selected")
 
-    await togglePicks(picker, "Use in No profiles", [HD.name, OWN.name])
-    await expect(
-      picker.getByRole("button", { name: "Use in 2 profiles" })
-    ).toHaveFocus()
-
     await userEvent.click(picker.getByRole("button", { name: "Add 2" }))
-    await expect(args.onAdd).toHaveBeenCalledWith([
-      { id: "imax", profiles: [HD.id, OWN.id] },
-      { id: "freeleech", profiles: [HD.id, OWN.id] },
-    ])
+    await expect(args.onAdd).toHaveBeenCalledWith(["imax", "freeleech"])
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     await userEvent.click(screen.getByRole("button", { name: "Open" }))
     const again = await panel()
@@ -114,91 +90,53 @@ export const Added = meta.story({
   },
 })
 
-const GROUPS = {
-  noun: "groups",
-  items: { state: "ready" as const, items: GROUP_ITEMS },
-  useIn: {
-    profiles: PROFILES,
-    suggested: (id: string) =>
-      GUIDE_GROUPS.find((g) => g.id === id)?.suggestedProfiles ?? [],
-  },
-}
-
-/** Groups go to the profiles the guide suggests, unless the user chooses others. */
+/** Groups to add to a profile: what the instance already has comes before the rest of the guide. */
 export const Groups = meta.story({
-  args: GROUPS,
+  args: {
+    noun: "groups",
+    instance: "radarr-4k",
+    items: { state: "ready", items: GROUP_ITEMS },
+  },
   play: async () => {
     const picker = await panel()
-    await userEvent.click(
-      picker.getByRole("checkbox", { name: "Movie Versions" })
+    const here = within(
+      picker.getByRole("list", { name: "Already in radarr-4k" })
     )
     await expect(
-      picker.getByRole("radio", { name: "Suggested profiles" })
-    ).toBeChecked()
+      here.getByRole("checkbox", { name: UNWANTED.name })
+    ).toBeDisabled()
+    await expect(
+      here.getByRole("checkbox", { name: ANIME_STREAMING.name })
+    ).toBeEnabled()
+    await expect(
+      picker.getByRole("list", { name: "More from the guide" })
+    ).toHaveTextContent("Suggested")
   },
 })
 
-/** Each group goes to its own suggested profiles. */
-export const GroupsAdded = meta.story({
+/** With categories, the rest of the guide keeps them. A list without matches goes away. */
+export const FormatsForProfile = meta.story({
   tags: ["behavior"],
-  args: GROUPS,
-  play: async ({ args }) => {
-    const picker = await panel()
-    await userEvent.click(
-      picker.getByRole("checkbox", { name: "Movie Versions" })
-    )
-    await userEvent.click(picker.getByRole("checkbox", { name: "Anime" }))
-    await userEvent.click(picker.getByRole("button", { name: "Add 2" }))
-    await expect(args.onAdd).toHaveBeenCalledWith([
-      { id: "movie-versions", profiles: [HD.id, UHD.id] },
-      { id: "streaming-anime", profiles: [ANIME.id] },
-    ])
+  args: {
+    instance: "radarr-4k",
+    items: {
+      state: "ready",
+      items: FORMAT_ITEMS.map((f) => ({
+        ...f,
+        inInstance: f.added === true || f.name === "IMAX",
+      })),
+    },
   },
-})
-
-/** Choosing needs a profile. The suggestions stay one click away, and the picks survive that. */
-export const GroupsChosen = meta.story({
-  tags: ["behavior"],
-  args: GROUPS,
-  play: async ({ args }) => {
-    const picker = await panel()
-    await userEvent.click(
-      picker.getByRole("checkbox", { name: "Movie Versions" })
-    )
-    const choose = picker.getByRole("radio", { name: "Choose profiles" })
-    await userEvent.click(choose)
-    await userEvent.click(picker.getByRole("button", { name: "Add 1" }))
-    await expect(
-      picker.getByRole("button", { name: "Use in Pick profiles" })
-    ).toHaveAccessibleDescription("Pick at least one profile")
-    await expect(args.onAdd).not.toHaveBeenCalled()
-
-    await togglePicks(picker, "Use in Pick profiles", [OWN.name])
-    await userEvent.click(
-      picker.getByRole("radio", { name: "Suggested profiles" })
-    )
-    await expect(picker.queryByRole("button", { name: /^Use in/ })).toBeNull()
-    await userEvent.click(choose)
-    await expect(
-      picker.getByRole("button", { name: `Use in ${OWN.name}` })
-    ).toBeVisible()
-  },
-})
-
-/** The instance has none of the profiles that the guide suggests for the group. */
-export const NoSuggestions = meta.story({
-  args: { ...GROUPS, useIn: { ...GROUPS.useIn, suggested: () => [] } },
   play: async () => {
     const picker = await panel()
-    await userEvent.click(
-      picker.getByRole("checkbox", { name: "Movie Versions" })
-    )
-    await userEvent.click(picker.getByRole("button", { name: "Add 1" }))
     await expect(
-      picker.getByText(
-        "Choose profiles. The guide suggests none of yours for Movie Versions."
-      )
+      picker.getByRole("heading", { level: 4, name: "Unwanted" })
     ).toBeVisible()
+    await userEvent.type(picker.getByRole("searchbox"), "imax")
+    await expect(
+      picker.getByRole("list", { name: "Already in radarr-4k" })
+    ).toBeVisible()
+    await expect(picker.queryByText("More from the guide")).toBeNull()
   },
 })
 
@@ -206,7 +144,6 @@ export const NoSuggestions = meta.story({
 export const Profiles = meta.story({
   args: {
     noun: "profiles",
-    useIn: undefined,
     items: {
       state: "ready",
       items: [HD, UHD, ANIME].map((p) => ({

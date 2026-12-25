@@ -1,11 +1,11 @@
 import { expect, fn, userEvent, waitFor, within } from "storybook/test"
 
+import type { GuideGroup, ProfileRef } from "@/lib/guide-config"
 import {
   ANIME,
   AUDIO,
   fromYaml,
   GUIDE_FORMATS,
-  GUIDE_GROUPS,
   HD,
   OWN,
   PROFILE_SCORES,
@@ -22,40 +22,60 @@ import {
   refuses,
   saves,
 } from "@/lib/story-config"
-import { body, shown, type PlayContext } from "@/lib/story-queries"
+import { body, fill, shown, type PlayContext } from "@/lib/story-queries"
 
 import preview from "../../../.storybook/preview"
 import { CustomFormatsPage } from "./custom-formats-page"
 import {
-  addedGroup,
   formatField,
-  groupField,
   type CustomFormatsView,
+  type Source,
+  type UsedFormat,
 } from "./custom-formats-model"
 
+/** What each profile of the instance uses, turned into the list of who uses each custom format. */
+function usedFormats() {
+  const used = new Map<string, UsedFormat>()
+  const add = (id: string, name: string, by: ProfileRef, source: Source) => {
+    const format = used.get(id) ?? { id, name, usedBy: [] }
+    used.set(id, format)
+    const use = format.usedBy.find((u) => u.profile === by.name)
+    if (use) use.sources.push(source)
+    else {
+      format.usedBy.push({
+        profile: by.name,
+        href: `/instances/radarr-4k/quality-profiles/${by.id}?part=formats`,
+        sources: [source],
+      })
+    }
+  }
+  const groups: [GuideGroup, ProfileRef[]][] = [
+    [UNWANTED, [HD, UHD, OWN]],
+    [STREAMING, [HD, UHD]],
+    [AUDIO, [UHD]],
+  ]
+  for (const [{ name, members }, profiles] of groups) {
+    for (const m of members.filter((all) => all.onByDefault)) {
+      profiles.forEach((p) => add(m.id, m.name, p, { kind: "group", name }))
+    }
+  }
+  for (const profile of [HD, UHD, ANIME]) {
+    for (const name of Object.keys(PROFILE_SCORES[profile.id])) {
+      add(name, name, profile, { kind: "guideProfile" })
+    }
+  }
+  for (const profile of PROFILES) {
+    add("freeleech", "FreeLeech", profile, { kind: "individual" })
+  }
+  // Comes into one profile in two ways
+  add("br-disk", "BR-DISK", HD, { kind: "individual" })
+  return [...used.values()]
+}
+
 const VIEW: CustomFormatsView = {
-  config: {
-    formats: [
-      { id: "freeleech", profiles: PROFILES.map((p) => p.id) },
-      { id: "x265-hd-", profiles: [HD.id] },
-    ],
-    groups: [
-      addedGroup(UNWANTED, [HD.id, UHD.id, OWN.id]),
-      addedGroup(STREAMING, [HD.id, UHD.id]),
-      addedGroup(AUDIO, [UHD.id]),
-    ],
-    deleteOld: false,
-  },
-  profiles: PROFILES,
-  guide: { customFormats: GUIDE_FORMATS, groups: GUIDE_GROUPS },
-  byProfile: [HD, UHD, ANIME].map((profile) => ({
-    profile,
-    customFormats: Object.keys(PROFILE_SCORES[profile.id]),
-  })),
-  customizations: [
-    { itemId: UNWANTED.id, profileId: HD.id, scores: 2, exclusions: 1 },
-    { itemId: "x265-hd-", profileId: HD.id, scores: 1, exclusions: 0 },
-  ],
+  config: { unused: ["imax"], deleteOld: false },
+  used: usedFormats(),
+  guide: GUIDE_FORMATS,
 }
 
 const meta = preview.meta({
@@ -77,145 +97,169 @@ async function closed(context: PlayContext) {
   await waitFor(() => expect(page(context).queryByRole("dialog")).toBeNull())
 }
 
-async function turnOffDefaultGroup(context: PlayContext) {
-  const panel = await openRow(context, /Audio Formats/)
-  await userEvent.click(panel.getByRole("button", { name: "Turn off" }))
-  await closed(context)
+const button = (context: PlayContext, name: string | RegExp) =>
+  page(context).findByRole("button", { name })
+
+/** Changes a setting and saves, for the stories about a refused save. */
+async function saveChange(context: PlayContext) {
+  await userEvent.click(
+    await page(context).findByRole("checkbox", {
+      name: "Delete old custom formats",
+    })
+  )
+  await userEvent.click(await button(context, "Save"))
 }
 
-const saveButton = (context: PlayContext) =>
-  page(context).getByRole("button", { name: "Save" })
-
-/** One section for each way a custom format gets into the instance. */
+/** Each row says where its custom format comes from: by itself, a group, or a guide profile. */
 export const Default = meta.story({
   play: async (context) => {
-    const groups = await page(context).findByRole("list", { name: "By group" })
-    await expect(
-      within(groups).getByRole("button", { name: /Unwanted Formats/ })
-    ).toHaveTextContent("On by default·12 of 16 included·3 profiles")
-    await expect(
-      page(context).getByRole("button", { name: /^FreeLeech/ })
-    ).toHaveTextContent("4 profiles")
-    await expect(saveButton(context)).toBeDisabled()
+    await expect(await button(context, /^3D/)).toHaveTextContent(UNWANTED.name)
+    await expect(await button(context, /^FreeLeech/)).toHaveTextContent(
+      "Added individually"
+    )
+    await expect(await button(context, /^IMAX/)).toHaveTextContent("Unused")
+    await expect(await button(context, "Save")).toBeDisabled()
   },
 })
 
-/** A profile's row lists the custom formats that come with it. */
-export const ProfileFormats = meta.story({
+/** The profiles that use a custom format, how it gets into each, and the way there to change it. */
+export const UsedBy = meta.story({
+  play: async (context) => {
+    const panel = await openRow(context, /^BR-DISK/)
+    await expect(
+      panel.getByText(`${UNWANTED.name}, Added individually`)
+    ).toBeVisible()
+    await expect(
+      panel.getByRole("link", { name: `Go to profile ${HD.name}` })
+    ).toHaveAttribute(
+      "href",
+      "/instances/radarr-4k/quality-profiles/hd?part=formats"
+    )
+    await expect(panel.queryByRole("button", { name: "Remove" })).toBeNull()
+  },
+})
+
+/** The search also finds the custom formats of a group or a profile, and the row shows which. */
+export const Searched = meta.story({
+  play: async (context) => {
+    await fill(await page(context).findByRole("searchbox"), "streaming")
+    await expect(await button(context, /^AMZN/)).toHaveTextContent(
+      STREAMING.name
+    )
+    await expect(
+      page(context).queryByRole("button", { name: /^FreeLeech/ })
+    ).toBeNull()
+  },
+})
+
+/** A profile's name finds all it uses, and a cut line shows the source that matched. */
+export const SearchedProfile = meta.story({
+  tags: ["behavior"],
+  args: {
+    data: ready({
+      ...VIEW,
+      used: [
+        {
+          id: "tier",
+          name: "WEB Tier 01",
+          usedBy: ["One", "Two", "Three"].map((profile) => ({
+            profile,
+            href: "/",
+            sources: [{ kind: "guideProfile" }],
+          })),
+        },
+      ],
+    }),
+  },
+  play: async (context) => {
+    await expect(await button(context, /^WEB Tier/)).toHaveTextContent(
+      "One, Two, and 1 more"
+    )
+    await fill(page(context).getByRole("searchbox"), "three")
+    await expect(await button(context, /^WEB Tier/)).toHaveTextContent(
+      "Three, One, and 1 more"
+    )
+  },
+})
+
+export const NoMatches = meta.story({
   tags: ["behavior"],
   play: async (context) => {
-    const panel = await openRow(context, /Anime\] Remux-1080p/)
-    await expect(panel.getByText("Anime BD Tier 01")).toBeVisible()
-    await userEvent.click(panel.getByRole("button", { name: "Close" }))
-    await closed(context)
+    await fill(await page(context).findByRole("searchbox"), "nothing")
+    await expect(
+      page(context).getByText('No custom formats match "nothing"')
+    ).toBeVisible()
   },
 })
 
-/** A new instance: nothing yet, and both ways to add. */
 export const Empty = meta.story({
   args: {
     data: ready({
       ...VIEW,
-      config: { formats: [], groups: [], deleteOld: false },
-      profiles: [],
-      byProfile: [],
-      customizations: [],
+      config: { unused: [], deleteOld: false },
+      used: [],
     }),
   },
   play: async (context) => {
     await expect(
       await page(context).findByText("No custom formats yet")
     ).toBeVisible()
-    await expect(
-      page(context).getByRole("button", { name: "Add groups" })
-    ).toBeEnabled()
+    await expect(page(context).queryByRole("searchbox")).toBeNull()
   },
 })
 
-/** A custom format that no profile uses is allowed. */
-export const Unused = meta.story({
-  tags: ["behavior"],
-  play: async (context) => {
-    const panel = await openRow(context, /^FreeLeech/)
-    for (const { name } of PROFILES) {
-      await userEvent.click(panel.getByRole("checkbox", { name }))
-    }
-    await userEvent.click(panel.getByRole("button", { name: "Done" }))
-    await closed(context)
-    const row = page(context).getByRole("button", { name: /^FreeLeech/ })
-    await expect(row).toHaveTextContent("Unused")
-    await expect(row).toHaveFocus()
-  },
-})
-
-/** Custom formats picked in the panel join the list; the page's Save stores them. */
+/** What the user adds here is unused; the page's Save stores it. */
 export const Added = meta.story({
   tags: ["behavior"],
   args: { onSave: fn(saves) },
   play: async (context) => {
-    await userEvent.click(
-      await page(context).findByRole("button", { name: "Add custom formats" })
-    )
+    await userEvent.click(await button(context, "Add custom formats"))
     const picker = within(await shown(page(context).findByRole("dialog")))
-    await userEvent.click(picker.getByRole("checkbox", { name: "IMAX" }))
+    // Already in the instance, through a group
+    await expect(
+      picker.getByRole("checkbox", { name: "BR-DISK" })
+    ).toBeDisabled()
+    await userEvent.click(picker.getByRole("checkbox", { name: "Remaster" }))
     await userEvent.click(picker.getByRole("button", { name: "Add 1" }))
     await closed(context)
-    await expect(
-      page(context).getByRole("button", { name: /^IMAX/ })
-    ).toBeVisible()
-    await userEvent.click(saveButton(context))
+    await expect(await button(context, /^Remaster/)).toHaveTextContent("Unused")
+    await userEvent.click(await button(context, "Save"))
+    await expect(context.args.onSave).toHaveBeenCalledWith({
+      unused: ["imax", "remaster"],
+      deleteOld: false,
+    })
     await shown(page(context).findByText("radarr-4k: Custom Formats saved"))
-    await expect(saveButton(context)).toBeDisabled()
   },
 })
 
-/** A group the guide turns on by default stays listed when it is off. */
-export const DefaultGroupTurnedOff = meta.story({
+/** Only a custom format that no profile uses can be removed here. */
+export const UnusedPanel = meta.story({
+  play: async (context) => {
+    const panel = await openRow(context, /^IMAX/)
+    await expect(panel.getByRole("button", { name: "Remove" })).toBeVisible()
+  },
+})
+
+export const UnusedRemoved = meta.story({
   tags: ["behavior"],
   play: async (context) => {
-    await turnOffDefaultGroup(context)
-    await expect(saveButton(context)).toBeEnabled()
+    const panel = await openRow(context, /^IMAX/)
+    await userEvent.click(panel.getByRole("button", { name: "Remove" }))
+    await closed(context)
     await expect(
-      page(context).getByRole("button", { name: /Audio Formats/ })
-    ).toHaveTextContent("Off")
+      page(context).queryByRole("button", { name: /^IMAX/ })
+    ).toBeNull()
+    await expect(await button(context, "Save")).toBeEnabled()
   },
 })
 
-/** Custom formats that a group requires cannot be left out. */
-export const RequiredMembers = meta.story({
-  play: async (context) => {
-    const panel = await openRow(context, /Audio Formats/)
-    await expect(
-      panel.getByRole("checkbox", { name: "TrueHD ATMOS" })
-    ).toBeDisabled()
-    await expect(panel.getByRole("checkbox", { name: "MP3" })).toBeEnabled()
-  },
-})
-
-/** Unchecking a profile says what that removes from it. */
-export const UncheckRemovesScores = meta.story({
-  tags: ["behavior"],
-  play: async (context) => {
-    const panel = await openRow(context, /Unwanted Formats/)
-    const hd = panel.getByRole("checkbox", { name: HD.name })
-    await userEvent.click(hd)
-    await expect(hd).toHaveAccessibleDescription(
-      "Removes 2 custom scores and 1 exclusion"
-    )
-  },
-})
-
-const refusesThree = refuses(
+const refusesTwo = refuses(
   {
     message: "This instance no longer exists.",
     link: { label: "Go to Instances", to: "/instances" },
   },
   {
-    field: groupField(UNWANTED.id),
-    message: "Scene is no longer in this group. Turn it off.",
-  },
-  {
-    field: formatField("freeleech"),
+    field: formatField("imax"),
     message: "The guide no longer has this custom format. Remove it.",
   }
 )
@@ -225,16 +269,16 @@ const refusesThree = refuses(
  * link there.
  */
 export const SaveFailed = meta.story({
-  args: { onSave: refusesThree },
+  args: { onSave: refusesTwo },
   play: async (context) => {
-    await turnOffDefaultGroup(context)
-    await userEvent.click(saveButton(context))
+    await saveChange(context)
     const alert = await page(context).findByRole("alert")
     await expect(alert).toHaveTextContent("Not saved")
     await expect(alert.parentElement).toHaveFocus()
-    const row = page(context).getByRole("button", { name: /Unwanted Formats/ })
     await expect(
-      within(row).getByRole("img", { name: "1 error" })
+      within(await button(context, /^IMAX/)).getByRole("img", {
+        name: "1 error",
+      })
     ).toBeVisible()
   },
 })
@@ -242,13 +286,12 @@ export const SaveFailed = meta.story({
 /** The panel of a marked row says what is wrong. */
 export const SaveFailedPanel = meta.story({
   tags: ["behavior"],
-  args: { onSave: refusesThree },
+  args: { onSave: refusesTwo },
   play: async (context) => {
-    await turnOffDefaultGroup(context)
-    await userEvent.click(saveButton(context))
+    await saveChange(context)
     await page(context).findByRole("alert")
-    const panel = await openRow(context, /Unwanted Formats/)
-    await expect(panel.getByText(/Scene is no longer/)).toBeVisible()
+    const panel = await openRow(context, /^IMAX/)
+    await expect(panel.getByText(/The guide no longer/)).toBeVisible()
   },
 })
 
@@ -260,16 +303,17 @@ export const YamlInstance = meta.story({
     await expect(
       page(context).queryByRole("button", { name: "Save" })
     ).toBeNull()
+    await expect(
+      page(context).queryByRole("button", { name: "Add custom formats" })
+    ).toBeNull()
   },
 })
 
-/** On a YAML instance, a row's panel only shows what the file says. */
 export const YamlPanel = meta.story({
   tags: ["behavior"],
   args: { instance: fromYaml(RADARR) },
   play: async (context) => {
-    const panel = await openRow(context, /Unwanted Formats/)
-    await expect(panel.queryByRole("checkbox")).toBeNull()
-    await expect(panel.queryByRole("button", { name: "Done" })).toBeNull()
+    const panel = await openRow(context, /^IMAX/)
+    await expect(panel.queryByRole("button", { name: "Remove" })).toBeNull()
   },
 })

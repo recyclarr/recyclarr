@@ -7,16 +7,17 @@ import { CheckList } from "./check-list"
 const meta = preview.meta({
   component: CheckList,
   args: {
-    heading: "Used by",
+    heading: "Unwanted",
     items: [
-      { id: "hd", name: "HD Bluray + WEB", checked: true },
       {
-        id: "uhd",
-        name: "UHD Bluray + WEB",
-        checked: false,
-        warning: "Removes 2 custom scores",
+        id: "br-disk",
+        name: "BR-DISK",
+        checked: true,
+        note: "Added",
+        locked: true,
       },
-      { id: "anime", name: "Anime", checked: true, note: "Required" },
+      { id: "lq", name: "LQ", checked: true },
+      { id: "3d", name: "3D", checked: false },
     ],
     onChange: () => {},
   },
@@ -26,51 +27,16 @@ const meta = preview.meta({
       <CheckList
         {...args}
         items={items}
-        onChange={
-          args.onChange &&
-          ((id, checked) =>
-            setItems(items.map((i) => (i.id === id ? { ...i, checked } : i))))
+        onChange={(id, checked) =>
+          setItems(items.map((i) => (i.id === id ? { ...i, checked } : i)))
         }
       />
     )
   },
 })
 
-/** A warning describes its checkbox. */
-export const Default = meta.story({
-  play: async ({ canvas }) => {
-    await expect(
-      canvas.getByRole("checkbox", { name: "UHD Bluray + WEB" })
-    ).toHaveAccessibleDescription("Removes 2 custom scores")
-  },
-})
-
-/** The name is part of the checkbox's click area. */
-export const NameClicked = meta.story({
-  tags: ["behavior"],
-  play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByText("HD Bluray + WEB"))
-    await expect(
-      canvas.getByRole("checkbox", { name: "HD Bluray + WEB" })
-    ).not.toBeChecked()
-  },
-})
-
 /** A line the user cannot change says why. */
-export const Locked = meta.story({
-  args: {
-    heading: "Custom formats",
-    items: [
-      {
-        id: "br-disk",
-        name: "BR-DISK",
-        checked: true,
-        note: "Required",
-        locked: true,
-      },
-      { id: "lq", name: "LQ", checked: true },
-    ],
-  },
+export const Default = meta.story({
   play: async ({ canvas }) => {
     await expect(
       canvas.getByRole("checkbox", { name: "BR-DISK" })
@@ -78,11 +44,11 @@ export const Locked = meta.story({
   },
 })
 
-/** For a YAML instance: text only. */
-export const ReadOnly = meta.story({
-  args: { onChange: undefined },
+/** The name is part of the checkbox's click area. */
+export const NameClicked = meta.story({
+  tags: ["behavior"],
   play: async ({ canvas }) => {
-    await expect(canvas.queryByRole("checkbox")).toBeNull()
-    await expect(canvas.getByText("HD Bluray + WEB")).toBeVisible()
+    await userEvent.click(canvas.getByText("LQ"))
+    await expect(canvas.getByRole("checkbox", { name: "LQ" })).not.toBeChecked()
   },
 })
