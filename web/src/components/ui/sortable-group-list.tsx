@@ -38,6 +38,7 @@ export type { SortableEntry, SortableMember } from "./sortable-group-items"
 const TOP_LEVEL = "top-level"
 const LIST_END = "list-end"
 const headerId = (groupId: string) => `header:${groupId}`
+const endId = (groupId: string) => `end:${groupId}`
 
 // Groups never nest, so a group drops only between top-level items
 const ACCEPT_ALL = ["item", "group"]
@@ -75,7 +76,12 @@ const ACCESSIBILITY_OPTIONS = {
 function targetOrder(items: SortableEntry[]) {
   return items.flatMap((entry) =>
     entry.members
-      ? [entry.id, headerId(entry.id), ...entry.members.map((m) => m.id)]
+      ? [
+          entry.id,
+          headerId(entry.id),
+          ...entry.members.map((m) => m.id),
+          endId(entry.id),
+        ]
       : [entry.id]
   )
 }
@@ -113,6 +119,11 @@ function targetPlace(
   const group = items.findIndex((entry) => headerId(entry.id) === targetId)
   if (group >= 0) {
     return after ? { groupId: items[group].id, index: 0 } : { index: group }
+  }
+  const ended = items.findIndex((entry) => endId(entry.id) === targetId)
+  if (ended >= 0) {
+    const { id, members = [] } = items[ended]
+    return after ? { index: ended + 1 } : { groupId: id, index: members.length }
   }
   const at = locate(items, targetId)
   return at && { groupId: at.groupId, index: at.index + (after ? 1 : 0) }
@@ -390,6 +401,7 @@ function EntryRow(props: {
         {props.menu}
       </div>
       {props.children}
+      {isGroup && <GroupEnd group={entry} />}
     </li>
   )
 }
@@ -428,6 +440,19 @@ function ReadOnlyList(props: { label: string; items: SortableEntry[] }) {
 function rankItems(items: SortableEntry[]) {
   const on = items.filter((entry) => entry.enabled)
   return new Map(on.map((entry, index) => [entry.id, index + 1]))
+}
+
+/**
+ * The bottom edge of a group's row, where the keyboard stops between the group's last item and the
+ * row below. Going down, an item lands right after the group; going up, last in it.
+ */
+function GroupEnd({ group }: { group: SortableEntry }) {
+  const { ref } = useDroppable({
+    id: endId(group.id),
+    accept: ACCEPT_ITEMS,
+    data: { name: `end of ${group.name}` },
+  })
+  return <div ref={ref} className="absolute inset-x-0 bottom-0 h-1" />
 }
 
 function ListEnd() {

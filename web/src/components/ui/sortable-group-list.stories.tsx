@@ -70,6 +70,14 @@ const landsAbove = (canvas: Canvas, item: string) =>
     )
   )
 
+/** Waits for the line that shows a drop would land below the last row of a list. */
+const landsBelow = (canvas: Canvas, item: string) =>
+  waitFor(() =>
+    expect(getComputedStyle(rowOf(canvas, item), "::after").content).not.toBe(
+      "none"
+    )
+  )
+
 /** Drags a row by its handle to the place above another row, with real events. */
 async function drag(canvas: Canvas, item: string, target: string) {
   const handle = canvas.getByRole("button", { name: `Drag ${item}` })
@@ -271,6 +279,55 @@ export const KeyboardReorder = meta.story({
         "WEBDL-720p",
         "HDTV-720p",
       ])
+    )
+  },
+})
+
+/** Going down, the keyboard stops last in a group and then right after the group. */
+export const KeyboardPastGroup = meta.story({
+  tags: ["behavior"],
+  play: async ({ canvas, userEvent }) => {
+    canvas.getByRole("button", { name: "Drag Bluray-1080p" }).focus()
+    await userEvent.keyboard("[Space]")
+    await pickedUp(canvas, "Bluray-1080p")
+    // The dragged row follows shortly after the line, and the next key moves on from the row
+    const down = async () => {
+      await nextFrames()
+      await userEvent.keyboard("[ArrowDown]")
+    }
+    for (const next of ["WEBDL-1080p", "WEBRip-1080p", "HDTV-1080p"]) {
+      await down()
+      await landsAbove(canvas, next)
+    }
+    await down()
+    await landsBelow(canvas, "HDTV-1080p")
+    await down()
+    await landsAbove(canvas, "Bluray-720p")
+    await userEvent.keyboard("[Space]")
+    await waitFor(() =>
+      expect(outline(canvas).slice(0, 3)).toEqual([
+        "WEB 1080p: WEBDL-1080p, WEBRip-1080p, HDTV-1080p",
+        "Bluray-1080p",
+        "Bluray-720p",
+      ])
+    )
+  },
+})
+
+/** Going up from below a group, the keyboard stops last in the group first. */
+export const KeyboardIntoGroupEnd = meta.story({
+  tags: ["behavior"],
+  play: async ({ canvas, userEvent }) => {
+    canvas.getByRole("button", { name: "Drag Bluray-720p" }).focus()
+    await userEvent.keyboard("[Space]")
+    await pickedUp(canvas, "Bluray-720p")
+    await userEvent.keyboard("[ArrowUp]")
+    await landsBelow(canvas, "HDTV-1080p")
+    await userEvent.keyboard("[Space]")
+    await waitFor(() =>
+      expect(outline(canvas)[1]).toBe(
+        "WEB 1080p: WEBDL-1080p, WEBRip-1080p, HDTV-1080p, Bluray-720p"
+      )
     )
   },
 })
