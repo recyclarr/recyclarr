@@ -189,16 +189,35 @@ public abstract class ServiceConfigMerger<T>
                         x => x.TrashId,
                         l => l,
                         r => r,
-                        (l, r) =>
-                            l with
-                            {
-                                AssignScoresTo = r.AssignScoresTo ?? l.AssignScoresTo,
-                                Select = r.Select ?? l.Select,
-                            },
+                        MergeGroup,
                         StringComparer.InvariantCultureIgnoreCase
                     )
                     .ToList()
             );
+        }
+
+        // `select` and `select_all` exclude each other, as do `select` and `exclude` for the same
+        // ID. The merged result is validated, so the later side must win those conflicts.
+        static CustomFormatGroupConfigYaml MergeGroup(
+            CustomFormatGroupConfigYaml l,
+            CustomFormatGroupConfigYaml r
+        )
+        {
+            return l with
+            {
+                AssignScoresTo = r.AssignScoresTo ?? l.AssignScoresTo,
+                SelectAll = r.SelectAll ?? (r.Select is { Count: > 0 } ? null : l.SelectAll),
+                Select = r.Select ?? (r.SelectAll is true ? null : Without(l.Select, r.Exclude)),
+                Exclude = r.Exclude ?? Without(l.Exclude, r.Select),
+            };
+        }
+
+        static IReadOnlyCollection<string>? Without(
+            IReadOnlyCollection<string>? ids,
+            IReadOnlyCollection<string>? removed
+        )
+        {
+            return ids?.Except(removed ?? [], StringComparer.InvariantCultureIgnoreCase).ToList();
         }
     }
 
