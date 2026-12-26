@@ -192,6 +192,15 @@ Build failure results (exceptions, error responses) directly. Open real sockets 
 behavior is what the test checks; OS network stacks differ on resets and timeouts, so a socket used
 only to manufacture an exception can hang on one platform. `Recyclarr.Core.Tests` bans sockets.
 
+## Shared Machine Resources
+
+Other tests, worktrees, and the developer's own servers run at the same time.
+
+- Ports: bind port 0 and read back the port the server got. When a server must be told its port
+  before it starts, use `TestPort.Next()`. Never use a fixed or default port, or a port the OS
+  assigned to a listener the test has closed.
+- When a child process ends early, put its exit reason (stderr) in the failure message.
+
 ## Security and Parallel Behavior
 
 - Test authentication at the HTTP boundary: no credential, a wrong one, each accepted one, and a

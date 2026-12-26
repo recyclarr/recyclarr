@@ -99,6 +99,13 @@ so later work adds behavior without changing what the user saw.
      `bun run test` still runs it. Write tags as literals; Storybook reads them without running
      the file. A check of fixed wording alone is not behavior.
 
+   Every `play` must also pass on a much slower machine:
+   - After each action, wait for the result the user would see before the next action. Lint bans
+     fixed waits; the time limit is set once, in `.storybook/preview.tsx`.
+   - When the component can miss an event while it renders, send the event again inside the
+     `waitFor` that checks its result. Repeat only events that are safe to repeat, such as pointer
+     moves, not clicks or keys.
+
    When a page has variants worth comparing, give its stories a folder named after it, as in
    `src/pages/quality-profiles/profile-page/`: one file per variant with only the screens that
    differ, one for states any variant can have, and one for hidden stories.
