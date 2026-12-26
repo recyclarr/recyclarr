@@ -1,22 +1,23 @@
-# E2E test resource providers - official sources pinned to stable SHAs
+# E2E test resource providers. All are local: E2E tests never download guide data.
 resource_providers:
-  # Official trash-guides at pinned SHA (replaces default)
-  - name: trash-guides-pinned
+  # Unmodified files from https://github.com/TRaSH-Guides/Guides
+  # Source commit: b83927339a6e098a154ef9e166270f46c38de6d2
+  # The `testing` skill describes how to add, update, and remove them.
+  - name: trash-guides
     type: trash-guides
-    clone_url: https://github.com/TRaSH-Guides/Guides.git
-    reference: 2994a7979d8036a7908a92e2cd286054fd4fcc1b
+    path: trash-guides
     replace_default: true
   # Local Sonarr custom formats (supplements official)
   - name: sonarr-cfs-local
     type: custom-formats
     service: sonarr
-    path: PLACEHOLDER_SONARR_CFS_PATH
+    path: custom-formats-sonarr
   # Local Radarr custom formats (supplements official)
   - name: radarr-cfs-local
     type: custom-formats
     service: radarr
-    path: PLACEHOLDER_RADARR_CFS_PATH
+    path: custom-formats-radarr
   # Local Radarr override (last = highest precedence)
   - name: radarr-override
     type: trash-guides
-    path: PLACEHOLDER_OVERRIDE_PATH
+    path: trash-guides-override

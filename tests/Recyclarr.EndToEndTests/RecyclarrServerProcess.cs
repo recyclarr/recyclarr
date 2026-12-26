@@ -64,6 +64,8 @@ internal sealed class RecyclarrServerProcess : IAsyncDisposable
         environment["ASPNETCORE_MANAGEMENTPORT"] = TestPort
             .Next()
             .ToString(CultureInfo.InvariantCulture);
+        // Makes Git refuse every download, so a test that needs GitHub fails at once
+        environment["GIT_ALLOW_PROTOCOL"] = "file";
         foreach (var (name, value) in variables)
         {
             environment[name] = value;
@@ -107,8 +109,8 @@ internal sealed class RecyclarrServerProcess : IAsyncDisposable
         );
     }
 
-    // The runtime's location, system and temp directories, and network proxy and certificate
-    // settings the server needs to reach Git hosts
+    // The runtime's location plus system and temp directories. The server reaches only local
+    // containers, so proxy and certificate settings stay out.
     private static readonly string[] InheritedVariables =
     [
         "PATH",
@@ -118,11 +120,6 @@ internal sealed class RecyclarrServerProcess : IAsyncDisposable
         "SystemRoot",
         "SystemDrive",
         "windir",
-        "HTTP_PROXY",
-        "HTTPS_PROXY",
-        "NO_PROXY",
-        "SSL_CERT_FILE",
-        "SSL_CERT_DIR",
     ];
 
     private static bool IsInherited(string name)

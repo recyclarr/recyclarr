@@ -96,6 +96,7 @@ internal sealed class OidcSession : IAsyncInitializer, IAsyncDisposable
         try
         {
             _dataDir.Create();
+            ServerFixtures.CopyTo(_dataDir);
             var publish = ServerBuild.PublishAsync(timeout.Token);
             await Task.WhenAll(_provider.StartAsync(timeout.Token), publish);
             _serverBinary = await publish;

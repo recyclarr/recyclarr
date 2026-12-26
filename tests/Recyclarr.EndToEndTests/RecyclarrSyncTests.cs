@@ -559,7 +559,9 @@ internal abstract class RecyclarrSyncTests(SyncSession session)
         var sonarrNaming = await Harness.SonarrApi<SonarrApi.INamingConfigApi>().NamingGet(ct);
         sonarrNaming.RenameEpisodes.Should().BeTrue("rename should be enabled");
         sonarrNaming.SeasonFolderFormat.Should().Be("Season {season:00}");
-        sonarrNaming.SeriesFolderFormat.Should().Be("{Series TitleYear}");
+        sonarrNaming
+            .SeriesFolderFormat.Should()
+            .Be("{Series CleanTitleWithoutYear} {(Series Year)}");
         sonarrNaming
             .StandardEpisodeFormat.Should()
             .Contain("S{season:00}E{episode:00}", "standard episode format should be set");
@@ -676,7 +678,7 @@ internal abstract class RecyclarrSyncTests(SyncSession session)
             "E2E-GroupCF1",
             "E2E-GroupCF3",
             // From default guide CF groups implicitly included via HD Bluray + WEB profile
-            "x265 (HD)", // [Required] Golden Rule HD
+            "x265 (HD)", // [Optional] Golden Rule HD
             "AMZN", // [Streaming Services] General
         ];
         radarrCfNames.Should().Contain(expectedRadarrCfs);

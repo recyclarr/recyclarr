@@ -50,7 +50,6 @@ internal sealed class RecyclarrTestHarness : IAsyncDisposable
     private readonly IContainer _sonarrContainer;
     private readonly IContainer? _radarrContainer;
     private readonly string _serverBinaryPath;
-    private readonly IDirectoryInfo _fixturesDir;
     private RecyclarrServerProcess? _server;
     private HttpClient? _serverClient;
     private ISyncApi? _sync;
@@ -92,7 +91,6 @@ internal sealed class RecyclarrTestHarness : IAsyncDisposable
         IContainer sonarrContainer,
         IContainer? radarrContainer,
         string serverBinaryPath,
-        IDirectoryInfo fixturesDir,
         IDirectoryInfo appDataDir
     )
     {
@@ -101,7 +99,6 @@ internal sealed class RecyclarrTestHarness : IAsyncDisposable
         _sonarrContainer = sonarrContainer;
         _radarrContainer = radarrContainer;
         _serverBinaryPath = serverBinaryPath;
-        _fixturesDir = fixturesDir;
         AppDataDir = appDataDir;
     }
 
@@ -122,11 +119,7 @@ internal sealed class RecyclarrTestHarness : IAsyncDisposable
             )
         );
         appDataDir.Create();
-
-        var fixturesDir = FileSystem.DirectoryInfo.New(
-            FileSystem.Path.Combine(AppContext.BaseDirectory, "Fixtures")
-        );
-        await SetUpFixtures(appDataDir, fixturesDir, ct);
+        ServerFixtures.CopyTo(appDataDir);
 
         var sonarrContainer = new ContainerBuilder($"lscr.io/linuxserver/sonarr:{sonarrImageTag}")
             .WithPortBinding(8989, true)
@@ -173,7 +166,6 @@ internal sealed class RecyclarrTestHarness : IAsyncDisposable
             sonarrContainer,
             radarrContainer,
             serverBinaryPath,
-            fixturesDir,
             appDataDir
         );
     }
@@ -186,8 +178,8 @@ internal sealed class RecyclarrTestHarness : IAsyncDisposable
     {
         await StopServerAsync();
 
-        _fixturesDir
-            .File(configFixtureName)
+        ServerFixtures
+            .Directory.File(configFixtureName)
             .CopyTo(AppDataDir.File("recyclarr.yml").FullName, overwrite: true);
 
         var sonarrUrl = $"http://localhost:{_sonarrContainer.GetMappedPublicPort(8989)}";
@@ -254,77 +246,5 @@ internal sealed class RecyclarrTestHarness : IAsyncDisposable
         var client = new HttpClient { BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/") };
         client.DefaultRequestHeaders.Add("X-Api-Key", apiKey);
         return client;
-    }
-
-    private static async Task SetUpFixtures(
-        IDirectoryInfo appDataDir,
-        IDirectoryInfo fixturesDir,
-        CancellationToken ct
-    )
-    {
-        var sonarrCfsSource = fixturesDir.SubDirectory("custom-formats-sonarr");
-        var sonarrCfsDest = appDataDir.SubDirectory("custom-formats-sonarr");
-        if (sonarrCfsSource.Exists)
-        {
-            CopyDirectory(sonarrCfsSource, sonarrCfsDest);
-        }
-
-        var radarrCfsSource = fixturesDir.SubDirectory("custom-formats-radarr");
-        var radarrCfsDest = appDataDir.SubDirectory("custom-formats-radarr");
-        if (radarrCfsSource.Exists)
-        {
-            CopyDirectory(radarrCfsSource, radarrCfsDest);
-        }
-
-        var overrideSource = fixturesDir.SubDirectory("trash-guides-override");
-        var overrideDest = appDataDir.SubDirectory("trash-guides-override");
-        if (overrideSource.Exists)
-        {
-            CopyDirectory(overrideSource, overrideDest);
-        }
-
-        var settingsSource = fixturesDir.File("settings.yml");
-        if (settingsSource.Exists)
-        {
-            var settingsContent = await FileSystem.File.ReadAllTextAsync(
-                settingsSource.FullName,
-                ct
-            );
-            settingsContent = settingsContent
-                .Replace(
-                    "PLACEHOLDER_SONARR_CFS_PATH",
-                    sonarrCfsDest.FullName,
-                    StringComparison.Ordinal
-                )
-                .Replace(
-                    "PLACEHOLDER_RADARR_CFS_PATH",
-                    radarrCfsDest.FullName,
-                    StringComparison.Ordinal
-                )
-                .Replace(
-                    "PLACEHOLDER_OVERRIDE_PATH",
-                    overrideDest.FullName,
-                    StringComparison.Ordinal
-                );
-            var settingsDest = appDataDir.File("settings.yml");
-            await FileSystem.File.WriteAllTextAsync(settingsDest.FullName, settingsContent, ct);
-        }
-    }
-
-    private static void CopyDirectory(IDirectoryInfo sourceDir, IDirectoryInfo destDir)
-    {
-        destDir.Create();
-
-        foreach (var file in sourceDir.GetFiles())
-        {
-            var destFile = destDir.File(file.Name);
-            file.CopyTo(destFile.FullName);
-        }
-
-        foreach (var dir in sourceDir.GetDirectories())
-        {
-            var destSubDir = destDir.SubDirectory(dir.Name);
-            CopyDirectory(dir, destSubDir);
-        }
     }
 }
