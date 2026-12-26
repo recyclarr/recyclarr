@@ -7,6 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Config: `select_all` and `exclude` on a custom format group are no longer ignored when an include
+  adds the same group. The instance config wins over an included `select` or `select_all`
+
 ## [9.3.0] - 2026-12-27
 
 ### Added

@@ -312,4 +312,119 @@ internal sealed class IncludePostProcessorIntegrationTest : CoreIntegrationTestF
                 }
             );
     }
+
+    [Test]
+    public void Merge_custom_format_group_select_all_and_exclude_override()
+    {
+        var result = MergeGroupWithInclude(
+            "select: [cf1]",
+            new CustomFormatGroupConfigYaml
+            {
+                TrashId = "group-1",
+                SelectAll = true,
+                Exclude = ["cf2"],
+            }
+        );
+
+        result
+            .Should()
+            .BeEquivalentTo(
+                new CustomFormatGroupConfigYaml
+                {
+                    TrashId = "group-1",
+                    SelectAll = true,
+                    Exclude = ["cf2"],
+                }
+            );
+    }
+
+    [Test]
+    public void Merge_custom_format_group_select_replaces_included_select_all()
+    {
+        var result = MergeGroupWithInclude(
+            "select_all: true",
+            new CustomFormatGroupConfigYaml { TrashId = "group-1", Select = ["cf1"] }
+        );
+
+        result
+            .Should()
+            .BeEquivalentTo(
+                new CustomFormatGroupConfigYaml { TrashId = "group-1", Select = ["cf1"] }
+            );
+    }
+
+    [Test]
+    public void Merge_custom_format_group_exclude_removes_included_select()
+    {
+        var result = MergeGroupWithInclude(
+            "select: [cf1, cf2]",
+            new CustomFormatGroupConfigYaml { TrashId = "group-1", Exclude = ["cf1"] }
+        );
+
+        result
+            .Should()
+            .BeEquivalentTo(
+                new CustomFormatGroupConfigYaml
+                {
+                    TrashId = "group-1",
+                    Select = ["cf2"],
+                    Exclude = ["cf1"],
+                }
+            );
+    }
+
+    [Test]
+    public void Merge_custom_format_group_select_removes_included_exclude()
+    {
+        var result = MergeGroupWithInclude(
+            "exclude: [cf1, cf2]",
+            new CustomFormatGroupConfigYaml { TrashId = "group-1", Select = ["cf1"] }
+        );
+
+        result
+            .Should()
+            .BeEquivalentTo(
+                new CustomFormatGroupConfigYaml
+                {
+                    TrashId = "group-1",
+                    Select = ["cf1"],
+                    Exclude = ["cf2"],
+                }
+            );
+    }
+
+    private CustomFormatGroupConfigYaml MergeGroupWithInclude(
+        string includedSetting,
+        CustomFormatGroupConfigYaml configGroup
+    )
+    {
+        var sut = Resolve<IncludePostProcessor>();
+
+        var includePath = Fs.CurrentDirectory().File("include.yml");
+        Fs.AddFile(
+            includePath,
+            new MockFileData(
+                $"""
+                custom_format_groups:
+                  add:
+                    - trash_id: group-1
+                      {includedSetting}
+                """
+            )
+        );
+
+        var config = new RootConfigYaml
+        {
+            Radarr = new Dictionary<string, RadarrConfigYaml?>
+            {
+                ["service1"] = new()
+                {
+                    CustomFormatGroups = new CustomFormatGroupsConfigYaml { Add = [configGroup] },
+                    Include = [new ConfigYamlInclude { Config = includePath.FullName }],
+                },
+            },
+        };
+
+        return sut.Process(config).Radarr!["service1"]!.CustomFormatGroups!.Add!.Single();
+    }
 }
