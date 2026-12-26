@@ -39,7 +39,6 @@ import {
 import { isJobActive, POLL_SYNCING_MS } from "@/lib/sync-polling"
 
 import { ChangeGroups } from "./change-groups"
-import { ProblemBoxes } from "./problem-boxes"
 import {
   actionCount,
   CHANGE_ACTIONS,
@@ -178,6 +177,30 @@ function problemCounts(problems: ResultProblem[]): Count[] {
   })
 }
 
+/** One alert per severity, errors first, titled with how many outcomes it stands for. */
+function ProblemAlerts(props: {
+  problems: ResultProblem[]
+  headingLevel: 3 | 4
+}) {
+  return SEVERITY_ORDER.map((s) => {
+    const problems = props.problems.filter((p) => p.severity === s)
+    return (
+      <MessageAlert
+        key={s}
+        severity={s}
+        headingLevel={props.headingLevel}
+        title={severityCount(s, problemTotal(problems))}
+        messages={problems.map(({ subject, message, list }, i) => ({
+          id: `problem-${i}`,
+          subject,
+          message,
+          list,
+        }))}
+      />
+    )
+  })
+}
+
 function changeCounts(changes: Change[], preview: boolean): Count[] {
   return CHANGE_ACTIONS.flatMap((a) => {
     const n = changes.filter((c) => c.action === a).length
@@ -225,7 +248,7 @@ function resourceTypeItem(
         {r.skippedBecause && (
           <span className="text-muted-foreground">{r.skippedBecause}</span>
         )}
-        <ProblemBoxes problems={r.problems} level={4} />
+        <ProblemAlerts problems={r.problems} headingLevel={4} />
         <ChangeGroups title={r.title} changes={r.changes} preview={preview} />
         {r.unchanged > 0 && (
           <span className="text-muted-foreground">{r.unchanged} unchanged</span>
@@ -287,7 +310,7 @@ function instanceItem(
       </p>
     ) : (
       <>
-        <ProblemBoxes problems={instance.problems} level={3} />
+        <ProblemAlerts problems={instance.problems} headingLevel={3} />
         {instance.resourceTypes.length > 0 && (
           <ExpandableList
             label={`${instance.name} resource types`}

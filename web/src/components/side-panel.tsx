@@ -38,12 +38,13 @@ export function SidePanel(props: {
             <SheetDescription>{props.description}</SheetDescription>
           )}
         </SheetHeader>
-        {/* Focusable so keyboard users can scroll a body without controls */}
+        {/* Focusable so keyboard users can scroll a body without controls. Children never shrink, or
+            a long table would scroll inside its own container instead of with the body */}
         <div
           role="region"
           aria-label={props.title}
           tabIndex={0}
-          className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+          className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4 outline-none *:shrink-0 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
         >
           {props.children}
         </div>

@@ -1,4 +1,5 @@
 import type { OutcomeResponse } from "@/api/generated/recyclarr"
+import type { AlertList } from "@/components/message-alert"
 
 /** Where a group of outcomes happened: the instance and its service ("Radarr"). */
 export type OutcomePlace = { instance: string; service: string }
@@ -55,20 +56,11 @@ const OUTCOME_GROUPS: Partial<Record<string, OutcomeGroup>> = {
 /** A code that appears this many times or more groups; a lone outcome keeps its own line. */
 const GROUP_AT = 2
 
-/** The rows of a grouped outcome's list, under `columns`. */
-export type OutcomeList = {
-  title: string
-  /** Shown under the title, so the panel says which instance it lists. */
-  description: string
-  columns: { heading: string; numeric?: boolean; hideOnPhone?: boolean }[]
-  rows: { key: string; cells: (string | number)[] }[]
-}
-
 /** Many outcomes of one code, worded as one line with a list of them all. */
 export type OutcomeGroupView = {
   severity: OutcomeResponse["severity"]
   summary: string
-  list: OutcomeList
+  list: AlertList
 }
 
 type GroupedOutcome = { outcome: OutcomeResponse } | OutcomeGroupView
@@ -102,7 +94,7 @@ function outcomeList(
   group: OutcomeGroup,
   members: OutcomeResponse[],
   place: OutcomePlace
-): OutcomeList {
+): AlertList {
   const name = (o: OutcomeResponse) =>
     o.subject?.name ?? o.subject?.trashId ?? ""
   return {

@@ -209,6 +209,49 @@ export const DocsAndDetails = meta.story({
   },
 })
 
+/**
+ * Part of what the user opened the page to read: the title is a heading, and screen readers do not
+ * announce the alert. A line that stands for many items has a Show list button.
+ */
+export const WithListAndHeading = meta.story({
+  args: {
+    title: "3 notes",
+    severity: "info",
+    headingLevel: 3,
+    messages: [
+      {
+        id: "adopted",
+        message:
+          "Recyclarr now manages 2 custom formats that already existed in Radarr.",
+        list: {
+          title: "Custom formats Recyclarr now manages",
+          description: "radarr-4k",
+          columns: [
+            { heading: "Name" },
+            { heading: "Radarr ID", numeric: true },
+          ],
+          rows: [
+            { key: "br-disk", cells: ["BR-DISK", 12] },
+            { key: "lq", cells: ["LQ", 14] },
+          ],
+        },
+      },
+      {
+        id: "profile",
+        subject: "Remux + WEB 2160p",
+        message:
+          "A quality profile that already existed in Radarr is now managed by Recyclarr.",
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("heading", { level: 3, name: "3 notes" })
+    ).toBeVisible()
+    await expect(canvas.queryByRole("alert")).toBeNull()
+  },
+})
+
 /** A notice that is not a problem. */
 export const Info = meta.story({
   args: {

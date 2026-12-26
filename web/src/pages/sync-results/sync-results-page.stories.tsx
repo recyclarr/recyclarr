@@ -473,6 +473,23 @@ export const ManyAdopted = meta.story({
   },
 })
 
+/** Show list opens a side panel that lists every grouped note by name. */
+export const ListOpen = meta.story({
+  beforeEach: serving(finishedJob(ADOPTED_RESULTS), ADOPTED_RESULTS),
+  play: async ({ canvas }) => {
+    const radarr = await detail(canvas, "radarr")
+    await userEvent.click(radarr.getByRole("button", { name: "Show list" }))
+    const panel = await screen.findByRole("dialog", {
+      name: "Custom formats Recyclarr now manages",
+    })
+    const rows = within(panel).getAllByRole("row")
+    await expect(rows).toHaveLength(66)
+    await expect(
+      within(rows[1] as HTMLElement).getAllByRole("cell")[0]
+    ).toHaveTextContent("4OD")
+  },
+})
+
 /** Collapse all closes every resource type of the instance, then is dimmed. */
 export const CollapseAll = meta.story({
   tags: ["behavior"],

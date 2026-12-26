@@ -8,7 +8,7 @@ import type {
 import type { StatusTone } from "@/components/status-badge"
 
 /**
- * Words, icon, and colors of each severity; counts, boxes, and icons share them. `tone` colors a
+ * Words, icon, and colors of each severity; counts, icons, and alerts share them. `tone` colors a
  * count of errors or warnings; notes stay gray.
  */
 export const SEVERITIES: Record<

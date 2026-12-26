@@ -13,6 +13,7 @@ import type {
   SyncJobResultsResponse,
 } from "@/api/generated/recyclarr"
 
+import type { AlertList } from "@/components/message-alert"
 import type { SyncResultKind } from "@/components/sync-result-badge"
 import {
   FAILURE_REASONS,
@@ -26,11 +27,7 @@ import {
   type ResourceTypeKey,
 } from "@/lib/resource-types"
 
-import {
-  groupOutcomes,
-  type OutcomeList,
-  type OutcomePlace,
-} from "./outcome-groups"
+import { groupOutcomes, type OutcomePlace } from "./outcome-groups"
 
 /**
  * One problem the sync reported, with the item it is about when it names one. A problem with a
@@ -41,7 +38,7 @@ export type ResultProblem = {
   severity: OutcomeSeverity
   subject?: string
   message: string
-  list?: OutcomeList
+  list?: AlertList
   count?: number
 }
 
