@@ -20,10 +20,7 @@
   },
   ignorePresets: ["mergeConfidence:all-badges"],
   configMigration: true,
-  gitIgnoredAuthors: [
-    "227055450+renohate[bot]@users.noreply.github.com",
-    "*@rdailey.me",
-  ],
+  gitIgnoredAuthors: ["227055450+renohate[bot]@users.noreply.github.com"],
   labels: ["renovate"],
   "pre-commit": {
     enabled: true,
