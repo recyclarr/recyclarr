@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO.Abstractions;
 using System.Net;
-using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using Autofac;
@@ -11,6 +10,7 @@ using Microsoft.Data.Sqlite;
 using Recyclarr.Server.Hosting;
 using Recyclarr.Server.Persistence;
 using Recyclarr.Server.TestLibrary;
+using Recyclarr.TestLibrary;
 using TUnit.Core.Enums;
 
 namespace Recyclarr.Server.Tests;
@@ -34,7 +34,7 @@ internal sealed class ServerProcessTest
     public void CreateRoot()
     {
         // A fixed management port would collide with parallel tests and a developer's server.
-        _managementPort = FreePort();
+        _managementPort = TestPort.Next();
         _root = new FileSystem().Directory.CreateTempSubdirectory("recyclarr-server-process-");
         var guides = _root.SubDirectory("guides");
         var templates = _root.SubDirectory("templates");
@@ -587,15 +587,11 @@ internal sealed class ServerProcessTest
             }
         }
 
-        AssertionChain.GetOrCreate().FailWith("The server exited before writing the expected line");
+        var errors = await server.StandardError.ReadToEndAsync(timeout.Token);
+        AssertionChain
+            .GetOrCreate()
+            .FailWith("The server exited before writing the expected line; stderr: {0}", errors);
         return "";
-    }
-
-    private static int FreePort()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
     private IFileInfo StateDatabase => ConfigDirectory.SubDirectory("state").File("server.db");

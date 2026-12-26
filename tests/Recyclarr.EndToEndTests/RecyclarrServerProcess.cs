@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text.Json;
 using CliWrap;
+using Recyclarr.TestLibrary;
 
 namespace Recyclarr.EndToEndTests;
 
@@ -58,6 +60,10 @@ internal sealed class RecyclarrServerProcess : IAsyncDisposable
         environment["RECYCLARR_CONFIG_DIR"] = dataDirectory;
         environment["RECYCLARR_DATA_DIR"] = dataDirectory;
         environment["RECYCLARR_APP_DATA"] = "";
+        // The default management port belongs to a developer's running server
+        environment["ASPNETCORE_MANAGEMENTPORT"] = TestPort
+            .Next()
+            .ToString(CultureInfo.InvariantCulture);
         foreach (var (name, value) in variables)
         {
             environment[name] = value;
