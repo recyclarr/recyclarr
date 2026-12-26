@@ -5,12 +5,12 @@ description: >-
   writing, editing, refactoring, or debugging tests anywhere under `tests/**`
   (unit, integration, or end-to-end); authoring TUnit test
   classes (`*Test`, `*IntegrationTest`); using NSubstitute mocks
-  or AwesomeAssertions (NOT FluentAssertions); working with
+  or AwesomeAssertions; working with
   `CliIntegrationFixture`, `IntegrationTestFixture`, `MockFileSystem`,
   `TestableLogger`, `TestAnsiConsole`, or `New*` factory helpers; adding or
   updating E2E fixtures under `tests/Recyclarr.EndToEndTests/Fixtures/`
   (`recyclarr.yml`, `settings.yml`, `custom-formats-*`,
-  `trash-guides-override/`); running `run-e2e-tests.sh` or
+  `trash-guides*/`); running `run-e2e-tests.sh` or
   `scripts/coverage.py`; running the pre-completion smoke test; investigating flaky tests, coverage gaps, or
   Testcontainers setup. Triggers on phrases like "write a test", "fix this
   test", "improve coverage", "add an E2E case", "mock this dependency", or
@@ -279,13 +279,18 @@ The script outputs a log file path; use `rg` to search logs without rerunning te
 
 The test uses multiple resource providers to verify different loading mechanisms:
 
-#### Official Trash Guides (Pinned SHA)
+All providers MUST be local (`path`, never `clone_url`), in every server an E2E test starts. Paths
+are relative: `ServerFixtures` copies each `Fixtures/` folder into the server's config directory. A
+download makes tests fail when GitHub is slow, and a pinned one cannot reveal upstream changes. The
+harness makes Git refuse downloads; MUST NOT lift that. Test Git behavior in
+`GitProviderLocationTest`, which fetches from a local repository.
+
+#### Official Guide Files
 
 ```yaml
-- name: trash-guides-pinned
+- name: trash-guides
   type: trash-guides
-  clone_url: https://github.com/TRaSH-Guides/Guides.git
-  reference: <pinned-sha>
+  path: trash-guides
   replace_default: true
 ```
 
@@ -293,7 +298,23 @@ The test uses multiple resource providers to verify different loading mechanisms
 
 **Use for**: Stable CFs that exist in official guides (e.g., `Bad Dual Groups`, `Obfuscated`).
 
-**Why pinned**: Prevents upstream changes from breaking tests unexpectedly.
+`Fixtures/trash-guides/` holds copies of only the upstream files the tests use, at their upstream
+paths. Maintain them as part of the change that affects them:
+
+- **Source**: all copies come from the one commit recorded in `settings.yml`. MUST NOT edit them;
+  put content a test needs to control in `trash-guides-override/`.
+- **Add**: copy the file and what a sync pulls in with it. A quality profile needs the CFs in its
+  `formatItems`, plus each CF group that has `default: "true"` and lists the profile, with that
+  group's CFs. Run from the repository root:
+  `git -C ../guides archive <commit> <paths> | tar -x -C <Fixtures/trash-guides path>`.
+- **Update**: when a test needs newer upstream content, or when upstream changes the structure of
+  data Recyclarr reads: `metadata.json`, JSON fields, or how profiles, CF groups, and CFs refer to
+  each other. Check for such changes whenever you add copies or change how Recyclarr reads guide
+  data. Sync `../guides` first and take its latest commit. Select the files again by the Add rule
+  instead of refreshing the current list, because references move between files; find moved files by
+  `trash_id`. Replace every copy, record the commit, and correct assertions that expect old guide
+  values. Newer upstream commits alone are no reason to update.
+- **Remove**: when a test stops using a guide resource, delete the copies nothing else references.
 
 #### Local Custom Format Providers
 
@@ -301,7 +322,7 @@ The test uses multiple resource providers to verify different loading mechanisms
 - name: sonarr-cfs-local
   type: custom-formats
   service: sonarr
-  path: <local-path>
+  path: custom-formats-sonarr
 ```
 
 **Purpose**: Tests `type: custom-formats` provider behavior specifically.
@@ -313,7 +334,7 @@ The test uses multiple resource providers to verify different loading mechanisms
 ```yaml
 - name: radarr-override
   type: trash-guides
-  path: <local-path>
+  path: trash-guides-override
 ```
 
 **Purpose**: Tests override/layering behavior (higher precedence than official guides).
@@ -332,6 +353,7 @@ Fixtures/
   settings.yml               # Resource provider definitions
   custom-formats-sonarr/     # type: custom-formats provider (Sonarr)
   custom-formats-radarr/     # type: custom-formats provider (Radarr)
+  trash-guides/              # type: trash-guides provider (unmodified upstream copies)
   trash-guides-override/     # type: trash-guides provider (override layer)
     metadata.json            # Defines paths for each resource type
     docs/
@@ -347,13 +369,13 @@ Fixtures/
 
 ### When to Use Each Provider Type
 
-#### Use Official Guides When
+#### Use Official Guide Files When
 
 - Testing sync of real-world CFs that are stable
 - Testing compatibility with actual guide data structures
 - The specific CF content doesn't matter, just that syncing works
 
-#### Use Local Fixtures When
+#### Use Hand-Written Fixtures When
 
 - Testing specific inheritance/override behavior
 - Testing resources that don't exist in official guides
@@ -373,6 +395,8 @@ Fixtures/
 quoting. Never use all-numeric trash IDs in fixtures.
 
 ### Adding New Test Cases
+
+For official guide content, follow Official Guide Files. For hand-written content:
 
 1. **For new CFs**: Add JSON to appropriate `custom-formats-*` or `trash-guides-override/docs/*/cf/`
 2. **For new QPs**: Add JSON to `trash-guides-override/docs/*/quality-profiles/`
