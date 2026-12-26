@@ -95,7 +95,7 @@ Every page and component works on phones, tablets, and desktops, from 360 pixels
   and each row shows its clock time.
 - Two or more messages of the same kind about different items, such as custom formats that already
   existed, show as one line that counts them, with a Show list button that opens a side panel with a
-  table of the items. The button sits to the right of the line, or under it when space is narrow.
+  table of the items.
 
 ## Links and buttons
 
@@ -271,6 +271,9 @@ Pages that edit an instance's configuration also follow these rules:
 - Success (saved, sync finished): a short pop-up message (`toast.success()`) that fades out.
 - Failure: a `MessageAlert` on the page that stays until the problem is fixed or the user dismisses
   it. Errors about one field show under that field instead.
+- An alert's buttons sit on its right: Dismiss or Try again at the top, since they act on the whole
+  alert, and Show list beside its own line. When the alert is narrow, Try again and Show list go
+  under the text they act on.
 - Messages name the item and the outcome: "radarr-4k: sync failed".
 
 ## Destructive actions

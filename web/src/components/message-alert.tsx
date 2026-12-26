@@ -66,8 +66,8 @@ export type DocLink = { title: string; url: string }
  *   needs a look but breaks nothing, `info` for a notice that is not a problem.
  * - `onDismiss`: a Dismiss button, for a result the user can only read about, such as a failed
  *   sync or save. Leave it out for problems that stay until fixed.
- * - `onRetry`: a Try again button below the lines, for a request that failed; it is disabled and
- *   spins while `retrying`.
+ * - `onRetry`: a Try again button at the top right, or under the lines when the alert is narrow,
+ *   for a request that failed; it is disabled and spins while `retrying`.
  * - `headingLevel`: for an alert that is part of what the user opened the page to read, such as a
  *   sync's problems. Its title becomes a heading, and screen readers do not announce the alert when
  *   it appears. Leave it out for news, such as a failed save.
@@ -96,58 +96,65 @@ export function MessageAlert(props: {
       {...(props.headingLevel && { role: undefined })}
     >
       <Icon aria-hidden />
-      <AlertTitle>
-        <Title>{props.title}</Title>
-      </AlertTitle>
-      {/* text-wrap balancing splits short errors early, so the lines wrap normally */}
-      <AlertDescription className="flex flex-col items-start gap-3 text-wrap md:text-wrap">
-        <ul className="@container flex w-full flex-col gap-1.5">
-          {lines.map((line) => (
-            <li
-              key={line.id}
-              className={cn(
-                line.list &&
-                  "flex flex-col items-start gap-1.5 not-last:mb-1.5 @md:flex-row @md:items-baseline @md:gap-4 @md:not-last:mb-0"
-              )}
+      {/* Spans the same two rows as the icon; its width decides where the buttons go */}
+      <div className="@container row-span-2">
+        <div className="flex flex-col gap-3 @sm:flex-row @sm:gap-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <AlertTitle>
+              <Title>{props.title}</Title>
+            </AlertTitle>
+            {/* text-wrap balancing splits short errors early, so the lines wrap normally */}
+            <AlertDescription className="text-wrap md:text-wrap">
+              <ul className="flex flex-col gap-1.5">
+                {lines.map((line) => (
+                  <li
+                    key={line.id}
+                    className={cn(
+                      line.list &&
+                        "flex flex-col items-start gap-1.5 not-last:mb-1.5 @sm:flex-row @sm:items-baseline @sm:gap-4 @sm:not-last:mb-0"
+                    )}
+                  >
+                    <div className="min-w-0 flex-1 wrap-anywhere">
+                      {line.subject && (
+                        <>
+                          <span className="font-medium text-foreground">
+                            {line.subject}:
+                          </span>{" "}
+                        </>
+                      )}
+                      <InlineMarkdown text={line.message} />
+                      {line.docs && line.docs.length > 0 && (
+                        <DocLinks docs={line.docs} />
+                      )}
+                      {line.link && (
+                        <LineLink subject={line.subject} {...line.link} />
+                      )}
+                    </div>
+                    {line.list && <ShowList list={line.list} />}
+                  </li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </div>
+          {props.onRetry && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0 self-start text-foreground"
+              disabled={props.retrying}
+              onClick={props.onRetry}
             >
-              <div className="min-w-0 flex-1 wrap-anywhere">
-                {line.subject && (
-                  <>
-                    <span className="font-medium text-foreground">
-                      {line.subject}:
-                    </span>{" "}
-                  </>
-                )}
-                <InlineMarkdown text={line.message} />
-                {line.docs && line.docs.length > 0 && (
-                  <DocLinks docs={line.docs} />
-                )}
-                {line.link && (
-                  <LineLink subject={line.subject} {...line.link} />
-                )}
-              </div>
-              {line.list && <ShowList list={line.list} />}
-            </li>
-          ))}
-        </ul>
-        {props.onRetry && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="text-foreground"
-            disabled={props.retrying}
-            onClick={props.onRetry}
-          >
-            {props.retrying ? (
-              <LoaderCircle className="animate-spin" />
-            ) : (
-              <RefreshCw />
-            )}
-            Try again
-          </Button>
-        )}
-      </AlertDescription>
+              {props.retrying ? (
+                <LoaderCircle className="animate-spin" />
+              ) : (
+                <RefreshCw />
+              )}
+              Try again
+            </Button>
+          )}
+        </div>
+      </div>
       {props.onDismiss && (
         <AlertAction>
           <Button
