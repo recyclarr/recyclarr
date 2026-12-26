@@ -13,12 +13,17 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { setupWorker, type SetupWorker } from "msw/browser"
 import addonMsw from "msw-storybook-addon"
 import { GLOBALS_UPDATED } from "storybook/internal/core-events"
+import { configure } from "storybook/test"
 import { themes } from "storybook/theming"
 
 import { trackInputModality } from "../src/lib/input-modality"
 import "../src/index.css"
 
 trackInputModality()
+
+// `waitFor` and `findBy*` end as soon as they succeed, so a long limit costs time only when a story
+// fails. The default of one second is too short for CI, which runs many stories at once.
+configure({ asyncUtilTimeout: 10_000 })
 
 /**
  * Applies the toolbar's theme the way the app does: the "dark" class on <html>. preview-head.html

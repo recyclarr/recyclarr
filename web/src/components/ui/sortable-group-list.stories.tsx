@@ -24,6 +24,7 @@ const QUALITIES: SortableEntry[] = [
 
 type Canvas = ReturnType<typeof within>
 type User = { click: (element: Element) => Promise<void> }
+type Keyboard = { keyboard: (keys: string) => Promise<void> }
 
 /** The rows as text: a group reads "WEB 1080p: WEBDL-1080p, WEBRip-1080p". */
 function outline(canvas: Canvas) {
@@ -44,9 +45,6 @@ const center = (element: Element) => {
   const box = element.getBoundingClientRect()
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
-
-const nextFrames = () =>
-  new Promise<void>((resolve) => setTimeout(() => resolve(), 60))
 
 function rowOf(canvas: Canvas, item: string) {
   const row = canvas.getByRole("button", { name: `Drag ${item}` }).closest("li")
@@ -103,16 +101,30 @@ async function drag(canvas: Canvas, item: string, target: string) {
     )
 
   fire("pointerdown", from)
-  await nextFrames()
-  for (let step = 1; step <= 4; step++) {
-    fire("pointermove", {
-      x: to.x,
-      y: from.y + ((to.y - from.y) * step) / 4,
-    })
-    await nextFrames()
-  }
-  await landsAbove(canvas, target)
+  await pickedUp(canvas, item)
+  // dnd-kit can miss a move while it renders, so keep moving, as a hand does, until the line shows
+  let nudge = 0
+  await waitFor(async () => {
+    nudge = 1 - nudge
+    fire("pointermove", { x: to.x, y: to.y + nudge })
+    await expect(
+      getComputedStyle(rowOf(canvas, target), "::before").content
+    ).not.toBe("none")
+  })
   fire("pointerup", to)
+}
+
+/**
+ * Presses an arrow key during a keyboard drag and waits until the dragged name moves, because the
+ * next key moves on from there.
+ */
+async function step(user: Keyboard, key: "ArrowUp" | "ArrowDown") {
+  const dragged = document.querySelector<HTMLElement>("[data-dnd-overlay]")
+  if (!dragged) throw new Error("Nothing is being dragged")
+  const place = () => dragged.style.getPropertyValue("--dnd-translate")
+  const before = place()
+  await user.keyboard(`[${key}]`)
+  await waitFor(() => expect(place()).not.toBe(before))
 }
 
 const meta = preview.meta({
@@ -268,9 +280,9 @@ export const KeyboardReorder = meta.story({
     canvas.getByRole("button", { name: "Drag DVD" }).focus()
     await userEvent.keyboard("[Space]")
     await pickedUp(canvas, "DVD")
-    await userEvent.keyboard("[ArrowUp]")
+    await step(userEvent, "ArrowUp")
     await landsAbove(canvas, "HDTV-720p")
-    await userEvent.keyboard("[ArrowUp]")
+    await step(userEvent, "ArrowUp")
     await landsAbove(canvas, "WEBDL-720p")
     await userEvent.keyboard("[Space]")
     await waitFor(() =>
@@ -290,18 +302,13 @@ export const KeyboardPastGroup = meta.story({
     canvas.getByRole("button", { name: "Drag Bluray-1080p" }).focus()
     await userEvent.keyboard("[Space]")
     await pickedUp(canvas, "Bluray-1080p")
-    // The dragged row follows shortly after the line, and the next key moves on from the row
-    const down = async () => {
-      await nextFrames()
-      await userEvent.keyboard("[ArrowDown]")
-    }
     for (const next of ["WEBDL-1080p", "WEBRip-1080p", "HDTV-1080p"]) {
-      await down()
+      await step(userEvent, "ArrowDown")
       await landsAbove(canvas, next)
     }
-    await down()
+    await step(userEvent, "ArrowDown")
     await landsBelow(canvas, "HDTV-1080p")
-    await down()
+    await step(userEvent, "ArrowDown")
     await landsAbove(canvas, "Bluray-720p")
     await userEvent.keyboard("[Space]")
     await waitFor(() =>
@@ -321,7 +328,7 @@ export const KeyboardIntoGroupEnd = meta.story({
     canvas.getByRole("button", { name: "Drag Bluray-720p" }).focus()
     await userEvent.keyboard("[Space]")
     await pickedUp(canvas, "Bluray-720p")
-    await userEvent.keyboard("[ArrowUp]")
+    await step(userEvent, "ArrowUp")
     await landsBelow(canvas, "HDTV-1080p")
     await userEvent.keyboard("[Space]")
     await waitFor(() =>

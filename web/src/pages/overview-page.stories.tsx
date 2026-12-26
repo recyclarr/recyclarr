@@ -328,9 +328,7 @@ export const ServerUnreachable = meta.story({
   play: async (context) => {
     await expect(
       await page(context).findByText(
-        "Cannot load instances, the schedule, and server problems",
-        {},
-        { timeout: 5000 }
+        "Cannot load instances, the schedule, and server problems"
       )
     ).toBeVisible()
     await expect(page(context).getAllByRole("alert")).toHaveLength(1)
@@ -383,11 +381,9 @@ export const SyncEnds = meta.story({
   play: async (context) => {
     const rows = await section(context, "Instances")
     await expect(within(rows[0]).getByText("Syncing")).toBeVisible()
-    const attention = await page(context).findByRole(
-      "list",
-      { name: "1 needs attention" },
-      SYNC_WAIT
-    )
+    const attention = await page(context).findByRole("list", {
+      name: "1 needs attention",
+    })
     await expect(within(attention).getByText("Partial")).toBeVisible()
     await expect(
       page(context).getByRole("button", { name: "Sync all" })
@@ -542,9 +538,6 @@ function syncAllServing(
   ]
 }
 
-/** A sync ends after the next poll, a second later; its result can take a few polls to show. */
-const SYNC_WAIT = { timeout: 5000 }
-
 async function syncAll(context: PlayContext) {
   await allRows(context)
   await userEvent.click(page(context).getByRole("button", { name: "Sync all" }))
@@ -576,7 +569,7 @@ export const SyncAllSucceeded = meta.story({
   ),
   play: async (context) => {
     await syncAll(context)
-    await shown(page(context).findByText("2 instances synced", {}, SYNC_WAIT))
+    await shown(page(context).findByText("2 instances synced"))
     await expect(
       await page(context).findByRole("button", { name: "Sync all" })
     ).toBeEnabled()
@@ -598,8 +591,8 @@ export const SyncAllFailed = meta.story({
   ),
   play: async (context) => {
     await syncAll(context)
-    await shown(page(context).findByText("sonarr-main: synced", {}, SYNC_WAIT))
-    const alert = await page(context).findByRole("alert", {}, SYNC_WAIT)
+    await shown(page(context).findByText("sonarr-main: synced"))
+    const alert = await page(context).findByRole("alert")
     await expect(alert).toHaveTextContent("1 instance did not sync")
     await expect(
       within(alert).getByRole("link", { name: "Details for radarr-main" })
@@ -615,7 +608,7 @@ export const SyncAllRefused = meta.story({
   beforeEach: answering(http.post(SYNC_JOBS, () => HttpResponse.error())),
   play: async (context) => {
     await syncAll(context)
-    const alert = await page(context).findByRole("alert", {}, SYNC_WAIT)
+    const alert = await page(context).findByRole("alert")
     await expect(alert).toHaveTextContent("No instances synced")
     await expect(alert).toHaveTextContent("Cannot reach the Recyclarr server")
     await expect(

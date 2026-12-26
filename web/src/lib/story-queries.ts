@@ -20,13 +20,10 @@ export function pageHeader(context: PlayContext) {
   return element
 }
 
-/**
- * Waits until `element` is visible: panels, dialogs, and pop-ups fade in. Under the full test run's
- * load the fade can take over a second, so the wait allows longer than the default.
- */
+/** Waits until `element` is visible: panels, dialogs, and pop-ups fade in. */
 export async function shown(element: Promise<HTMLElement>) {
   const found = await element
-  await waitFor(() => expect(found).toBeVisible(), { timeout: 5000 })
+  await waitFor(() => expect(found).toBeVisible())
   return found
 }
 

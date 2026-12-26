@@ -320,13 +320,10 @@ const openEdit = (context: PlayContext, name: string) =>
 
 /**
  * Waits until the open panel or dialog is gone. It stays in the page while it fades out, and
- * hides the rest of the page from queries and the accessibility check until then. Under the full
- * test run's load the fade can take over a second, so the wait allows longer than the default.
+ * hides the rest of the page from queries and the accessibility check until then.
  */
 async function closed(context: PlayContext, role: "dialog" | "alertdialog") {
-  await waitFor(() => expect(page(context).queryByRole(role)).toBeNull(), {
-    timeout: 5000,
-  })
+  await waitFor(() => expect(page(context).queryByRole(role)).toBeNull())
 }
 
 async function openAdd(context: PlayContext) {
@@ -497,9 +494,7 @@ export const InvalidApiFixed = meta.story({
     await expectToast(context, "radarr-4k: saved")
     await closed(context, "dialog")
     const radarr4k = await card(context, "radarr-4k")
-    await expect(
-      await radarr4k.findByText("Never synced", {}, { timeout: 3000 })
-    ).toBeVisible()
+    await expect(await radarr4k.findByText("Never synced")).toBeVisible()
     await expect(radarr4k.queryByText("Error")).toBeNull()
   },
 })
@@ -670,9 +665,6 @@ const inSync = (instance: InstanceResponse): InstanceResponse => ({
   activeSync: { jobId: SYNC_JOB_ID },
 })
 
-/** A sync ends after the next poll, a second later; its result can take a few polls to show. */
-const SYNC_WAIT = { timeout: 5000 }
-
 const synced = (name: string, service: SupportedServices) =>
   ({
     name,
@@ -710,20 +702,16 @@ async function syncAll(context: PlayContext) {
 }
 
 /** The alert listing instances that did not sync. */
-async function syncProblems(
-  context: PlayContext,
-  title: string,
-  wait = SYNC_WAIT
-) {
-  const alert = await page(context).findByRole("alert", {}, wait)
+async function syncProblems(context: PlayContext, title: string) {
+  const alert = await page(context).findByRole("alert")
   await expect(alert).toHaveTextContent(title)
   return within(alert)
 }
 
 /** Waits until a card's sync button is idle again: the sync ended and the card updated. */
-async function syncEnded(context: PlayContext, name: string, wait = SYNC_WAIT) {
+async function syncEnded(context: PlayContext, name: string) {
   const instance = await card(context, name)
-  await instance.findByRole("button", { name: "Sync now" }, wait)
+  await instance.findByRole("button", { name: "Sync now" })
   return instance
 }
 
@@ -780,18 +768,14 @@ export const SyncQueuedBehindUnseen = meta.story({
   play: async (context) => {
     const radarr = await syncNow(context, "radarr-main")
     // Once the older sync ends, the page's own sync still waits or runs
-    await waitFor(
-      () =>
-        expect(
-          [...finishedJobs.values()].some((j) =>
-            j.names.includes("radarr-main")
-          )
-        ).toBe(true),
-      SYNC_WAIT
+    await waitFor(() =>
+      expect(
+        [...finishedJobs.values()].some((j) => j.names.includes("radarr-main"))
+      ).toBe(true)
     )
     await expect(radarr.getByRole("button", { name: "Syncing" })).toBeDisabled()
     await expect(page(context).queryByRole("alert")).toBeNull()
-    await syncEnded(context, "radarr-main", SYNC_WAIT)
+    await syncEnded(context, "radarr-main")
     await expect(page(context).queryByRole("alert")).toBeNull()
   },
 })
@@ -810,7 +794,7 @@ export const SyncBetweenPolls = meta.story({
     ),
   ],
   play: async (context) => {
-    await syncProblems(context, "1 instance did not sync", { timeout: 10000 })
+    await syncProblems(context, "1 instance did not sync")
   },
 })
 
@@ -820,7 +804,7 @@ export const SyncSucceeded = meta.story({
   beforeEach: syncing({ "radarr-main": [synced("radarr-main", "radarr")] }),
   play: async (context) => {
     await syncNow(context, "radarr-main")
-    await shown(page(context).findByText("radarr-main: synced", {}, SYNC_WAIT))
+    await shown(page(context).findByText("radarr-main: synced"))
     const radarr = await syncEnded(context, "radarr-main")
     await expect(radarr.getByText("Healthy")).toBeVisible()
   },
@@ -912,12 +896,10 @@ export const SyncAllRunning = meta.story({
   play: async (context) => {
     await syncAll(context)
     // Sync all and the three cards
-    await waitFor(
-      () =>
-        expect(
-          page(context).getAllByRole("button", { name: "Syncing" })
-        ).toHaveLength(4),
-      SYNC_WAIT
+    await waitFor(() =>
+      expect(
+        page(context).getAllByRole("button", { name: "Syncing" })
+      ).toHaveLength(4)
     )
     for (const button of page(context).getAllByRole("button", {
       name: "Syncing",
@@ -941,7 +923,7 @@ export const SyncAllMixed = meta.story({
   }),
   play: async (context) => {
     await syncAll(context)
-    await shown(page(context).findByText("sonarr-main: synced", {}, SYNC_WAIT))
+    await shown(page(context).findByText("sonarr-main: synced"))
     const alert = await syncProblems(context, "2 instances did not sync")
     await expect(alert.getAllByRole("listitem")).toHaveLength(2)
     await expectDetailsLink(alert, "radarr-main")
@@ -968,7 +950,7 @@ export const SyncAllSkipsDisabled = meta.story({
     await expect(
       radarr4k.getByRole("button", { name: "Sync now" })
     ).toBeEnabled()
-    await shown(page(context).findByText("2 instances synced", {}, SYNC_WAIT))
+    await shown(page(context).findByText("2 instances synced"))
     await syncEnded(context, "radarr-main")
     await expect(page(context).queryByRole("alert")).toBeNull()
   },
@@ -1099,11 +1081,8 @@ export const SyncFixed = meta.story({
     await syncProblems(context, "1 instance did not sync")
     await syncEnded(context, "radarr-4k")
     await syncNow(context, "radarr-4k")
-    await shown(page(context).findByText("radarr-4k: synced", {}, SYNC_WAIT))
-    await waitFor(
-      () => expect(page(context).queryByRole("alert")).toBeNull(),
-      SYNC_WAIT
-    )
+    await shown(page(context).findByText("radarr-4k: synced"))
+    await waitFor(() => expect(page(context).queryByRole("alert")).toBeNull())
   },
 })
 

@@ -147,4 +147,17 @@ export default defineConfig([
     },
   },
   ...storybook.configs["flat/recommended"],
+  {
+    files: ["**/*.stories.tsx", "src/lib/story-*.ts"],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        {
+          name: "setTimeout",
+          message:
+            "A fixed wait fails on a slow machine. Wait for what the user would see, with `waitFor` or `findBy*`.",
+        },
+      ],
+    },
+  },
 ])

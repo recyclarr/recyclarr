@@ -338,14 +338,11 @@ export const SyncFinishes = meta.story({
   play: async (context) => {
     const first = await rowsOf(context, "Today")
     await expect(within(first[0]).getByText("Syncing")).toBeVisible()
-    await waitFor(
-      async () => {
-        const today = await rowsOf(context, "Today")
-        await expect(today).toHaveLength(5)
-        await expect(within(today[0]).getByText("Waiting")).toBeVisible()
-        await expect(within(today[1]).getByText("Partial")).toBeVisible()
-      },
-      { timeout: 3000 }
-    )
+    await waitFor(async () => {
+      const today = await rowsOf(context, "Today")
+      await expect(today).toHaveLength(5)
+      await expect(within(today[0]).getByText("Waiting")).toBeVisible()
+      await expect(within(today[1]).getByText("Partial")).toBeVisible()
+    })
   },
 })

@@ -323,11 +323,8 @@ export const RunningThenFinished = meta.story({
     await expect(
       await (await instanceList(canvas)).findByText("Syncing")
     ).toBeVisible()
-    await waitFor(
-      () => expect(canvas.queryAllByText("Syncing")).toHaveLength(0),
-      {
-        timeout: 5000,
-      }
+    await waitFor(() =>
+      expect(canvas.queryAllByText("Syncing")).toHaveLength(0)
     )
     await expectOrder(canvas, ATTENTION_FIRST)
   },
