@@ -17,7 +17,7 @@
   "dependencies": {
     "@dnd-kit/dom": "^0.5.4",
     "@dnd-kit/react": "^0.5.4",
-    "@fontsource-variable/recursive": "^5.3.1",
+    "@fontsource-variable/recursive": "^6.0.0",
     "@hookform/resolvers": "^7.0.12",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.108.6",
