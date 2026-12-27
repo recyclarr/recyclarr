@@ -19,6 +19,21 @@ tests:
       - matchRegexRaw:
           pattern: exec statefulset/t-recyclarr -- recyclarr sync --preview
 
+  - it: warns that OrderedReady is deprecated
+    set:
+      controller.kind: StatefulSet
+      controller.podManagementPolicy: OrderedReady
+    asserts:
+      - matchRegexRaw:
+          pattern: "DEPRECATED: controller.podManagementPolicy"
+
+  - it: does not warn about the default pod management policy
+    set:
+      controller.kind: StatefulSet
+    asserts:
+      - notMatchRegexRaw:
+          pattern: DEPRECATED
+
   - it: opens the web UI through a port-forward without a route
     asserts:
       - matchRegexRaw:

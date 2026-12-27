@@ -523,10 +523,18 @@ controller:
   # enum: [Deployment, StatefulSet, CronJob]
   # @schema
   kind: Deployment
-  # StatefulSet only: Parallel creates and deletes the pod without waiting on the ordering that
-  # OrderedReady enforces. Kubernetes rejects changing it after install.
+  # Deprecated: v10 removes this value and always uses Parallel. StatefulSet only.
+  #
+  # If an update breaks the pod, Parallel replaces it once you correct the values. OrderedReady
+  # leaves the broken pod in place until you delete it, and the pod ordering it adds has no use here
+  # because the chart runs one pod.
+  #
+  # Kubernetes rejects changing this after install. To switch to Parallel, run
+  # `kubectl delete statefulset <name> --cascade=orphan`, which keeps the pod and its claims, then
+  # upgrade the release without this value.
   # @schema
   # enum: [OrderedReady, Parallel]
+  # deprecated: true
   # @schema
   podManagementPolicy: Parallel
 

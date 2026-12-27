@@ -238,6 +238,7 @@
           "required": []
         },
         "podManagementPolicy": {
+          "deprecated": true,
           "enum": [
             "OrderedReady",
             "Parallel"

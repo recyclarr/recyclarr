@@ -7,6 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Deprecated
+
+- Helm: `controller.podManagementPolicy` is deprecated; keep the default, `Parallel`, instead of
+  `OrderedReady` (#1165)
+
 ### Fixed
 
 - Config: `select_all` and `exclude` on a custom format group are no longer ignored when an include

@@ -82,3 +82,9 @@ Run the CLI inside the pod; it uses the in-pod server{{ if $hasKey }} and API ke
 
 No configs are set, so sync has nothing to do. Set configs.files or configs.existingConfigMap.
 {{- end }}
+{{- if eq .Values.controller.podManagementPolicy "OrderedReady" }}
+
+DEPRECATED: controller.podManagementPolicy will be removed in v10, which always uses Parallel. With
+OrderedReady, a pod that an update breaks stays broken until you delete it. To switch, see
+https://recyclarr.dev/guide/installation/kubernetes/#statefulset
+{{- end }}
