@@ -187,6 +187,9 @@ Build success does not cover all IDE inspections. Before completing C# changes, 
 - DEPRECATIONS: Removed or deprecated features need helpful user-facing diagnostics. Look at
   existing patterns in the code base for this BEFORE you make a modification. Follow these existing
   patterns.
+  - The next major version removes every deprecation. When deprecating anything users or API clients
+    rely on, MUST create a Linear issue for its removal as a sub-issue of that version's tracker
+    (e.g. REC-239 for v10). Create the tracker first when that version has none.
 - **EXCEPTION**: Backward compatibility *NOT REQUIRED* if modifying unreleased functionality (use
   git logs since latest tag to determine; also check `[Unreleased]` section of `CHANGELOG.md`)
 
@@ -260,6 +263,8 @@ log.Information(message);
   beside its `action.yml` instead
 - `.github/`: GitHub actions and workflows
 - `scripts/`: Convenience scripts
+- `charts/`: Helm chart. MUST read `charts/AGENTS.md` before changing the chart or reviewing a
+  change to it.
 - `docs/`: Documentation
   - `architecture/`: Current system design (what is)
   - `decisions/`: MADR-based decision records
