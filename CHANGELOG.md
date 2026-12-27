@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [9.3.0] - 2026-12-27
+
 ### Added
 
 - Web UI: Sync history page in the sidebar that lists past syncs, including scheduled and CLI syncs,
@@ -1632,7 +1634,8 @@ See the Python Migration Guide for details on how to update your YAML configurat
 - Nearly all command line options removed in favor of YAML equivalents.
 - Completely removed old python project & source code
 
-[Unreleased]: https://github.com/recyclarr/recyclarr/compare/v9.2.0...HEAD
+[Unreleased]: https://github.com/recyclarr/recyclarr/compare/v9.3.0...HEAD
+[9.3.0]: https://github.com/recyclarr/recyclarr/compare/v9.2.0...v9.3.0
 [9.2.0]: https://github.com/recyclarr/recyclarr/compare/v9.1.0...v9.2.0
 [9.1.0]: https://github.com/recyclarr/recyclarr/compare/v9.0.0...v9.1.0
 [9.0.0]: https://github.com/recyclarr/recyclarr/compare/v8.8.1...v9.0.0
