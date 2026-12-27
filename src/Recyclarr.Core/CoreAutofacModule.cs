@@ -71,6 +71,7 @@ public class CoreAutofacModule : Module
             .RegisterTypes(
                 // Order-sensitive! A step may depend on the layout an earlier step produces.
                 typeof(FlattenNestedStateMigrationStep),
+                typeof(RemoveClonedSymlinksStep),
                 typeof(MoveCacheToStateMigrationStep),
                 typeof(NormalizeStateMappingsPropertyStep)
             )

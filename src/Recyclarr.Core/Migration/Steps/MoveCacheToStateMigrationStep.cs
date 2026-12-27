@@ -121,14 +121,14 @@ internal class MoveCacheToStateMigrationStep(IAppPaths paths) : IMigrationStep
 
         if (ResourcesDir.Exists)
         {
-            sourceResourcesDir.RecursivelyDeleteReadOnly();
+            sourceResourcesDir.DeleteReadOnlyDirectory();
             log.Information("Deleted old cache/resources (target already exists)");
         }
         else
         {
             // Copy then delete to handle cross-filesystem moves (e.g. Docker volume mounts)
             sourceResourcesDir.CopyTo(ResourcesDir, recursive: true);
-            sourceResourcesDir.RecursivelyDeleteReadOnly();
+            sourceResourcesDir.DeleteReadOnlyDirectory();
             log.Information("Moved resources from cache to {Target}", ResourcesDir.FullName);
         }
     }

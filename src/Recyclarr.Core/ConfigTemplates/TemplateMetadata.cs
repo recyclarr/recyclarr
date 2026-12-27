@@ -1,5 +1,6 @@
 using System.IO.Abstractions;
 using System.Text.RegularExpressions;
+using Recyclarr.ResourceProviders.Infrastructure;
 
 namespace Recyclarr.ConfigTemplates;
 
@@ -25,7 +26,7 @@ public partial record TemplateMetadata(string Id, IFileInfo TemplateFile)
 
     private static void ValidateManifestPath(string path)
     {
-        if (Path.IsPathRooted(path) || TraversalSegmentPattern().IsMatch(path))
+        if (ManifestPath.CanLeaveProvider(path))
         {
             throw new InvalidDataException(
                 $"Template path '{path}' is absolute or contains path traversal."
@@ -35,8 +36,4 @@ public partial record TemplateMetadata(string Id, IFileInfo TemplateFile)
 
     [GeneratedRegex(@"^[\w-]+$", RegexOptions.None, 1000)]
     private static partial Regex SafeIdPattern();
-
-    /// <summary>Matches a ".." path segment at the start, middle, or end of a path.</summary>
-    [GeneratedRegex(@"(^|[\\/])\.\.($|[\\/])", RegexOptions.None, 1000)]
-    private static partial Regex TraversalSegmentPattern();
 }

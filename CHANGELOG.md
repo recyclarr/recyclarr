@@ -42,6 +42,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Web UI: Closing an instance's side panel or the delete confirmation returns keyboard focus to the
   button that opened it, instead of to the top of the page
 
+### Security
+
+- Server: A malicious guide or template repository could make Recyclarr delete or read files outside
+  its own copy of that repository. Symlinks in Git resource providers are no longer followed, and
+  `metadata.json` paths that are absolute or contain `..` are ignored (GHSA-r25x-6p85-7q77)
+
 ## [9.2.0] - 2026-12-19
 
 ### Added

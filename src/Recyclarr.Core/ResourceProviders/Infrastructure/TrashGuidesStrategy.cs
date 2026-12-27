@@ -112,12 +112,38 @@ public class TrashGuidesStrategy(ILogger log) : IProviderTypeStrategy
         );
     }
 
-    private static IEnumerable<IFileInfo> ExistingFiles(
+    private IEnumerable<IFileInfo> ExistingFiles(
         IEnumerable<string> relativePaths,
         IDirectoryInfo rootPath
     )
     {
-        return relativePaths.Select(p => rootPath.File(p)).Where(f => f.Exists);
+        return PathsInsideProvider(relativePaths, rootPath)
+            .Select(p => rootPath.File(p))
+            .Where(f => f.Exists);
+    }
+
+    // Skips a bad path instead of throwing, so one bad entry in a guide update cannot stop the
+    // server from starting.
+    private IEnumerable<string> PathsInsideProvider(
+        IEnumerable<string> paths,
+        IDirectoryInfo rootPath
+    )
+    {
+        foreach (var path in paths)
+        {
+            if (ManifestPath.CanLeaveProvider(path))
+            {
+                log.Warning(
+                    "Provider {ProviderRoot}: Ignoring metadata.json path {Path} because it is "
+                        + "absolute or contains '..'",
+                    rootPath.Name,
+                    path
+                );
+                continue;
+            }
+
+            yield return path;
+        }
     }
 
     private IEnumerable<IFileInfo> GlobJsonFiles(
@@ -132,7 +158,7 @@ public class TrashGuidesStrategy(ILogger log) : IProviderTypeStrategy
             pathsList.Count
         );
 
-        foreach (var relPath in pathsList)
+        foreach (var relPath in PathsInsideProvider(pathsList, rootPath))
         {
             var fullPath = rootPath.FileSystem.Path.Combine(rootPath.FullName, relPath);
             var dir = rootPath.FileSystem.DirectoryInfo.New(fullPath);

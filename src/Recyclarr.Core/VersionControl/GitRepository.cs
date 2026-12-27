@@ -104,7 +104,9 @@ public sealed class GitRepository(ILogger log, IGitPath gitPath, IDirectoryInfo 
 
     public async Task ResetHard(string toBranchOrSha1, CancellationToken token)
     {
-        await RunGitCmd(token, "reset", "--hard", toBranchOrSha1);
+        // Repository content is untrusted: a symlink could point anywhere on the host. Without
+        // symlink support, Git writes each one as a plain file containing the target path.
+        await RunGitCmd(token, "-c", "core.symlinks=false", "reset", "--hard", toBranchOrSha1);
     }
 
     public async Task<string?> ResolveCommit(string revision, CancellationToken token)

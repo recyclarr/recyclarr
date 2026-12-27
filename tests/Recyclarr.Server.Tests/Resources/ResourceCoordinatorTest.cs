@@ -1,4 +1,5 @@
 using System.IO.Abstractions;
+using System.Text.Json;
 using Autofac;
 using Quartz;
 using Recyclarr.Repo;
@@ -149,6 +150,33 @@ internal sealed class ResourceCoordinatorTest : ServerIntegrationFixture
         await Background();
 
         (await GuideCustomFormats()).Should().Equal("cf-one", "cf-two");
+    }
+
+    [Test]
+    public async Task Guide_paths_outside_the_provider_are_ignored()
+    {
+        var outside = Paths.ConfigDirectory.SubDirectory("outside");
+        Fs.AddFile(outside.File("leaked.json"), new MockFileData("{}"));
+        var clone = Paths
+            .ResourceDirectory.SubDirectory(Guides)
+            .SubDirectory("git")
+            .SubDirectory("official");
+        var relative = Fs.Path.GetRelativePath(clone.FullName, outside.FullName);
+        var paths = JsonSerializer.Serialize<string[]>(["cf", outside.FullName, relative]);
+        _remote.Commit(
+            Guides,
+            new Dictionary<string, string>
+            {
+                ["metadata.json"] = $$"""
+                { "json_paths": { "radarr": { "custom_formats": {{paths}} }, "sonarr": {} } }
+                """,
+                ["cf/cf-one.json"] = """{ "trash_id": "cf-one", "name": "cf-one" }""",
+            }
+        );
+
+        await Startup();
+
+        (await GuideCustomFormats()).Should().Equal("cf-one");
     }
 
     [Test]

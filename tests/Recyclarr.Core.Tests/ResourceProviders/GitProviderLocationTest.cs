@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO.Abstractions;
 using Recyclarr.Common.Extensions;
+using Recyclarr.Migration.Steps;
 using Recyclarr.Platform;
 using Recyclarr.Repo;
 using Recyclarr.ResourceProviders.Infrastructure;
@@ -17,6 +18,7 @@ internal sealed class GitProviderLocationTest
     private readonly FileSystem _fs = new();
     private IDirectoryInfo _root = null!;
     private IDirectoryInfo _origin = null!;
+    private AppPaths _paths = null!;
     private GitProviderLocation _sut = null!;
 
     [Before(Test)]
@@ -33,6 +35,7 @@ internal sealed class GitProviderLocationTest
         IGitRepository RepoFactory(IDirectoryInfo dir) => new GitRepository(log, gitPath, dir);
 
         var data = _root.SubDirectory("data");
+        _paths = new AppPaths(data, data, data.SubDirectory("state"));
         _sut = new GitProviderLocation(
             new GitResourceProvider
             {
@@ -42,7 +45,7 @@ internal sealed class GitProviderLocationTest
                 Reference = "master",
             },
             Substitute.For<IProviderTypeStrategy>(),
-            new AppPaths(data, data, data.SubDirectory("state")),
+            _paths,
             new RepoUpdater(log, RepoFactory),
             RepoFactory,
             log
@@ -126,6 +129,92 @@ internal sealed class GitProviderLocationTest
         _sut.Roots.Should().BeEmpty();
     }
 
+    [Test]
+    public async Task Symlinks_in_the_origin_are_not_created_in_the_cache()
+    {
+        await StageSymlink();
+        Commit("v1");
+
+        await _sut.UpdateAsync(CancellationToken.None);
+
+        var link = _sut.Roots.Single().File("link");
+        link.Exists.Should().BeTrue();
+        link.LinkTarget.Should().BeNull();
+    }
+
+    [Test]
+    public async Task Symlinks_checked_out_by_older_versions_are_removed_by_migration()
+    {
+        await StageSymlink();
+        Commit("v1");
+        await _sut.UpdateAsync(CancellationToken.None);
+        var cache = _sut.Roots.Single();
+        var link = cache.File("link");
+        link.Delete();
+        Git(cache, "-c", "core.symlinks=true", "reset", "-q", "--hard");
+        link.Refresh();
+        link.LinkTarget.Should().NotBeNull("the cache must start with a real symlink");
+
+        new RemoveClonedSymlinksStep(_paths).Run(Substitute.For<ILogger>());
+
+        cache.EnumerateFileSystemInfos().Should().NotContain(x => x.LinkTarget != null);
+        await _sut.UpdateAsync(CancellationToken.None);
+        link.Refresh();
+        link.Exists.Should().BeTrue("the next update must accept the cleaned cache");
+        link.LinkTarget.Should().BeNull();
+    }
+
+    [Test]
+    public void Symlinks_in_the_pre_v8_cache_location_are_removed_by_migration()
+    {
+        var outside = _root.SubDirectory("outside");
+        outside.Create();
+        var oldClone = _paths.ConfigDirectory.SubDirectory(
+            "cache",
+            "resources",
+            "trash-guides",
+            "git",
+            "official"
+        );
+        oldClone.Create();
+        _fs.Directory.CreateSymbolicLink(oldClone.SubDirectory("link").FullName, outside.FullName);
+
+        new RemoveClonedSymlinksStep(_paths).Run(Substitute.For<ILogger>());
+
+        oldClone.EnumerateFileSystemInfos().Should().BeEmpty();
+        _fs.Directory.Exists(outside.FullName).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task Deleting_the_cache_leaves_symlink_targets_intact()
+    {
+        Commit("v1");
+        await _sut.UpdateAsync(CancellationToken.None);
+        var outside = _root.SubDirectory("outside");
+        outside.Create();
+        var victim = outside.File("victim.txt");
+        await _fs.File.WriteAllTextAsync(victim.FullName, "keep");
+        var cache = _sut.Roots.Single();
+        var link = cache.SubDirectory("link");
+        _fs.Directory.CreateSymbolicLink(link.FullName, outside.FullName);
+
+        // A repository with missing git files is deleted and cloned again.
+        cache.SubDirectory(".git").File("index").Delete();
+        await _sut.UpdateAsync(CancellationToken.None);
+
+        _fs.Directory.Exists(link.FullName).Should().BeFalse();
+        (await _fs.File.ReadAllTextAsync(victim.FullName)).Should().Be("keep");
+    }
+
+    // Added through the index because creating a real symlink needs extra rights on Windows.
+    private async Task StageSymlink()
+    {
+        var target = _origin.File("target.txt").FullName;
+        await _fs.File.WriteAllTextAsync(target, "../../outside");
+        var blob = Git(_origin, "hash-object", "-w", "target.txt");
+        Git(_origin, "update-index", "--add", "--cacheinfo", $"120000,{blob},link");
+    }
+
     private void Commit(string content)
     {
         _fs.File.WriteAllText(_origin.File("cf.json").FullName, content);
@@ -143,16 +232,22 @@ internal sealed class GitProviderLocationTest
         );
     }
 
-    private static void Git(IDirectoryInfo workDir, params string[] args)
+    private static string Git(IDirectoryInfo workDir, params string[] args)
     {
-        var info = new ProcessStartInfo("git") { WorkingDirectory = workDir.FullName };
+        var info = new ProcessStartInfo("git")
+        {
+            WorkingDirectory = workDir.FullName,
+            RedirectStandardOutput = true,
+        };
         foreach (var arg in args)
         {
             info.ArgumentList.Add(arg);
         }
 
         using var process = Process.Start(info) ?? throw new InvalidOperationException("git");
+        var output = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
         process.ExitCode.Should().Be(0, $"git {string.Join(' ', args)} must succeed");
+        return output.Trim();
     }
 }
