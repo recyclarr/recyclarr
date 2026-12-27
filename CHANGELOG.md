@@ -13,6 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   adds the same group. The instance config wins over an included `select` or `select_all`
 - Config: A custom format score set in an include no longer overrides the instance's score when one
   names the quality profile by `trash_id` and the other by `name`
+- Config: Listing a custom format group under `skip` now works when an include adds that group
 
 ## [9.3.0] - 2026-12-27
 

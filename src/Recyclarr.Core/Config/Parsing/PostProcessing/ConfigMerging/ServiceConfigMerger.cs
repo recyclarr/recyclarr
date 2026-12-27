@@ -168,8 +168,19 @@ public abstract class ServiceConfigMerger<T>
         return new CustomFormatGroupsConfigYaml
         {
             Skip = MergeSkipList(a.Skip, b.Skip),
-            Add = MergeAddList(a.Add, b.Add),
+            Add = MergeAddList(WithoutSkipped(a.Add, b.Skip), b.Add),
         };
+
+        // Sync prefers `add` over `skip` for the same group, so a later `skip` must remove an
+        // earlier `add` to take effect.
+        static IReadOnlyCollection<CustomFormatGroupConfigYaml>? WithoutSkipped(
+            IReadOnlyCollection<CustomFormatGroupConfigYaml>? groups,
+            IReadOnlyCollection<string>? skipped
+        )
+        {
+            var skipSet = (skipped ?? []).ToHashSet(StringComparer.InvariantCultureIgnoreCase);
+            return groups?.Where(x => x.TrashId is null || !skipSet.Contains(x.TrashId)).ToList();
+        }
 
         static IReadOnlyCollection<string>? MergeSkipList(
             IReadOnlyCollection<string>? a,

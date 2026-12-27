@@ -185,6 +185,53 @@ internal sealed class ServerConfigLoaderTest : ServerIntegrationFixture
             );
     }
 
+    private T LoadInstance<T>(string include, string config)
+        where T : ServiceConfiguration
+    {
+        Fs.AddFile(Paths.YamlIncludeDirectory.File("include.yml"), new MockFileData(include));
+        Fs.AddFile(Paths.ConfigDirectory.File("recyclarr.yml"), new MockFileData(config));
+
+        var load = Resolve<ServerConfigLoader>().LoadServerConfiguration();
+
+        var candidate = load.Candidates.Should().ContainSingle().Which;
+        candidate.Errors.Should().BeEmpty();
+        return candidate.Configuration.Should().BeOfType<T>().Which;
+    }
+
+    [Test]
+    public void Skipping_an_included_custom_format_group_removes_it()
+    {
+        var config = LoadInstance<RadarrConfiguration>(
+            """
+            custom_format_groups:
+              skip: [skipped-by-include]
+              add:
+                - trash_id: added-then-skipped
+                - trash_id: kept
+            """,
+            """
+            radarr:
+              movies:
+                base_url: http://movies:7878
+                api_key: asdf
+                include:
+                  - config: include.yml
+                custom_format_groups:
+                  skip: [ADDED-THEN-SKIPPED]
+            """
+        );
+
+        config
+            .CustomFormatGroups.Should()
+            .BeEquivalentTo(
+                new CustomFormatGroupsConfig
+                {
+                    Skip = ["skipped-by-include", "ADDED-THEN-SKIPPED"],
+                    Add = [new CustomFormatGroupConfig { TrashId = "kept" }],
+                }
+            );
+    }
+
     private const string SizeSection =
         "quality_definition:\n      type: movie\n      qualities:\n        - name: X\n          min: ";
     private const string PropersSection = "media_management:\n      propers_and_repacks: ";
