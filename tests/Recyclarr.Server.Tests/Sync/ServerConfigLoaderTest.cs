@@ -232,6 +232,224 @@ internal sealed class ServerConfigLoaderTest : ServerIntegrationFixture
             );
     }
 
+    [Test]
+    public void Instance_quality_options_win_and_unset_ones_come_from_the_include()
+    {
+        var config = LoadInstance<RadarrConfiguration>(
+            """
+            quality_definition:
+              type: movie
+              preferred_ratio: 0.5
+              qualities:
+                - { name: Overridden, min: 1, max: 10, preferred: 5 }
+                - { name: Kept, min: 2, max: 20, preferred: 15 }
+            quality_profiles:
+              - name: Overridden
+                upgrade: { allowed: true, until_quality: Q1, until_score: 100 }
+                min_format_score: 1
+                min_upgrade_format_score: 2
+                quality_sort: top
+                score_set: old-set
+                reset_unmatched_scores: { enabled: true, except: [a], except_patterns: [^a] }
+                qualities: [{ name: Q1 }]
+              - name: Kept
+                upgrade: { allowed: true, until_quality: Q1, until_score: 100 }
+                min_format_score: 1
+                min_upgrade_format_score: 2
+                quality_sort: bottom
+                score_set: old-set
+                reset_unmatched_scores: { enabled: true, except: [a], except_patterns: [^a] }
+                qualities: [{ name: Q1 }]
+            """,
+            """
+            radarr:
+              movies:
+                base_url: http://movies:7878
+                api_key: asdf
+                include:
+                  - config: include.yml
+                quality_definition:
+                  qualities:
+                    - { name: overridden, min: 3, max: 30, preferred: 25 }
+                    - { name: Added, min: 4 }
+                quality_profiles:
+                  - name: overridden
+                    upgrade: { allowed: false, until_quality: Q2, until_score: 200 }
+                    min_format_score: 10
+                    min_upgrade_format_score: 20
+                    quality_sort: bottom
+                    score_set: new-set
+                    reset_unmatched_scores: { enabled: false, except: [b], except_patterns: [^b] }
+                    qualities: [{ name: Q2 }]
+                  - name: kept
+                    upgrade: {}
+                    reset_unmatched_scores: {}
+            """
+        );
+
+        config
+            .QualityDefinition.Should()
+            .BeEquivalentTo(
+                new QualityDefinitionConfig
+                {
+                    Type = "movie",
+                    PreferredRatio = 0.5m,
+                    Qualities =
+                    [
+                        new QualityDefinitionItemConfig
+                        {
+                            Name = "Overridden",
+                            Min = QualitySizeValue.Parse("3"),
+                            Max = QualitySizeValue.Parse("30"),
+                            Preferred = QualitySizeValue.Parse("25"),
+                        },
+                        new QualityDefinitionItemConfig
+                        {
+                            Name = "Kept",
+                            Min = QualitySizeValue.Parse("2"),
+                            Max = QualitySizeValue.Parse("20"),
+                            Preferred = QualitySizeValue.Parse("15"),
+                        },
+                        new QualityDefinitionItemConfig
+                        {
+                            Name = "Added",
+                            Min = QualitySizeValue.Parse("4"),
+                        },
+                    ],
+                },
+                o => o.PreferringRuntimeMemberTypes()
+            );
+        config
+            .QualityProfiles.Should()
+            .BeEquivalentTo(
+                new QualityProfileConfig[]
+                {
+                    new()
+                    {
+                        Name = "Overridden",
+                        UpgradeAllowed = false,
+                        UpgradeUntilQuality = "Q2",
+                        UpgradeUntilScore = 200,
+                        MinFormatScore = 10,
+                        MinUpgradeFormatScore = 20,
+                        QualitySort = QualitySortAlgorithm.Bottom,
+                        ScoreSet = "new-set",
+                        ResetUnmatchedScores = new ResetUnmatchedScoresConfig
+                        {
+                            Enabled = false,
+                            Except = ["a", "b"],
+                            ExceptPatterns = ["^a", "^b"],
+                        },
+                        Qualities =
+                        [
+                            new QualityProfileQualityConfig { Name = "Q2", Enabled = true },
+                        ],
+                    },
+                    new()
+                    {
+                        Name = "Kept",
+                        UpgradeAllowed = true,
+                        UpgradeUntilQuality = "Q1",
+                        UpgradeUntilScore = 100,
+                        MinFormatScore = 1,
+                        MinUpgradeFormatScore = 2,
+                        QualitySort = QualitySortAlgorithm.Bottom,
+                        ScoreSet = "old-set",
+                        ResetUnmatchedScores = new ResetUnmatchedScoresConfig
+                        {
+                            Enabled = true,
+                            Except = ["a"],
+                            ExceptPatterns = ["^a"],
+                        },
+                        Qualities =
+                        [
+                            new QualityProfileQualityConfig { Name = "Q1", Enabled = true },
+                        ],
+                    },
+                }
+            );
+    }
+
+    [Test]
+    public void Radarr_naming_keeps_included_formats_the_instance_leaves_unset()
+    {
+        var config = LoadInstance<RadarrConfiguration>(
+            """
+            media_naming:
+              folder: old-folder
+              movie: { rename: true, standard: old-standard }
+            """,
+            """
+            radarr:
+              movies:
+                base_url: http://movies:7878
+                api_key: asdf
+                include:
+                  - config: include.yml
+                media_naming:
+                  movie: { rename: false }
+            """
+        );
+
+        config
+            .MediaNaming.Should()
+            .Be(
+                new RadarrMediaNamingConfig
+                {
+                    Folder = "old-folder",
+                    Movie = new RadarrMovieNamingConfig
+                    {
+                        Rename = false,
+                        Standard = "old-standard",
+                    },
+                }
+            );
+    }
+
+    [Test]
+    public void Sonarr_naming_keeps_included_formats_the_instance_leaves_unset()
+    {
+        var config = LoadInstance<SonarrConfiguration>(
+            """
+            media_naming:
+              series: old-series
+              season: old-season
+              episodes:
+                rename: true
+                standard: old-standard
+                daily: old-daily
+                anime: old-anime
+            """,
+            """
+            sonarr:
+              shows:
+                base_url: http://shows:8989
+                api_key: asdf
+                include:
+                  - config: include.yml
+                media_naming:
+                  episodes: { rename: false }
+            """
+        );
+
+        config
+            .MediaNaming.Should()
+            .Be(
+                new SonarrMediaNamingConfig
+                {
+                    Series = "old-series",
+                    Season = "old-season",
+                    Episodes = new SonarrEpisodeNamingConfig
+                    {
+                        Rename = false,
+                        Standard = "old-standard",
+                        Daily = "old-daily",
+                        Anime = "old-anime",
+                    },
+                }
+            );
+    }
+
     private const string SizeSection =
         "quality_definition:\n      type: movie\n      qualities:\n        - name: X\n          min: ";
     private const string PropersSection = "media_management:\n      propers_and_repacks: ";
