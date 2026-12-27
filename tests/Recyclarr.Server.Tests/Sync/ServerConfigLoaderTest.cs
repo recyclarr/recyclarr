@@ -1,4 +1,5 @@
 using System.IO.Abstractions;
+using Recyclarr.Config.Models;
 using Recyclarr.Server.Sync;
 using Recyclarr.Server.Tests.Reusable;
 
@@ -47,6 +48,141 @@ internal sealed class ServerConfigLoaderTest : ServerIntegrationFixture
 
         load.Candidates.Should().BeEmpty();
         load.FileFailures.Should().ContainSingle().Which.File.Should().BeNull();
+    }
+
+    // The first include sets up each group, the second overrides one, and the instance the rest.
+    // Conflicting options left in any merged group would fail validation and load nothing.
+    [Test]
+    public void Later_custom_format_group_options_win_over_included_ones()
+    {
+        Fs.AddFile(
+            Paths.YamlIncludeDirectory.File("first.yml"),
+            new MockFileData(
+                """
+                custom_format_groups:
+                  add:
+                    - trash_id: replaced
+                      assign_scores_to: [{ trash_id: old-profile }]
+                      select: [old-select]
+                      exclude: [old-exclude]
+                    - trash_id: kept-select
+                      assign_scores_to: [{ trash_id: old-profile }]
+                      select: [old-select]
+                      exclude: [old-exclude]
+                    - trash_id: kept-select-all
+                      select_all: true
+                    - trash_id: select-all-over-select
+                      select: [old-select]
+                    - trash_id: select-over-select-all
+                      select_all: true
+                    - trash_id: select-all-turned-off
+                      select_all: true
+                    - trash_id: exclude-over-select
+                      select: [cf-1, cf-2]
+                    - trash_id: select-over-exclude
+                      exclude: [cf-1, cf-2]
+                    - trash_id: second-include-over-first
+                      select: [old-select]
+                """
+            )
+        );
+        Fs.AddFile(
+            Paths.YamlIncludeDirectory.File("second.yml"),
+            new MockFileData(
+                """
+                custom_format_groups:
+                  add:
+                    - trash_id: second-include-over-first
+                      select_all: true
+                      exclude: [new-exclude]
+                """
+            )
+        );
+        Fs.AddFile(
+            Paths.ConfigDirectory.File("recyclarr.yml"),
+            new MockFileData(
+                """
+                radarr:
+                  movies:
+                    base_url: http://movies:7878
+                    api_key: asdf
+                    include:
+                      - config: first.yml
+                      - config: second.yml
+                    custom_format_groups:
+                      add:
+                        - trash_id: replaced
+                          assign_scores_to: [{ trash_id: new-profile }]
+                          select: [new-select]
+                          exclude: [new-exclude]
+                        - trash_id: kept-select
+                        - trash_id: kept-select-all
+                        - trash_id: select-all-over-select
+                          select_all: true
+                        - trash_id: select-over-select-all
+                          select: [new-select]
+                        - trash_id: select-all-turned-off
+                          select_all: false
+                        - trash_id: exclude-over-select
+                          exclude: [CF-1]
+                        - trash_id: select-over-exclude
+                          select: [CF-1]
+                        - trash_id: only-in-instance
+                          select_all: true
+                """
+            )
+        );
+
+        var load = Resolve<ServerConfigLoader>().LoadServerConfiguration();
+
+        var candidate = load.Candidates.Should().ContainSingle().Which;
+        candidate.Errors.Should().BeEmpty();
+        candidate
+            .Configuration.Should()
+            .BeOfType<RadarrConfiguration>()
+            .Which.CustomFormatGroups.Add.Should()
+            .BeEquivalentTo(
+                new CustomFormatGroupConfig[]
+                {
+                    new()
+                    {
+                        TrashId = "replaced",
+                        AssignScoresTo = [new AssignScoresToConfig { TrashId = "new-profile" }],
+                        Select = ["new-select"],
+                        Exclude = ["new-exclude"],
+                    },
+                    new()
+                    {
+                        TrashId = "kept-select",
+                        AssignScoresTo = [new AssignScoresToConfig { TrashId = "old-profile" }],
+                        Select = ["old-select"],
+                        Exclude = ["old-exclude"],
+                    },
+                    new() { TrashId = "kept-select-all", SelectAll = true },
+                    new() { TrashId = "select-all-over-select", SelectAll = true },
+                    new() { TrashId = "select-over-select-all", Select = ["new-select"] },
+                    new() { TrashId = "select-all-turned-off" },
+                    new()
+                    {
+                        TrashId = "exclude-over-select",
+                        Select = ["cf-2"],
+                        Exclude = ["CF-1"],
+                    },
+                    new()
+                    {
+                        TrashId = "select-over-exclude",
+                        Select = ["CF-1"],
+                        Exclude = ["cf-2"],
+                    },
+                    new()
+                    {
+                        TrashId = "second-include-over-first",
+                        SelectAll = true,
+                        Exclude = ["new-exclude"],
+                    },
+                    new() { TrashId = "only-in-instance", SelectAll = true },
+                }
+            );
     }
 
     private const string SizeSection =
