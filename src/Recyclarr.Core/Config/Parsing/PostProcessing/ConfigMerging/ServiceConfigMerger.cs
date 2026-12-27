@@ -104,7 +104,10 @@ public abstract class ServiceConfigMerger<T>
             };
         });
 
-        return [.. mergedA, .. normalizedB];
+        // B goes first because planning keeps the first explicit score per profile. Only planning can
+        // match a profile's trash_id on one side to its guide name on the other. In that case, a B
+        // entry without a score still loses to A's explicit score.
+        return [.. normalizedB, .. mergedA];
 
         static string? GetProfileKey(QualityScoreConfigYaml? profile) =>
             profile?.TrashId ?? profile?.Name;
@@ -123,8 +126,9 @@ public abstract class ServiceConfigMerger<T>
                         })
                         : [x]
                 )
-                // Consolidate trash IDs when multiple entries target the same profile-key/score
-                .GroupBy(x =>
+                // Consolidate trash IDs when neighboring entries target the same profile-key/score.
+                // Entry order decides which score wins, so entries must not move past each other.
+                .GroupAdjacent(x =>
                 {
                     var profile = x.AssignScoresTo?.SingleOrDefault();
                     return (

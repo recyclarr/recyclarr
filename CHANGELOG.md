@@ -11,6 +11,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Config: `select_all` and `exclude` on a custom format group are no longer ignored when an include
   adds the same group. The instance config wins over an included `select` or `select_all`
+- Config: A custom format score set in an include no longer overrides the instance's score when one
+  names the quality profile by `trash_id` and the other by `name`
 
 ## [9.3.0] - 2026-12-27
 
