@@ -49,16 +49,6 @@ function isJson(contentType: string | null) {
 }
 
 /**
- * Whether a failed query is worth asking again. A 4xx answer will not change on its own: a 401
- * must reach the session handler at once, not after seconds of retries. Server errors and an
- * unreachable server get up to three more attempts.
- */
-export function shouldRetryQuery(failureCount: number, error: unknown) {
-  if (error instanceof ApiError && error.status < 500) return false
-  return failureCount < 3
-}
-
-/**
  * The request function every generated API call uses. URLs are relative, because the server
  * serves the UI at the same origin as the API (ADR-039), and the browser sends the session cookie
  * with every request. Every request carries the web UI header, without which the server refuses

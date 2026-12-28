@@ -288,7 +288,8 @@ Pages that edit an instance's configuration also follow these rules:
 ## Errors
 
 - A page that cannot load its data shows a `MessageAlert` in place of the content, with the reason
-  and Try again.
+  and Try again. When asking again cannot help, because the server must first recover on its own,
+  the alert has no Try again and says when the server tries next. The page then fills in by itself.
 - The exception: the Settings page shows no error alerts. A value it cannot load from the server,
   such as the server's version, reads "unknown".
 - Never show a raw error code or stack trace alone. Add a plain sentence about what happened and
@@ -303,4 +304,7 @@ for the first step: "No instances yet" with "Add instance".
 
 - While a page or card loads its data, show placeholder shapes (`Skeleton`) in the layout of the
   content.
+- When loading can take minutes, because the server still loads its guides and templates, the
+  hopping logo with a text that says so (`ProviderDataLoading`) takes the place of the content,
+  without placeholder shapes. The page header stays, with the buttons that cannot work yet disabled.
 - While an action runs, disable its button and show a spinner in it. Do not block the whole page.

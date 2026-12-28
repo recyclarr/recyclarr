@@ -28,6 +28,31 @@ export function problem(status: number, body: object, headers?: HeadersInit) {
   )
 }
 
+/** The answer to a request that needs provider data while the server still loads it. */
+export const providerDataLoading = () =>
+  problem(503, {
+    title: "Provider data is still loading",
+    problems: [
+      {
+        code: "providerDataLoading",
+        detail: "Guides and templates are still loading.",
+      },
+    ],
+  })
+
+/** The answer to a request that needs provider data when the server could not download it. */
+export const providerDataUnavailable = () =>
+  problem(503, {
+    title: "Provider data is unavailable",
+    problems: [
+      {
+        code: "providerDataUnavailable",
+        detail:
+          "Resource provider trash-guides has no saved data and could not be downloaded.",
+      },
+    ],
+  })
+
 /**
  * A `beforeEach` that makes `handlers` answer API requests. Handlers added later answer first, so
  * a story's handlers override its meta's.

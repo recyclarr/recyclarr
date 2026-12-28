@@ -35,6 +35,8 @@ import {
   INSTANCES,
   never,
   problem,
+  providerDataLoading,
+  providerDataUnavailable,
   SYNC_JOB,
   SYNC_JOBS,
   SYNC_RESULTS,
@@ -385,6 +387,46 @@ export const Loading = meta.story({
   beforeEach: answering(http.get(INSTANCES, never)),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector("[aria-busy=true]")).not.toBeNull()
+  },
+})
+
+/**
+ * The server started and still loads guides and templates: the hopping logo takes the place of the
+ * cards, and nothing can be synced or added yet.
+ */
+export const LoadingProviderData = meta.story({
+  beforeEach: answering(http.get(INSTANCES, providerDataLoading)),
+  play: async (context) => {
+    const body = page(context)
+    await expect(
+      await body.findByText("Loading guides and templates")
+    ).toBeVisible()
+    await expect(
+      context.canvasElement.querySelector("[aria-busy=true]")
+    ).toBeNull()
+    for (const name of ["Sync all", "Add instance"]) {
+      await expect(body.getByRole("button", { name })).toBeDisabled()
+    }
+  },
+})
+
+/**
+ * The server has no guides and could not download them: the alert names the resource provider and
+ * says when the server tries again. Try again is left out, since it would not restart the download.
+ */
+export const ProviderDataUnavailable = meta.story({
+  beforeEach: answering(http.get(INSTANCES, providerDataUnavailable)),
+  play: async (context) => {
+    const body = page(context)
+    await expect(await body.findByText("Cannot load instances")).toBeVisible()
+    await expect(body.getByText(/trash-guides/)).toBeVisible()
+    await expect(
+      body.getByText("Recyclarr tries again every 5 minutes.")
+    ).toBeVisible()
+    await expect(body.queryByRole("button", { name: "Try again" })).toBeNull()
+    for (const name of ["Sync all", "Add instance"]) {
+      await expect(body.getByRole("button", { name })).toBeDisabled()
+    }
   },
 })
 

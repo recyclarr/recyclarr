@@ -42,6 +42,9 @@ outcomes, and deltas.
 Profiles, and their Trash IDs. Recyclarr templates and includes are not guide data, even when a
 resource provider delivers them.
 
+**Provider data**: Everything resource providers deliver, from any source: **Guide data**, Recyclarr
+templates and includes, and the user's own Custom Formats. _Avoid_: Guide data (for the whole set)
+
 **Plan**: The result of analyzing configuration and cached guide data before any service
 interaction.
 

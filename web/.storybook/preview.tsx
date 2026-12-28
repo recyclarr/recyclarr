@@ -16,6 +16,8 @@ import { GLOBALS_UPDATED } from "storybook/internal/core-events"
 import { configure } from "storybook/test"
 import { themes } from "storybook/theming"
 
+import { providerDataProblem } from "../src/api/provider-data"
+import { queryRetryDelay } from "../src/api/query-retry"
 import { trackInputModality } from "../src/lib/input-modality"
 import "../src/index.css"
 
@@ -94,7 +96,15 @@ function startMockApi() {
 
 function StoryQueryClient(props: { children: ReactNode }) {
   const [client] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            retry: (_, error) => providerDataProblem(error) !== undefined,
+            retryDelay: queryRetryDelay,
+          },
+        },
+      })
   )
   return (
     <QueryClientProvider client={client}>{props.children}</QueryClientProvider>
@@ -117,7 +127,8 @@ export default definePreview({
   },
   decorators: [
     // A fresh cache per story, so one story's API responses never show in another. Failed
-    // requests are not retried, so error states render at once.
+    // requests are not retried, so error states render at once; only the wait for provider data
+    // works as in the app.
     (Story) => (
       <StoryQueryClient>
         <Story />

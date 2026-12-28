@@ -4,14 +4,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
 import "./index.css"
 import App, { createAppRouter } from "./App.tsx"
-import { shouldRetryQuery } from "@/api/fetch"
+import { queryRetryDelay, shouldRetryQuery } from "@/api/query-retry"
 import { ThemeProvider } from "@/lib/theme-provider.tsx"
 import { trackInputModality } from "@/lib/input-modality"
 
 trackInputModality()
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: shouldRetryQuery } },
+  defaultOptions: {
+    queries: { retry: shouldRetryQuery, retryDelay: queryRetryDelay },
+  },
 })
 const router = createAppRouter()
 

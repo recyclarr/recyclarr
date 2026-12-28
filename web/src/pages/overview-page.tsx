@@ -8,6 +8,7 @@ import {
   type DiagnosticResponse,
   type InstanceResponse,
 } from "@/api/generated/recyclarr"
+import { providerDataWait } from "@/api/provider-data"
 import { InstanceDisabledBadge } from "@/components/instance-disabled-badge"
 import { InstanceStatusBadge } from "@/components/instance-status-badge"
 import {
@@ -19,6 +20,7 @@ import {
 import { MessageAlert } from "@/components/message-alert"
 import { OutcomeIcon } from "@/components/outcome-icon"
 import { PageHeader, type PageFact } from "@/components/page-header"
+import { ProviderDataLoading } from "@/components/provider-data-loading"
 import { SyncLabel } from "@/components/sync-label"
 import { TextLink } from "@/components/text-link"
 import { Button } from "@/components/ui/button"
@@ -40,6 +42,7 @@ import {
   type InstanceStatus,
   type StatusKind,
 } from "@/lib/instance-display"
+import { providerDataAlert } from "@/lib/provider-data-alert"
 import { nextSyncFact } from "@/lib/sync-schedule"
 
 // Problems first, then running syncs, then the rest
@@ -292,13 +295,14 @@ export function OverviewPage() {
     { name: "the schedule", query: schedule },
     { name: "server problems", query: diagnostics },
   ].filter((f) => f.query.isError)
+  const wait = providerDataWait(list)
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Overview"
         facts={[
-          ...instanceFacts(rows, list.isError),
+          ...instanceFacts(rows, list.isError || wait !== undefined),
           ...nextSyncFact(schedule.data, schedule.isError),
         ]}
         actions={
@@ -321,7 +325,11 @@ export function OverviewPage() {
       )}
       <MessageAlert {...sync.problemsAlert} />
       <ServerProblems diagnostics={diagnostics.data?.diagnostics} />
-      {list.isPending && <Loading />}
+      {wait === "unavailable" && (
+        <MessageAlert {...providerDataAlert(list.failureReason, "instances")} />
+      )}
+      {wait === "loading" && <ProviderDataLoading />}
+      {list.isPending && !wait && <Loading />}
       {rows?.length === 0 && <NoInstances />}
       {rows && rows.length > 0 && <InstanceSections rows={rows} />}
     </div>

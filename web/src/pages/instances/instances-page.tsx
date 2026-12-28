@@ -12,12 +12,14 @@ import {
   type DiagnosticResponse,
   type InstanceResponse,
 } from "@/api/generated/recyclarr"
+import { providerDataWait } from "@/api/provider-data"
 import { DeleteDialog } from "@/components/delete-dialog"
 import { InstanceDisabledBadge } from "@/components/instance-disabled-badge"
 import { InstanceStatusBadge } from "@/components/instance-status-badge"
 import { LabelTag, YAML_LABEL } from "@/components/label-tag"
 import { MessageAlert } from "@/components/message-alert"
 import { PageHeader } from "@/components/page-header"
+import { ProviderDataLoading } from "@/components/provider-data-loading"
 import { SyncLabel } from "@/components/sync-label"
 import { Button } from "@/components/ui/button"
 import {
@@ -44,6 +46,7 @@ import {
   isSkippedBySyncAll,
   SERVICE_NAMES,
 } from "@/lib/instance-display"
+import { providerDataAlert } from "@/lib/provider-data-alert"
 
 import { InstanceFormSheet, type FormTarget } from "./instance-form-sheet"
 
@@ -242,7 +245,8 @@ export function InstancesPage(props: {
   const [deleteOpen, setDeleteOpen] = useState(false)
 
   const instances = list.data?.instances ?? []
-  const loading = list.isPending
+  const wait = providerDataWait(list)
+  const loading = list.isPending && !wait
   const anySyncing = instances.some(isBusy)
 
   const named = props.openInstance?.toLowerCase()
@@ -298,7 +302,10 @@ export function InstancesPage(props: {
             >
               <SyncLabel syncing={anySyncing} idle="Sync all" />
             </Button>
-            <Button onClick={() => setAdding(true)}>
+            <Button
+              disabled={wait !== undefined}
+              onClick={() => setAdding(true)}
+            >
               <Plus /> Add instance
             </Button>
           </>
@@ -315,6 +322,10 @@ export function InstancesPage(props: {
         />
       )}
       <MessageAlert {...sync.problemsAlert} />
+      {wait === "unavailable" && (
+        <MessageAlert {...providerDataAlert(list.failureReason, "instances")} />
+      )}
+      {wait === "loading" && <ProviderDataLoading />}
       {list.isError && (
         <MessageAlert
           title="Cannot load instances"
