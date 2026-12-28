@@ -1,4 +1,5 @@
 using System.IO.Abstractions;
+using Recyclarr.Common.Extensions;
 using Recyclarr.Platform;
 
 namespace Recyclarr.ResourceProviders.Storage;
@@ -28,7 +29,7 @@ public class ResourceCacheCleanupService(IAppPaths appPaths, ILogger log)
             foreach (var orphan in orphanCaches)
             {
                 log.Debug("Deleting orphaned cache: {Path}", orphan.FullName);
-                orphan.Delete(true);
+                orphan.DeleteReadOnlyDirectory();
             }
 
             // A refresh state file sits beside its cache directory as `<name>.state.json`.

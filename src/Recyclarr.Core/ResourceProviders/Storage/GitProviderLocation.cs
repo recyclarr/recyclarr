@@ -1,4 +1,5 @@
 using System.IO.Abstractions;
+using Recyclarr.Common.Extensions;
 using Recyclarr.Platform;
 using Recyclarr.Repo;
 using Recyclarr.ResourceProviders.Infrastructure;
@@ -7,6 +8,13 @@ using Recyclarr.VersionControl;
 
 namespace Recyclarr.ResourceProviders.Storage;
 
+/// <remarks>
+/// An update normally fetches commits into the repository in use and checks them out on apply. A
+/// new copy, for a first download or a repair, is built in its own directory and swapped in on
+/// apply. The replaced repository stays beside it until the new data is marked good, so a revert
+/// can put it back. Each swap step is a rename, so a killed process leaves at least one complete
+/// repository, and <see cref="RecoverAsync"/> puts it in place.
+/// </remarks>
 public class GitProviderLocation : IResourceSource
 {
     // Kept alive by this ref so its objects survive later shallow fetches.
@@ -16,8 +24,11 @@ public class GitProviderLocation : IResourceSource
     private readonly IRepoUpdater _updater;
     private readonly Func<IDirectoryInfo, IGitRepository> _repoFactory;
     private readonly ILogger _log;
-    private readonly IDirectoryInfo _cachePath;
+    private readonly IDirectoryInfo _typeDir;
     private readonly IReadOnlyList<string> _references;
+
+    // The download waiting to be applied.
+    private RepoDownload? _downloaded;
 
     public delegate GitProviderLocation Factory(
         GitResourceProvider config,
@@ -39,8 +50,7 @@ public class GitProviderLocation : IResourceSource
         _log = log;
         Strategy = strategy;
 
-        var gitDir = appPaths.ResourceDirectory.SubDirectory(config.Type).SubDirectory("git");
-        _cachePath = gitDir.SubDirectory(config.Name);
+        _typeDir = appPaths.ResourceDirectory.SubDirectory(config.Type);
 
         // Without an explicit reference, the strategy's fallback list is the identity, so a
         // Recyclarr major upgrade that changes the list forces a refresh.
@@ -48,7 +58,7 @@ public class GitProviderLocation : IResourceSource
             ? [config.Reference]
             : strategy.DefaultReferences;
         Tracking = new SourceTracking(
-            gitDir.File($"{config.Name}.state.json"),
+            _typeDir.SubDirectory("git").File($"{config.Name}.state.json"),
             $"{config.CloneUrl} [{string.Join(", ", _references)}]"
         );
     }
@@ -57,50 +67,163 @@ public class GitProviderLocation : IResourceSource
     public IProviderTypeStrategy Strategy { get; }
     public SourceTracking? Tracking { get; }
 
-    public IReadOnlyCollection<IDirectoryInfo> Roots
-    {
-        get
-        {
-            // DirectoryInfo caches Exists; an update may have created or deleted the directory.
-            _cachePath.Refresh();
-            return _cachePath.Exists ? [_cachePath] : [];
-        }
-    }
+    // These return a new object each time because DirectoryInfo caches Exists, and Git and the swaps
+    // below create and move the directories.
+    private IDirectoryInfo CachePath => _typeDir.SubDirectory("git", _config.Name);
+    private IDirectoryInfo CopyPath => _typeDir.SubDirectory("git-download", _config.Name);
+    private IDirectoryInfo ReplacedPath => _typeDir.SubDirectory("git-replaced", _config.Name);
 
-    private bool HasRepo => _cachePath.SubDirectory(".git").Exists;
+    public IReadOnlyCollection<IDirectoryInfo> Roots => CachePath is { Exists: true } x ? [x] : [];
 
-    public async Task<SourceUpdateOutcome> UpdateAsync(CancellationToken ct)
+    private bool HasRepo => CachePath.SubDirectory(".git").Exists;
+
+    public async Task RecoverAsync(CancellationToken ct)
     {
         try
         {
-            var before = await HeadAsync(ct);
-            var outcome = await _updater.UpdateRepo(
+            // The data comes first, so a leftover that cannot be deleted does not prevent it.
+            RestoreReplacedIfMissing();
+            await RestoreCheckoutAsync(ct);
+            CopyPath.DeleteReadOnlyDirectory();
+            ReplacedPath.DeleteReadOnlyDirectory();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            _log.Warning(
+                e,
+                "Could not recover the saved data of git provider {Name}",
+                _config.Name
+            );
+        }
+    }
+
+    private async Task RestoreCheckoutAsync(CancellationToken ct)
+    {
+        if (HasRepo)
+        {
+            using var repo = _repoFactory(CachePath);
+            repo.RemoveLeftovers();
+            if (await repo.ResolveCommit("HEAD", ct) is not null)
+            {
+                await repo.ResetHard("HEAD", ct);
+                return;
+            }
+        }
+
+        // Older versions downloaded in place, so a first download that was interrupted left a
+        // directory without a finished checkout.
+        DiscardCache();
+    }
+
+    public async Task<SourceDownloadOutcome> DownloadAsync(CancellationToken ct)
+    {
+        _downloaded = null;
+        try
+        {
+            var download = await _updater.Download(
                 new GitRepositorySource
                 {
                     Name = _config.Name,
                     CloneUrl = _config.CloneUrl,
                     References = _references,
-                    Path = _cachePath,
+                    Path = CachePath,
+                    CopyPath = CopyPath,
                     CacheLimit = _config.CacheLimit,
                 },
                 ct
             );
 
-            if (outcome == RepoUpdateOutcome.FetchFailedUsingCache)
+            if (download is null)
             {
-                return SourceUpdateOutcome.FailedUsingCache;
+                return SourceDownloadOutcome.Failed;
             }
 
-            var after = await HeadAsync(ct);
-            return before is not null && before == after
-                ? SourceUpdateOutcome.Unchanged
-                : SourceUpdateOutcome.Updated;
+            if (download.Kind == RepoDownloadKind.Unchanged)
+            {
+                return SourceDownloadOutcome.Unchanged;
+            }
+
+            _downloaded = download;
+            return SourceDownloadOutcome.Downloaded;
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            _log.Error(e, "Git provider {Name} failed to update", _config.Name);
+            _log.Error(e, "Git provider {Name} failed to download", _config.Name);
+            return SourceDownloadOutcome.Failed;
+        }
+    }
+
+    public async Task ApplyAsync(CancellationToken ct)
+    {
+        switch (_downloaded)
+        {
+            case { Kind: RepoDownloadKind.Copied }:
+                SwapInCopy();
+                break;
+            case { Kind: RepoDownloadKind.Fetched, Commit: var commit }:
+                await CheckOutAsync(commit, ct);
+                break;
+        }
+
+        _downloaded = null;
+    }
+
+    private void SwapInCopy()
+    {
+        ReplacedPath.DeleteReadOnlyDirectory();
+        if (CachePath.Exists)
+        {
+            Move(CachePath, ReplacedPath);
+        }
+
+        try
+        {
+            Move(CopyPath, CachePath);
+        }
+        catch
+        {
+            RestoreReplacedIfMissing();
             throw;
         }
+    }
+
+    private async Task CheckOutAsync(string commit, CancellationToken ct)
+    {
+        using var repo = _repoFactory(CachePath);
+        try
+        {
+            await repo.ResetHard(commit, ct);
+        }
+        catch (GitCmdException)
+        {
+            await repo.ResetHard("HEAD", ct);
+            throw;
+        }
+    }
+
+    private void RestoreReplacedIfMissing()
+    {
+        if (ReplacedPath.Exists && !CachePath.Exists)
+        {
+            Move(ReplacedPath, CachePath);
+        }
+    }
+
+    // Renamed before it is deleted, so an interrupted delete leaves nothing that looks like data.
+    private void DiscardCache()
+    {
+        if (CachePath.Exists)
+        {
+            CopyPath.DeleteReadOnlyDirectory();
+            Move(CachePath, CopyPath);
+            CopyPath.DeleteReadOnlyDirectory();
+        }
+    }
+
+    private static void Move(IDirectoryInfo from, IDirectoryInfo to)
+    {
+        to.Parent?.Create();
+        from.MoveTo(to.FullName);
     }
 
     public async Task MarkGoodAsync(CancellationToken ct)
@@ -110,10 +233,20 @@ public class GitProviderLocation : IResourceSource
             return;
         }
 
-        using var repo = _repoFactory(_cachePath);
+        using var repo = _repoFactory(CachePath);
         var head = await repo.ResolveCommit("HEAD", ct)
             ?? throw new InvalidOperationException($"Git provider {_config.Name} has no HEAD");
         await repo.UpdateRef(GoodRef, head, ct);
+
+        try
+        {
+            ReplacedPath.DeleteReadOnlyDirectory();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Harmless: the next swap or start deletes it, and a revert prefers the mark above.
+            _log.Warning(e, "Could not delete the replaced data of {Name}", _config.Name);
+        }
     }
 
     public async Task<bool> RevertToGoodAsync(CancellationToken ct)
@@ -123,27 +256,21 @@ public class GitProviderLocation : IResourceSource
             return false;
         }
 
-        using var repo = _repoFactory(_cachePath);
-        var good = await repo.ResolveCommit(GoodRef, ct);
-        if (good is null)
+        using var repo = _repoFactory(CachePath);
+        if (await repo.ResolveCommit(GoodRef, ct) is { } good)
+        {
+            await repo.ResetHard(good, ct);
+            return true;
+        }
+
+        // A new copy has no mark yet; the repository it replaced holds the good data.
+        if (!ReplacedPath.Exists)
         {
             return false;
         }
 
-        await repo.ResetHard(good, ct);
+        DiscardCache();
+        RestoreReplacedIfMissing();
         return true;
-    }
-
-    // Git is not run before a repository exists: running it would create the directory, which
-    // the updater then treats as a corrupt repository.
-    private async Task<string?> HeadAsync(CancellationToken ct)
-    {
-        if (!HasRepo)
-        {
-            return null;
-        }
-
-        using var repo = _repoFactory(_cachePath);
-        return await repo.ResolveCommit("HEAD", ct);
     }
 }

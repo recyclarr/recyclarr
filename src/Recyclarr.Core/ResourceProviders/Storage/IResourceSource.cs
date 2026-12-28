@@ -4,13 +4,16 @@ using Recyclarr.Settings.Models;
 
 namespace Recyclarr.ResourceProviders.Storage;
 
-public enum SourceUpdateOutcome
+public enum SourceDownloadOutcome
 {
-    Updated,
+    // New data is ready to apply.
+    Downloaded,
+
+    // The data in use is already the latest.
     Unchanged,
 
-    // The remote could not be reached; the previous data stays in place.
-    FailedUsingCache,
+    // Nothing was downloaded; the data in use, if any, stays as it is.
+    Failed,
 }
 
 /// <summary>
@@ -24,9 +27,9 @@ public sealed record SourceTracking(IFileInfo StateFile, string Identity);
 /// only by its single writer (the resource coordinator), never while readers use its directories.
 /// </summary>
 /// <remarks>
-/// A refresh updates the source, validates configuration against the new data, then either marks
-/// it good or reverts it. Sources without a remote origin (local directories) never change, so
-/// their update, mark, and revert do nothing.
+/// A refresh downloads new data, applies it, validates configuration against it, then either marks
+/// it good or reverts it. Only the download may run beside readers. Sources without a remote origin
+/// (local directories) never change, so these operations do nothing for them.
 /// </remarks>
 public interface IResourceSource
 {
@@ -40,17 +43,30 @@ public interface IResourceSource
     IReadOnlyCollection<IDirectoryInfo> Roots { get; }
 
     /// <summary>
-    /// Brings the data up to date with its origin. Throws when the origin cannot be reached and no
-    /// earlier data exists.
+    /// Restores complete data after a server that was killed while it changed this source, and
+    /// removes what an unfinished download left. Call it once, before anything reads the data.
     /// </summary>
-    Task<SourceUpdateOutcome> UpdateAsync(CancellationToken ct);
+    Task RecoverAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Fetches the latest data from the origin without changing anything in <see cref="Roots"/>
+    /// that readers use. Every failure is logged and returned as an outcome; only a cancellation
+    /// throws.
+    /// </summary>
+    Task<SourceDownloadOutcome> DownloadAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Puts the last downloaded data in use. The caller makes sure that nothing reads the data.
+    /// When this throws, the previous data is in use again.
+    /// </summary>
+    Task ApplyAsync(CancellationToken ct);
 
     /// <summary>Records the current data as the version to restore if a later update is bad.</summary>
     Task MarkGoodAsync(CancellationToken ct);
 
     /// <summary>
-    /// Restores the data last marked good. Returns false when nothing is marked, for example after
-    /// a repair deleted and re-cloned the data.
+    /// Restores the data last marked good. Returns false when none exists, for example after the
+    /// user deleted it.
     /// </summary>
     Task<bool> RevertToGoodAsync(CancellationToken ct);
 }

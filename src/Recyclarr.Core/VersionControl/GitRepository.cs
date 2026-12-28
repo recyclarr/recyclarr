@@ -4,6 +4,11 @@ using CliWrap;
 
 namespace Recyclarr.VersionControl;
 
+/// <remarks>
+/// Cancelling a command kills Git together with its child processes, then removes what they left
+/// behind. Interrupting Git instead would let it clean up on its own, but the child process that
+/// talks to the remote ignores the interrupt while a connection stalls and would keep running.
+/// </remarks>
 public sealed class GitRepository(ILogger log, IGitPath gitPath, IDirectoryInfo workDir)
     : IGitRepository
 {
@@ -17,16 +22,27 @@ public sealed class GitRepository(ILogger log, IGitPath gitPath, IDirectoryInfo 
         var output = new StringBuilder();
         var error = new StringBuilder();
 
-        workDir.Create();
-
         var cli = Cli.Wrap(gitPath.Path)
             .WithArguments(args)
             .WithValidation(CommandResultValidation.None)
             .WithStandardOutputPipe(PipeTarget.ToStringBuilder(output))
             .WithStandardErrorPipe(PipeTarget.ToStringBuilder(error))
-            .WithWorkingDirectory(workDir.FullName);
+            .WithWorkingDirectory(workDir.FullName)
+            // Without this, Git run in a damaged repository would use one in a parent directory.
+            .WithEnvironmentVariables(x =>
+                x.Set("GIT_CEILING_DIRECTORIES", workDir.Parent?.FullName)
+            );
 
-        var result = await cli.ExecuteAsync(token);
+        CommandResult result;
+        try
+        {
+            result = await cli.ExecuteAsync(token);
+        }
+        catch (OperationCanceledException)
+        {
+            TryRemoveLeftovers();
+            throw;
+        }
 
         var outputStr = output.ToString().Trim();
         log.Debug("Command Output: {Output}", outputStr);
@@ -39,6 +55,42 @@ public sealed class GitRepository(ILogger log, IGitPath gitPath, IDirectoryInfo 
         return outputStr;
     }
 
+    // A cancellation must reach the caller as one, even when the cleanup fails.
+    private void TryRemoveLeftovers()
+    {
+        try
+        {
+            RemoveLeftovers();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            log.Warning(e, "Could not remove Git lock files in {Path}", workDir.FullName);
+        }
+    }
+
+    public void RemoveLeftovers()
+    {
+        var gitDir = workDir.SubDirectory(".git");
+        if (!gitDir.Exists)
+        {
+            return;
+        }
+
+        var packDir = gitDir.SubDirectory("objects", "pack");
+        var partialPacks = packDir.Exists ? packDir.EnumerateFiles("tmp_*") : [];
+        var leftovers = gitDir
+            .EnumerateFiles("*.lock", SearchOption.AllDirectories)
+            .Concat(partialPacks)
+            .ToList();
+
+        foreach (var file in leftovers)
+        {
+            log.Debug("Removing file left by an interrupted Git process: {File}", file.FullName);
+            file.Attributes = FileAttributes.Normal;
+            file.Delete();
+        }
+    }
+
     public void Dispose()
     {
         // Nothing to do here
@@ -46,6 +98,7 @@ public sealed class GitRepository(ILogger log, IGitPath gitPath, IDirectoryInfo 
 
     public async Task Init(CancellationToken token)
     {
+        workDir.Create();
         await RunGitCmd(token, "init");
     }
 
@@ -87,7 +140,16 @@ public sealed class GitRepository(ILogger log, IGitPath gitPath, IDirectoryInfo 
         CancellationToken token
     )
     {
-        var args = new List<string> { "fetch" };
+        // Git's own maintenance runs inside the fetch, not detached, so no Git process holds locks
+        // in the repository after the command ends.
+        var args = new List<string>
+        {
+            "-c",
+            "gc.autoDetach=false",
+            "-c",
+            "maintenance.autoDetach=false",
+            "fetch",
+        };
         if (extraArgs is not null)
         {
             args.AddRange(extraArgs);
@@ -97,9 +159,18 @@ public sealed class GitRepository(ILogger log, IGitPath gitPath, IDirectoryInfo 
         await RunGitCmdCore(args, token);
     }
 
-    public async Task Status(CancellationToken token)
+    public async Task<bool> HasLocalChanges(CancellationToken token)
     {
-        await RunGitCmd(token, "status");
+        // The symlink setting must match the one the files were checked out with (see ResetHard).
+        var changes = await RunGitCmd(
+            token,
+            "-c",
+            "core.symlinks=false",
+            "status",
+            "--porcelain",
+            "--untracked-files=no"
+        );
+        return changes.Length > 0;
     }
 
     public async Task ResetHard(string toBranchOrSha1, CancellationToken token)
@@ -121,7 +192,8 @@ public sealed class GitRepository(ILogger log, IGitPath gitPath, IDirectoryInfo 
                 $"{revision}^{{commit}}"
             );
         }
-        catch (GitCmdException)
+        // Git exits with 1 for an unknown revision, and with 128 when it cannot read the repository.
+        catch (GitCmdException e) when (e.ExitCode == 1)
         {
             return null;
         }

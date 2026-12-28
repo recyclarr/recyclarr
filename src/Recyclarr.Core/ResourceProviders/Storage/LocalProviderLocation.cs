@@ -32,8 +32,12 @@ public class LocalProviderLocation(
         }
     }
 
-    public Task<SourceUpdateOutcome> UpdateAsync(CancellationToken ct) =>
-        Task.FromResult(SourceUpdateOutcome.Unchanged);
+    public Task RecoverAsync(CancellationToken ct) => Task.CompletedTask;
+
+    public Task<SourceDownloadOutcome> DownloadAsync(CancellationToken ct) =>
+        Task.FromResult(SourceDownloadOutcome.Unchanged);
+
+    public Task ApplyAsync(CancellationToken ct) => Task.CompletedTask;
 
     public Task MarkGoodAsync(CancellationToken ct) => Task.CompletedTask;
 

@@ -7,12 +7,10 @@ namespace Recyclarr.Core.TestLibrary;
 
 public class StubRepoUpdater(MockFileSystem fileSystem) : IRepoUpdater
 {
-    public Task<RepoUpdateOutcome> UpdateRepo(
-        GitRepositorySource repositorySource,
-        CancellationToken token
-    )
+    public Task<RepoDownload?> Download(GitRepositorySource source, CancellationToken token)
     {
-        var repoPath = repositorySource.Path;
+        var repoPath = source.CopyPath;
+        fileSystem.AddDirectory(repoPath.FullName);
 
         switch (repoPath.Parent?.Parent?.Name)
         {
@@ -26,7 +24,7 @@ public class StubRepoUpdater(MockFileSystem fileSystem) : IRepoUpdater
                 throw new InvalidOperationException("Unknown repository type");
         }
 
-        return Task.FromResult(RepoUpdateOutcome.Fetched);
+        return Task.FromResult<RepoDownload?>(new RepoDownload("stub", RepoDownloadKind.Copied));
     }
 
     private void SetupTrashGuidesRepo(IDirectoryInfo repoPath)

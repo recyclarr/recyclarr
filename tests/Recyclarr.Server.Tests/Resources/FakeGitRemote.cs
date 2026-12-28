@@ -45,10 +45,10 @@ internal sealed class FakeGitRemote(MockFileSystem fs) : IRepoUpdater
 
     public int Fetches(string type) => _fetches.GetValueOrDefault(type);
 
-    // What a repair (delete and re-clone) does to the good mark.
+    // What deleting the data on disk does to the good mark.
     public void ForgetGoodMarks() => _good.Clear();
 
-    public Task<RepoUpdateOutcome> UpdateRepo(GitRepositorySource source, CancellationToken token)
+    public Task<RepoDownload?> Download(GitRepositorySource source, CancellationToken token)
     {
         var type = TypeOf(source.Path);
         _fetches[type] = Fetches(type) + 1;
@@ -57,15 +57,23 @@ internal sealed class FakeGitRemote(MockFileSystem fs) : IRepoUpdater
             waiter.SetResult();
         }
 
-        if (Offline)
+        return Task.FromResult(Offline ? null : Latest(source, type));
+    }
+
+    private RepoDownload Latest(GitRepositorySource source, string type)
+    {
+        var latest = _commits[type].Count - 1;
+        var commit = latest.ToString(CultureInfo.InvariantCulture);
+        if (!source.Path.Exists)
         {
-            return _heads.ContainsKey(type)
-                ? Task.FromResult(RepoUpdateOutcome.FetchFailedUsingCache)
-                : throw new InvalidOperationException("offline with no cached data");
+            Checkout(source.CopyPath, latest);
+            return new RepoDownload(commit, RepoDownloadKind.Copied);
         }
 
-        Checkout(source.Path, _commits[type].Count - 1);
-        return Task.FromResult(RepoUpdateOutcome.Fetched);
+        return new RepoDownload(
+            commit,
+            _heads[type] == latest ? RepoDownloadKind.Unchanged : RepoDownloadKind.Fetched
+        );
     }
 
     private static string TypeOf(IDirectoryInfo repo) => repo.Parent!.Parent!.Name;
@@ -111,7 +119,11 @@ internal sealed class FakeGitRemote(MockFileSystem fs) : IRepoUpdater
 
         public Task ResetHard(string toBranchOrSha1, CancellationToken token)
         {
-            remote.Checkout(workDir, int.Parse(toBranchOrSha1, CultureInfo.InvariantCulture));
+            var commit =
+                toBranchOrSha1 == "HEAD"
+                    ? remote._heads[Type]
+                    : int.Parse(toBranchOrSha1, CultureInfo.InvariantCulture);
+            remote.Checkout(workDir, commit);
             return Task.CompletedTask;
         }
 
@@ -124,7 +136,9 @@ internal sealed class FakeGitRemote(MockFileSystem fs) : IRepoUpdater
             IReadOnlyList<string>? extraArgs = null
         ) => Task.CompletedTask;
 
-        public Task Status(CancellationToken token) => Task.CompletedTask;
+        public Task<bool> HasLocalChanges(CancellationToken token) => Task.FromResult(false);
+
+        public void RemoveLeftovers() { }
 
         public void Dispose() { }
     }

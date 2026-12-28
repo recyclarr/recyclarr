@@ -149,8 +149,7 @@ internal sealed class ResourceCoordinator(
 
     private async Task RefreshLockedAsync(RefreshMode mode, CancellationToken ct)
     {
-        var firstRefresh = _sources is null;
-        var sources = _sources ??= sourceFactory.CreateAll();
+        var sources = _sources ??= await PrepareSourcesAsync(ct);
 
         // Startup needs provider data before anything resolves. A provider with no data yet has
         // nothing earlier to compare an update against, so its first fetch is accepted.
@@ -165,17 +164,25 @@ internal sealed class ResourceCoordinator(
             }
         }
 
-        if (firstRefresh)
-        {
-            cleanup.CleanupOrphans(sources.SelectMany(s => s.Roots));
-        }
-
         ResolveEditedConfiguration(() => GuideIndex.Build(sources));
 
         foreach (var source in sources)
         {
             await UpdateAndCheckAsync(source, sources, mode, ct);
         }
+    }
+
+    // Runs before any download, so the cleanup cannot delete a copy that waits to be applied.
+    private async Task<IReadOnlyList<IResourceSource>> PrepareSourcesAsync(CancellationToken ct)
+    {
+        var sources = sourceFactory.CreateAll();
+        foreach (var source in sources)
+        {
+            await source.RecoverAsync(ct);
+        }
+
+        cleanup.CleanupOrphans(sources.SelectMany(s => s.Roots));
+        return sources;
     }
 
     // Discovery and hashes are taken before resolving, so an edit made during the resolve differs
@@ -216,7 +223,7 @@ internal sealed class ResourceCoordinator(
         CancellationToken ct
     )
     {
-        if (await UpdateIfDueAsync(source, mode, ct) != SourceUpdateOutcome.Updated)
+        if (await UpdateIfDueAsync(source, mode, ct) != SourceDownloadOutcome.Downloaded)
         {
             return;
         }
@@ -513,7 +520,7 @@ internal sealed class ResourceCoordinator(
     private static string StableKey(string text) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..12];
 
-    private async Task<SourceUpdateOutcome?> UpdateIfDueAsync(
+    private async Task<SourceDownloadOutcome?> UpdateIfDueAsync(
         IResourceSource source,
         RefreshMode mode,
         CancellationToken ct
@@ -535,35 +542,46 @@ internal sealed class ResourceCoordinator(
         }
 
         log.Information("Updating resource provider {Name}", source.Config.Name);
-        try
+        var outcome = await DownloadAndApplyAsync(source, ct);
+        var succeeded = outcome != SourceDownloadOutcome.Failed;
+        Record(tracking, state, now, succeeded);
+        if (mustFetch && !succeeded)
         {
-            var outcome = await source.UpdateAsync(ct);
-            var succeeded = outcome != SourceUpdateOutcome.FailedUsingCache;
-            if (!succeeded)
-            {
-                log.Warning(
-                    "Resource provider {Name} could not be updated; using its cached data",
-                    source.Config.Name
-                );
-            }
+            throw new InvalidOperationException(
+                $"Resource provider {source.Config.Name} has no saved data and could not be "
+                    + "downloaded"
+            );
+        }
 
-            Record(tracking, state, now, succeeded);
-            PublishUpdateResult(source, state, tracking, succeeded);
-            return outcome;
-        }
-        catch (Exception e)
-            when (mode == RefreshMode.Background && e is not OperationCanceledException)
+        PublishUpdateResult(source, state, tracking, succeeded);
+        return outcome;
+    }
+
+    private async Task<SourceDownloadOutcome> DownloadAndApplyAsync(
+        IResourceSource source,
+        CancellationToken ct
+    )
+    {
+        var outcome = await source.DownloadAsync(ct);
+        if (outcome == SourceDownloadOutcome.Downloaded)
         {
-            Record(tracking, state, now, succeeded: false);
-            PublishUpdateResult(source, state, tracking, succeeded: false);
-            log.Warning(e, "Resource provider {Name} could not be updated", source.Config.Name);
-            return SourceUpdateOutcome.FailedUsingCache;
+            try
+            {
+                await source.ApplyAsync(ct);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                log.Error(e, "Could not put new data of {Name} in use", source.Config.Name);
+                outcome = SourceDownloadOutcome.Failed;
+            }
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+
+        if (outcome == SourceDownloadOutcome.Failed)
         {
-            Record(tracking, state, now, succeeded: false);
-            throw;
+            log.Warning("Resource provider {Name} could not be updated", source.Config.Name);
         }
+
+        return outcome;
     }
 
     // Stale when never fetched, fetched for a different identity, or older than the TTL. A failed
