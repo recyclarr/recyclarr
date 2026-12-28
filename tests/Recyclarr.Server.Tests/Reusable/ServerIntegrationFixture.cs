@@ -32,7 +32,7 @@ internal abstract class ServerIntegrationFixture : IntegrationTestFixture
 
     /// <summary>
     /// Writes one Radarr instance per name to the config directory and publishes them through the
-    /// startup refresh. Each instance gets its own host because instances sharing a base URL are
+    /// first load. Each instance gets its own host because instances sharing a base URL are
     /// rejected as split.
     /// </summary>
     protected Task PublishInstances(params string[] instanceNames)

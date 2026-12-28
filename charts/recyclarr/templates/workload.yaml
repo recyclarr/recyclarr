@@ -36,8 +36,9 @@ ports:
   - name: management
     containerPort: 7983
     protocol: TCP
-# The first start clones resource providers before the server listens; the budget
-# stays at 5 minutes. Short periods let the pod report ready soon after the server is up.
+# The server listens before it downloads guides. The 5-minute budget covers slow storage, where
+# database migrations after an upgrade can take a while. Short periods let the pod report ready
+# soon after the server is up.
 startupProbe:
   httpGet:
     path: /livez

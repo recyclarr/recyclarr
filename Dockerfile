@@ -59,7 +59,8 @@ VOLUME /config
 EXPOSE 7982 7983
 
 # 127.0.0.1, not localhost: busybox wget tries ::1 first, and the server listens on IPv4 only.
-# The server listens only after the first guide download, which can take minutes on a first start.
+# The server listens before it downloads guides. The long start period covers slow storage, where
+# database migrations after an upgrade can take a while.
 HEALTHCHECK --start-period=5m CMD wget -q --spider http://127.0.0.1:7983/livez || exit 1
 
 ENTRYPOINT ["/sbin/tini", "--", "/entrypoint.sh"]

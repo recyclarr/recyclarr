@@ -28,12 +28,15 @@ containers do not target a server elsewhere; `docker exec` or a host CLI covers 
    the OS chooses, and with its standard streams redirected.
 2. The server binds, then writes `READY:{port}` to stdout.
 3. The CLI reads that line and uses the port for the rest of the command.
-4. When the CLI exits or crashes, the lifeline stops the server.
+4. The CLI asks the server until its provider data has loaded or is unavailable, as it does with a
+   server at a configured address.
+5. When the CLI exits or crashes, the lifeline stops the server.
 
-The `READY` line replaces health-check polling. An ephemeral server writes nothing else to stdout
-and only error log events to stderr, so a server that exits before `READY` (for example, no provider
-data) can tell the CLI why. The CLI does not forward server logs; the server's own log files hold
-them.
+The `READY` line means that the server listens, not that provider data is ready (ADR-044). It
+replaces polling for the port, which the CLI cannot know in advance. An ephemeral server writes
+nothing else to stdout and only error log events to stderr, so a server that exits before `READY`
+(for example, invalid settings) can tell the CLI why. The CLI does not forward server logs; the
+server's own log files hold them.
 
 ### Lifeline and mode are separate options
 
@@ -89,3 +92,4 @@ which launches its persistent server with `System.Diagnostics.Process`.
 - 2026-12-10: CliWrap's forced kill of the ephemeral server backs up the lifeline.
 - 2026-12-11: Containers that run a command other than the server launch the CLI's server
   ephemerally.
+- 2026-12-28: `READY` no longer waits for provider data; the CLI asks the server for its status.

@@ -316,14 +316,17 @@ resource_providers:
 #### Provider Location (Storage Layer)
 
 Access data from storage and provide root filesystem paths. Each location implements
-`IResourceSource`: current roots, update, mark good, and revert to last good.
+`IResourceSource`: current roots, recover, download, apply, mark good, and revert to last good.
+Downloading never changes the files under the current roots; applying does.
 
-- `GitProviderLocation`: Clones git repos to `resources/{type}/git/{name}`, uses existing
-  `IRepoUpdater` infrastructure. When a fetch fails (for example, offline), the updater logs a
-  warning and keeps the checkout from an earlier run. An update fails only when no cache exists, or
-  when a broken cache is deleted and the fresh clone also fails. Mark good sets
-  `refs/recyclarr/last-good`; revert resets to it. Its refresh state is
-  `resources/{type}/git/{name}.state.json` (ADR-031).
+- `GitProviderLocation`: Keeps git repos in `resources/{type}/git/{name}`. An ordinary update
+  fetches commits there and checks them out on apply. A first download or a repair builds a new
+  repository in `resources/{type}/git-download/{name}` and swaps it in on apply; the replaced one
+  stays in `resources/{type}/git-replaced/{name}` until the new data is marked good. A failed
+  download changes nothing that is in use. Mark good sets `refs/recyclarr/last-good`; revert resets
+  to it, or puts the replaced repository back. Recover runs before the first read and repairs what a
+  killed server left behind. Its refresh state is `resources/{type}/git/{name}.state.json`
+  (ADR-031).
 - `LocalProviderLocation`: Returns user-configured directory paths directly (no caching). It has no
   refresh state; edits appear only when the next git refresh or a restart rebuilds the index.
 
@@ -404,7 +407,9 @@ providers in YAML order.
 **ResourceCoordinator** (Server; Orchestration)
 
 The only writer of provider data (ADR-031). It owns the reader-writer lock, the TTL and fetch
-backoff, and the published snapshot (`GuideIndex` plus the configuration resolved against it).
+backoff, the time limits, the published snapshot (`GuideIndex` plus the configuration resolved
+against it), and the provider data status. Reading provider data or the configuration throws until
+the status is ready, and the API answers that with `503`.
 
 ### Dependency Injection Pattern
 
@@ -423,32 +428,41 @@ scope.
 
 ### Refresh Flow
 
-Startup runs the first refresh before the server reports ready; in persistent mode a background
-worker requests one every minute. Each refresh, under the write lock:
+A background worker runs the first load after the server listens (ADR-044). In persistent mode it
+then checks for edits and due updates every minute.
 
-1. **Update**: Each git source that is stale (no state, changed identity, or older than the TTL, and
-   not in the fetch backoff) is updated; its state file records the attempt.
-2. **Cache Cleanup** (first refresh only): Deletes orphaned provider caches and their state files.
-3. **Index and Resolve**: When any source changed, strategies call `MapResourcePaths()` into a new
-   `GuideIndex`, and the configuration is resolved against it.
-4. **Publish or Revert**: A valid configuration marks every source good and publishes the snapshot.
-   An invalid one reverts the updated sources and keeps the current snapshot; at startup with no
-   snapshot, it is fatal.
+The first load:
 
-**Error Handling**: A background refresh logs a failed update and continues with the cached data. At
-startup, a provider with no cached data that cannot be fetched stops the server.
+1. **Recover and clean up**: Each source repairs what a killed server left behind. Orphaned provider
+   caches and their state files are deleted.
+2. **Download**: Sources without data, and stale sources, start downloading side by side.
+3. **Resolve the saved data**: Once every source has data, the configuration is resolved against it,
+   so updates have something to be judged against.
+4. **Apply** the updates, as below.
 
-**Known gap**: A repair (cache size limit or corrupt-repository retry) deletes the good mark. If the
-data it fetches makes the configuration invalid, nothing is reverted; the server keeps its in-memory
-snapshot, but the files on disk are the new ones.
+The status leaves loading when this is done or when its time limit passes. `ResourceCoordinator`
+documents the limits.
+
+Each later refresh:
+
+1. **Download**: Each git source that is stale (no state, changed identity, or older than the TTL,
+   and not in the fetch backoff) is downloaded without holding a lock.
+2. **Apply**: Under the write lock, one source at a time, the new data is put in use, strategies
+   call `MapResourcePaths()` into a new `GuideIndex`, and the configuration is resolved against it.
+   When readers hold the lock, the finished download waits for a later tick.
+3. **Publish or Revert**: Data that keeps every valid instance valid is marked good and published.
+   Otherwise the source reverts and the current snapshot stays.
+
+**Error Handling**: A failed or timed-out download keeps the cached data in use and is retried after
+the fetch backoff. While a source has no cached data at all, provider data is unavailable.
 
 ## Extension Guide
 
 ### Adding New Provider Locations
 
-Implement `IResourceSource` (update, mark good, revert to last good), add location-specific settings
-class, update factory to recognize new config type. Achieves near-perfect Open/Closed compliance -
-no modifications to existing locations, strategies, or loaders.
+Implement `IResourceSource`, add location-specific settings class, update factory to recognize new
+config type. Achieves near-perfect Open/Closed compliance - no modifications to existing locations,
+strategies, or loaders.
 
 **Examples**: S3 bucket, HTTP API, database storage.
 

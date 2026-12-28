@@ -19,8 +19,9 @@ read) follows both the files and provider data, and only instances that validate
 
 ### Configuration lifecycle
 
-- The server validates its configuration files at startup, after resource providers are available
-  for template includes. The result is an immutable snapshot of instances.
+- The server validates its configuration files when it starts, as soon as provider data is available
+  for template includes. It already listens by then (ADR-044). The result is an immutable snapshot
+  of instances.
 - Configuration inputs are every file the configuration reads from outside provider data, for
   example local include files. A path that was read or looked up counts even when the file is
   missing, so creating it is a change.
@@ -66,7 +67,8 @@ timing and grouping of edits never decide which instances run.
 - A server with no instances starts. Guide and template resources remain available, and sync job
   creation is refused.
 - If a git resource provider cannot refresh but data from an earlier run exists, the server logs a
-  warning and uses the cached data. Startup fails only when no provider data exists.
+  warning and uses the cached data. Without any data, the server keeps running and refuses requests
+  that need instances (ADR-031).
 
 ### Request-time failures
 
@@ -129,3 +131,4 @@ files. Instances that clients change through the API are API instances (ADR-041)
 - 2026-12-19: Checking configuration inputs when a sync starts is allowed beside the scheduled
   check.
 - 2026-12-20: Every sync request checks configuration inputs before it selects instances.
+- 2026-12-28: Missing provider data no longer stops startup.

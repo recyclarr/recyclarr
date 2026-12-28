@@ -671,7 +671,7 @@ securityContext:
 # it. One measured server syncing a Sonarr and a Radarr
 # instance peaked near 280Mi, of which about 150Mi was reclaimable file cache from the guide
 # clones, and used under 3 CPU-seconds per start or sync. Larger configs use more. A CPU limit
-# slows the first guide download against the startup probe budget, so this starting point sets
+# slows the first guide download, and nothing syncs until it ends, so this starting point sets
 # none:
 #   requests:
 #     cpu: 50m
