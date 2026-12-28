@@ -13,7 +13,7 @@ internal sealed class Endpoint(InstanceServiceCaller caller)
 
         Description(b =>
             b.Produces<ListInstanceCustomFormatsResponse>()
-                .ProducesProblems(404)
+                .ProducesProblems(404, 503)
                 .Produces<ServiceFailureProblemDetails>(502, "application/problem+json")
                 .WithTags("Instances")
         );

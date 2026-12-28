@@ -1,5 +1,6 @@
 using FastEndpoints;
 using Recyclarr.ResourceProviders.Domain;
+using Recyclarr.Server.Api;
 using Recyclarr.TrashGuide;
 
 namespace Recyclarr.Server.Features.Guide.Naming;
@@ -11,7 +12,7 @@ internal sealed class Endpoint(MediaNamingResourceQuery naming)
     {
         Get("/guide/{service}/naming");
 
-        Description(b => b.Produces<GuideNamingResponse>().WithTags("Guide"));
+        Description(b => b.Produces<GuideNamingResponse>().ProducesProblems(503).WithTags("Guide"));
         Summary(s =>
         {
             s.Summary = "Get guide naming formats";

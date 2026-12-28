@@ -1,5 +1,6 @@
 using FastEndpoints;
 using Recyclarr.ResourceProviders.Domain;
+using Recyclarr.Server.Api;
 
 namespace Recyclarr.Server.Features.Guide.ScoreSets;
 
@@ -10,7 +11,9 @@ internal sealed class Endpoint(CustomFormatResourceQuery customFormats)
     {
         Get("/guide/{service}/score-sets");
 
-        Description(b => b.Produces<ListGuideScoreSetsResponse>().WithTags("Guide"));
+        Description(b =>
+            b.Produces<ListGuideScoreSetsResponse>().ProducesProblems(503).WithTags("Guide")
+        );
         Summary(s =>
         {
             s.Summary = "List guide score sets";

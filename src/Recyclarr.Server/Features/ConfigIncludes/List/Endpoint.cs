@@ -1,5 +1,6 @@
 using FastEndpoints;
 using Recyclarr.ConfigTemplates;
+using Recyclarr.Server.Api;
 using Recyclarr.TrashGuide;
 
 namespace Recyclarr.Server.Features.ConfigIncludes.List;
@@ -11,7 +12,11 @@ internal sealed class Endpoint(ConfigIncludesResourceQuery includes)
     {
         Get("/config-includes");
 
-        Description(b => b.Produces<ListConfigIncludesResponse>().WithTags("Config Templates"));
+        Description(b =>
+            b.Produces<ListConfigIncludesResponse>()
+                .ProducesProblems(503)
+                .WithTags("Config Templates")
+        );
         Summary(s =>
         {
             s.Summary = "List config includes";

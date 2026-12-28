@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -81,6 +82,14 @@ internal sealed class ResourceCoordinator(
 
     private volatile ResourceSnapshot? _current;
 
+    // Why readers get nothing yet; null once the data is ready. Only the loading code replaces it,
+    // as one reference, so readers see each status change whole.
+    private volatile NotReady? _notReady = new(ProviderDataStatus.Loading, []);
+
+    private readonly TaskCompletionSource<ProviderDataStatus> _loaded = new(
+        TaskCreationOptions.RunContinuationsAsynchronously
+    );
+
     // The YAML definitions of the published snapshot, so an API write is judged against them
     // without parsing the files again.
     private ServerConfigLoad _yaml = new([], [], []);
@@ -97,22 +106,50 @@ internal sealed class ResourceCoordinator(
     /// The published snapshot, for readers of configuration only. Guide data must be read through
     /// <see cref="AcquireReadAsync"/>, which keeps the files from changing.
     /// </summary>
-    public ResourceSnapshot Current =>
-        _current
-        ?? throw new InvalidOperationException("Resources were read before startup loaded them");
+    public ResourceSnapshot Current
+    {
+        get
+        {
+            _notReady?.Throw();
+            return Published;
+        }
+    }
+
+    // The snapshot this class works on, which exists before readers may use it.
+    private ResourceSnapshot Published =>
+        _current ?? throw new InvalidOperationException("No configuration was resolved yet");
+
+    /// <summary>
+    /// Every member that returns provider data or configuration throws
+    /// <see cref="ProviderDataNotReadyException"/> unless this is
+    /// <see cref="ProviderDataStatus.Ready"/>.
+    /// </summary>
+    public ProviderDataStatus Status => _notReady?.Status ?? ProviderDataStatus.Ready;
+
+    /// <summary>The first status after <see cref="ProviderDataStatus.Loading"/>.</summary>
+    public Task<ProviderDataStatus> WaitUntilLoadedAsync(CancellationToken ct) =>
+        _loaded.Task.WaitAsync(ct);
+
+    private void EndLoading(NotReady? notReady)
+    {
+        _notReady = notReady;
+        _loaded.TrySetResult(Status);
+    }
 
     public void Dispose() => _lock.Dispose();
 
     public async Task<ResourceLease> AcquireReadAsync(CancellationToken ct)
     {
         await _lock.EnterReadLockAsync(ct);
-        if (_current is null)
+        try
+        {
+            return new ResourceLease(_lock, Current);
+        }
+        catch (ProviderDataNotReadyException)
         {
             _lock.Release();
-            throw new InvalidOperationException("Resources were read before startup loaded them");
+            throw;
         }
-
-        return new ResourceLease(_lock, _current);
     }
 
     /// <summary>
@@ -149,6 +186,7 @@ internal sealed class ResourceCoordinator(
 
         ResolveEditedConfiguration(() => GuideIndex.Build(_sources));
         await UpdateProvidersAsync(ct);
+        EndLoading(notReady: null);
     }
 
     private List<IResourceSource> WithoutData() =>
@@ -298,7 +336,7 @@ internal sealed class ResourceCoordinator(
         List<InstanceState> broken;
         lock (_publishGate)
         {
-            broken = Broken(Current.Configuration, Merge(resolved).Configuration);
+            broken = Broken(Published.Configuration, Merge(resolved).Configuration);
         }
 
         if (broken.Count == 0)
@@ -706,6 +744,13 @@ internal sealed class ResourceCoordinator(
         var load = resolveScope.Resolve<ServerConfigLoader>().LoadServerConfiguration();
         var recorded = resolveScope.Resolve<ConfigInputRecorder>().Paths.ToList();
         return new ResolvedConfiguration(guide, load, recorded);
+    }
+
+    private sealed record NotReady(ProviderDataStatus Status, IReadOnlyList<string> Missing)
+    {
+        // A new exception per reader, since a thrown one collects that reader's stack.
+        [DoesNotReturn]
+        public void Throw() => throw new ProviderDataNotReadyException(Status, Missing);
     }
 
     private sealed record ResolvedConfiguration(

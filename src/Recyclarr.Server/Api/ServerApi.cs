@@ -138,7 +138,9 @@ internal static class ServerApi
                 + "update, listed until they are fixed.";
             t["Guide"] = "Read-only TRaSH Guides data, scoped to one service.";
             t["Instances"] = "Direct calls to a configured Sonarr or Radarr instance.";
-            t["Server"] = "Facts about the running Recyclarr server, such as its version.";
+            t["Server"] =
+                "Facts about the running Recyclarr server, such as its version and whether its "
+                + "provider data is ready.";
             t["Sync"] = "Sync jobs, their progress and results, and the built-in sync schedule.";
         };
 
@@ -152,6 +154,7 @@ internal static class ServerApi
             );
             options.AddDocumentTransformer(DescribeDocument);
             options.AddDocumentTransformer(DocumentUnauthorizedResponses);
+            options.AddOperationTransformer(DescribeProviderDataResponse);
             options.AddDocumentTransformer<DiscriminatorDocumentTransformer>();
             options.AddDocumentTransformer<PublishedCodesDocumentTransformer>();
             options.AddSchemaTransformer<EnumDescriptionSchemaTransformer>();
@@ -167,6 +170,23 @@ internal static class ServerApi
     {
         document.Info.Description =
             "HTTP API of the Recyclarr server, which syncs TRaSH Guides to Sonarr and Radarr.";
+        return Task.CompletedTask;
+    }
+
+    // Every declared 503 has this one cause, so endpoints declare only the status code.
+    private static Task DescribeProviderDataResponse(
+        OpenApiOperation operation,
+        OpenApiOperationTransformerContext context,
+        CancellationToken ct
+    )
+    {
+        if (operation.Responses?.TryGetValue("503", out var response) == true)
+        {
+            response.Description =
+                "The server has no guides and templates yet. While it is still loading them "
+                + "(`providerDataLoading`), `Retry-After` says how many seconds to wait.";
+        }
+
         return Task.CompletedTask;
     }
 

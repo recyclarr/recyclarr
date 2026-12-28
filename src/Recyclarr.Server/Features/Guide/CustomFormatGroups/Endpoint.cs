@@ -1,5 +1,6 @@
 using FastEndpoints;
 using Recyclarr.ResourceProviders.Domain;
+using Recyclarr.Server.Api;
 
 namespace Recyclarr.Server.Features.Guide.CustomFormatGroups;
 
@@ -10,7 +11,11 @@ internal sealed class Endpoint(CfGroupResourceQuery groups)
     {
         Get("/guide/{service}/custom-format-groups");
 
-        Description(b => b.Produces<ListGuideCustomFormatGroupsResponse>().WithTags("Guide"));
+        Description(b =>
+            b.Produces<ListGuideCustomFormatGroupsResponse>()
+                .ProducesProblems(503)
+                .WithTags("Guide")
+        );
         Summary(s =>
         {
             s.Summary = "List guide custom format groups";

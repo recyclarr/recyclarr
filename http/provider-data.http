@@ -1,0 +1,5 @@
+# @name getProviderData
+GET {{baseUrl}}/api/v1/provider-data
+
+?? status == 200
+?? body status isString

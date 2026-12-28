@@ -1,4 +1,5 @@
 using FastEndpoints;
+using Recyclarr.Server.Api;
 using Recyclarr.Server.Instances;
 using Recyclarr.Server.Resources;
 using Recyclarr.Server.Sync;
@@ -15,7 +16,9 @@ internal sealed class Endpoint(
     {
         Get("/instances");
 
-        Description(b => b.Produces<ListInstancesResponse>().WithTags("Instances"));
+        Description(b =>
+            b.Produces<ListInstancesResponse>().ProducesProblems(503).WithTags("Instances")
+        );
         Summary(s =>
         {
             s.Summary = "List instances";

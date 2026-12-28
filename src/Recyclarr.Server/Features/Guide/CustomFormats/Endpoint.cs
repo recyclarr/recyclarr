@@ -1,5 +1,6 @@
 using FastEndpoints;
 using Recyclarr.Pipelines.CustomFormat;
+using Recyclarr.Server.Api;
 
 namespace Recyclarr.Server.Features.Guide.CustomFormats;
 
@@ -10,7 +11,9 @@ internal sealed class Endpoint(CategorizedCustomFormatProvider customFormats)
     {
         Get("/guide/{service}/custom-formats");
 
-        Description(b => b.Produces<ListGuideCustomFormatsResponse>().WithTags("Guide"));
+        Description(b =>
+            b.Produces<ListGuideCustomFormatsResponse>().ProducesProblems(503).WithTags("Guide")
+        );
         Summary(s =>
         {
             s.Summary = "List guide custom formats";

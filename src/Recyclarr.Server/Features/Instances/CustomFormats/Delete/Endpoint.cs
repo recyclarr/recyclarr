@@ -16,7 +16,7 @@ internal sealed class Endpoint(InstanceServiceCaller caller)
         Description(b =>
             b.ClearDefaultProduces()
                 .Produces(204)
-                .ProducesProblems(400, 404)
+                .ProducesProblems(400, 404, 503)
                 .Produces<ServiceFailureProblemDetails>(502, "application/problem+json")
                 .WithTags("Instances")
         );

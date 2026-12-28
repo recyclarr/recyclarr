@@ -340,6 +340,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -373,6 +383,16 @@
           },
           "401": {
             "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -434,6 +454,16 @@
           },
           "404": {
             "description": "No template has this id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -542,6 +572,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -596,6 +636,16 @@
           },
           "401": {
             "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -664,6 +714,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -718,6 +778,16 @@
           },
           "401": {
             "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -786,6 +856,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -847,6 +927,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -880,6 +970,16 @@
           },
           "401": {
             "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -938,6 +1038,16 @@
           },
           "409": {
             "description": "Another instance has the same name or base URL, so the instance was not stored.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1116,6 +1226,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1175,6 +1295,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1220,6 +1350,16 @@
           },
           "409": {
             "description": "The instance comes from a YAML file.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1308,6 +1448,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1379,6 +1529,16 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ServiceFailureProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -1480,6 +1640,56 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ServiceFailureProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/provider-data": {
+      "get": {
+        "tags": [
+          "Server"
+        ],
+        "summary": "Get the provider data status",
+        "description": "Returns whether the server has the guides and templates that guide, instance, and sync requests need. A server loads them after it starts; until then, those requests answer 503. While the status is `loading`, the response has a `Retry-After` header with the seconds to wait before asking again.",
+        "operationId": "ProviderDataGet",
+        "responses": {
+          "200": {
+            "description": "The status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderDataResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
                 }
               }
             }
@@ -1655,6 +1865,16 @@
           },
           "409": {
             "description": "No instances are configured on the server.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4015,7 +4235,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Identifies the problem, for example `syncJobNotFound`.\n\nKnown codes:\n\n- `invalidRequest`: The request is not valid in a way that no other code describes.\n- `malformedBody`: The request body is not valid JSON.\n- `invalidValue`: A request value is not valid in a way that no other code describes.\n- `valueNotAllowed`: A request value is not one of the values the input accepts.\n- `valueRequired`: A required request value is missing or empty.\n- `valueTooLong`: A request value is longer than the input allows.\n- `invalidUrl`: A base URL is not an absolute http or https URL.\n- `apiKeyRequired`: The request has no valid server API key.\n- `crossSiteRequest`: A browser sent a request that changes data from a page other than the Recyclarr web UI.\n- `noBrowserSession`: The request used the server API key, or the server needs no sign-in, so it has no browser session to read or end.\n- `signInNotConfigured`: The sign-in method the request uses is not configured on the server.\n- `tooManySignIns`: Too many sign-ins failed, or too many single sign-ons are in progress; the `Retry-After` header says when to try again.\n- `identityProviderUnavailable`: The server cannot reach the identity provider, or the provider's discovery document is not valid.\n- `wrongCredentials`: The username or password is wrong.\n- `configTemplateNotFound`: No config template has the requested ID.\n- `instanceNotFound`: No instance has the requested name.\n- `customFormatNotFound`: The instance has no custom format with the requested ID.\n- `invalidInstanceName`: An instance name contains /, \\, ?, #, or control characters.\n- `instanceNameTaken`: Another instance already has this name.\n- `instanceFromYaml`: The instance comes from a YAML file, so the API cannot change or delete it.\n- `invalidInstanceConfig`: An instance's configuration is not valid in a way that no other code describes.\n- `configFileUnreadable`: The YAML file that defines the instance could not be read.\n- `duplicateInstanceName`: More than one place defines an instance with this name, and none of them is the definition in use.\n- `instanceRemoved`: A valid instance is no longer defined anywhere.\n- `baseUrlShared`: The instance has the same base URL as other instances.\n- `instanceWouldBreak`: The change would make another valid instance fail its checks, so it was not applied.\n- `serviceRequestFailed`: A call to the Sonarr or Radarr instance failed.\n- `noInstancesConfigured`: The server configuration has no instances.\n- `noInstancesSelected`: The request's service and instance filters match no configured instance, or no enabled instance when the request names none.\n- `unknownInstance`: The request names an instance that the configuration does not have.\n- `instanceLeftOut`: The sync names an instance that is left out of syncs until its errors are fixed.\n- `syncJobNotFound`: No sync job has the requested ID.\n- `syncJobNotFinished`: The sync job has not finished, so it has no results yet.\n- `syncJobSkipped`: The sync job was skipped, so it has no results.\n- `syncResultsUnavailable`: The server could not read the sync job's results."
+            "description": "Identifies the problem, for example `syncJobNotFound`.\n\nKnown codes:\n\n- `invalidRequest`: The request is not valid in a way that no other code describes.\n- `malformedBody`: The request body is not valid JSON.\n- `invalidValue`: A request value is not valid in a way that no other code describes.\n- `valueNotAllowed`: A request value is not one of the values the input accepts.\n- `valueRequired`: A required request value is missing or empty.\n- `valueTooLong`: A request value is longer than the input allows.\n- `invalidUrl`: A base URL is not an absolute http or https URL.\n- `apiKeyRequired`: The request has no valid server API key.\n- `crossSiteRequest`: A browser sent a request that changes data from a page other than the Recyclarr web UI.\n- `noBrowserSession`: The request used the server API key, or the server needs no sign-in, so it has no browser session to read or end.\n- `signInNotConfigured`: The sign-in method the request uses is not configured on the server.\n- `tooManySignIns`: Too many sign-ins failed, or too many single sign-ons are in progress; the `Retry-After` header says when to try again.\n- `identityProviderUnavailable`: The server cannot reach the identity provider, or the provider's discovery document is not valid.\n- `wrongCredentials`: The username or password is wrong.\n- `providerDataLoading`: The server is still loading the provider data that the request needs; the `Retry-After` header says when to try again.\n- `providerDataUnavailable`: The server has no saved data of at least one resource provider and could not download it. It keeps trying.\n- `configTemplateNotFound`: No config template has the requested ID.\n- `instanceNotFound`: No instance has the requested name.\n- `customFormatNotFound`: The instance has no custom format with the requested ID.\n- `invalidInstanceName`: An instance name contains /, \\, ?, #, or control characters.\n- `instanceNameTaken`: Another instance already has this name.\n- `instanceFromYaml`: The instance comes from a YAML file, so the API cannot change or delete it.\n- `invalidInstanceConfig`: An instance's configuration is not valid in a way that no other code describes.\n- `configFileUnreadable`: The YAML file that defines the instance could not be read.\n- `duplicateInstanceName`: More than one place defines an instance with this name, and none of them is the definition in use.\n- `instanceRemoved`: A valid instance is no longer defined anywhere.\n- `baseUrlShared`: The instance has the same base URL as other instances.\n- `instanceWouldBreak`: The change would make another valid instance fail its checks, so it was not applied.\n- `serviceRequestFailed`: A call to the Sonarr or Radarr instance failed.\n- `noInstancesConfigured`: The server configuration has no instances.\n- `noInstancesSelected`: The request's service and instance filters match no configured instance, or no enabled instance when the request names none.\n- `unknownInstance`: The request names an instance that the configuration does not have.\n- `instanceLeftOut`: The sync names an instance that is left out of syncs until its errors are fixed.\n- `syncJobNotFound`: No sync job has the requested ID.\n- `syncJobNotFinished`: The sync job has not finished, so it has no results yet.\n- `syncJobSkipped`: The sync job was skipped, so it has no results.\n- `syncResultsUnavailable`: The server could not read the sync job's results."
           },
           "detail": {
             "type": "string",
@@ -4039,6 +4259,9 @@
           },
           "valueTooLong": {
             "$ref": "#/components/schemas/MaximumLengthProblemData"
+          },
+          "providerDataUnavailable": {
+            "$ref": "#/components/schemas/ProvidersProblemData"
           },
           "instanceNameTaken": {
             "$ref": "#/components/schemas/InstanceProblemData"
@@ -4086,6 +4309,18 @@
         ],
         "type": "string"
       },
+      "ProviderDataResponse": {
+        "required": [
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "`loading` until the server has tried to load the data once, then `ready`, or `unavailable`\nwhen a resource provider has no data. `unavailable` can still change to `ready`, because the\nserver keeps trying. More values can be added."
+          }
+        }
+      },
       "ProviderErrorsDiagnosticData": {
         "required": [
           "provider",
@@ -4104,6 +4339,21 @@
           }
         },
         "description": "The resource provider whose update was held back, and the configuration errors the update\ncaused."
+      },
+      "ProvidersProblemData": {
+        "required": [
+          "providers"
+        ],
+        "type": "object",
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "The names of the resource providers without data."
       },
       "ProviderUpdateDiagnosticData": {
         "required": [
@@ -5725,7 +5975,7 @@
     },
     {
       "name": "Server",
-      "description": "Facts about the running Recyclarr server, such as its version."
+      "description": "Facts about the running Recyclarr server, such as its version and whether its provider data is ready."
     },
     {
       "name": "Sync",

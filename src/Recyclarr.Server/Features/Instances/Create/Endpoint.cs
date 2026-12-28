@@ -22,7 +22,7 @@ internal sealed class Endpoint(
         Description(b =>
             b.ClearDefaultProduces()
                 .Produces<InstanceResponse>(201)
-                .ProducesProblems(400, 409)
+                .ProducesProblems(400, 409, 503)
                 .WithTags("Instances")
         );
         Summary(s =>

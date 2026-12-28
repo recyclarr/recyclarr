@@ -21,7 +21,9 @@ internal sealed class Endpoint(
         Patch("/instances/{name}");
 
         Description(b =>
-            b.Produces<InstanceResponse>().ProducesProblems(400, 404, 409).WithTags("Instances")
+            b.Produces<InstanceResponse>()
+                .ProducesProblems(400, 404, 409, 503)
+                .WithTags("Instances")
         );
         Summary(s =>
         {

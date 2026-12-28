@@ -29,6 +29,9 @@ internal sealed class ServerConnection(HttpClient client, IAsyncDisposable? owne
             Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
         };
 
+    // Shorter than the server's Retry-After, since a command's user waits for it.
+    private static readonly TimeSpan ProviderDataPollInterval = TimeSpan.FromMilliseconds(250);
+
     private static readonly RefitSettings SelfApiRefitSettings = new()
     {
         ContentSerializer = new SystemTextJsonContentSerializer(JsonOptions),
@@ -48,6 +51,27 @@ internal sealed class ServerConnection(HttpClient client, IAsyncDisposable? owne
 
     public IConfigTemplatesApi ConfigTemplates { get; } =
         RestService.For<IConfigTemplatesApi>(client, SelfApiRefitSettings);
+
+    private IServerApi Server { get; } = RestService.For<IServerApi>(client, SelfApiRefitSettings);
+
+    /// <summary>
+    /// Waits while the server still loads its guides and templates. The server limits that time
+    /// itself. Any other answer, such as 404 from a server older than this endpoint or a rejected
+    /// key, ends the wait, and the command's own requests report the problem.
+    /// </summary>
+    public async Task WaitForProviderDataAsync(CancellationToken ct)
+    {
+        while (true)
+        {
+            using var response = await Server.ProviderData(ct);
+            if (response.Content?.Status != "loading")
+            {
+                return;
+            }
+
+            await Task.Delay(ProviderDataPollInterval, ct);
+        }
+    }
 
     public ValueTask DisposeAsync()
     {

@@ -23,7 +23,7 @@ internal sealed class Endpoint(
             b.ClearDefaultProduces()
                 .Produces<CreateSyncJobResponse>(202)
                 .Produces<CreateSyncJobProblemDetails>(400, "application/problem+json")
-                .ProducesProblems(409)
+                .ProducesProblems(409, 503)
                 .WithTags("Sync")
         );
         Summary(s =>

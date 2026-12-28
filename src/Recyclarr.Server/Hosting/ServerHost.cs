@@ -212,6 +212,7 @@ internal static class ServerHost
         app.UseAuthorization();
         if (!launch.IsDocumentGeneration)
         {
+            app.UseMiddleware<ProviderDataProblems>();
             app.UseMiddleware<GuideLeaseMiddleware>();
         }
 

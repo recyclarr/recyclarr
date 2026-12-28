@@ -24,7 +24,7 @@ internal sealed class Endpoint(
         Get("/instances/{name}");
 
         Description(b =>
-            b.Produces<InstanceResponse>().ProducesProblems(404).WithTags("Instances")
+            b.Produces<InstanceResponse>().ProducesProblems(404, 503).WithTags("Instances")
         );
         Summary(s =>
         {

@@ -1,5 +1,6 @@
 using FastEndpoints;
 using Recyclarr.ConfigTemplates;
+using Recyclarr.Server.Api;
 
 namespace Recyclarr.Server.Features.ConfigTemplates.List;
 
@@ -10,7 +11,11 @@ internal sealed class Endpoint(ConfigTemplateCatalog catalog)
     {
         Get("/config-templates");
 
-        Description(b => b.Produces<ListConfigTemplatesResponse>().WithTags("Config Templates"));
+        Description(b =>
+            b.Produces<ListConfigTemplatesResponse>()
+                .ProducesProblems(503)
+                .WithTags("Config Templates")
+        );
         Summary(s =>
         {
             s.Summary = "List config templates";

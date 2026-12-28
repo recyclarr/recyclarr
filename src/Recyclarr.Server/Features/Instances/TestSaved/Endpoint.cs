@@ -17,7 +17,7 @@ internal sealed class Endpoint(
 
         Description(b =>
             b.Produces<TestInstanceResponse>()
-                .ProducesProblems(400, 404)
+                .ProducesProblems(400, 404, 503)
                 .Produces<ServiceFailureProblemDetails>(502, "application/problem+json")
                 .WithTags("Instances")
         );

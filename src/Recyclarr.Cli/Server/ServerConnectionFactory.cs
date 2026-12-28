@@ -16,7 +16,25 @@ internal sealed class ServerConnectionFactory(
     Func<HttpClient> createClient
 )
 {
+    /// <summary>
+    /// Connects to the server and waits until it has loaded its guides and templates, or failed to.
+    /// </summary>
     public async Task<ServerConnection> ConnectAsync(CancellationToken ct)
+    {
+        var connection = await OpenAsync(ct);
+        try
+        {
+            await connection.WaitForProviderDataAsync(ct);
+            return connection;
+        }
+        catch
+        {
+            await connection.DisposeAsync();
+            throw;
+        }
+    }
+
+    private async Task<ServerConnection> OpenAsync(CancellationToken ct)
     {
         var settings = settingsLoader.Load();
         if (settings.ServerBaseUrl is { } configuredUrl)

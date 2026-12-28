@@ -135,6 +135,18 @@ internal static class ProblemCodes
         "The username or password is wrong."
     );
 
+    public static readonly ProblemCode ProviderDataLoading = new(
+        "providerDataLoading",
+        "The server is still loading the provider data that the request needs; the `Retry-After` "
+            + "header says when to try again."
+    );
+
+    public static readonly ProblemCode<ProvidersProblemData> ProviderDataUnavailable = new(
+        "providerDataUnavailable",
+        "The server has no saved data of at least one resource provider and could not download "
+            + "it. It keeps trying."
+    );
+
     public static readonly ProblemCode ConfigTemplateNotFound = new(
         "configTemplateNotFound",
         "No config template has the requested ID."
@@ -296,6 +308,9 @@ internal sealed record MaximumLengthProblemData(int Maximum);
 
 /// <summary>The instance the problem is about.</summary>
 internal sealed record InstanceProblemData(string Instance);
+
+/// <summary>The names of the resource providers without data.</summary>
+internal sealed record ProvidersProblemData(IReadOnlyList<string> Providers);
 
 /// <summary>The other instances involved.</summary>
 internal sealed record InstancesProblemData(IReadOnlyList<string> Instances);

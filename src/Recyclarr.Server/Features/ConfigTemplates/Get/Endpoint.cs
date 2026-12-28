@@ -15,7 +15,7 @@ internal sealed class Endpoint(ConfigTemplateCatalog catalog, ConfigTemplateRend
 
         Description(b =>
             b.Produces<string>(200, YamlContentType)
-                .ProducesProblems(404)
+                .ProducesProblems(404, 503)
                 .WithTags("Config Templates")
         );
         Summary(s =>

@@ -1,5 +1,6 @@
 using FastEndpoints;
 using Recyclarr.ResourceProviders.Domain;
+using Recyclarr.Server.Api;
 
 namespace Recyclarr.Server.Features.Guide.QualityProfiles;
 
@@ -10,7 +11,9 @@ internal sealed class Endpoint(QualityProfileResourceQuery profiles)
     {
         Get("/guide/{service}/quality-profiles");
 
-        Description(b => b.Produces<ListGuideQualityProfilesResponse>().WithTags("Guide"));
+        Description(b =>
+            b.Produces<ListGuideQualityProfilesResponse>().ProducesProblems(503).WithTags("Guide")
+        );
         Summary(s =>
         {
             s.Summary = "List guide quality profiles";

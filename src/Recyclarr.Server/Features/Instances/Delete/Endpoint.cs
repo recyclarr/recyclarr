@@ -20,7 +20,10 @@ internal sealed class Endpoint(ResourceCoordinator resources, IApiInstanceStore 
         Delete("/instances/{name}");
 
         Description(b =>
-            b.ClearDefaultProduces().Produces(204).ProducesProblems(404, 409).WithTags("Instances")
+            b.ClearDefaultProduces()
+                .Produces(204)
+                .ProducesProblems(404, 409, 503)
+                .WithTags("Instances")
         );
         Summary(s =>
         {
