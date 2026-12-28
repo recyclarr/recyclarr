@@ -5,6 +5,7 @@ using Quartz;
 using Recyclarr.Repo;
 using Recyclarr.ResourceProviders.Domain;
 using Recyclarr.ResourceProviders.Storage;
+using Recyclarr.Server.Diagnostics;
 using Recyclarr.Server.Instances;
 using Recyclarr.Server.Resources;
 using Recyclarr.Server.Sync;
@@ -27,6 +28,9 @@ internal sealed class ResourceCoordinatorTest : ServerIntegrationFixture
     private FakeGitRemote _remote = null!;
 
     private ResourceCoordinator Coordinator => Resolve<ResourceCoordinator>();
+
+    private IReadOnlyList<string> DiagnosticCodesNow =>
+        [.. Resolve<ServerDiagnostics>().Current.Select(x => x.Code)];
 
     protected override void RegisterStubsAndMocks(ContainerBuilder builder)
     {
@@ -130,6 +134,106 @@ internal sealed class ResourceCoordinatorTest : ServerIntegrationFixture
     {
         await Coordinator.LoadChangesAsync(CancellationToken.None);
         await Coordinator.UpdateProvidersAsync(CancellationToken.None);
+    }
+
+    // A coordinator over the same files, as after a restart.
+    private ResourceCoordinator Restarted() =>
+        Resolve<ILifetimeScope>()
+            .BeginLifetimeScope(b => b.RegisterType<ResourceCoordinator>().SingleInstance())
+            .Resolve<ResourceCoordinator>();
+
+    private static async Task<ProviderDataStatus> LoadedStatus(ResourceCoordinator coordinator)
+    {
+        await coordinator
+            .WaitUntilLoadedAsync(CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(10));
+        return coordinator.Status;
+    }
+
+    private static async Task<int> GuideCustomFormatCount(ResourceCoordinator coordinator)
+    {
+        using var lease = await coordinator.AcquireReadAsync(CancellationToken.None);
+        return lease.Snapshot.Guide.Files.Get<RadarrCustomFormatResource>().Count;
+    }
+
+    [Test]
+    public async Task Start_uses_saved_data_when_its_update_is_slow()
+    {
+        await Startup();
+        CommitGuide("cf-one", "cf-two");
+        _time.Advance(ResourceCoordinator.Ttl);
+        var stall = _remote.Stall(Guides);
+        var fetched = _remote.NextFetch(Guides);
+        var restarted = Restarted();
+        var load = restarted.LoadAsync(CancellationToken.None);
+        await fetched;
+
+        _time.Advance(ResourceCoordinator.SavedDataWait - TimeSpan.FromMilliseconds(1));
+        var beforeLimit = restarted.Status;
+        _time.Advance(TimeSpan.FromMilliseconds(1));
+
+        beforeLimit.Should().Be(ProviderDataStatus.Loading);
+        (await LoadedStatus(restarted)).Should().Be(ProviderDataStatus.Ready);
+        (await GuideCustomFormatCount(restarted)).Should().Be(1);
+        DiagnosticCodesNow.Should().Equal("resourceProviderUpdateDelayed");
+
+        stall.SetResult();
+        await load;
+        (await GuideCustomFormatCount(restarted)).Should().Be(2);
+        DiagnosticCodesNow.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task Start_after_a_source_change_waits_longer_before_using_the_old_data()
+    {
+        await Startup();
+        var stateFile = Paths
+            .ResourceDirectory.SubDirectory(Guides)
+            .SubDirectory("git")
+            .File("official.state.json");
+        (ProviderRefreshState.Read(stateFile)! with { SourceIdentity = "old" }).Write(stateFile);
+        _remote.Stall(Guides);
+        var fetched = _remote.NextFetch(Guides);
+        var restarted = Restarted();
+        var load = restarted.LoadAsync(CancellationToken.None);
+        await fetched;
+
+        _time.Advance(ResourceCoordinator.DownloadLimit - TimeSpan.FromMilliseconds(1));
+        var beforeLimit = restarted.Status;
+        _time.Advance(TimeSpan.FromMilliseconds(1));
+        await load;
+
+        beforeLimit.Should().Be(ProviderDataStatus.Loading);
+        restarted.Status.Should().Be(ProviderDataStatus.Ready);
+        (await GuideCustomFormatCount(restarted)).Should().Be(1);
+        DiagnosticCodesNow.Should().Equal("resourceProviderUpdateFailed");
+    }
+
+    [Test]
+    public async Task Start_with_one_provider_missing_is_unavailable_until_a_retry_succeeds()
+    {
+        var stall = _remote.Stall(Templates);
+        var fetched = _remote.NextFetch(Templates);
+        var load = Startup();
+        await fetched;
+
+        _time.Advance(ResourceCoordinator.DownloadLimit - TimeSpan.FromMilliseconds(1));
+        var beforeLimit = Coordinator.Status;
+        _time.Advance(TimeSpan.FromMilliseconds(1));
+        await load;
+
+        beforeLimit.Should().Be(ProviderDataStatus.Loading);
+        var read = () => Coordinator.AcquireReadAsync(CancellationToken.None);
+        var refusal = (await read.Should().ThrowAsync<ProviderDataNotReadyException>()).Which;
+        refusal.Status.Should().Be(ProviderDataStatus.Unavailable);
+        refusal.MissingProviders.Should().Equal("includes");
+
+        stall.SetResult();
+        _time.Advance(ResourceCoordinator.FetchBackoff);
+        await Background();
+
+        Coordinator.Status.Should().Be(ProviderDataStatus.Ready);
+        (await GuideCustomFormats()).Should().Equal("cf-one");
     }
 
     [Test]

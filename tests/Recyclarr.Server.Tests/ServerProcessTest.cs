@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO.Abstractions;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using Autofac;
@@ -122,6 +123,37 @@ internal sealed class ServerProcessTest
     }
 
     [Test]
+    public async Task A_server_listens_and_stops_promptly_while_its_first_download_is_stalled()
+    {
+        using var guides = new TcpListener(IPAddress.Loopback, port: 0);
+        guides.Start();
+        ConfigDirectory
+            .File("settings.yml")
+            .WriteAllText(
+                $"""
+                resource_providers:
+                  - name: guides
+                    type: trash-guides
+                    clone_url: http://{guides.LocalEndpoint}/guides.git
+                    replace_default: true
+                """
+            );
+
+        using var server = Start($"--parent-pid={Environment.ProcessId}");
+        var apiPort = await WaitForListeningAsync(server);
+        using var download = await guides.AcceptTcpClientAsync().WaitAsync(ExitTimeout);
+        using var http = new HttpClient();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", ApiKey);
+        var status = await ProviderDataAsync(http, apiPort);
+
+        server.StandardInput.Close();
+        await WaitForExitAsync(server, TimeSpan.FromSeconds(10));
+
+        status.Should().Contain("loading");
+        server.ExitCode.Should().Be(0);
+    }
+
+    [Test]
     public async Task An_ephemeral_server_keeps_no_database_and_writes_only_readiness_to_stdout()
     {
         using var server = Start($"--parent-pid={Environment.ProcessId}", "--ephemeral=true");
@@ -173,13 +205,16 @@ internal sealed class ServerProcessTest
             );
 
         using var server = Start($"--parent-pid={Environment.ProcessId}", "--ephemeral=true");
-        var errors = server.StandardError.ReadToEndAsync();
         var ready = await server.StandardOutput.ReadLineAsync();
+
+        // The server reads its configuration after it reports ready.
+        using var timeout = new CancellationTokenSource(ExitTimeout);
+        var error = await server.StandardError.ReadLineAsync(timeout.Token);
         server.StandardInput.Close();
         await WaitForExitAsync(server);
 
         ready.Should().StartWith("READY:");
-        (await errors).Should().Contain("base_url must be an http or https URL");
+        error.Should().Contain("base_url must be an http or https URL");
     }
 
     [Test]
@@ -498,6 +533,7 @@ internal sealed class ServerProcessTest
         var apiPort = await WaitForListeningAsync(server);
         using var http = new HttpClient();
         http.DefaultRequestHeaders.Authorization = new("Bearer", ApiKey);
+        await WaitForProviderDataAsync(http, apiPort);
 
         using var body = new StringContent("{}", Encoding.UTF8, "application/json");
         using var created = await http.PostAsync(LocalUri(apiPort, "/api/v1/sync/jobs"), body);
@@ -536,6 +572,7 @@ internal sealed class ServerProcessTest
         var apiPort = int.Parse(ready["READY:".Length..], CultureInfo.InvariantCulture);
         using var http = new HttpClient();
         http.DefaultRequestHeaders.Authorization = new("Bearer", ApiKey);
+        await WaitForProviderDataAsync(http, apiPort);
         var body = await http.GetStringAsync(LocalUri(apiPort, "/api/v1/instances"));
         server.StandardInput.Close();
         await WaitForExitAsync(server);
@@ -575,6 +612,15 @@ internal sealed class ServerProcessTest
     }
 
     private static Uri LocalUri(int port, string path) => new($"http://127.0.0.1:{port}{path}");
+
+    private static async Task<string> ProviderDataAsync(HttpClient http, int apiPort) =>
+        await http.GetStringAsync(LocalUri(apiPort, "/api/v1/provider-data"));
+
+    private static async Task WaitForProviderDataAsync(HttpClient http, int apiPort)
+    {
+        var ready = async () => (await ProviderDataAsync(http, apiPort)).Should().Contain("ready");
+        await ready.Should().NotThrowAfterAsync(ExitTimeout, TimeSpan.FromMilliseconds(50));
+    }
 
     private static async Task<string> ReadLineAsync(Process server, Func<string, bool> match)
     {

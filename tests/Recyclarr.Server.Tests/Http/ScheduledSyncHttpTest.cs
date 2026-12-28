@@ -3,13 +3,17 @@ using System.IO.Abstractions;
 using System.Net;
 using Autofac;
 using Microsoft.Extensions.DependencyInjection;
+using Recyclarr.Repo;
 using Recyclarr.Server.Features.Sync.CreateJob;
 using Recyclarr.Server.Features.Sync.GetSchedule;
 using Recyclarr.Server.Hosting;
+using Recyclarr.Server.Resources;
 using Recyclarr.Server.Sync;
 using Recyclarr.Server.TestLibrary;
+using Recyclarr.Server.Tests.Resources;
 using Recyclarr.Server.Tests.Reusable;
 using Recyclarr.Sync;
+using Recyclarr.VersionControl;
 using Refit;
 using Serilog.Events;
 using GeneratedJobSummary = Recyclarr.Client.V1.SyncJobSummaryResponse;
@@ -274,6 +278,62 @@ internal sealed class ScheduledSyncHttpTest : ServerHttpFixture
             );
     }
 
+    // The occurrence comes due before the loading time limit passes.
+    [Test]
+    public async Task Occurrence_while_provider_data_loads_runs_afterwards()
+    {
+        var remote = UseFakeRemote();
+        var stall = remote.Stall("trash-guides");
+        DoNotWaitForProviderData();
+        AddSettings("    cron: 1 12 * * *\n");
+        AddInstance();
+        using var client = CreateClient();
+
+        _time.Advance(TimeSpan.FromMinutes(1));
+        (await ListScheduledJobs(client)).Should().BeEmpty();
+        stall.SetResult();
+        await SchedulerWait();
+
+        (await TheOnlyScheduledJob(client)).Should().NotBeNull();
+    }
+
+    [Test]
+    public async Task Occurrence_without_provider_data_creates_no_job()
+    {
+        UseFakeRemote().Offline = true;
+        AddInstance();
+        using var client = CreateClient();
+
+        await SchedulerWait();
+        _time.SetUtcNow(Midnight);
+        await SchedulerWait();
+
+        (await ListScheduledJobs(client)).Should().BeEmpty();
+        _log.Events.Should()
+            .ContainSingle(evt =>
+                evt.Level == LogEventLevel.Warning
+                && evt.MessageTemplate.Text.Contains(
+                    "provider data is unavailable",
+                    StringComparison.Ordinal
+                )
+            );
+    }
+
+    private FakeGitRemote UseFakeRemote()
+    {
+        var remote = new FakeGitRemote(Fs);
+        remote.Commit(
+            "trash-guides",
+            new Dictionary<string, string> { ["metadata.json"] = """{ "json_paths": {} }""" }
+        );
+        ConfigureServer(b =>
+        {
+            b.RegisterInstance(remote).As<IRepoUpdater>().AsSelf();
+            b.RegisterType<FakeGitRemote.Repository>().As<IGitRepository>();
+        });
+        return remote;
+    }
+
     // A disabled schedule never starts the scheduler loop (decided during host startup), so no
     // amount of elapsed time can create a job and the test need not wait for one.
     [Test]
@@ -328,7 +388,8 @@ internal sealed class ScheduledSyncHttpTest : ServerHttpFixture
     /// the occurrence. Each occurrence is handled before the next wait, so awaiting a wait after
     /// moving the clock proves the occurrence's job exists.
     /// </summary>
-    private Task SchedulerWait() => _time.NextTimer(Timeout.InfiniteTimeSpan);
+    private Task SchedulerWait() =>
+        _time.NextTimer(Timeout.InfiniteTimeSpan, dueAfter: ResourceCoordinator.DownloadLimit);
 
     // The queue finishes one job before it starts the next, so a later manual job starting proves
     // the scheduled job (the first run) has finished.

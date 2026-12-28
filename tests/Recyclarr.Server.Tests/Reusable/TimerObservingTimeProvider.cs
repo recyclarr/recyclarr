@@ -17,7 +17,8 @@ namespace Recyclarr.Server.Tests.Reusable;
 /// </remarks>
 internal sealed class TimerObservingTimeProvider : FakeTimeProvider
 {
-    private readonly ConcurrentDictionary<TimeSpan, Channel<bool>> _created = [];
+    // The due times of the timers created with each period.
+    private readonly ConcurrentDictionary<TimeSpan, Channel<TimeSpan>> _created = [];
 
     public TimerObservingTimeProvider() { }
 
@@ -26,12 +27,13 @@ internal sealed class TimerObservingTimeProvider : FakeTimeProvider
 
     /// <summary>
     /// Completes when the next timer with <paramref name="period"/> is created, or immediately for
-    /// one created earlier and not yet awaited.
+    /// one created earlier and not yet awaited. Timers due within <paramref name="dueAfter"/> are
+    /// passed over, which tells a long wait from the short time limits of other services.
     /// </summary>
-    public async Task NextTimer(TimeSpan period)
+    public async Task NextTimer(TimeSpan period, TimeSpan dueAfter = default)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        await Created(period).Reader.ReadAsync(timeout.Token);
+        while (await Created(period).Reader.ReadAsync(timeout.Token) <= dueAfter) { }
     }
 
     public override ITimer CreateTimer(
@@ -44,12 +46,12 @@ internal sealed class TimerObservingTimeProvider : FakeTimeProvider
         var timer = base.CreateTimer(callback, state, dueTime, period);
         if (dueTime != Timeout.InfiniteTimeSpan)
         {
-            Created(period).Writer.TryWrite(true);
+            Created(period).Writer.TryWrite(dueTime);
         }
 
         return timer;
     }
 
-    private Channel<bool> Created(TimeSpan period) =>
-        _created.GetOrAdd(period, _ => Channel.CreateUnbounded<bool>());
+    private Channel<TimeSpan> Created(TimeSpan period) =>
+        _created.GetOrAdd(period, _ => Channel.CreateUnbounded<TimeSpan>());
 }

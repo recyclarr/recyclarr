@@ -64,6 +64,11 @@ internal sealed class ResourceCoordinator(
     /// <summary>How long one round of downloads may take in total.</summary>
     public static readonly TimeSpan DownloadLimit = TimeSpan.FromMinutes(5);
 
+    /// <summary>
+    /// How long a starting server waits for updates before it uses the saved data.
+    /// </summary>
+    public static readonly TimeSpan SavedDataWait = TimeSpan.FromSeconds(15);
+
     private readonly AsyncReaderWriterLock _lock = new();
 
     // Serializes every change to the published configuration: refresh publishes and API instance
@@ -74,7 +79,13 @@ internal sealed class ResourceCoordinator(
     // Serializes configuration checks, which read and replace the accepted inputs below.
     private readonly System.Threading.Lock _configCheckGate = new();
 
-    private IReadOnlyList<IResourceSource> _sources = [];
+    // Set once by the first load, while its time limit may already read it.
+    private volatile IReadOnlyList<IResourceSource> _sources = [];
+
+    // Providers whose new data is not in use yet. Guarded by its gate together with the update
+    // diagnostics, so an update that ends is never reported as delayed afterwards.
+    private readonly HashSet<IResourceSource> _updating = [];
+    private readonly System.Threading.Lock _updatingGate = new();
 
     // Finished downloads that wait for the write lock, with the time each one finished. The update
     // round adds them; whoever holds the write lock removes and applies them.
@@ -82,11 +93,15 @@ internal sealed class ResourceCoordinator(
 
     private volatile ResourceSnapshot? _current;
 
-    // Why readers get nothing yet; null once the data is ready. Only the loading code replaces it,
-    // as one reference, so readers see each status change whole.
+    // Why readers get nothing yet; null once the data is ready. Replaced as one reference, so
+    // readers see each status change whole.
     private volatile NotReady? _notReady = new(ProviderDataStatus.Loading, []);
 
-    private readonly TaskCompletionSource<ProviderDataStatus> _loaded = new(
+    // Makes each status change one step with the check for a published snapshot, because the time
+    // limit and the load that may still finish run on different threads.
+    private readonly System.Threading.Lock _statusGate = new();
+
+    private readonly TaskCompletionSource _loaded = new(
         TaskCreationOptions.RunContinuationsAsynchronously
     );
 
@@ -126,30 +141,71 @@ internal sealed class ResourceCoordinator(
     /// </summary>
     public ProviderDataStatus Status => _notReady?.Status ?? ProviderDataStatus.Ready;
 
-    /// <summary>The first status after <see cref="ProviderDataStatus.Loading"/>.</summary>
-    public Task<ProviderDataStatus> WaitUntilLoadedAsync(CancellationToken ct) =>
-        _loaded.Task.WaitAsync(ct);
+    /// <summary>
+    /// Waits until the status is no longer <see cref="ProviderDataStatus.Loading"/>.
+    /// </summary>
+    public Task WaitUntilLoadedAsync(CancellationToken ct) => _loaded.Task.WaitAsync(ct);
 
-    private void EndLoading(NotReady? notReady)
+    private void EndLoading()
     {
-        _notReady = notReady;
-        _loaded.TrySetResult(Status);
+        lock (_statusGate)
+        {
+            if (_current is null)
+            {
+                _notReady = Unavailable();
+                log.Error(
+                    "Requests and syncs that need provider data are refused: {Reason}",
+                    ProviderDataNotReadyException.Describe(_notReady.Status, _notReady.Missing)
+                );
+            }
+            else
+            {
+                ReportDelayedUpdates();
+                _notReady = null;
+            }
+        }
+
+        _loaded.TrySetResult();
     }
+
+    // Follows new data that arrived after loading ended. While the first load still runs, that load
+    // decides when readers may have its data.
+    private void UpdateUnavailable()
+    {
+        lock (_statusGate)
+        {
+            if (Status != ProviderDataStatus.Unavailable)
+            {
+                return;
+            }
+
+            if (_current is null)
+            {
+                _notReady = Unavailable();
+                return;
+            }
+
+            _notReady = null;
+            log.Information("Provider data is ready");
+        }
+    }
+
+    // A finished download that is not in use yet is not missing.
+    private NotReady Unavailable() =>
+        new(
+            ProviderDataStatus.Unavailable,
+            [.. WithoutData().Where(x => !_downloads.ContainsKey(x)).Select(x => x.Config.Name)]
+        );
 
     public void Dispose() => _lock.Dispose();
 
     public async Task<ResourceLease> AcquireReadAsync(CancellationToken ct)
     {
+        // Checked before entering, so refused readers never keep the first data from being applied.
+        // Data that is ready stays ready.
+        _notReady?.Throw();
         await _lock.EnterReadLockAsync(ct);
-        try
-        {
-            return new ResourceLease(_lock, Current);
-        }
-        catch (ProviderDataNotReadyException)
-        {
-            _lock.Release();
-            throw;
-        }
+        return new ResourceLease(_lock, Published);
     }
 
     /// <summary>
@@ -166,38 +222,90 @@ internal sealed class ResourceCoordinator(
     }
 
     /// <summary>
-    /// Loads provider data and configuration for the first time, before anything reads them.
-    /// Throws when a provider has no saved data and cannot be downloaded.
+    /// Loads provider data and configuration for the first time, and updates the saved data. The
+    /// status leaves <see cref="ProviderDataStatus.Loading"/> when that is done or when its time
+    /// limit passes, whichever is first; the returned task ends only when the work does.
     /// </summary>
+    /// <remarks>
+    /// Usable saved data is put in use after <see cref="SavedDataWait"/> even if its update is
+    /// still downloading. Without it, the limit is <see cref="DownloadLimit"/>. Data saved from
+    /// another URL or branch than the configured one also waits that long, so a restart after such
+    /// a change does not sync the old source's data.
+    /// <para>
+    /// The work has its own thread and the limits do not depend on it, because a read from a folder
+    /// that stopped responding blocks its thread and cannot be cancelled. If such a read finishes
+    /// later, the data still becomes ready.
+    /// </para>
+    /// </remarks>
     public async Task LoadAsync(CancellationToken ct)
+    {
+        using var limits = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var savedDataWait = Task.Delay(SavedDataWait, time, limits.Token);
+        var longestWait = Task.Delay(DownloadLimit, time, limits.Token);
+
+        var savedDataUsable = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var load = Task.Run(() => LoadAndUpdateAsync(savedDataUsable, ct), ct);
+
+        await Task.WhenAny(load, Task.WhenAll(savedDataWait, savedDataUsable.Task), longestWait);
+        if (!ct.IsCancellationRequested)
+        {
+            EndLoading();
+        }
+
+        await limits.CancelAsync();
+        await load;
+    }
+
+    private async Task LoadAndUpdateAsync(
+        TaskCompletionSource savedDataUsable,
+        CancellationToken ct
+    )
     {
         _sources = await PrepareSourcesAsync(ct);
 
-        // Configuration can use templates, so every provider needs data before anything resolves.
-        await DownloadAsync(WithoutData(), ct);
-        await TryApplyDownloadsAsync(ct);
-        if (WithoutData() is { Count: > 0 } missing)
+        // Missing data is downloaded even when an attempt failed recently, since nothing works
+        // without it. All downloads start together and share one time limit.
+        var missing = WithoutData();
+        var due = _sources.Except(missing).Where(IsDue).ToLookup(HasDataOfConfiguredSource);
+        var first = DownloadAsync(missing, ct);
+        var changed = DownloadAsync(due[false], ct);
+        var updates = DownloadAsync(due[true], ct);
+        try
         {
-            var names = string.Join(", ", missing.Select(x => x.Config.Name));
-            throw new InvalidOperationException(
-                $"Resource providers without saved data could not be downloaded: {names}"
-            );
+            await first;
+            await TryApplyDownloadsAsync(ct);
+            await changed;
+        }
+        finally
+        {
+            // Also after a failure, so that it is reported without waiting for slow updates.
+            savedDataUsable.TrySetResult();
+            await Task.WhenAll(first, changed, updates);
         }
 
-        ResolveEditedConfiguration(() => GuideIndex.Build(_sources));
-        await UpdateProvidersAsync(ct);
-        EndLoading(notReady: null);
+        await TryApplyDownloadsAsync(ct);
     }
 
     private List<IResourceSource> WithoutData() =>
         [.. _sources.Where(x => x.Tracking is not null && x.Roots.Count == 0)];
 
+    private static bool HasDataOfConfiguredSource(IResourceSource source) =>
+        source.Tracking is { } tracking && LastSuccess(tracking) is not null;
+
     /// <summary>
     /// Loads changes that need no download: edited configuration, and downloads that waited for
-    /// readers. May run while <see cref="UpdateProvidersAsync"/> is still downloading.
+    /// readers. May run while <see cref="UpdateProvidersAsync"/> or <see cref="LoadAsync"/> is
+    /// still downloading. Does nothing until the data is ready.
     /// </summary>
     public async Task LoadChangesAsync(CancellationToken ct)
     {
+        if (Status != ProviderDataStatus.Ready)
+        {
+            return;
+        }
+
         if (!_downloads.IsEmpty && await TryApplyDownloadsAsync(ct))
         {
             return;
@@ -209,11 +317,18 @@ internal sealed class ResourceCoordinator(
 
     /// <summary>
     /// Downloads every provider that is due, then puts the new data in use unless readers hold the
-    /// old data. In that case, a later <see cref="LoadChangesAsync"/> does it. Callers run one
-    /// call at a time.
+    /// old data. In that case, a later <see cref="LoadChangesAsync"/> does it. Also makes
+    /// unavailable data ready once nothing is missing. Callers run one call at a time, after
+    /// <see cref="LoadAsync"/> ended.
     /// </summary>
     public async Task UpdateProvidersAsync(CancellationToken ct)
     {
+        // Empty only when the first load failed before it had them.
+        if (_sources.Count == 0)
+        {
+            _sources = await PrepareSourcesAsync(ct);
+        }
+
         await DownloadAsync(_sources.Where(IsDue), ct);
         await TryApplyDownloadsAsync(ct);
     }
@@ -263,7 +378,7 @@ internal sealed class ResourceCoordinator(
     // Returns false without waiting when readers hold the data.
     private async Task<bool> TryApplyDownloadsAsync(CancellationToken ct)
     {
-        if (_downloads.IsEmpty)
+        if (_downloads.IsEmpty && _current is not null)
         {
             return true;
         }
@@ -276,25 +391,41 @@ internal sealed class ResourceCoordinator(
 
         try
         {
-            // An edit is judged on its own first, so its errors are not blamed on new data.
-            if (_current is not null)
+            // Configuration can use templates, so every provider needs data before anything
+            // resolves. Updates of saved data stay out until then, to be judged against it.
+            if (_current is null)
             {
-                ResolveEditedConfiguration(() => GuideIndex.Build(_sources));
-            }
-
-            foreach (var source in _sources)
-            {
-                if (_downloads.TryRemove(source, out var downloadedAt))
+                await ApplyDownloadsAsync(WithoutData(), ct);
+                if (WithoutData().Count > 0)
                 {
-                    await ApplyAsync(source, downloadedAt, ct);
+                    UpdateUnavailable();
+                    return true;
                 }
             }
 
+            // An edit is judged on its own first, so its errors are not blamed on new data.
+            ResolveEditedConfiguration(() => GuideIndex.Build(_sources));
+            await ApplyDownloadsAsync(_sources, ct);
+            UpdateUnavailable();
             return true;
         }
         finally
         {
             _lock.Release();
+        }
+    }
+
+    private async Task ApplyDownloadsAsync(
+        IEnumerable<IResourceSource> sources,
+        CancellationToken ct
+    )
+    {
+        foreach (var source in sources)
+        {
+            if (_downloads.TryRemove(source, out var downloadedAt))
+            {
+                await ApplyAsync(source, downloadedAt, ct);
+            }
         }
     }
 
@@ -641,6 +772,10 @@ internal sealed class ResourceCoordinator(
     {
         var name = source.Config.Name;
         log.Information("Updating resource provider {Name}", name);
+        lock (_updatingGate)
+        {
+            _updating.Add(source);
+        }
 
         SourceDownloadOutcome outcome;
         try
@@ -696,9 +831,7 @@ internal sealed class ResourceCoordinator(
             return;
         }
 
-        var previous = ProviderRefreshState.Read(tracking.StateFile);
-        var lastSuccess =
-            previous?.SourceIdentity == tracking.Identity ? previous.LastSuccessAt : null;
+        var lastSuccess = LastSuccess(tracking);
         new ProviderRefreshState
         {
             LastAttemptAt = at,
@@ -708,29 +841,75 @@ internal sealed class ResourceCoordinator(
         }.Write(tracking.StateFile);
 
         var name = source.Config.Name;
-        var diagnosticSource = $"{ProviderUpdateSourcePrefix}{name}";
-        if (succeeded)
+        lock (_updatingGate)
         {
-            diagnostics.Clear(diagnosticSource);
-            return;
-        }
+            _updating.Remove(source);
+            if (succeeded)
+            {
+                diagnostics.Clear(ProviderUpdateSourcePrefix + name);
+                return;
+            }
 
-        log.Warning("Resource provider {Name} could not be updated", name);
-        var since = lastSuccess is { } savedAt
-            ? string.Create(CultureInfo.InvariantCulture, $" from {savedAt:u}")
-            : "";
-        diagnostics.Replace(
-            diagnosticSource,
-            [
-                DiagnosticCodes.ResourceProviderUpdateFailed.Create(
-                    name,
-                    $"Resource provider {name} could not be updated, so syncs use its cached "
-                        + $"data{since}",
-                    new ProviderUpdateDiagnosticData(name, lastSuccess)
-                ),
-            ]
-        );
+            log.Warning("Resource provider {Name} could not be updated", name);
+            diagnostics.Replace(
+                ProviderUpdateSourcePrefix + name,
+                [
+                    DiagnosticCodes.ResourceProviderUpdateFailed.Create(
+                        name,
+                        source.Roots.Count == 0
+                            ? $"Resource provider {name} could not be downloaded and has no cached "
+                                + "data, so nothing syncs until a later attempt succeeds"
+                            : $"Resource provider {name} could not be updated, so syncs use its "
+                                + $"cached data{From(lastSuccess)}",
+                        new ProviderUpdateDiagnosticData(name, lastSuccess)
+                    ),
+                ]
+            );
+        }
     }
+
+    // Startup stops waiting for these updates. Each entry lasts until its update ends.
+    private void ReportDelayedUpdates()
+    {
+        lock (_updatingGate)
+        {
+            foreach (var source in _updating)
+            {
+                if (source.Tracking is not { } tracking)
+                {
+                    continue;
+                }
+
+                var name = source.Config.Name;
+                var lastSuccess = LastSuccess(tracking);
+                log.Warning(
+                    "The update of resource provider {Name} is slow; using saved data",
+                    name
+                );
+                diagnostics.Replace(
+                    ProviderUpdateSourcePrefix + name,
+                    [
+                        DiagnosticCodes.ResourceProviderUpdateDelayed.Create(
+                            name,
+                            $"The update of resource provider {name} is taking long, so syncs use "
+                                + $"its cached data{From(lastSuccess)} until it finishes",
+                            new ProviderUpdateDiagnosticData(name, lastSuccess)
+                        ),
+                    ]
+                );
+            }
+        }
+    }
+
+    // Null when the provider was never downloaded from its configured URL and references.
+    private static DateTimeOffset? LastSuccess(SourceTracking tracking) =>
+        ProviderRefreshState.Read(tracking.StateFile) is { } state
+        && state.SourceIdentity == tracking.Identity
+            ? state.LastSuccessAt
+            : null;
+
+    private static string From(DateTimeOffset? savedAt) =>
+        savedAt is null ? "" : string.Create(CultureInfo.InvariantCulture, $" from {savedAt:u}");
 
     // Configuration is resolved in its own scope bound to the given guide data, so template
     // includes read that data and diagnostics from earlier loads are not repeated. The scope's

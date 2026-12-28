@@ -79,6 +79,11 @@ public abstract class ServerHttpFixture
         _server.Configure(configure);
     }
 
+    /// <summary>
+    /// Makes this test's server serve requests while its provider data is still loading.
+    /// </summary>
+    protected void DoNotWaitForProviderData() => _server.WaitForProviderData = false;
+
     [After(Test)]
     public async Task StopServer()
     {

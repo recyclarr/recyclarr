@@ -108,7 +108,16 @@ internal static class DiagnosticCodes
     public static readonly DiagnosticCode<ProviderUpdateDiagnosticData> ResourceProviderUpdateFailed =
         new(
             "resourceProviderUpdateFailed",
-            "A resource provider could not be updated, so syncs use its last downloaded data.",
+            "A resource provider could not be updated, so syncs use its last downloaded data. "
+                + "Without any, nothing syncs until a later attempt succeeds.",
+            Warning
+        );
+
+    public static readonly DiagnosticCode<ProviderUpdateDiagnosticData> ResourceProviderUpdateDelayed =
+        new(
+            "resourceProviderUpdateDelayed",
+            "The update of a resource provider was still downloading when the server stopped "
+                + "waiting for it, so syncs use its last downloaded data until the update ends.",
             Warning
         );
 
@@ -158,7 +167,7 @@ internal sealed record ConfigFileErrorDiagnosticData(string? File, string Error)
 internal sealed record ProviderErrorsDiagnosticData(string Provider, IReadOnlyList<string> Errors);
 
 /// <summary>
-/// The resource provider that could not be updated, and when its data last updated. `lastSuccessAt`
+/// The resource provider whose update failed or is delayed, and when its data last updated. `lastSuccessAt`
 /// is absent when it never updated with its current source.
 /// </summary>
 internal sealed record ProviderUpdateDiagnosticData(string Provider, DateTimeOffset? LastSuccessAt);

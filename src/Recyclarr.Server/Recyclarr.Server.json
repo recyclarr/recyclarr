@@ -2743,7 +2743,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Identifies the kind of problem, for example `environmentVariableRemoved`.\n\nKnown codes:\n\n- `environmentVariableRemoved`: A Recyclarr 8 environment variable is still set; it has no effect.\n- `environmentVariableDeprecated`: An environment variable has a value that still works but is deprecated.\n- `settingDeprecated`: A settings file uses a deprecated setting.\n- `configPropertyDeprecated`: A configuration file uses a deprecated property.\n- `instanceLeftOut`: An instance has never been valid, so it is left out of syncs until its errors are fixed.\n- `instanceChangeRejected`: A change to an instance, or one of its definitions, was rejected, so syncs keep using its previous settings.\n- `configFileUnreadable`: A configuration file could not be read, so its instances keep their last working settings.\n- `guideUpdateRejected`: A guide update would break the configuration, so syncs keep using the guide data from before the update.\n- `resourceProviderUpdateFailed`: A resource provider could not be updated, so syncs use its last downloaded data."
+            "description": "Identifies the kind of problem, for example `environmentVariableRemoved`.\n\nKnown codes:\n\n- `environmentVariableRemoved`: A Recyclarr 8 environment variable is still set; it has no effect.\n- `environmentVariableDeprecated`: An environment variable has a value that still works but is deprecated.\n- `settingDeprecated`: A settings file uses a deprecated setting.\n- `configPropertyDeprecated`: A configuration file uses a deprecated property.\n- `instanceLeftOut`: An instance has never been valid, so it is left out of syncs until its errors are fixed.\n- `instanceChangeRejected`: A change to an instance, or one of its definitions, was rejected, so syncs keep using its previous settings.\n- `configFileUnreadable`: A configuration file could not be read, so its instances keep their last working settings.\n- `guideUpdateRejected`: A guide update would break the configuration, so syncs keep using the guide data from before the update.\n- `resourceProviderUpdateFailed`: A resource provider could not be updated, so syncs use its last downloaded data. Without any, nothing syncs until a later attempt succeeds.\n- `resourceProviderUpdateDelayed`: The update of a resource provider was still downloading when the server stopped waiting for it, so syncs use its last downloaded data until the update ends."
           },
           "severity": {
             "$ref": "#/components/schemas/OutcomeSeverity"
@@ -2789,6 +2789,9 @@
             "$ref": "#/components/schemas/ProviderErrorsDiagnosticData"
           },
           "resourceProviderUpdateFailed": {
+            "$ref": "#/components/schemas/ProviderUpdateDiagnosticData"
+          },
+          "resourceProviderUpdateDelayed": {
             "$ref": "#/components/schemas/ProviderUpdateDiagnosticData"
           }
         }
@@ -4373,7 +4376,7 @@
             "format": "date-time"
           }
         },
-        "description": "The resource provider that could not be updated, and when its data last updated. `lastSuccessAt`\nis absent when it never updated with its current source."
+        "description": "The resource provider whose update failed or is delayed, and when its data last updated. `lastSuccessAt`\nis absent when it never updated with its current source."
       },
       "QualityDefinitionTypeOutcomeData": {
         "required": [

@@ -8,22 +8,25 @@ using Recyclarr.Server.Diagnostics;
 using Recyclarr.Server.Features.Diagnostics.List;
 using Recyclarr.Server.Logging;
 using Recyclarr.Server.Persistence;
-using Recyclarr.Server.Resources;
 using Recyclarr.Server.Sync;
 using Recyclarr.Settings.Configuration;
 
 namespace Recyclarr.Server.Hosting;
 
 /// <summary>
-/// One-time bootstrap of on-disk state: schema migrations first, then the first resource refresh
-/// (provider data plus the configuration resolved against it), then the server database. All must
-/// be complete before any request is served, which is why this runs in <c>StartingAsync</c>: the
-/// generic host finishes that phase for every <see cref="IHostedLifecycleService"/> before starting
-/// any <see cref="IHostedService"/>, including the one that binds Kestrel.
+/// One-time bootstrap of the state every request relies on: file migrations, then the server
+/// database. Both must be complete before any request is served, which is why this runs in
+/// <c>StartingAsync</c>: the generic host finishes that phase for every
+/// <see cref="IHostedLifecycleService"/> before starting any <see cref="IHostedService"/>,
+/// including the one that binds Kestrel.
 /// </summary>
+/// <remarks>
+/// Work that only some features need, such as loading provider data, MUST NOT run here, because it
+/// would keep the server from listening. <see cref="Resources.ResourceRefreshWorker"/> loads that
+/// data after the server has started.
+/// </remarks>
 internal sealed class ServerBootstrapService(
     IMigrationExecutor migrations,
-    ResourceCoordinator resources,
     ServerLogJanitor logJanitor,
     ServerLogger logger,
     IDbContextFactory<ServerDbContext> serverDb,
@@ -133,13 +136,10 @@ internal sealed class ServerBootstrapService(
 
         migrations.RunAll();
 
-        // The database holds API instances, which the first configuration resolve reads.
         await using (var db = await serverDb.CreateDbContextAsync(ct))
         {
             await db.Database.MigrateAsync(ct);
         }
-
-        await resources.LoadAsync(ct);
 
         // The host runs every StartingAsync before any StartAsync, so the job queue has not started
         // and any active job was cut off by the previous shutdown.

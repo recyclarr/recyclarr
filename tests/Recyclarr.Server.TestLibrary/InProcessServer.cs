@@ -3,10 +3,12 @@ using System.Net.Http.Headers;
 using Autofac;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Recyclarr.Core.TestLibrary;
 using Recyclarr.Platform;
 using Recyclarr.Server.Hosting;
+using Recyclarr.Server.Resources;
 using Recyclarr.TestLibrary;
 
 namespace Recyclarr.Server.TestLibrary;
@@ -57,6 +59,12 @@ public sealed class InProcessServer : IAsyncDisposable
     /// The server's environment. The server reads it when it starts, so set variables first.
     /// </summary>
     public TestEnvironment Env => _stubs.Env;
+
+    /// <summary>
+    /// Whether starting the server also waits until its provider data is ready or unavailable, as
+    /// most tests need. Production serves requests before that.
+    /// </summary>
+    public bool WaitForProviderData { get; set; } = true;
 
     /// <summary>
     /// The started server's services.
@@ -174,6 +182,15 @@ public sealed class InProcessServer : IAsyncDisposable
         }
 
         _app = app;
+        if (WaitForProviderData)
+        {
+            app.Services.GetRequiredService<ResourceCoordinator>()
+                .WaitUntilLoadedAsync(CancellationToken.None)
+                .WaitAsync(TimeSpan.FromSeconds(30))
+                .GetAwaiter()
+                .GetResult();
+        }
+
         return app;
     }
 }

@@ -9,7 +9,8 @@ internal enum ProviderDataStatus
     Loading,
     Ready,
 
-    // At least one provider has no data at all. A later download can still make the data ready.
+    // At least one provider has no data at all, or the saved data could not be read. The data can
+    // still become ready later.
     Unavailable,
 }
 
@@ -26,9 +27,12 @@ internal sealed class ProviderDataNotReadyException(
     public ProviderDataStatus Status => status;
     public IReadOnlyList<string> MissingProviders => missingProviders;
 
-    // Shown to users of the CLI and the web UI.
-    private static string Describe(ProviderDataStatus status, IReadOnlyList<string> missing) =>
+    // Shown to users of the CLI and the web UI. Without a provider to name, the saved data exists
+    // but reading it failed or did not finish.
+    public static string Describe(ProviderDataStatus status, IReadOnlyList<string> missing) =>
         status == ProviderDataStatus.Loading ? "Guides and templates are still loading."
+        : missing.Count == 0
+            ? "The saved guides and templates could not be read. The server log has the details."
         : missing.Count == 1
             ? $"Resource provider {missing[0]} has no saved data and could not be downloaded."
         : $"Resource providers {string.Join(", ", missing)} have no saved data and could not be "

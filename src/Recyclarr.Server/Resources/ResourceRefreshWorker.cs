@@ -4,15 +4,15 @@ using Recyclarr.Server.Hosting;
 namespace Recyclarr.Server.Resources;
 
 /// <summary>
-/// Keeps a persistent server's provider data and configuration current after startup (ADR-031).
-/// The coordinator decides whether anything is due, so ticks are cheap.
+/// Loads provider data and configuration when the server starts, without holding up the start, and
+/// keeps them current on a persistent server (ADR-031). The coordinator decides whether anything is
+/// due, so ticks are cheap.
 /// </summary>
 /// <remarks>
-/// A tick starts provider updates only when the previous ones ended, and does not wait for them, so
-/// configuration edits are still noticed on every tick during a slow download.
+/// A tick starts provider updates only when the first load and earlier updates ended, and does not
+/// wait for them, so configuration edits are still noticed on every tick during a slow download.
 /// <para>
-/// Ephemeral servers serve one CLI command and rely on the startup refresh alone, as they do for
-/// the sync schedule.
+/// Ephemeral servers serve one CLI command and rely on the first load alone.
 /// </para>
 /// </remarks>
 internal sealed class ResourceRefreshWorker(
@@ -24,29 +24,46 @@ internal sealed class ResourceRefreshWorker(
 {
     public static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
 
+    // How long a shutdown waits for a download to stop and clean up.
+    private static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(5);
+
+    // The work has its own thread and is abandoned after a limit, because a read from a folder that
+    // stopped responding blocks the thread and cannot be cancelled.
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (mode == ServerMode.Ephemeral)
-        {
-            return;
-        }
+        var work = Task.Run(() => LoadAndRefreshAsync(stoppingToken), CancellationToken.None);
+        await Task.WhenAny(work, StopLimitAsync(stoppingToken));
+    }
 
-        var update = Task.CompletedTask;
-        using var timer = new PeriodicTimer(Interval, time);
+    private async Task StopLimitAsync(CancellationToken stoppingToken)
+    {
+        await Task.Delay(Timeout.InfiniteTimeSpan, time, stoppingToken)
+            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await Task.Delay(StopLimit, time, CancellationToken.None);
+    }
+
+    private async Task LoadAndRefreshAsync(CancellationToken ct)
+    {
+        var update = RunAsync(resources.LoadAsync, ct);
         try
         {
-            while (await timer.WaitForNextTickAsync(stoppingToken))
+            if (mode == ServerMode.Ephemeral)
             {
-                await RunAsync(resources.LoadChangesAsync, stoppingToken);
+                return;
+            }
+
+            using var timer = new PeriodicTimer(Interval, time);
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                await RunAsync(resources.LoadChangesAsync, ct);
                 if (update.IsCompleted)
                 {
-                    update = RunAsync(resources.UpdateProvidersAsync, stoppingToken);
+                    update = RunAsync(resources.UpdateProvidersAsync, ct);
                 }
             }
         }
         finally
         {
-            // A download still running at shutdown is stopped before the server exits.
             await update;
         }
     }
