@@ -530,10 +530,9 @@ internal sealed class ServerProcessTest
             );
 
         using var server = Start($"--parent-pid={Environment.ProcessId}");
-        var apiPort = await WaitForListeningAsync(server);
+        var apiPort = await WaitForProviderDataAsync(server);
         using var http = new HttpClient();
         http.DefaultRequestHeaders.Authorization = new("Bearer", ApiKey);
-        await WaitForProviderDataAsync(http, apiPort);
 
         using var body = new StringContent("{}", Encoding.UTF8, "application/json");
         using var created = await http.PostAsync(LocalUri(apiPort, "/api/v1/sync/jobs"), body);
@@ -549,11 +548,16 @@ internal sealed class ServerProcessTest
 
     /// <summary>
     /// API instances live only in a persistent server's database (ADR-041), so an ephemeral
-    /// server on the same configuration directory lists only YAML instances. An in-process server
+    /// server on the same configuration directory uses only YAML instances. An in-process server
     /// stores the API instance, which keeps this to one real process.
     /// </summary>
+    /// <remarks>
+    /// The stored instance has the name of a YAML instance, so reading it would report a clash on
+    /// stderr. The invalid YAML instance is always reported, in the same step, which shows that the
+    /// server has read its configuration.
+    /// </remarks>
     [Test]
-    public async Task An_ephemeral_server_lists_only_yaml_instances()
+    public async Task An_ephemeral_server_uses_only_yaml_instances()
     {
         ConfigDirectory
             .File("recyclarr.yml")
@@ -563,26 +567,23 @@ internal sealed class ServerProcessTest
                   movies:
                     base_url: http://127.0.0.1:1
                     api_key: abc
+                  broken:
+                    base_url: not a url
+                    api_key: abc
                 """
             );
-        await StoreApiInstance("films");
+        await StoreApiInstance("movies");
 
         using var server = Start($"--parent-pid={Environment.ProcessId}", "--ephemeral=true");
-        var ready = await ReadLineAsync(server, _ => true);
-        var apiPort = int.Parse(ready["READY:".Length..], CultureInfo.InvariantCulture);
-        using var http = new HttpClient();
-        http.DefaultRequestHeaders.Authorization = new("Bearer", ApiKey);
-        await WaitForProviderDataAsync(http, apiPort);
-        var body = await http.GetStringAsync(LocalUri(apiPort, "/api/v1/instances"));
+        await WaitForReadyAsync(server);
+        using var timeout = new CancellationTokenSource(ExitTimeout);
+        var firstError = await server.StandardError.ReadLineAsync(timeout.Token);
         server.StandardInput.Close();
+        var otherErrors = await server.StandardError.ReadToEndAsync(timeout.Token);
         await WaitForExitAsync(server);
 
-        using var json = JsonDocument.Parse(body);
-        json.RootElement.GetProperty("instances")
-            .EnumerateArray()
-            .Select(x => x.GetProperty("name").GetString())
-            .Should()
-            .Equal("movies");
+        firstError.Should().Contain("broken");
+        $"{firstError}{otherErrors}".Should().NotContain("movies");
     }
 
     // Stores an API instance in this test's state database, as a persistent server would.
@@ -616,10 +617,23 @@ internal sealed class ServerProcessTest
     private static async Task<string> ProviderDataAsync(HttpClient http, int apiPort) =>
         await http.GetStringAsync(LocalUri(apiPort, "/api/v1/provider-data"));
 
-    private static async Task WaitForProviderDataAsync(HttpClient http, int apiPort)
+    /// <summary>
+    /// Waits for a persistent server to listen and to log that its provider data is ready, in
+    /// either order. Returns the API port.
+    /// </summary>
+    private static async Task<int> WaitForProviderDataAsync(Process server)
     {
-        var ready = async () => (await ProviderDataAsync(http, apiPort)).Should().Contain("ready");
-        await ready.Should().NotThrowAfterAsync(ExitTimeout, TimeSpan.FromMilliseconds(50));
+        static bool IsReady(string line) =>
+            line.Contains("Provider data is ready", StringComparison.Ordinal);
+
+        var ready = false;
+        var apiPort = await WaitForListeningAsync(server, line => ready |= IsReady(line));
+        if (!ready)
+        {
+            await ReadLineAsync(server, IsReady);
+        }
+
+        return apiPort;
     }
 
     private static async Task<string> ReadLineAsync(Process server, Func<string, bool> match)

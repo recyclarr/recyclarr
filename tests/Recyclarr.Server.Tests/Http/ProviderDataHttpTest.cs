@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text.Json;
 using Autofac;
+using Microsoft.Extensions.DependencyInjection;
 using Recyclarr.Repo;
+using Recyclarr.Server.Resources;
 using Recyclarr.Server.TestLibrary;
 using Recyclarr.Server.Tests.Resources;
 using Recyclarr.VersionControl;
@@ -66,14 +68,12 @@ internal sealed class ProviderDataHttpTest : ServerHttpFixture
         history.StatusCode.Should().Be(HttpStatusCode.OK);
 
         stall.SetResult();
-        var ready = async () =>
-        {
-            using var response = await Get(client, "/api/v1/provider-data");
-            (await StatusOf(response)).Should().Be("ready");
-        };
-        await ready
-            .Should()
-            .NotThrowAfterAsync(TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(10));
+        await Services
+            .GetRequiredService<ResourceCoordinator>()
+            .WaitUntilLoadedAsync(CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(10));
+        using var ready = await Get(client, "/api/v1/provider-data");
+        (await StatusOf(ready)).Should().Be("ready");
         foreach (var path in NeedData)
         {
             using var served = await Get(client, path);

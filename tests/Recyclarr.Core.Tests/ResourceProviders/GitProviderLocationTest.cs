@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.IO.Abstractions;
 using Recyclarr.Common;
 using Recyclarr.Common.Extensions;
@@ -11,7 +12,12 @@ namespace Recyclarr.Core.Tests.ResourceProviders;
 
 // Runs real git against a local origin repository: update, mark-good, and revert depend on git's
 // shallow-fetch and ref semantics, which a double cannot reproduce.
-internal sealed class GitProviderLocationTest : IDisposable
+[SuppressMessage(
+    "Design",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "TUnit owns the test's lifetime; an [After(Test)] hook disposes the field"
+)]
+internal sealed class GitProviderLocationTest
 {
     private readonly GitProviderHarness _git = new();
     private readonly FileSystem _fs;
@@ -43,7 +49,8 @@ internal sealed class GitProviderLocationTest : IDisposable
         await _sut.MarkGoodAsync(CancellationToken.None);
     }
 
-    public void Dispose() => _git.Dispose();
+    [After(Test)]
+    public void DisposeGit() => _git.Dispose();
 
     [Test]
     public async Task Update_reports_whether_the_origin_changed()

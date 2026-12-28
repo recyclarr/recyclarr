@@ -19,6 +19,7 @@ internal sealed class FakeGitRemote(MockFileSystem fs) : IRepoUpdater
     private readonly Dictionary<string, int> _good = [];
     private readonly Dictionary<string, int> _fetches = [];
     private readonly ConcurrentDictionary<string, TaskCompletionSource> _fetchWaiters = [];
+    private readonly ConcurrentDictionary<string, TaskCompletionSource> _goodWaiters = [];
     private readonly ConcurrentDictionary<string, TaskCompletionSource> _stalls = [];
 
     public bool Offline { get; set; }
@@ -31,6 +32,17 @@ internal sealed class FakeGitRemote(MockFileSystem fs) : IRepoUpdater
     {
         var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _fetchWaiters[type] = waiter;
+        return waiter.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    /// <summary>
+    /// Completes when data of <paramref name="type"/> is next marked good. That happens under the
+    /// coordinator's write lock, so a reader that starts afterwards sees the published data.
+    /// </summary>
+    public Task NextMarkedGood(string type)
+    {
+        var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _goodWaiters[type] = waiter;
         return waiter.Task.WaitAsync(TimeSpan.FromSeconds(10));
     }
 
@@ -129,6 +141,10 @@ internal sealed class FakeGitRemote(MockFileSystem fs) : IRepoUpdater
         public Task UpdateRef(string refName, string commit, CancellationToken token)
         {
             remote._good[Type] = int.Parse(commit, CultureInfo.InvariantCulture);
+            if (remote._goodWaiters.TryRemove(Type, out var waiter))
+            {
+                waiter.SetResult();
+            }
             return Task.CompletedTask;
         }
 

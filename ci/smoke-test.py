@@ -60,8 +60,8 @@ def main() -> None:
 def write_offline_config(config_dir: Path) -> None:
     """Replace the default git resource providers with local directories.
 
-    The server fetches every git provider before it listens; on a slow runner the default
-    TRaSH Guides and config templates clones alone can exceed the startup deadline.
+    The server downloads the default TRaSH Guides after it starts. This test checks only that the
+    published binaries start, so it must not depend on GitHub or wait for a download to stop.
     """
     guides = config_dir / "guides"
     templates = config_dir / "templates"

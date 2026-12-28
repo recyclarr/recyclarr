@@ -6,6 +6,7 @@ using Recyclarr.Repo;
 using Recyclarr.ResourceProviders.Domain;
 using Recyclarr.ResourceProviders.Storage;
 using Recyclarr.Server.Diagnostics;
+using Recyclarr.Server.Hosting;
 using Recyclarr.Server.Instances;
 using Recyclarr.Server.Resources;
 using Recyclarr.Server.Sync;
@@ -443,23 +444,30 @@ internal sealed class ResourceCoordinatorTest : ServerIntegrationFixture
     [Test]
     public async Task Background_worker_refreshes_expired_data()
     {
+        // Saved data that expires on the worker's first tick. A second tick could read the data
+        // while the update tries to replace it, which would postpone the update.
         await Startup();
+        _time.Advance(ResourceCoordinator.Ttl - ResourceRefreshWorker.Interval);
         CommitGuide("cf-one", "cf-two");
-        using var worker = Resolve<ResourceRefreshWorker>();
-        var fetched = _remote.NextFetch(Guides);
+        var restarted = Restarted();
+        using var worker = new ResourceRefreshWorker(
+            Resolve<ILogger>(),
+            restarted,
+            ServerMode.Persistent,
+            _time
+        );
+        await worker.StartAsync(CancellationToken.None);
 
         // The worker creates its timer on another thread; one tick needs that timer to exist.
-        _time.Advance(ResourceCoordinator.Ttl);
-        await worker.StartAsync(CancellationToken.None);
         await _time.NextTimer(ResourceRefreshWorker.Interval);
-        _time.Advance(ResourceRefreshWorker.Interval);
-        await fetched;
+        (await LoadedStatus(restarted)).Should().Be(ProviderDataStatus.Ready);
+        (await GuideCustomFormatCount(restarted)).Should().Be(1);
 
-        // The worker publishes on its own thread some time after the fetch. Stopping it first could
-        // cancel the update before it publishes.
-        var read = async () => (await GuideCustomFormats()).Should().Equal("cf-one", "cf-two");
-        await read.Should()
-            .NotThrowAfterAsync(TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(10));
+        var updated = _remote.NextMarkedGood(Guides);
+        _time.Advance(ResourceRefreshWorker.Interval);
+        await updated;
+
+        (await GuideCustomFormatCount(restarted)).Should().Be(2);
         await worker.StopAsync(CancellationToken.None);
     }
 

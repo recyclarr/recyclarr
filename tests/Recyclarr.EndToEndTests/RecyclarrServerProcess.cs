@@ -14,6 +14,7 @@ namespace Recyclarr.EndToEndTests;
 internal sealed class RecyclarrServerProcess : IAsyncDisposable
 {
     private const string ListeningTemplate = "\"message_template\":\"API listening on {Address}\"";
+    private const string DataReadyTemplate = "\"message_template\":\"Provider data is ready\"";
 
     private readonly CancellationTokenSource _forcefulStop;
     private readonly CancellationTokenSource _gracefulStop;
@@ -35,13 +36,13 @@ internal sealed class RecyclarrServerProcess : IAsyncDisposable
     }
 
     /// <summary>
-    /// Starts the server with only the environment a test chooses. Of the test run's own
-    /// environment, the server sees only what it needs to run (<see cref="IsInherited"/>); every
-    /// other variable is removed, because the server reads all of them as configuration and a
-    /// developer's shell may export Recyclarr or ASP.NET Core settings. The server's config, data,
-    /// and home directories are <paramref name="dataDirectory"/>, so user-level files such as a
-    /// global Git config stay out too. <paramref name="variables"/> are set last; a null value
-    /// removes a variable.
+    /// Starts the server and waits until it listens and its provider data is ready. The server runs
+    /// with only the environment a test chooses. Of the test run's own environment, the server sees
+    /// only what it needs to run (<see cref="IsInherited"/>); every other variable is removed,
+    /// because the server reads all of them as configuration and a developer's shell may export
+    /// Recyclarr or ASP.NET Core settings. The server's config, data, and home directories are
+    /// <paramref name="dataDirectory"/>, so user-level files such as a global Git config stay out
+    /// too. <paramref name="variables"/> are set last; a null value removes a variable.
     /// </summary>
     public static async Task<RecyclarrServerProcess> StartAsync(
         string binaryPath,
@@ -73,7 +74,10 @@ internal sealed class RecyclarrServerProcess : IAsyncDisposable
 
         var forcefulStop = new CancellationTokenSource();
         var gracefulStop = new CancellationTokenSource();
-        var readyPort = new TaskCompletionSource<int>(
+        var listeningPort = new TaskCompletionSource<int>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var dataReady = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously
         );
 
@@ -81,15 +85,17 @@ internal sealed class RecyclarrServerProcess : IAsyncDisposable
             // Port 0 lets the OS pick a free port; the API address log line reports the one bound.
             .WithArguments(["--urls=http://127.0.0.1:0"])
             .WithEnvironmentVariables(environment)
-            .WithStandardOutputPipe(PipeTarget.ToDelegate(line => OnOutput(line, readyPort)))
+            .WithStandardOutputPipe(
+                PipeTarget.ToDelegate(line => OnOutput(line, listeningPort, dataReady))
+            )
             .WithStandardErrorPipe(PipeTarget.ToDelegate(OnErrorOutput))
             .WithValidation(CommandResultValidation.None)
             .ExecuteAsync(forcefulStop.Token, gracefulStop.Token)
             .Task;
 
-        await using var cancelReady = ct.Register(() => readyPort.TrySetCanceled(ct));
-        var first = await Task.WhenAny(readyPort.Task, execution);
-        if (first != readyPort.Task)
+        var ready = Task.WhenAll(listeningPort.Task, dataReady.Task).WaitAsync(ct);
+        var first = await Task.WhenAny(ready, execution);
+        if (first != ready)
         {
             var result = await execution;
             forcefulStop.Dispose();
@@ -100,7 +106,8 @@ internal sealed class RecyclarrServerProcess : IAsyncDisposable
             );
         }
 
-        var port = await readyPort.Task;
+        await ready;
+        var port = await listeningPort.Task;
         return new RecyclarrServerProcess(
             forcefulStop,
             gracefulStop,
@@ -128,10 +135,20 @@ internal sealed class RecyclarrServerProcess : IAsyncDisposable
             || InheritedVariables.Contains(name, StringComparer.OrdinalIgnoreCase);
     }
 
-    // Redirected stdout makes the server log JSON lines; the API address line marks readiness.
-    private static void OnOutput(string line, TaskCompletionSource<int> readyPort)
+    // Redirected stdout makes the server log JSON lines. The two it waits for come in either order.
+    private static void OnOutput(
+        string line,
+        TaskCompletionSource<int> listeningPort,
+        TaskCompletionSource dataReady
+    )
     {
         Console.Out.WriteLine($"[server] {line}");
+        if (line.Contains(DataReadyTemplate, StringComparison.Ordinal))
+        {
+            dataReady.TrySetResult();
+            return;
+        }
+
         if (!line.Contains(ListeningTemplate, StringComparison.Ordinal))
         {
             return;
@@ -139,7 +156,7 @@ internal sealed class RecyclarrServerProcess : IAsyncDisposable
 
         using var json = JsonDocument.Parse(line);
         var address = json.RootElement.GetProperty("Address").GetString() ?? "";
-        readyPort.TrySetResult(new Uri(address).Port);
+        listeningPort.TrySetResult(new Uri(address).Port);
     }
 
     private static void OnErrorOutput(string line)

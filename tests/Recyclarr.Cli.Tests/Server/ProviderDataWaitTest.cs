@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Text;
 using Autofac;
@@ -10,7 +11,12 @@ using Spectre.Console.Testing;
 namespace Recyclarr.Cli.Tests.Server;
 
 // The answers are scripted, because a real server decides on its own when its data is ready.
-internal sealed class ProviderDataWaitTest : CliIntegrationFixture, IDisposable
+[SuppressMessage(
+    "Design",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "TUnit owns the test's lifetime; an [After(Test)] hook disposes the fields"
+)]
+internal sealed class ProviderDataWaitTest : CliIntegrationFixture
 {
     private const string StatusPath = "/api/v1/provider-data";
     private const string QualitiesPath = "/api/v1/guide/radarr/qualities";
@@ -87,7 +93,8 @@ internal sealed class ProviderDataWaitTest : CliIntegrationFixture, IDisposable
         _console.Output.Should().Contain(reason);
     }
 
-    public void Dispose()
+    [After(Test)]
+    public void DisposeFields()
     {
         _server.Dispose();
         _console.Dispose();
