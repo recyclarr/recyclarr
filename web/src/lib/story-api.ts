@@ -30,25 +30,35 @@ export function problem(status: number, body: object, headers?: HeadersInit) {
 
 /** The answer to a request that needs provider data while the server still loads it. */
 export const providerDataLoading = () =>
-  problem(503, {
-    title: "Provider data is still loading",
-    problems: [
-      {
-        code: "providerDataLoading",
-        detail: "Guides and templates are still loading.",
-      },
-    ],
-  })
+  problem(
+    503,
+    {
+      title: "Provider data is still loading",
+      detail: "Guides and templates are still loading.",
+      problems: [
+        {
+          code: "providerDataLoading",
+          detail: "Guides and templates are still loading.",
+          links: [],
+        },
+      ],
+    },
+    { "Retry-After": "1" }
+  )
 
 /** The answer to a request that needs provider data when the server could not download it. */
 export const providerDataUnavailable = () =>
   problem(503, {
     title: "Provider data is unavailable",
+    detail:
+      "Resource provider trash-guides has no saved data and could not be downloaded.",
     problems: [
       {
         code: "providerDataUnavailable",
         detail:
           "Resource provider trash-guides has no saved data and could not be downloaded.",
+        links: [],
+        data: { providers: ["trash-guides"] },
       },
     ],
   })

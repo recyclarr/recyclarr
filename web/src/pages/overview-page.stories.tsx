@@ -238,6 +238,28 @@ export const ProviderDataUnavailable = meta.story({
   },
 })
 
+/** The page follows the server from loading to unavailable to ready without a reload. */
+export const ProviderDataArrives = meta.story({
+  tags: ["behavior"],
+  beforeEach: answering(
+    http.get(INSTANCES, providerDataLoading, { once: true }),
+    http.get(INSTANCES, providerDataUnavailable, { once: true })
+  ),
+  play: async (context) => {
+    await expect(
+      await page(context).findByText("Loading guides and templates")
+    ).toBeVisible()
+    await expect(
+      await page(context).findByText("Cannot load instances")
+    ).toBeVisible()
+    await expect(await section(context, "2 need attention")).toHaveLength(2)
+    await expect(page(context).queryByText("Cannot load instances")).toBeNull()
+    await expect(
+      page(context).getByRole("button", { name: "Sync all" })
+    ).toBeEnabled()
+  },
+})
+
 /**
  * The instance list cannot load: the instance count is left out, an alert replaces the rows, and
  * Try again loads it.

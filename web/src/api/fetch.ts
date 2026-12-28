@@ -1,9 +1,11 @@
 import type { ApiProblemDetails } from "@/api/generated/recyclarr"
 
-/** An RFC 9457 Problem Details body, as every server error response carries. */
-export type ProblemDetails = Pick<
-  ApiProblemDetails,
-  "title" | "detail" | "status" | "problems"
+/**
+ * An RFC 9457 Problem Details body, as every server error response carries. Every field is
+ * optional, because a reverse proxy can answer with a JSON error of its own.
+ */
+export type ProblemDetails = Partial<
+  Pick<ApiProblemDetails, "title" | "detail" | "status" | "problems">
 >
 
 /**

@@ -15,7 +15,7 @@ const PROBLEM_CODES: Partial<Record<string, ProviderDataProblem>> = {
 export function providerDataProblem(error: unknown) {
   if (!(error instanceof ApiError)) return undefined
   return error.problem?.problems
-    .map((p) => PROBLEM_CODES[p.code])
+    ?.map((p) => PROBLEM_CODES[p.code])
     .find((problem) => problem !== undefined)
 }
 

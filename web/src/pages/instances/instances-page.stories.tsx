@@ -430,6 +430,27 @@ export const ProviderDataUnavailable = meta.story({
   },
 })
 
+/** The page follows the server from loading to unavailable to ready without a reload. */
+export const ProviderDataArrives = meta.story({
+  tags: ["behavior"],
+  beforeEach: answering(
+    http.get(INSTANCES, providerDataLoading, { once: true }),
+    http.get(INSTANCES, providerDataUnavailable, { once: true })
+  ),
+  play: async (context) => {
+    const body = page(context)
+    await expect(
+      await body.findByText("Loading guides and templates")
+    ).toBeVisible()
+    await expect(await body.findByText("Cannot load instances")).toBeVisible()
+    await card(context, "sonarr-main")
+    await expect(body.queryByText("Cannot load instances")).toBeNull()
+    for (const name of ["Sync all", "Add instance"]) {
+      await expect(body.getByRole("button", { name })).toBeEnabled()
+    }
+  },
+})
+
 /** The list cannot load; "Try again" loads it. */
 export const LoadFailed = meta.story({
   tags: ["behavior"],
