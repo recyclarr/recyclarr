@@ -87,10 +87,13 @@ internal sealed class ServerDiagnosticsLifecycleTest : ServerIntegrationFixture
             )
         );
 
-    private Task Startup() => Coordinator.RefreshAsync(RefreshMode.Startup, CancellationToken.None);
+    private Task Startup() => Coordinator.LoadAsync(CancellationToken.None);
 
-    private Task Background() =>
-        Coordinator.RefreshAsync(RefreshMode.Background, CancellationToken.None);
+    private async Task Background()
+    {
+        await Coordinator.LoadChangesAsync(CancellationToken.None);
+        await Coordinator.UpdateProvidersAsync(CancellationToken.None);
+    }
 
     private Task GuideCheck()
     {

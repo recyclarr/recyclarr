@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Recyclarr.Server.Features.Sync.CreateJob;
 using Recyclarr.Server.Features.Sync.GetSchedule;
 using Recyclarr.Server.Hosting;
-using Recyclarr.Server.Resources;
 using Recyclarr.Server.Sync;
 using Recyclarr.Server.TestLibrary;
 using Recyclarr.Server.Tests.Reusable;
@@ -233,14 +232,9 @@ internal sealed class ScheduledSyncHttpTest : ServerHttpFixture
             )
         );
 
-        // Moving the clock also fires the once-a-minute check. A reader of guide data makes that
-        // check skip, as a running sync does, so only the occurrence itself can load the edit.
-        using (await Services.GetRequiredService<ResourceCoordinator>().AcquireReadAsync(default))
-        {
-            await SchedulerWait();
-            _time.SetUtcNow(Midnight);
-            await SchedulerWait();
-        }
+        await SchedulerWait();
+        _time.SetUtcNow(Midnight);
+        await SchedulerWait();
 
         var queued = await TheOnlyScheduledJob(client);
         var job = (await RestService.For<ISyncApi>(client).JobsGet(queued.Id)).Content;

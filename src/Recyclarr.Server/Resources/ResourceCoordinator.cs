@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -15,36 +16,26 @@ using Recyclarr.Server.Sync;
 
 namespace Recyclarr.Server.Resources;
 
-internal enum RefreshMode
-{
-    // Before the server reports ready; failures that leave no usable snapshot stop startup.
-    Startup,
-
-    // While the server runs; failures keep the current snapshot.
-    Background,
-}
-
 /// <summary>
-/// The single owner of resource provider data and the snapshot derived from it (ADR-031). Only a
-/// refresh changes provider files, and only while it holds the write lock; readers hold a read
-/// lease for their whole request or sync run, so files never change under them.
+/// The single owner of resource provider data and the snapshot derived from it (ADR-031). Provider
+/// files change only while this class holds the write lock; readers hold a read lease for their
+/// whole request or sync run, so files never change under them.
 /// </summary>
 /// <remarks>
-/// A refresh never waits for readers: a waiting writer blocks new readers, which would stall guide
-/// requests behind a long sync. When readers hold the lock, the refresh is skipped and the next
-/// one retries. At startup no readers exist yet, so the lock is always free.
+/// Downloads hold no lock, so a slow or stalled one never delays a request or sync. Only putting
+/// new data in use takes the write lock, and never by waiting for it: a waiting writer blocks new
+/// readers, which would stall guide requests behind a long sync. When readers hold the lock, the
+/// downloaded data is kept and applied later.
 /// <para>
-/// Each refresh first checks the configuration inputs (ADR-019): changed inputs resolve the
-/// configuration again against the provider data in use. Then each provider update is checked on
-/// its own (ADR-031): an update that makes a valid instance invalid is reverted, and updates from
-/// other providers are kept. Instances are judged one at a time by <see cref="InstancePool"/>, so
-/// no instance problem stops startup or blocks other instances.
+/// Each provider update is checked on its own (ADR-031): an update that makes a valid instance
+/// invalid is reverted, and updates from other providers are kept. Instances are judged one at a
+/// time by <see cref="InstancePool"/>, so no instance problem stops startup or blocks other
+/// instances.
 /// </para>
 /// <para>
-/// Sync requests run the same configuration check through <see cref="LatestConfigurationAsync"/>
-/// under a read lease, so it runs beside a sync in progress. Checks run one at a time under their
-/// own gate, which is taken before the publish gate; a refresh holds the write lock, so no check
-/// runs beside it.
+/// Configuration checks (ADR-019) resolve edited configuration against the provider data in use.
+/// They run under a read lease, beside a sync or download in progress, and one at a time under
+/// their own gate, which is taken before the publish gate.
 /// </para>
 /// </remarks>
 internal sealed class ResourceCoordinator(
@@ -69,6 +60,9 @@ internal sealed class ResourceCoordinator(
     public static readonly TimeSpan Ttl = TimeSpan.FromHours(1);
     public static readonly TimeSpan FetchBackoff = TimeSpan.FromMinutes(5);
 
+    /// <summary>How long one round of downloads may take in total.</summary>
+    public static readonly TimeSpan DownloadLimit = TimeSpan.FromMinutes(5);
+
     private readonly AsyncReaderWriterLock _lock = new();
 
     // Serializes every change to the published configuration: refresh publishes and API instance
@@ -79,7 +73,12 @@ internal sealed class ResourceCoordinator(
     // Serializes configuration checks, which read and replace the accepted inputs below.
     private readonly System.Threading.Lock _configCheckGate = new();
 
-    private IReadOnlyList<IResourceSource>? _sources;
+    private IReadOnlyList<IResourceSource> _sources = [];
+
+    // Finished downloads that wait for the write lock, with the time each one finished. The update
+    // round adds them; whoever holds the write lock removes and applies them.
+    private readonly ConcurrentDictionary<IResourceSource, DateTimeOffset> _downloads = [];
+
     private volatile ResourceSnapshot? _current;
 
     // The YAML definitions of the published snapshot, so an API write is judged against them
@@ -129,47 +128,56 @@ internal sealed class ResourceCoordinator(
         return Current.Configuration;
     }
 
-    public async Task RefreshAsync(RefreshMode mode, CancellationToken ct)
+    /// <summary>
+    /// Loads provider data and configuration for the first time, before anything reads them.
+    /// Throws when a provider has no saved data and cannot be downloaded.
+    /// </summary>
+    public async Task LoadAsync(CancellationToken ct)
     {
-        if (!_lock.TryEnterWriteLock())
+        _sources = await PrepareSourcesAsync(ct);
+
+        // Configuration can use templates, so every provider needs data before anything resolves.
+        await DownloadAsync(WithoutData(), ct);
+        await TryApplyDownloadsAsync(ct);
+        if (WithoutData() is { Count: > 0 } missing)
         {
-            log.Debug("Resource refresh skipped: readers hold provider data");
+            var names = string.Join(", ", missing.Select(x => x.Config.Name));
+            throw new InvalidOperationException(
+                $"Resource providers without saved data could not be downloaded: {names}"
+            );
+        }
+
+        ResolveEditedConfiguration(() => GuideIndex.Build(_sources));
+        await UpdateProvidersAsync(ct);
+    }
+
+    private List<IResourceSource> WithoutData() =>
+        [.. _sources.Where(x => x.Tracking is not null && x.Roots.Count == 0)];
+
+    /// <summary>
+    /// Loads changes that need no download: edited configuration, and downloads that waited for
+    /// readers. May run while <see cref="UpdateProvidersAsync"/> is still downloading.
+    /// </summary>
+    public async Task LoadChangesAsync(CancellationToken ct)
+    {
+        if (!_downloads.IsEmpty && await TryApplyDownloadsAsync(ct))
+        {
             return;
         }
 
-        try
-        {
-            await RefreshLockedAsync(mode, ct);
-        }
-        finally
-        {
-            _lock.Release();
-        }
+        using var lease = await AcquireReadAsync(ct);
+        ResolveEditedConfiguration(() => GuideIndex.Build(_sources));
     }
 
-    private async Task RefreshLockedAsync(RefreshMode mode, CancellationToken ct)
+    /// <summary>
+    /// Downloads every provider that is due, then puts the new data in use unless readers hold the
+    /// old data. In that case, a later <see cref="LoadChangesAsync"/> does it. Callers run one
+    /// call at a time.
+    /// </summary>
+    public async Task UpdateProvidersAsync(CancellationToken ct)
     {
-        var sources = _sources ??= await PrepareSourcesAsync(ct);
-
-        // Startup needs provider data before anything resolves. A provider with no data yet has
-        // nothing earlier to compare an update against, so its first fetch is accepted.
-        if (_current is null)
-        {
-            foreach (var source in sources.Where(x => x.Roots.Count == 0))
-            {
-                if (await UpdateIfDueAsync(source, mode, ct) is not null)
-                {
-                    await source.MarkGoodAsync(ct);
-                }
-            }
-        }
-
-        ResolveEditedConfiguration(() => GuideIndex.Build(sources));
-
-        foreach (var source in sources)
-        {
-            await UpdateAndCheckAsync(source, sources, mode, ct);
-        }
+        await DownloadAsync(_sources.Where(IsDue), ct);
+        await TryApplyDownloadsAsync(ct);
     }
 
     // Runs before any download, so the cleanup cannot delete a copy that waits to be applied.
@@ -214,22 +222,79 @@ internal sealed class ResourceCoordinator(
         }
     }
 
-    // An update that turns a valid instance into a rejected or left-out one is reverted, so the
-    // instance keeps syncing with the data it last validated against (ADR-031).
-    private async Task UpdateAndCheckAsync(
+    // Returns false without waiting when readers hold the data.
+    private async Task<bool> TryApplyDownloadsAsync(CancellationToken ct)
+    {
+        if (_downloads.IsEmpty)
+        {
+            return true;
+        }
+
+        if (!_lock.TryEnterWriteLock())
+        {
+            log.Debug("New provider data waits: readers hold the data in use");
+            return false;
+        }
+
+        try
+        {
+            // An edit is judged on its own first, so its errors are not blamed on new data.
+            if (_current is not null)
+            {
+                ResolveEditedConfiguration(() => GuideIndex.Build(_sources));
+            }
+
+            foreach (var source in _sources)
+            {
+                if (_downloads.TryRemove(source, out var downloadedAt))
+                {
+                    await ApplyAsync(source, downloadedAt, ct);
+                }
+            }
+
+            return true;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    private async Task ApplyAsync(
         IResourceSource source,
-        IReadOnlyList<IResourceSource> sources,
-        RefreshMode mode,
+        DateTimeOffset downloadedAt,
         CancellationToken ct
     )
     {
-        if (await UpdateIfDueAsync(source, mode, ct) != SourceDownloadOutcome.Downloaded)
+        try
         {
+            await source.ApplyAsync(ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            log.Error(e, "Could not put new data of {Name} in use", source.Config.Name);
+            RecordAttempt(source, time.GetUtcNow(), succeeded: false);
             return;
         }
 
+        RecordAttempt(source, downloadedAt, succeeded: true);
+
+        // The first data of a provider has nothing earlier to be compared against.
+        if (_current is null)
+        {
+            await source.MarkGoodAsync(ct);
+            return;
+        }
+
+        await CheckAppliedAsync(source, ct);
+    }
+
+    // An update that turns a valid instance into a rejected or left-out one is reverted, so the
+    // instance keeps syncing with the data it last validated against (ADR-031).
+    private async Task CheckAppliedAsync(IResourceSource source, CancellationToken ct)
+    {
         var name = source.Config.Name;
-        var resolved = Resolve(GuideIndex.Build(sources));
+        var resolved = Resolve(GuideIndex.Build(_sources));
         List<InstanceState> broken;
         lock (_publishGate)
         {
@@ -520,80 +585,64 @@ internal sealed class ResourceCoordinator(
     private static string StableKey(string text) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..12];
 
-    private async Task<SourceDownloadOutcome?> UpdateIfDueAsync(
-        IResourceSource source,
-        RefreshMode mode,
-        CancellationToken ct
-    )
+    // Providers download side by side, so one that stalls does not use up the time of the others.
+    private async Task DownloadAsync(IEnumerable<IResourceSource> sources, CancellationToken ct)
     {
-        if (source.Tracking is not { } tracking)
-        {
-            return null;
-        }
-
-        var now = time.GetUtcNow();
-        var state = ProviderRefreshState.Read(tracking.StateFile);
-
-        // Startup needs data, so a missing cache is fetched even during a backoff.
-        var mustFetch = mode == RefreshMode.Startup && source.Roots.Count == 0;
-        if (!mustFetch && !IsDue(state, tracking.Identity, now))
-        {
-            return null;
-        }
-
-        log.Information("Updating resource provider {Name}", source.Config.Name);
-        var outcome = await DownloadAndApplyAsync(source, ct);
-        var succeeded = outcome != SourceDownloadOutcome.Failed;
-        Record(tracking, state, now, succeeded);
-        if (mustFetch && !succeeded)
-        {
-            throw new InvalidOperationException(
-                $"Resource provider {source.Config.Name} has no saved data and could not be "
-                    + "downloaded"
-            );
-        }
-
-        PublishUpdateResult(source, state, tracking, succeeded);
-        return outcome;
+        using var limit = new CancellationTokenSource(DownloadLimit, time);
+        using var round = CancellationTokenSource.CreateLinkedTokenSource(ct, limit.Token);
+        var limited = round.Token;
+        await Task.WhenAll(sources.Select(x => DownloadAsync(x, limited, ct)));
     }
 
-    private async Task<SourceDownloadOutcome> DownloadAndApplyAsync(
+    // Reaching the time limit is a failed update; a shutdown is a cancellation.
+    private async Task DownloadAsync(
         IResourceSource source,
-        CancellationToken ct
+        CancellationToken limited,
+        CancellationToken shutdown
     )
     {
-        var outcome = await source.DownloadAsync(ct);
+        var name = source.Config.Name;
+        log.Information("Updating resource provider {Name}", name);
+
+        SourceDownloadOutcome outcome;
+        try
+        {
+            outcome = await source.DownloadAsync(limited);
+        }
+        catch (OperationCanceledException) when (!shutdown.IsCancellationRequested)
+        {
+            log.Warning("Download of {Name} did not finish within {Limit}", name, DownloadLimit);
+            outcome = SourceDownloadOutcome.Failed;
+        }
+
+        // Taken after the download, so a failure that used the whole limit still backs off.
+        var finishedAt = time.GetUtcNow();
         if (outcome == SourceDownloadOutcome.Downloaded)
         {
-            try
-            {
-                await source.ApplyAsync(ct);
-            }
-            catch (Exception e) when (e is not OperationCanceledException)
-            {
-                log.Error(e, "Could not put new data of {Name} in use", source.Config.Name);
-                outcome = SourceDownloadOutcome.Failed;
-            }
+            _downloads[source] = finishedAt;
+            return;
         }
 
-        if (outcome == SourceDownloadOutcome.Failed)
-        {
-            log.Warning("Resource provider {Name} could not be updated", source.Config.Name);
-        }
-
-        return outcome;
+        RecordAttempt(source, finishedAt, outcome == SourceDownloadOutcome.Unchanged);
     }
 
     // Stale when never fetched, fetched for a different identity, or older than the TTL. A failed
     // fetch is not retried until the backoff passes, so an outage does not add a network timeout
     // to every refresh.
-    private static bool IsDue(ProviderRefreshState? state, string identity, DateTimeOffset now)
+    private bool IsDue(IResourceSource source)
     {
-        if (state is null || state.SourceIdentity != identity)
+        if (source.Tracking is not { } tracking || _downloads.ContainsKey(source))
+        {
+            return false;
+        }
+
+        var state = ProviderRefreshState.Read(tracking.StateFile);
+        if (state is null || state.SourceIdentity != tracking.Identity)
         {
             return true;
         }
 
+        var now = time.GetUtcNow();
         if (!state.LastAttemptSucceeded && now - state.LastAttemptAt < FetchBackoff)
         {
             return false;
@@ -602,45 +651,35 @@ internal sealed class ResourceCoordinator(
         return state.LastSuccessAt is not { } success || now - success >= Ttl;
     }
 
-    private static void Record(
-        SourceTracking tracking,
-        ProviderRefreshState? previous,
-        DateTimeOffset now,
-        bool succeeded
-    )
+    private void RecordAttempt(IResourceSource source, DateTimeOffset at, bool succeeded)
     {
-        var sameIdentity = previous?.SourceIdentity == tracking.Identity;
+        if (source.Tracking is not { } tracking)
+        {
+            return;
+        }
+
+        var previous = ProviderRefreshState.Read(tracking.StateFile);
+        var lastSuccess =
+            previous?.SourceIdentity == tracking.Identity ? previous.LastSuccessAt : null;
         new ProviderRefreshState
         {
-            LastAttemptAt = now,
+            LastAttemptAt = at,
             LastAttemptSucceeded = succeeded,
-            LastSuccessAt =
-                succeeded ? now
-                : sameIdentity ? previous?.LastSuccessAt
-                : null,
+            LastSuccessAt = succeeded ? at : lastSuccess,
             SourceIdentity = tracking.Identity,
         }.Write(tracking.StateFile);
-    }
 
-    private void PublishUpdateResult(
-        IResourceSource source,
-        ProviderRefreshState? previous,
-        SourceTracking tracking,
-        bool succeeded
-    )
-    {
-        var diagnosticSource = $"{ProviderUpdateSourcePrefix}{source.Config.Name}";
+        var name = source.Config.Name;
+        var diagnosticSource = $"{ProviderUpdateSourcePrefix}{name}";
         if (succeeded)
         {
             diagnostics.Clear(diagnosticSource);
             return;
         }
 
-        var name = source.Config.Name;
-        var lastSuccess =
-            previous?.SourceIdentity == tracking.Identity ? previous.LastSuccessAt : null;
-        var since = lastSuccess is { } at
-            ? string.Create(CultureInfo.InvariantCulture, $" from {at:u}")
+        log.Warning("Resource provider {Name} could not be updated", name);
+        var since = lastSuccess is { } savedAt
+            ? string.Create(CultureInfo.InvariantCulture, $" from {savedAt:u}")
             : "";
         diagnostics.Replace(
             diagnosticSource,

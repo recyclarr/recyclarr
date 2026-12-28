@@ -51,7 +51,6 @@ internal abstract class ServerIntegrationFixture : IntegrationTestFixture
             );
         }
 
-        return Resolve<ResourceCoordinator>()
-            .RefreshAsync(RefreshMode.Startup, CancellationToken.None);
+        return Resolve<ResourceCoordinator>().LoadAsync(CancellationToken.None);
     }
 }

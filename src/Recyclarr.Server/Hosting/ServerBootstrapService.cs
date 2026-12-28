@@ -139,7 +139,7 @@ internal sealed class ServerBootstrapService(
             await db.Database.MigrateAsync(ct);
         }
 
-        await resources.RefreshAsync(RefreshMode.Startup, ct);
+        await resources.LoadAsync(ct);
 
         // The host runs every StartingAsync before any StartAsync, so the job queue has not started
         // and any active job was cut off by the previous shutdown.

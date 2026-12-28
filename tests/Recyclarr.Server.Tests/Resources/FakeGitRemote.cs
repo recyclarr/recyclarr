@@ -19,6 +19,7 @@ internal sealed class FakeGitRemote(MockFileSystem fs) : IRepoUpdater
     private readonly Dictionary<string, int> _good = [];
     private readonly Dictionary<string, int> _fetches = [];
     private readonly ConcurrentDictionary<string, TaskCompletionSource> _fetchWaiters = [];
+    private readonly ConcurrentDictionary<string, TaskCompletionSource> _stalls = [];
 
     public bool Offline { get; set; }
 
@@ -48,7 +49,16 @@ internal sealed class FakeGitRemote(MockFileSystem fs) : IRepoUpdater
     // What deleting the data on disk does to the good mark.
     public void ForgetGoodMarks() => _good.Clear();
 
-    public Task<RepoDownload?> Download(GitRepositorySource source, CancellationToken token)
+    /// <summary>
+    /// Makes downloads of <paramref name="type"/> wait until the returned source completes or the
+    /// download is cancelled.
+    /// </summary>
+    public TaskCompletionSource Stall(string type) =>
+        _stalls[type] = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+
+    public async Task<RepoDownload?> Download(GitRepositorySource source, CancellationToken token)
     {
         var type = TypeOf(source.Path);
         _fetches[type] = Fetches(type) + 1;
@@ -57,7 +67,12 @@ internal sealed class FakeGitRemote(MockFileSystem fs) : IRepoUpdater
             waiter.SetResult();
         }
 
-        return Task.FromResult(Offline ? null : Latest(source, type));
+        if (_stalls.TryGetValue(type, out var stall))
+        {
+            await stall.Task.WaitAsync(token);
+        }
+
+        return Offline ? null : Latest(source, type);
     }
 
     private RepoDownload Latest(GitRepositorySource source, string type)

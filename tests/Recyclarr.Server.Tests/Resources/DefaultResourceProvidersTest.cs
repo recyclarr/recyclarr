@@ -24,8 +24,7 @@ internal sealed class DefaultResourceProvidersTest : ServerIntegrationFixture
             new Dictionary<string, string> { ["metadata.json"] = """{ "json_paths": {} }""" }
         );
 
-        await Resolve<ResourceCoordinator>()
-            .RefreshAsync(RefreshMode.Startup, CancellationToken.None);
+        await Resolve<ResourceCoordinator>().LoadAsync(CancellationToken.None);
 
         remote.Fetches("trash-guides").Should().Be(1);
         remote.Fetches("config-templates").Should().Be(0);

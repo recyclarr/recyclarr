@@ -124,10 +124,13 @@ internal sealed class ResourceCoordinatorTest : ServerIntegrationFixture
             .ToList();
     }
 
-    private Task Startup() => Coordinator.RefreshAsync(RefreshMode.Startup, CancellationToken.None);
+    private Task Startup() => Coordinator.LoadAsync(CancellationToken.None);
 
-    private Task Background() =>
-        Coordinator.RefreshAsync(RefreshMode.Background, CancellationToken.None);
+    private async Task Background()
+    {
+        await Coordinator.LoadChangesAsync(CancellationToken.None);
+        await Coordinator.UpdateProvidersAsync(CancellationToken.None);
+    }
 
     [Test]
     public async Task Data_within_the_ttl_is_not_fetched_again()
@@ -195,7 +198,7 @@ internal sealed class ResourceCoordinatorTest : ServerIntegrationFixture
     }
 
     [Test]
-    public async Task Refresh_is_skipped_while_readers_hold_the_data()
+    public async Task Download_that_finishes_while_readers_hold_the_data_is_applied_after_them()
     {
         await Startup();
         CommitGuide("cf-one", "cf-two");
@@ -204,11 +207,56 @@ internal sealed class ResourceCoordinatorTest : ServerIntegrationFixture
         using (await Coordinator.AcquireReadAsync(CancellationToken.None))
         {
             await Background();
-            _remote.Fetches(Guides).Should().Be(1);
+            await Background();
+            (await GuideCustomFormats()).Should().Equal("cf-one");
         }
 
         await Background();
         (await GuideCustomFormats()).Should().Equal("cf-one", "cf-two");
+        _remote.Fetches(Guides).Should().Be(2, "the waiting download is not repeated");
+    }
+
+    [Test]
+    public async Task Readers_and_edits_continue_during_a_stalled_download()
+    {
+        WriteConfig("recyclarr.yml", Instance("movies"));
+        await Startup();
+        CommitGuide("cf-one", "cf-two");
+        _time.Advance(ResourceCoordinator.Ttl);
+        var stall = _remote.Stall(Guides);
+        var update = Coordinator.UpdateProvidersAsync(CancellationToken.None);
+
+        (await GuideCustomFormats()).Should().Equal("cf-one");
+
+        WriteConfig("recyclarr.yml", Instance("films"));
+        await Coordinator.LoadChangesAsync(CancellationToken.None);
+        Coordinator.Current.Configuration.InstanceNames.Should().Equal("films");
+
+        WriteConfig("recyclarr.yml", Instance("shows"));
+        var latest = await Coordinator.LatestConfigurationAsync(CancellationToken.None);
+        latest.InstanceNames.Should().Equal("shows");
+
+        update.IsCompleted.Should().BeFalse();
+        stall.SetResult();
+        await update;
+        (await GuideCustomFormats()).Should().Equal("cf-one", "cf-two");
+    }
+
+    [Test]
+    public async Task Download_past_its_limit_fails_and_waits_before_retrying()
+    {
+        await Startup();
+        CommitGuide("cf-one", "cf-two");
+        _time.Advance(ResourceCoordinator.Ttl);
+        _remote.Stall(Guides);
+        var update = Coordinator.UpdateProvidersAsync(CancellationToken.None);
+
+        _time.Advance(ResourceCoordinator.DownloadLimit);
+        await update.WaitAsync(TimeSpan.FromSeconds(10));
+        await Background();
+
+        _remote.Fetches(Guides).Should().Be(2);
+        (await GuideCustomFormats()).Should().Equal("cf-one");
     }
 
     [Test]
@@ -270,13 +318,13 @@ internal sealed class ResourceCoordinatorTest : ServerIntegrationFixture
         await Startup();
         CommitGuide("cf-one", "cf-two");
         _time.Advance(ResourceCoordinator.Ttl);
-        var fetchesDuringRun = -1;
+        IReadOnlyList<string> duringRun = [];
         Resolve<ISyncOrchestrator>()
             .RunAsync(default!, default!, default!, default)
             .ReturnsForAnyArgs(async _ =>
             {
                 await Background();
-                fetchesDuringRun = _remote.Fetches(Guides);
+                duringRun = await GuideCustomFormats();
                 return new SyncRunResult([]);
             });
         var job = Resolve<ISyncJobStore>().CreateManualJob([]);
@@ -284,8 +332,8 @@ internal sealed class ResourceCoordinatorTest : ServerIntegrationFixture
         await RunSyncJob(job.Id);
         await Background();
 
-        fetchesDuringRun.Should().Be(1);
-        _remote.Fetches(Guides).Should().Be(2);
+        duringRun.Should().Equal("cf-one");
+        (await GuideCustomFormats()).Should().Equal("cf-one", "cf-two");
     }
 
     [Test]
@@ -303,9 +351,11 @@ internal sealed class ResourceCoordinatorTest : ServerIntegrationFixture
         _time.Advance(ResourceRefreshWorker.Interval);
         await fetched;
 
-        // The refresh holds the write lock from fetch to publish, so this read waits until it ends.
-        // Stopping the worker first could cancel the refresh before it publishes.
-        (await GuideCustomFormats()).Should().Equal("cf-one", "cf-two");
+        // The worker publishes on its own thread some time after the fetch. Stopping it first could
+        // cancel the update before it publishes.
+        var read = async () => (await GuideCustomFormats()).Should().Equal("cf-one", "cf-two");
+        await read.Should()
+            .NotThrowAfterAsync(TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(10));
         await worker.StopAsync(CancellationToken.None);
     }
 
@@ -600,23 +650,6 @@ internal sealed class ResourceCoordinatorTest : ServerIntegrationFixture
             )
             .Which.Properties.Should()
             .NotContainKey("Scope");
-    }
-
-    [Test]
-    public async Task Edit_waits_while_readers_hold_the_data()
-    {
-        WriteConfig("recyclarr.yml", Instance("movies"));
-        await Startup();
-        WriteConfig("recyclarr.yml", Instance("films"));
-
-        using (await Coordinator.AcquireReadAsync(CancellationToken.None))
-        {
-            await Background();
-            Coordinator.Current.Configuration.InstanceNames.Should().Equal("movies");
-        }
-
-        await Background();
-        Coordinator.Current.Configuration.InstanceNames.Should().Equal("films");
     }
 
     [Test]
