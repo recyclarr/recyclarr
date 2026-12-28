@@ -9,8 +9,9 @@ namespace Recyclarr.Server.Resources;
 /// due, so ticks are cheap.
 /// </summary>
 /// <remarks>
-/// A tick starts provider updates only when the first load and earlier updates ended, and does not
-/// wait for them, so configuration edits are still noticed on every tick during a slow download.
+/// A tick starts provider updates unless earlier ones are unfinished; during the first load, they
+/// start when it ends. The tick does not wait for them, so configuration edits are still noticed on
+/// every tick during a slow download.
 /// <para>
 /// Ephemeral servers serve one CLI command and rely on the first load alone.
 /// </para>
@@ -44,7 +45,8 @@ internal sealed class ResourceRefreshWorker(
 
     private async Task LoadAndRefreshAsync(CancellationToken ct)
     {
-        var update = RunAsync(resources.LoadAsync, ct);
+        var load = RunAsync(resources.LoadAsync, ct);
+        var update = Task.CompletedTask;
         try
         {
             if (mode == ServerMode.Ephemeral)
@@ -58,13 +60,19 @@ internal sealed class ResourceRefreshWorker(
                 await RunAsync(resources.LoadChangesAsync, ct);
                 if (update.IsCompleted)
                 {
-                    update = RunAsync(resources.UpdateProvidersAsync, ct);
+                    update = UpdateAfterLoadAsync();
                 }
             }
         }
         finally
         {
-            await update;
+            await Task.WhenAll(load, update);
+        }
+
+        async Task UpdateAfterLoadAsync()
+        {
+            await load;
+            await RunAsync(resources.UpdateProvidersAsync, ct);
         }
     }
 

@@ -162,6 +162,7 @@ internal sealed class ResourceCoordinator(
             {
                 ReportDelayedUpdates();
                 _notReady = null;
+                log.Information("Provider data is ready");
             }
         }
 
