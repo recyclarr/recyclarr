@@ -7,6 +7,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- API: An endpoint that reports whether the server has loaded its guides and templates. Until it
+  has, requests that need them are refused with an error that says why
+
+### Changed
+
+- Server: The server and web UI start right away, and guides and templates load afterwards. When a
+  download is slow, saved data is used after 15 seconds. Without saved data, the server keeps
+  running and tries again instead of exiting
+
 ### Deprecated
 
 - Helm: `controller.podManagementPolicy` is deprecated; keep the default, `Parallel`, instead of
@@ -14,6 +25,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Server: A slow or stalled guide update no longer blocks new syncs and guide requests, and a failed
+  one no longer deletes the saved guides
 - Config: `select_all` and `exclude` on a custom format group are no longer ignored when an include
   adds the same group. The instance config wins over an included `select` or `select_all`
 - Config: A custom format score set in an include no longer overrides the instance's score when one
