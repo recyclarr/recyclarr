@@ -471,6 +471,35 @@ internal sealed class ResourceCoordinatorTest : ServerIntegrationFixture
         await worker.StopAsync(CancellationToken.None);
     }
 
+    [Test]
+    public async Task Background_worker_keeps_updating_after_a_cancellation_other_than_shutdown()
+    {
+        await Startup();
+        _time.Advance(ResourceCoordinator.Ttl);
+        _remote.CancelNextCheckout = true;
+        var restarted = Restarted();
+        using var worker = new ResourceRefreshWorker(
+            Resolve<ILogger>(),
+            restarted,
+            ServerMode.Persistent,
+            _time
+        );
+        await worker.StartAsync(CancellationToken.None);
+        await _time.NextTimer(ResourceRefreshWorker.Interval);
+        (await LoadedStatus(restarted)).Should().Be(ProviderDataStatus.Unavailable);
+
+        var fetched = _remote.NextFetch(Guides);
+        _time.Advance(ResourceRefreshWorker.Interval);
+
+        await fetched;
+        _log.Events.Should()
+            .ContainSingle(evt =>
+                evt.Level == LogEventLevel.Error
+                && evt.MessageTemplate.Text.Contains("refresh failed", StringComparison.Ordinal)
+            );
+        await worker.StopAsync(CancellationToken.None);
+    }
+
     private async Task RunSyncJob(JobId id)
     {
         await Resolve<SyncJobExecution>()

@@ -25,6 +25,12 @@ internal sealed class FakeGitRemote(MockFileSystem fs) : IRepoUpdater
     public bool Offline { get; set; }
 
     /// <summary>
+    /// Makes the next checkout report a cancellation that nobody requested, as a time limit inside
+    /// a dependency does.
+    /// </summary>
+    public bool CancelNextCheckout { get; set; }
+
+    /// <summary>
     /// Completes when the next fetch of <paramref name="type"/> starts, so a test can follow a
     /// refresh that runs on another thread.
     /// </summary>
@@ -150,6 +156,12 @@ internal sealed class FakeGitRemote(MockFileSystem fs) : IRepoUpdater
 
         public Task ResetHard(string toBranchOrSha1, CancellationToken token)
         {
+            if (remote.CancelNextCheckout)
+            {
+                remote.CancelNextCheckout = false;
+                throw new OperationCanceledException();
+            }
+
             var commit =
                 toBranchOrSha1 == "HEAD"
                     ? remote._heads[Type]

@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Recyclarr.Server.Hosting;
 
 namespace Recyclarr.Server.Sync.Schedule;
 
@@ -73,7 +74,7 @@ internal sealed class SyncScheduler(
         {
             await trigger.TriggerAsync(occurrence, ct);
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (Exception e) when (!e.IsCancellationOf(ct))
         {
             log.Error(e, "Scheduled sync at {Occurrence} failed to start", occurrence);
         }

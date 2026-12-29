@@ -319,6 +319,32 @@ internal sealed class ScheduledSyncHttpTest : ServerHttpFixture
             );
     }
 
+    [Test]
+    public async Task Schedule_continues_after_a_cancellation_other_than_shutdown()
+    {
+        ConfigureServer(b =>
+            b.RegisterDecorator<ISyncJobStore>((_, _, store) => new CancelsFirstOccurrence(store))
+        );
+        AddInstance();
+        using var client = CreateClient();
+
+        await SchedulerWait();
+        _time.SetUtcNow(Midnight);
+        await SchedulerWait();
+        _time.SetUtcNow(Midnight.AddDays(1));
+        await SchedulerWait();
+
+        var queued = await TheOnlyScheduledJob(client);
+        var job = (await RestService.For<ISyncApi>(client).JobsGet(queued.Id)).Content;
+        job.Should().NotBeNull();
+        job.ScheduledFor.Should().Be(Midnight.AddDays(1));
+        _log.Events.Should()
+            .ContainSingle(evt =>
+                evt.Level == LogEventLevel.Error
+                && evt.MessageTemplate.Text.Contains("failed to start", StringComparison.Ordinal)
+            );
+    }
+
     private FakeGitRemote UseFakeRemote()
     {
         var remote = new FakeGitRemote(Fs);
@@ -405,6 +431,48 @@ internal sealed class ScheduledSyncHttpTest : ServerHttpFixture
 
     private static async Task<GeneratedJobSummary> TheOnlyScheduledJob(HttpClient client) =>
         (await ListScheduledJobs(client)).Should().ContainSingle().Subject;
+
+    // Reports a cancellation nobody requested for the first occurrence; otherwise the real store.
+    private sealed class CancelsFirstOccurrence(ISyncJobStore store) : ISyncJobStore
+    {
+        private bool _cancelled;
+
+        public SyncJob CreateScheduled(
+            ServerSyncSettings request,
+            IReadOnlyList<string> instanceNames,
+            DateTimeOffset scheduledFor
+        )
+        {
+            if (!_cancelled)
+            {
+                _cancelled = true;
+                throw new OperationCanceledException();
+            }
+
+            return store.CreateScheduled(request, instanceNames, scheduledFor);
+        }
+
+        public SyncJob Create(
+            ServerSyncSettings request,
+            IReadOnlyList<string> instanceNames,
+            string? traceParent
+        ) => store.Create(request, instanceNames, traceParent);
+
+        public SyncJob? Get(JobId id) => store.Get(id);
+
+        public IReadOnlyList<SyncJobSummary> GetAll(
+            SyncJobStatus? status,
+            SyncJobTrigger? trigger
+        ) => store.GetAll(status, trigger);
+
+        public DateTimeOffset? LatestScheduledOccurrence() => store.LatestScheduledOccurrence();
+
+        public void Update(JobId id, Action<SyncJob> mutate) => store.Update(id, mutate);
+
+        public void InterruptActive() => store.InterruptActive();
+
+        public IReadOnlyDictionary<string, InstanceSyncState> SyncStates() => store.SyncStates();
+    }
 
     private sealed class RecordingLogger : ILogger
     {

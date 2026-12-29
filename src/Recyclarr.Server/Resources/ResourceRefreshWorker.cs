@@ -76,7 +76,7 @@ internal sealed class ResourceRefreshWorker(
         }
     }
 
-    // A failed refresh must not stop later ones.
+    // A failed refresh must not stop later ones; shutdown does.
     [SuppressMessage("Design", "CA1031:Do not catch general exception types")]
     private async Task RunAsync(Func<CancellationToken, Task> refresh, CancellationToken ct)
     {
@@ -84,7 +84,7 @@ internal sealed class ResourceRefreshWorker(
         {
             await refresh(ct);
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (Exception e) when (!e.IsCancellationOf(ct))
         {
             log.Error(e, "Resource refresh failed");
         }
