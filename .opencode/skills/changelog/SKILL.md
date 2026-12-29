@@ -15,13 +15,13 @@ Recyclarr but do not read its source.
 
 ## What Gets an Entry
 
-One line per deliverable a user would notice: a feature, an improvement, or a fix. Commits, PRs, and
-branches do not map to entries; several can form one entry, and many form none.
+One entry per deliverable a user would notice: a feature, an improvement, or a fix. Commits, PRs,
+and branches do not map to entries; several can form one entry, and many form none.
 
 Before writing, read `[Unreleased]`:
 
 - If an entry already covers the same feature or problem, reword that entry to include the change.
-  Do not add a second line.
+  Do not add a second entry.
 - A feature the last release lacks gets one entry, however many tickets, sessions, or commits build
   it. Later work on it rewords that entry or adds nothing, even when that work is a capability in
   its own right.
@@ -85,7 +85,10 @@ every client would describe the change the same way. Use only these areas:
 ## Rules
 
 - Entries under "Fixed" should not start with "Fixed"
-- Summarize what the user observes; leave capability lists and details to the docs.
+- An entry says what changed and, when it is not obvious, the one effect the reader will notice. It
+  fits on two lines (about 200 characters); only breaking, Deprecated, and Security entries may run
+  longer. How it works, timings, limits, fallbacks, and edge cases belong in the docs.
+- MUST NOT take length or detail from existing entries; many predate this limit.
 - Include a GitHub issue reference `(#NNN)` at the end of the entry when an issue exists.
 - Sort entries within each section by user impact, breaking changes first.
 - A Deprecated entry states what is deprecated and what to use instead, and nothing else. Switching
