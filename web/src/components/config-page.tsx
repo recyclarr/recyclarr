@@ -1,33 +1,46 @@
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import { cn } from "cn"
 
 import type { SupportedServices } from "@/api/generated/recyclarr"
 import { serviceLabel } from "@/lib/instance-display"
+import { providerDataAlert } from "@/lib/provider-data-alert"
 
 import { YAML_LABEL } from "./label-tag"
 import { ROW_SURFACE } from "./list-row"
 import { MessageAlert } from "./message-alert"
 import { PageHeader, type PageFact } from "./page-header"
+import { ProviderDataLoading } from "./provider-data-loading"
 import { Skeleton } from "./ui/skeleton"
 
 /**
- * The instance a configuration page belongs to. `file` is the YAML file it comes from, which makes
- * the page read-only. `version` is absent until Recyclarr has read it from the service.
+ * The instance a configuration page belongs to. `file` is the YAML file it comes from. `version`
+ * is absent when Recyclarr could not read it from the service. With `readOnly`, the page shows its
+ * settings as plain text. `problem` holds the errors of a configuration that Recyclarr does not
+ * use, which show above the settings that syncs use instead.
  */
 export type ConfigInstance = {
   name: string
   service: SupportedServices
   version?: string
   file?: string
+  readOnly?: boolean
+  problem?: ComponentProps<typeof MessageAlert>
 }
 
 type Retry = { reason: string; onRetry: () => void; retrying?: boolean }
 
-/** The data of an instance's page. */
+/**
+ * The data of an instance's page. `providerDataLoading` and `providerDataUnavailable`: the server
+ * still loads the guide, or could not download it, and tries again by itself. `none`: the instance
+ * has no usable configuration, and its `problem` says why.
+ */
 export type ConfigData<T> =
   | { state: "loading" }
+  | { state: "providerDataLoading" }
+  | { state: "providerDataUnavailable"; error: unknown }
   | ({ state: "failed" } & Retry)
+  | { state: "none" }
   | { state: "ready"; value: T }
 
 /** An instance whose name is known from the page's address, before the rest has loaded. */
@@ -74,17 +87,28 @@ export function PageContent<T>(props: {
   data: ConfigData<T>
   children: (value: T) => ReactNode
 }) {
-  const { data } = props
-  if (data.state === "loading") return <Loading />
-  if (data.state === "ready") return props.children(data.value)
-  return (
-    <MessageAlert
-      title={`Cannot load ${props.subject}`}
-      messages={[data.reason]}
-      onRetry={data.onRetry}
-      retrying={data.retrying}
-    />
-  )
+  const { data, subject } = props
+  switch (data.state) {
+    case "loading":
+      return <Loading />
+    case "providerDataLoading":
+      return <ProviderDataLoading />
+    case "providerDataUnavailable":
+      return <MessageAlert {...providerDataAlert(data.error, subject)} />
+    case "failed":
+      return (
+        <MessageAlert
+          title={`Cannot load ${subject}`}
+          messages={[data.reason]}
+          onRetry={data.onRetry}
+          retrying={data.retrying}
+        />
+      )
+    case "none":
+      return null
+    case "ready":
+      return props.children(data.value)
+  }
 }
 
 /**
@@ -112,6 +136,7 @@ export function ConfigPage<T>(props: {
         facts={instanceFacts(instance, data.state === "loading")}
         actions={data.state === "ready" && props.actions}
       />
+      {instance.problem && <MessageAlert {...instance.problem} />}
       <PageContent subject={props.title} data={data}>
         {props.children}
       </PageContent>

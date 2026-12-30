@@ -14,7 +14,14 @@ export type ProfileUse = {
   sources: Source[]
 }
 
-export type UsedFormat = { id: string; name: string; usedBy: ProfileUse[] }
+/** `name` is the ID of one that the guide does not have. */
+export type UsedFormat = {
+  id: string
+  name: string
+  usedBy: ProfileUse[]
+  /** Why syncs skip it, as a `SkipBadge` takes it. */
+  skipReason?: string
+}
 
 export type CustomFormatsConfig = {
   /** IDs of the custom formats that sync although no profile uses them. */

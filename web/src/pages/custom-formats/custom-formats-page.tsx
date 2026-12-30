@@ -14,6 +14,7 @@ import { PickerSheet } from "@/components/picker-sheet"
 import { SearchInput } from "@/components/search-input"
 import { SearchMatch } from "@/components/search-match"
 import { SidePanel } from "@/components/side-panel"
+import { SkipBadge } from "@/components/skip-badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -141,7 +142,12 @@ function Formats(props: {
               <li key={format.id}>
                 <ListRowButton
                   name={format.name}
-                  status={<ErrorMark count={errors} />}
+                  status={
+                    <>
+                      <SkipBadge reason={format.skipReason} />
+                      <ErrorMark count={errors} />
+                    </>
+                  }
                   search={search}
                   line={<FormatLine format={format} search={search} />}
                   data-invalid={errors > 0}
@@ -256,7 +262,7 @@ function Editor(
   }
 ) {
   const { instance, view, onAddingChange } = props
-  const readOnly = instance.file !== undefined
+  const { readOnly = false } = instance
   const form = useConfigForm({
     saved: view.config,
     onSave: props.onSave,
@@ -352,7 +358,7 @@ export function CustomFormatsPage(props: {
       instance={props.instance}
       data={props.data}
       actions={
-        !props.instance.file && (
+        !props.instance.readOnly && (
           <Button onClick={() => setAdding(true)}>
             <Plus /> Add custom formats
           </Button>

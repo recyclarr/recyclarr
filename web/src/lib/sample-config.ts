@@ -26,8 +26,13 @@ export const SONARR_V5: ConfigInstance = {
   version: "5.0.1",
 }
 
-export const fromYaml = (instance: ConfigInstance): ConfigInstance => ({
+export const readOnly = (instance: ConfigInstance): ConfigInstance => ({
   ...instance,
+  readOnly: true,
+})
+
+export const fromYaml = (instance: ConfigInstance): ConfigInstance => ({
+  ...readOnly(instance),
   file: "recyclarr.yml",
 })
 

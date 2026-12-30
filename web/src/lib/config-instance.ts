@@ -4,7 +4,10 @@ import type { ConfigInstance } from "@/components/config-page"
 /** An instance and the version Recyclarr read from Sonarr or Radarr, absent when it could not. */
 export type LiveInstance = { instance: InstanceResponse; version?: string }
 
-/** What the header of an instance's configuration pages shows. */
+/**
+ * The instance as its configuration pages take it. They are read-only for every instance until the
+ * server can store changes to a configuration.
+ */
 export const configInstance = ({
   instance,
   version,
@@ -13,4 +16,5 @@ export const configInstance = ({
   service: instance.service,
   version,
   file: instance.file ?? undefined,
+  readOnly: true,
 })

@@ -1,6 +1,14 @@
 import { expect, fn, screen, userEvent, within } from "storybook/test"
 
-import { ANIME, fromYaml, HD, OWN, RADARR, UHD } from "@/lib/sample-config"
+import {
+  ANIME,
+  fromYaml,
+  HD,
+  OWN,
+  RADARR,
+  readOnly,
+  UHD,
+} from "@/lib/sample-config"
 import { inApp, PAGE_PARAMETERS, ready } from "@/lib/story-config"
 import { shown } from "@/lib/story-queries"
 
@@ -185,5 +193,36 @@ export const YamlInstance = meta.story({
     await expect(
       screen.queryByRole("button", { name: /^(Add|Delete)/ })
     ).toBeNull()
+  },
+})
+
+/** Two profiles in the file have the same name, so syncs skip the second one. */
+export const Skipped = meta.story({
+  args: {
+    instance: fromYaml(RADARR),
+    data: ready({
+      ...VIEW,
+      profiles: [
+        ...VIEW.profiles,
+        row(
+          { id: "own-2", name: OWN.name },
+          { fromGuide: false, skipReason: "qualityProfileDuplicateName" }
+        ),
+      ],
+    }),
+  },
+  play: async () => {
+    await expect(await screen.findByText("Name used twice")).toBeVisible()
+  },
+})
+
+/** An instance from the web UI, whose configuration cannot be edited yet, with nothing set. */
+export const ApiUnset = meta.story({
+  args: { instance: readOnly(RADARR), data: ready(EMPTY) },
+  play: async () => {
+    await expect(
+      await screen.findByText("No quality profiles yet")
+    ).toBeVisible()
+    await expect(screen.queryByRole("dialog")).toBeNull()
   },
 })

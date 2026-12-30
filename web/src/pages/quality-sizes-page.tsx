@@ -39,7 +39,7 @@ function Editor(props: {
     onSave: props.onSave,
     onSaved: () => toast.success(`${props.instance.name}: ${TITLE} saved`),
   })
-  const readOnly = props.instance.file !== undefined
+  const { readOnly } = props.instance
   const editor = (
     <QualitySizesEditor
       types={types}

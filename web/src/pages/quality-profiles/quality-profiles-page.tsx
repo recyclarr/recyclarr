@@ -12,6 +12,7 @@ import { DeleteDialog } from "@/components/delete-dialog"
 import { ListRowLink, RowList } from "@/components/list-row"
 import { PickerSheet, type PickerItem } from "@/components/picker-sheet"
 import { RemoveButton } from "@/components/remove-button"
+import { SkipBadge } from "@/components/skip-badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -34,6 +35,8 @@ export type ProfileRow = {
   customFormats: number
   /** How many scores the user set in it, which deleting it removes. */
   customScores: number
+  /** Why syncs skip it, as a `SkipBadge` takes it. */
+  skipReason?: string
 }
 
 export type QualityProfilesView = {
@@ -83,6 +86,7 @@ function Row(props: { profile: ProfileRow; onDelete?: () => void }) {
         to={profile.href}
         className="min-w-0 flex-1"
         name={profile.name}
+        status={<SkipBadge reason={profile.skipReason} />}
         line={
           <CountLine
             counts={[
@@ -139,7 +143,7 @@ export function QualityProfilesPage(
   }
 ) {
   const { instance, data } = props
-  const readOnly = instance.file !== undefined
+  const { readOnly } = instance
   // Until the user opens or closes the picker, it is open for an instance without profiles
   const [picking, setPicking] = useState<boolean>()
   const [deleting, setDeleting] = useState<ProfileRow>()

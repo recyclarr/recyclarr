@@ -11,6 +11,7 @@ import {
   PROFILE_SCORES,
   PROFILES,
   RADARR,
+  readOnly,
   STREAMING,
   UHD,
   UNWANTED,
@@ -356,6 +357,56 @@ export const YamlInstance = meta.story({
     await expect(
       page(context).queryByRole("button", { name: "Save" })
     ).toBeNull()
+    await expect(
+      page(context).queryByRole("button", { name: "Add custom formats" })
+    ).toBeNull()
+  },
+})
+
+/** Syncs skip a custom format whose ID the guide does not have; the row shows the ID. */
+export const Skipped = meta.story({
+  args: {
+    instance: fromYaml(RADARR),
+    data: ready({
+      ...VIEW,
+      used: [
+        {
+          id: "0a1b2c3d4e5f60718293a4b5c6d7e8f9",
+          name: "0a1b2c3d4e5f60718293a4b5c6d7e8f9",
+          skipReason: "customFormatReferenceMismatch",
+          usedBy: [
+            {
+              profile: HD.name,
+              href: "/instances/radarr-4k/quality-profiles/hd?part=formats",
+              sources: [{ kind: "individual" }],
+            },
+          ],
+        },
+        ...VIEW.used,
+      ],
+    }),
+  },
+  play: async (context) => {
+    await expect(await button(context, /^0a1b2c3d/)).toHaveTextContent(
+      "Not in the guide"
+    )
+  },
+})
+
+/** An instance from the web UI, whose configuration cannot be edited yet, with nothing set. */
+export const ApiUnset = meta.story({
+  args: {
+    instance: readOnly(RADARR),
+    data: ready({
+      config: { unused: [], deleteOld: false },
+      used: [],
+      guide: [],
+    }),
+  },
+  play: async (context) => {
+    await expect(
+      await page(context).findByText("No custom formats yet")
+    ).toBeVisible()
     await expect(
       page(context).queryByRole("button", { name: "Add custom formats" })
     ).toBeNull()

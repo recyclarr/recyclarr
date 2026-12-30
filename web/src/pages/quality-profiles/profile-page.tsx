@@ -96,7 +96,7 @@ function Editor(
   }
 ) {
   const { instance, view, part, onPartChange } = props
-  const readOnly = instance.file !== undefined
+  const { readOnly = false } = instance
   const name = profileName(view) || "New profile"
 
   /** Opens the first part with an error, unless the open one has some. */
