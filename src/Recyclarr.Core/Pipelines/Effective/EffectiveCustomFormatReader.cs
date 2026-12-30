@@ -14,13 +14,13 @@ internal class EffectiveCustomFormatReader(CustomFormatResolver resolver)
 {
     public EffectiveCustomFormatSet Read(IReadOnlyList<ResolvedQualityProfile> profiles)
     {
-        // Profiles with the same name are all skipped, so which of them gives the score set only
-        // changes scores that no sync uses.
-        var configured = profiles
+        // Syncs still score custom formats under the name of a skipped profile, but without its
+        // score set.
+        var configs = profiles
+            .Where(x => x.Skip is null)
             .Select(x => x.Profile)
             .OfType<PlannedQualityProfile>()
-            .DistinctBy(x => x.Name, StringComparer.InvariantCultureIgnoreCase)
-            .ToDictionary(x => x.Name, StringComparer.InvariantCultureIgnoreCase);
+            .ToDictionary(x => x.Name, x => x.Config, StringComparer.InvariantCultureIgnoreCase);
 
         // A reference to a profile that neither configuration nor guide has resolves to no name.
         var uses = resolver
@@ -35,6 +35,19 @@ internal class EffectiveCustomFormatReader(CustomFormatResolver resolver)
             )
             .ToList();
 
+        // Names that differ only in letter case mean one profile. It has the name its own entry
+        // gives it, or else the first one that syncs meet, which skipped custom formats never are.
+        var names = profiles
+            .Select(x => x.Profile?.Name)
+            .OfType<string>()
+            .Concat(
+                uses.OrderBy(x => x.Format.Skip is not null)
+                    .SelectMany(x => x.Assignments)
+                    .Select(x => x.Used.Name)
+            )
+            .Distinct(StringComparer.InvariantCultureIgnoreCase)
+            .ToDictionary(x => x, StringComparer.InvariantCultureIgnoreCase);
+
         return new EffectiveCustomFormatSet(
             [
                 .. uses.Select(x => new EffectiveCustomFormat
@@ -42,7 +55,17 @@ internal class EffectiveCustomFormatReader(CustomFormatResolver resolver)
                     TrashId = x.Format.TrashId,
                     Name = x.Format.Resource?.Name,
                     SkipReason = x.Format.Skip?.ToSkipReason(),
-                    UsedBy = [.. x.Assignments.Select(y => UseOf(x.Format, y, configured))],
+                    UsedBy =
+                    [
+                        .. x.Assignments.Select(y =>
+                            UseOf(
+                                x.Format,
+                                y,
+                                names[y.Used.Name],
+                                configs.GetValueOrDefault(y.Used.Name) ?? new QualityProfileConfig()
+                            )
+                        ),
+                    ],
                 }),
             ],
             uses.SelectMany(x => x.Assignments)
@@ -93,21 +116,17 @@ internal class EffectiveCustomFormatReader(CustomFormatResolver resolver)
     private static CustomFormatUse UseOf(
         ResolvedCustomFormat format,
         ProfileAssignment assignment,
-        Dictionary<string, PlannedQualityProfile> configured
-    )
-    {
-        var profile = configured.GetValueOrDefault(assignment.Used.Name);
-        var config = profile?.Config ?? new QualityProfileConfig();
-
-        return new CustomFormatUse(
-            profile?.Name ?? assignment.Used.Name,
+        string profileName,
+        QualityProfileConfig config
+    ) =>
+        new(
+            profileName,
             format.Resource is { } used
                 ? CustomFormatScore.Resolve(assignment.Used, config, used)
                 : assignment.Used.Score,
             format.Resource is { } guide ? CustomFormatScore.FromGuide(config, guide) : null,
             [.. assignment.Entries.Select(SourceOf).Distinct()]
         );
-    }
 
     private static CustomFormatUseSource SourceOf(ConfiguredCfEntry entry) =>
         entry switch

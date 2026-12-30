@@ -450,14 +450,74 @@ internal sealed class EffectiveConfigurationReaderTest : CoreIntegrationTestFixt
         used.Select(x => x.TrashId)
             .Should()
             .BeEquivalentTo(plan.CustomFormats.Select(x => x.Resource.TrashId));
-        used.SelectMany(x => x.UsedBy.Select(y => (y.Profile, x.TrashId, y.Score)))
-            .Should()
-            .BeEquivalentTo(
-                plan.QualityProfiles.SelectMany(x =>
-                    x.CfScores.Select(y => (x.Name, y.TrashId, (int?)y.Score))
-                )
-            );
+        ScoresShown(config).Should().BeEquivalentTo(ScoresPlanned(config));
     }
+
+    [Test]
+    public void Profiles_that_share_a_name_get_the_scores_that_syncs_plan()
+    {
+        var config = ConfigWithCustomFormats() with
+        {
+            QualityProfiles =
+            [
+                new QualityProfileConfig { TrashId = "qp-formats" },
+                new QualityProfileConfig { Name = "Guide Formats" },
+            ],
+            CustomFormats =
+            [
+                new CustomFormatConfig
+                {
+                    TrashIds = ["cf-shared"],
+                    AssignScoresTo = [new AssignScoresToConfig { Name = "Guide Formats" }],
+                },
+            ],
+            CustomFormatGroups = new CustomFormatGroupsConfig(),
+        };
+
+        ScoresShown(config).Should().BeEquivalentTo(ScoresPlanned(config));
+    }
+
+    [Test]
+    public void Profile_named_in_different_letter_case_is_one_profile()
+    {
+        var config = ConfigWithCustomFormats() with
+        {
+            CustomFormats =
+            [
+                new CustomFormatConfig
+                {
+                    TrashIds = ["cf-shared"],
+                    AssignScoresTo = [new AssignScoresToConfig { Name = "Only Scored" }],
+                },
+                new CustomFormatConfig
+                {
+                    TrashIds = ["cf-default"],
+                    AssignScoresTo = [new AssignScoresToConfig { Name = "only scored" }],
+                },
+            ],
+        };
+
+        ScoresShown(config).Should().BeEquivalentTo(ScoresPlanned(config));
+        Read(config, SonarrV4)
+            .QualityProfiles.Select(x => x.Name)
+            .Should()
+            .Equal("Guide Formats", "User Defined", "Only Scored");
+    }
+
+    private IEnumerable<(string Profile, string TrashId, int? Score)> ScoresShown(
+        SonarrConfiguration config
+    ) =>
+        Read(config, SonarrV4)
+            .CustomFormats.Where(x => x.SkipReason is null)
+            .SelectMany(x => x.UsedBy.Select(y => (y.Profile, x.TrashId, y.Score)));
+
+    private IEnumerable<(string Profile, string TrashId, int? Score)> ScoresPlanned(
+        SonarrConfiguration config
+    ) =>
+        Plan(config, SonarrV4)
+            .QualityProfiles.SelectMany(x =>
+                x.CfScores.Select(y => (x.Name, y.TrashId, (int?)y.Score))
+            );
 
     [Test]
     public void Custom_format_keeps_every_way_it_gets_into_a_profile()
