@@ -1,5 +1,6 @@
 using Recyclarr.Config.Models;
 using Recyclarr.Core.TestLibrary;
+using Recyclarr.Pipelines.CustomFormat;
 using Recyclarr.Pipelines.Plan;
 using Recyclarr.ResourceProviders.Domain;
 using Recyclarr.Sync;
@@ -29,6 +30,65 @@ internal sealed class PlanBuilderCfGroupTest : PlanBuilderTestBase
         IReadOnlyDictionary<string, string>? profileInclusions = null,
         bool isDefault = false
     ) => GuideData.AddCfGroup(trashId, name, customFormats, profileInclusions, isDefault);
+
+    /// <summary>
+    /// Sync results tell users which group added a custom format, and whether the group was added
+    /// by configuration or by its profile.
+    /// </summary>
+    [Test]
+    public void Custom_formats_name_the_group_that_added_them_and_how()
+    {
+        SetupCustomFormatWithScores("TrueHD", "truehd-cf", ("default", 100));
+        SetupCustomFormatWithScores("DTS-X", "dtsx-cf", ("default", 200));
+        SetupQualityProfileGuideData("anime-qp", "Anime Profile", ("HDTV-1080p", true, null));
+        var profiles = new Dictionary<string, string> { ["Anime Profile"] = "anime-qp" };
+        SetupCfGroupGuideData(
+            "default-group",
+            "Default Group",
+            [
+                new CfGroupCustomFormat
+                {
+                    TrashId = "truehd-cf",
+                    Name = "TrueHD",
+                    Default = true,
+                },
+            ],
+            profiles,
+            isDefault: true
+        );
+        SetupCfGroupGuideData(
+            "added-group",
+            "Added Group",
+            [
+                new CfGroupCustomFormat
+                {
+                    TrashId = "dtsx-cf",
+                    Name = "DTS-X",
+                    Required = true,
+                },
+            ],
+            profiles
+        );
+        var config = NewConfig.Radarr() with
+        {
+            CustomFormatGroups = new CustomFormatGroupsConfig
+            {
+                Add = [new CustomFormatGroupConfig { TrashId = "added-group" }],
+            },
+            QualityProfiles = [new QualityProfileConfig { TrashId = "anime-qp" }],
+        };
+
+        var plan = CreatePlanBuilder(config).Build();
+
+        plan.CustomFormats.Select(x =>
+                (x.Resource.TrashId, x.GroupName, x.Source, x.InclusionReason)
+            )
+            .Should()
+            .BeEquivalentTo([
+                ("truehd-cf", "Default Group", CfSource.CfGroupImplicit, CfInclusionReason.Default),
+                ("dtsx-cf", "Added Group", CfSource.CfGroupExplicit, CfInclusionReason.Required),
+            ]);
+    }
 
     [Test]
     public void Build_with_cf_group_resolves_cfs_to_guide_backed_profiles()
