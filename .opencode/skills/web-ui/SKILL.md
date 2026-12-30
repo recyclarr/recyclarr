@@ -42,6 +42,9 @@ When the UX rules do not settle a layout, wording, or interaction question, get 
 (design systems, usability research) through the `researcher` before choosing. Once the user
 approves a choice that other screens will meet, add it to the UX rules, without the sources.
 
+A new or changed UX rule applies to every existing page and catalog component, not only the ones in
+scope. In the same work, search all of them for violations and fix each one.
+
 Make "Build the look" the plan's first workstream, ahead of server, API, and behavior work, so the
 user reviews the UI in Storybook before other implementation starts. Stories mock any planned API
 with MSW. When the look cannot come first, the plan's order of work says why.
@@ -80,10 +83,10 @@ so later work adds behavior without changing what the user saw.
      dialogs, a fixed sidebar), set `docs: { story: { inline: false, height } }` on its meta:
      inline Docs stories share one mock API and one window. Set `height` to fit the tallest story
      (`720px` for full pages). Leave other files inline, where Docs controls keep working.
-   - Outside `components/ui/`, the first story is `Default`, the normal state with typical data;
-     the rest follow the spec's state order. Files split by variant (step 3) need no `Default`.
-   - In `components/ui/`, name each story for the state or variant it shows (`Open`, `Hidden`),
-     most common first; use `Default` only for the default variant or a single-state component.
+   - Name each story for the state or variant it shows: the most common one first, the rest in the
+     spec's state order. Only a first story that shows the normal state and has no more exact name
+     is `Default`. When stories are alternatives of one kind (services, statuses, modes), every one
+     has its own name, the first included.
    - A story belongs to the component whose behavior produces its state: a part's own states
      (validation, running, failure) go in the part's stories; its parent's stories cover what the
      parent does with it, such as opening it and the parent after its result.
@@ -164,8 +167,9 @@ screenshots under the session temp directory with `--filename`, never in the rep
 
 7. Compare each screenshot against every UX rule that applies to it, then read it as a first-time
    user who hovers over nothing: what each label refers to, which item each control acts on, where
-   each group ends, and what the user has changed must all be clear. Fix each failure and repeat the
-   check for that state.
+   each group ends, and what the user has changed must all be clear. The answer to the screen's
+   question must stand out before any sentence is read. Fix each failure and repeat the check for
+   that state.
 
 8. Run `bunx playwright-cli close`.
 
