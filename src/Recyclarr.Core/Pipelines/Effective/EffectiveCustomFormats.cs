@@ -20,20 +20,20 @@ public sealed record CustomFormatUse(
     string Profile,
     int? Score,
     int? GuideScore,
-    IReadOnlyList<CustomFormatSource> Sources
+    IReadOnlyList<CustomFormatUseSource> Sources
 );
 
 /// <summary>One way a custom format gets into a profile.</summary>
-public closed record CustomFormatSource;
+public closed record CustomFormatUseSource;
 
 /// <summary>The configuration names the custom format itself.</summary>
-public sealed record IndividualSource : CustomFormatSource;
+public sealed record IndividualSource : CustomFormatUseSource;
 
 /// <summary>A custom format group that the profile uses contains it.</summary>
-public sealed record GroupSource(string TrashId, string Name) : CustomFormatSource;
+public sealed record GroupSource(string TrashId, string Name) : CustomFormatUseSource;
 
 /// <summary>The guide profile that the profile is based on contains it.</summary>
-public sealed record GuideProfileSource : CustomFormatSource;
+public sealed record GuideProfileSource : CustomFormatUseSource;
 
 /// <summary>A custom format group that one profile uses, with all of the guide's members.</summary>
 public sealed record EffectiveCustomFormatGroup(

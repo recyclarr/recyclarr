@@ -23,7 +23,7 @@ internal static class MediaManagementResponseMapper
             ResultValueMapper.MapValue(settings.PropersAndRepacks, MapMode)
         );
 
-    private static PropersAndRepacksModeResponse? MapMode(
+    public static PropersAndRepacksModeResponse? MapMode(
         Config.Models.PropersAndRepacksMode? mode
     ) =>
         mode switch

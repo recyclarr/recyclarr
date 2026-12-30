@@ -45,13 +45,13 @@ internal sealed class InstanceServiceCaller(
 
     /// <summary>
     /// Connects to the instance <paramref name="config"/> describes, which need not be part of the
-    /// configuration, and returns the version it reports. Fails the same way a sync would when the
-    /// URL, the key, or the service type is wrong.
+    /// configuration, and returns the version it reports with the API that syncs use for it. Fails
+    /// the same way a sync would when the URL, the key, or the service type is wrong.
     /// </summary>
-    public Task<InstanceCallResult<Version>> Detect(
+    public Task<InstanceCallResult<DetectedService>> Detect(
         IServiceConfiguration config,
         CancellationToken ct
-    ) => Run(config, (_, detected) => Task.FromResult(detected.Version), ct);
+    ) => Run(config, (_, detected) => Task.FromResult(detected), ct);
 
     private async Task<InstanceCallResult<T>> Run<T>(
         IServiceConfiguration config,

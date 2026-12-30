@@ -24,6 +24,7 @@ internal sealed class ProviderDataHttpTest : ServerHttpFixture
         "/api/v1/guide/radarr/qualities",
         "/api/v1/config-templates",
         "/api/v1/instances",
+        "/api/v1/instances/shows/configuration",
         "/api/v1/instances/shows/configuration/quality-sizes",
     ];
 

@@ -63,8 +63,8 @@ internal static class InstanceConnectionTest
         return result switch
         {
             { Failure: { } failure } => ServiceFailureProblemDetails.Create(context, failure),
-            { Value: { } version } => Results.Ok(
-                new TestInstanceResponse { Version = version.ToString() }
+            { Value: { } detected } => Results.Ok(
+                new TestInstanceResponse { Version = detected.Version.ToString() }
             ),
             _ => throw new InvalidOperationException("A detection returned neither result"),
         };

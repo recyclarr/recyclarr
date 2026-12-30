@@ -48,7 +48,7 @@ internal sealed class Endpoint(
         await Send.OkAsync(
             new InstanceDetailResponse(InstanceResponse.From(state, syncState, fileNames))
             {
-                ServiceVersion = live?.Version?.ToString(),
+                ServiceVersion = live?.Service?.Version.ToString(),
                 ServiceFailure = live?.Failure,
             },
             ct

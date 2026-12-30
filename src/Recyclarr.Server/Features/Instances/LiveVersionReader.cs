@@ -1,3 +1,4 @@
+using Recyclarr.Compatibility;
 using Recyclarr.Config.Models;
 using Recyclarr.Server.Api;
 using Recyclarr.Sync.Results;
@@ -5,10 +6,10 @@ using Recyclarr.Sync.Results;
 namespace Recyclarr.Server.Features.Instances;
 
 /// <summary>
-/// What an instance answered when asked for its version: the version, or why there is none. Exactly
-/// one is set.
+/// What an instance answered when asked for its version: the version with the API that syncs use for
+/// it, or why there is none. Exactly one is set.
 /// </summary>
-internal sealed record LiveVersion(Version? Version, InstanceFailureCategory? Failure);
+internal sealed record LiveVersion(DetectedService? Service, InstanceFailureCategory? Failure);
 
 /// <summary>
 /// Reads the version a Sonarr or Radarr instance runs right now, for requests that show a page.

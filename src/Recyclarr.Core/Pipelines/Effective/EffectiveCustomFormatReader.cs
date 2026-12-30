@@ -109,7 +109,7 @@ internal class EffectiveCustomFormatReader(CustomFormatResolver resolver)
         );
     }
 
-    private static CustomFormatSource SourceOf(ConfiguredCfEntry entry) =>
+    private static CustomFormatUseSource SourceOf(ConfiguredCfEntry entry) =>
         entry switch
         {
             { Group: { } group } => new GroupSource(group.TrashId, group.Name),

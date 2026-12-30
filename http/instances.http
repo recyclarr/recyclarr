@@ -38,6 +38,15 @@ GET {{baseUrl}}/api/v1/instances/{{instance}}
 
 ###
 
+# @name getInstanceConfiguration
+GET {{baseUrl}}/api/v1/instances/{{instance}}/configuration
+
+?? status == 200
+?? body qualityProfiles isArray
+?? body mediaManagement.naming isArray
+
+###
+
 # @name listInstanceQualitySizes
 GET {{baseUrl}}/api/v1/instances/{{instance}}/configuration/quality-sizes
 

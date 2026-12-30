@@ -1389,6 +1389,87 @@
         ]
       }
     },
+    "/api/v1/instances/{name}/configuration": {
+      "get": {
+        "tags": [
+          "Instances"
+        ],
+        "summary": "Get an instance's configuration",
+        "description": "Returns everything that syncs use for the instance, with includes and guide defaults applied. After a change that fails its checks, it still returns the configuration in use. The server asks Sonarr or Radarr for its version during the request, so the response can take up to 10 seconds; a service that does not answer never makes the request fail.",
+        "operationId": "InstancesConfigurationGet",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "The instance name; matching ignores case.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The configuration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceConfigurationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No instance has this name.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The instance is left out of syncs because no version of its configuration has passed its checks.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/instances/{name}/configuration/quality-sizes": {
       "get": {
         "tags": [
@@ -2395,6 +2476,39 @@
           }
         }
       },
+      "ConfiguredCustomFormatResponse": {
+        "required": [
+          "trashId",
+          "usedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "trashId": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Absent when the guide does not have it."
+          },
+          "skipReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why syncs skip it, with the outcome code that sync results give; absent when they do not.\nMore codes may be added."
+          },
+          "usedBy": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomFormatProfileResponse"
+            },
+            "description": "The profiles that use it. When empty, it syncs without a score."
+          }
+        }
+      },
       "CreateInstanceRequest": {
         "required": [
           "name",
@@ -2619,6 +2733,21 @@
         },
         "description": "A custom format named in a group's configuration."
       },
+      "CustomFormatGroupReferenceResponse": {
+        "required": [
+          "trashId",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "trashId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "CustomFormatInclusionReason": {
         "enum": [
           "none",
@@ -2715,6 +2844,42 @@
           }
         }
       },
+      "CustomFormatProfileResponse": {
+        "required": [
+          "profile",
+          "sources"
+        ],
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "description": "The name of the profile."
+          },
+          "score": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The score that syncs set. Absent when neither the configuration nor the guide has one, and\nsyncs then leave it alone.",
+            "format": "int32"
+          },
+          "guideScore": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The guide's score for the profile's score set; absent when the guide has none.",
+            "format": "int32"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomFormatSourceResponse"
+            },
+            "description": "Every way it gets into the profile."
+          }
+        }
+      },
       "CustomFormatSelectionResponse": {
         "required": [
           "source",
@@ -2759,6 +2924,29 @@
           "profileFormatItems": "The format items of a guide quality profile.",
           "cfGroupImplicit": "A custom format group that a selected guide quality profile includes.",
           "cfGroupExplicit": "A group listed in `custom_format_groups.add`."
+        }
+      },
+      "CustomFormatSourceResponse": {
+        "required": [
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "`individual` when the configuration names the custom format itself, `group` when a custom\nformat group brings it, and `guideProfile` when the guide profile does. More values may be\nadded."
+          },
+          "group": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The group; present only when `kind` is `group`.",
+                "$ref": "#/components/schemas/CustomFormatGroupReferenceResponse"
+              }
+            ]
+          }
         }
       },
       "CustomFormatSpecificationChange": {
@@ -3215,6 +3403,24 @@
         },
         "description": "A quality or quality group in a guide quality profile."
       },
+      "GuideProfileResponse": {
+        "required": [
+          "trashId"
+        ],
+        "type": "object",
+        "properties": {
+          "trashId": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Absent when the guide does not have the profile."
+          }
+        }
+      },
       "GuideQualityProfileSummaryResponse": {
         "required": [
           "trashId",
@@ -3283,6 +3489,49 @@
           }
         },
         "description": "A named set of custom format scores in the guide (for example `default`). A quality profile\nselects one set for its scores."
+      },
+      "InstanceConfigurationResponse": {
+        "required": [
+          "qualityProfiles",
+          "customFormats",
+          "deleteOldCustomFormats",
+          "mediaManagement"
+        ],
+        "type": "object",
+        "properties": {
+          "defaultQualitySizes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The quality sizes that apply to the whole instance. Absent when nothing sets them, and syncs\nthen leave them alone.",
+                "$ref": "#/components/schemas/QualitySizesReferenceResponse"
+              }
+            ]
+          },
+          "qualityProfiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstanceQualityProfileResponse"
+            },
+            "description": "The configured quality profiles, then the ones that only get custom format scores and have\nno other settings."
+          },
+          "customFormats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfiguredCustomFormatResponse"
+            }
+          },
+          "deleteOldCustomFormats": {
+            "type": "boolean",
+            "description": "Whether syncs delete the custom formats they created once the configuration no longer has\nthem."
+          },
+          "mediaManagement": {
+            "$ref": "#/components/schemas/InstanceMediaManagementResponse"
+          }
+        },
+        "description": "What syncs use for one instance, with guide defaults applied. Entries that syncs skip stay in\nit with the reason."
       },
       "InstanceCustomFormatSummaryResponse": {
         "required": [
@@ -3448,6 +3697,32 @@
           "syncStateUnavailable": "Recyclarr could not read or save its stored sync state for the instance."
         }
       },
+      "InstanceMediaManagementResponse": {
+        "required": [
+          "naming"
+        ],
+        "type": "object",
+        "properties": {
+          "propersAndRepacks": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Absent when nothing sets it, and syncs then leave it alone.",
+                "$ref": "#/components/schemas/PropersAndRepacksModeResponse"
+              }
+            ]
+          },
+          "naming": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamingSettingResponse"
+            },
+            "description": "Every naming setting that the service has, including the ones that nothing sets."
+          }
+        }
+      },
       "InstanceProblemData": {
         "required": [
           "instance"
@@ -3480,6 +3755,103 @@
           "failed": "The instance finished without its changes. See the job results.",
           "interrupted": "The job stopped while this instance was syncing.",
           "notRun": "The job stopped before this instance started."
+        }
+      },
+      "InstanceQualityProfileResponse": {
+        "required": [
+          "name",
+          "upgradeAllowed",
+          "upgradeUntilQuality",
+          "upgradeUntilScore",
+          "minFormatScore",
+          "minUpgradeFormatScore",
+          "scoreSet",
+          "language",
+          "qualities",
+          "qualitySort",
+          "resetUnmatchedScores",
+          "groups"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The profile's name in Sonarr or Radarr. For a guide profile that the guide does not have and\nthe configuration gives no name, its trash ID."
+          },
+          "guideProfile": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The guide profile it is based on; absent when the user defined the profile.",
+                "$ref": "#/components/schemas/GuideProfileResponse"
+              }
+            ]
+          },
+          "skipReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why syncs skip the profile, with the outcome code that sync results give; absent when they\ndo not. More codes may be added."
+          },
+          "upgradeAllowed": {
+            "$ref": "#/components/schemas/ProfileSettingResponseOfNullableOfBoolean"
+          },
+          "upgradeUntilQuality": {
+            "description": "The quality, or group of qualities, where upgrades stop.",
+            "$ref": "#/components/schemas/ProfileSettingResponseOfString"
+          },
+          "upgradeUntilScore": {
+            "description": "The custom format score where upgrades stop.",
+            "$ref": "#/components/schemas/ProfileSettingResponseOfNullableOfInt32"
+          },
+          "minFormatScore": {
+            "description": "The lowest custom format score that a download needs.",
+            "$ref": "#/components/schemas/ProfileSettingResponseOfNullableOfInt32"
+          },
+          "minUpgradeFormatScore": {
+            "description": "The lowest score increase that counts as an upgrade.",
+            "$ref": "#/components/schemas/ProfileSettingResponseOfNullableOfInt32"
+          },
+          "scoreSet": {
+            "description": "The set of guide scores that the profile's custom formats use; without one, they use the\nguide's default scores.",
+            "$ref": "#/components/schemas/ProfileSettingResponseOfString"
+          },
+          "language": {
+            "description": "Only Radarr profiles have one; it has no effect on a Sonarr profile.",
+            "$ref": "#/components/schemas/ProfileSettingResponseOfString"
+          },
+          "qualities": {
+            "description": "The listed qualities, best first.",
+            "$ref": "#/components/schemas/ProfileSettingResponseOfProfileQualityResponseArray"
+          },
+          "qualitySort": {
+            "description": "Where syncs put the service's qualities that the list does not have: `top` puts the listed\nones first, `bottom` puts them last.",
+            "$ref": "#/components/schemas/QualitySortAlgorithm"
+          },
+          "resetUnmatchedScores": {
+            "$ref": "#/components/schemas/ResetUnmatchedScoresResponse"
+          },
+          "qualitySizes": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The sizes of the profile's qualities. Absent when nothing sets them, and syncs then leave\nthem alone.",
+                "$ref": "#/components/schemas/ProfileQualitySizesResponse"
+              }
+            ]
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileGroupResponse"
+            },
+            "description": "The custom format groups that the profile uses."
+          }
         }
       },
       "InstanceQualitySizeResponse": {
@@ -4069,6 +4441,39 @@
         },
         "description": "A resource in Sonarr or Radarr; `serviceId` is its ID there."
       },
+      "NamingSettingResponse": {
+        "required": [
+          "setting"
+        ],
+        "type": "object",
+        "properties": {
+          "setting": {
+            "type": "string",
+            "description": "The setting, under the name that sync results use, such as `standardMovieFormat`."
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The guide's name for the format, or `true` or `false` for a setting that is on or off.\nAbsent when nothing sets it, and syncs then leave it alone."
+          },
+          "pattern": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The format, in the service's naming token syntax; absent when there is no value or it is not\nthe name of a guide format."
+          },
+          "skipReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why syncs skip the setting, with the outcome code that sync results give; absent when they\ndo not. More codes may be added."
+          }
+        }
+      },
       "OutcomeCountsResponse": {
         "required": [
           "error",
@@ -4551,6 +4956,59 @@
           }
         }
       },
+      "ProfileGroupMemberResponse": {
+        "required": [
+          "trashId",
+          "name",
+          "required",
+          "onByDefault",
+          "included"
+        ],
+        "type": "object",
+        "properties": {
+          "trashId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Whether it always comes with the group."
+          },
+          "onByDefault": {
+            "type": "boolean",
+            "description": "Whether the guide includes it until the configuration excludes it."
+          },
+          "included": {
+            "type": "boolean",
+            "description": "Whether the profile gets it."
+          }
+        }
+      },
+      "ProfileGroupResponse": {
+        "required": [
+          "trashId",
+          "name",
+          "members"
+        ],
+        "type": "object",
+        "properties": {
+          "trashId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProfileGroupMemberResponse"
+            }
+          }
+        },
+        "description": "A guide custom format group, with all of its members."
+      },
       "ProfileNamesOutcomeData": {
         "required": [
           "profileNames"
@@ -4565,6 +5023,163 @@
           }
         },
         "description": "The configured profiles that one quality profile trash ID matches."
+      },
+      "ProfileQualityResponse": {
+        "required": [
+          "name",
+          "enabled",
+          "qualities"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "qualities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The members of a group; empty for a single quality."
+          }
+        },
+        "description": "A quality, or a group of qualities that rank the same."
+      },
+      "ProfileQualitySizesResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The entry's `id`; absent when the sizes are unknown or syncs use none of those set for the\nprofile."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The entry's `name`; present with `id`."
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What sets them: `profile`, `guideProfile`, or `default` for the instance's own; present with\n`id`. More values may be added."
+          },
+          "unknownReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Present only when the service's version decides which sizes the profile uses, and the server\ncould not read the version. Says why it could not.",
+                "$ref": "#/components/schemas/InstanceFailureCategory"
+              }
+            ]
+          },
+          "skipReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why syncs do not use sizes that the profile asks for, with the outcome code that sync\nresults give. The profile can still have the instance's sizes. More codes may be added."
+          }
+        },
+        "description": "Which entry of the instance's quality sizes list a profile uses."
+      },
+      "ProfileSettingResponseOfNullableOfBoolean": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "The value that syncs apply. Absent when nothing sets it, and syncs then leave it alone."
+          },
+          "guideValue": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "The value of the guide profile; absent when it has none."
+          }
+        },
+        "description": "A setting that syncs apply, beside the guide's value for it."
+      },
+      "ProfileSettingResponseOfNullableOfInt32": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The value that syncs apply. Absent when nothing sets it, and syncs then leave it alone.",
+            "format": "int32"
+          },
+          "guideValue": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The value of the guide profile; absent when it has none.",
+            "format": "int32"
+          }
+        },
+        "description": "A setting that syncs apply, beside the guide's value for it."
+      },
+      "ProfileSettingResponseOfProfileQualityResponseArray": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ProfileQualityResponse"
+            },
+            "description": "The value that syncs apply. Absent when nothing sets it, and syncs then leave it alone."
+          },
+          "guideValue": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ProfileQualityResponse"
+            },
+            "description": "The value of the guide profile; absent when it has none."
+          }
+        },
+        "description": "A setting that syncs apply, beside the guide's value for it."
+      },
+      "ProfileSettingResponseOfString": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The value that syncs apply. Absent when nothing sets it, and syncs then leave it alone."
+          },
+          "guideValue": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The value of the guide profile; absent when it has none."
+          }
+        },
+        "description": "A setting that syncs apply, beside the guide's value for it."
       },
       "PropersAndRepacksModeResponse": {
         "enum": [
@@ -5016,6 +5631,22 @@
           }
         }
       },
+      "QualitySizesReferenceResponse": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "description": "Names one entry of the instance's quality sizes list. Entries can share a name, so match them by\n`id`."
+      },
       "QualitySizeValueResponse": {
         "required": [
           "kind"
@@ -5034,6 +5665,13 @@
             "format": "double"
           }
         }
+      },
+      "QualitySortAlgorithm": {
+        "enum": [
+          "top",
+          "bottom"
+        ],
+        "type": "string"
       },
       "RadarrNamingPipelineResponse": {
         "required": [
@@ -5299,6 +5937,34 @@
           }
         },
         "description": "`reset_unmatched_scores.except` names that are not in the profile, and except patterns that\nmatch no custom format in the profile."
+      },
+      "ResetUnmatchedScoresResponse": {
+        "required": [
+          "enabled",
+          "except",
+          "exceptPatterns"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "except": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of custom formats that keep their score."
+          },
+          "exceptPatterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Regular expressions; custom formats whose name matches one keep their score."
+          }
+        },
+        "description": "Whether syncs set the score of every custom format that the profile does not use to zero."
       },
       "ResourceAction": {
         "enum": [
