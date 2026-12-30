@@ -308,7 +308,7 @@ function instanceItem(
     outcomes: instance.outcomes,
     line: <CountLine counts={counts} />,
     action: (
-      <TextLink to="/instances" search={{ instance: instance.name }}>
+      <TextLink to="/instances/$name" params={{ name: instance.name }}>
         Go to instance
       </TextLink>
     ),

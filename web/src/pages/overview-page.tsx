@@ -122,7 +122,7 @@ function rowContent({ instance, status }: Row) {
 
 /**
  * One instance and its status. The whole row links to the page that explains the status: the
- * last sync's results with the instance picked, or the instance's panel for configuration errors.
+ * last sync's results with the instance picked, or the instance's page for configuration errors.
  * An instance with neither is a plain row.
  */
 function InstanceRow(row: Row) {
@@ -141,8 +141,8 @@ function InstanceRow(row: Row) {
       )}
       {details?.page === "instance" && (
         <ListRowLink
-          to="/instances"
-          search={{ instance: name }}
+          to="/instances/$name"
+          params={{ name }}
           {...rowContent(row)}
         />
       )}

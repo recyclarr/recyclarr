@@ -10,9 +10,8 @@ import { withStoryRouter } from "@/lib/story-router"
 import { HOME, NAV } from "@/navigation"
 
 import preview from "../../../.storybook/preview"
-import { fillNewInstance, writeRejected } from "../instances/story-fixtures"
 import { AddInstancePage } from "./add-instance-page"
-import { server } from "./story-server"
+import { fillNewInstance, server, writeRejected } from "./story-server"
 
 const meta = preview.meta({
   component: AddInstancePage,

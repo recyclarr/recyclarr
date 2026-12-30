@@ -18,7 +18,7 @@ const item = (name: string, kind: "error" | "healthy"): ListDetailItem => ({
   status: <InstanceStatusBadge kind={kind} />,
   line: <CountLine counts={[{ text: "Radarr" }, { text: "3 changes" }]} />,
   action: (
-    <TextLink to="/instances" search={{ instance: name }}>
+    <TextLink to="/instances/$name" params={{ name }}>
       Go to instance
     </TextLink>
   ),

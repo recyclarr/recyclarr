@@ -39,7 +39,7 @@ import {
   SYNC_SCHEDULE,
 } from "@/lib/story-api"
 import { body, fill, shown } from "@/lib/story-queries"
-import { fillNewInstance } from "@/pages/instances/story-fixtures"
+import { fillNewInstance } from "@/pages/instance-general/story-server"
 
 import preview from "../.storybook/preview"
 import { App, createAppRouter, type AppRouter } from "./App"

@@ -6,6 +6,8 @@ import {
   BASE_URL_CLASH,
   RADARR_4K,
   RADARR_4K_INVALID,
+  RADARR_MAIN_RENAMED,
+  RENAMED_GUIDE,
   SONARR_ANIME_INVALID,
   SONARR_MAIN,
 } from "@/lib/sample-instances"
@@ -89,6 +91,32 @@ export const YamlInvalid = meta.story({
     await expect(
       canvas.getByPlaceholderText("Not set in the file")
     ).toBeVisible()
+  },
+})
+
+/**
+ * A YAML instance whose included file uses a renamed setting: the error names the upgrade guide
+ * by its title, never by its address.
+ */
+export const YamlInvalidWithDocs = meta.story({
+  tags: ["behavior"],
+  args: showing(RADARR_MAIN_RENAMED),
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("link", { name: RENAMED_GUIDE.title })
+    ).toHaveAttribute("href", RENAMED_GUIDE.url)
+    await expect(canvas.queryByText(/https:/)).toBeNull()
+  },
+})
+
+/** The eye button shows the typed key. */
+export const ApiKeyShown = meta.story({
+  tags: ["behavior"],
+  play: async ({ canvas }) => {
+    const key = await canvas.findByLabelText("API key")
+    await fill(key, "a1b2c3d4e5f6")
+    await userEvent.click(canvas.getByRole("button", { name: "Show API key" }))
+    await expect(key).toHaveAttribute("type", "text")
   },
 })
 

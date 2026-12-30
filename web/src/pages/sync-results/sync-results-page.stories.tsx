@@ -185,7 +185,7 @@ export const Default = meta.story({
     await expectOpen(await rowBar(radarr4k, "Custom Formats"), true)
     await expect(
       radarr4k.getByRole("link", { name: "Go to instance" })
-    ).toHaveAttribute("href", "/instances?instance=radarr-4k")
+    ).toHaveAttribute("href", "/instances/radarr-4k")
     await expect(canvas.getByText("started by schedule")).toBeVisible()
     await expectSyncHistoryMarked(canvas)
   },

@@ -459,7 +459,7 @@ export const SyncEnds = meta.story({
 
 /**
  * Configuration errors show as Error, with the row's usual line and no reason. Each row links to
- * the instance's panel, which lists the errors, whether or not it synced before, so it shows no
+ * the instance's page, which lists the errors, whether or not it synced before, so it shows no
  * warning or note icon for that sync.
  */
 export const ConfigurationErrors = meta.story({
@@ -473,17 +473,11 @@ export const ConfigurationErrors = meta.story({
     await section(context, "2 need attention")
     const list = page(context)
     const anime = list.getByRole("link", { name: /sonarr-anime/ })
-    await expect(anime).toHaveAttribute(
-      "href",
-      "/instances?instance=sonarr-anime"
-    )
+    await expect(anime).toHaveAttribute("href", "/instances/sonarr-anime")
     await expect(within(anime).getByText("Error")).toBeVisible()
     await expect(within(anime).getByText("Sonarr")).toBeVisible()
     const main = list.getByRole("link", { name: /sonarr-main/ })
-    await expect(main).toHaveAttribute(
-      "href",
-      "/instances?instance=sonarr-main"
-    )
+    await expect(main).toHaveAttribute("href", "/instances/sonarr-main")
     await expect(within(main).getByText("Error")).toBeVisible()
     await expect(main).toHaveTextContent("Sonarr · Last sync")
     // Its last sync had a warning, but the row leads to the settings, not that sync

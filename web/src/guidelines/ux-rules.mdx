@@ -163,7 +163,8 @@ Choose where content opens by what the user does with it:
   long. This is the default. They are indented and joined to the row by a line on the left, not in a
   box.
 - Side panel (`Sheet`): one item or one long list the user reads or edits while the page stays
-  behind it, such as an instance's form or the full list behind a one-line summary.
+  behind it, such as the profiles that use a custom format or the full list behind a one-line
+  summary.
 - Dialog (`AlertDialog`): a short decision the user must make before going on, such as confirming a
   Delete. Never for reading content, lists, tables, or forms.
 - Its own page: work with several steps, or content worth linking to.
@@ -310,9 +311,9 @@ Pages that show or edit an instance's configuration also follow these rules:
   in their own section above the rest, headed with their count ("2 need attention"). When none does,
   one section lists every instance.
 - Its rows link to the page that explains the state: the sync results for a sync problem, the
-  instance's panel for a configuration problem.
+  instance's page for a configuration problem.
 - A disabled instance shows the Disabled badge after its status badge: under it in a card, beside it
-  in a row. The Enabled field lives in the instance's panel, not on the card.
+  in a row. The Enabled field lives on the instance's General page, not on the card.
 - The result of one sync, for an instance or a resource type, shows as `SyncResultBadge`, never as
   `InstanceStatusBadge`: it describes that sync, not the instance today.
 - Warnings and notes never change a status. A finished sync that reported them shows `OutcomeIcon`

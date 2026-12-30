@@ -56,7 +56,7 @@ function describeProps(field: CheckedField, error?: string, hintId?: string) {
   }
 }
 
-export function NameField({ fields, errors, update, readOnly }: FieldProps) {
+function NameField({ fields, errors, update, readOnly }: FieldProps) {
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor={FIELD_IDS.name}>Name</Label>
@@ -73,7 +73,7 @@ export function NameField({ fields, errors, update, readOnly }: FieldProps) {
   )
 }
 
-export function EnabledField({
+function EnabledField({
   fields,
   update,
   readOnly,
@@ -128,7 +128,7 @@ export function ConnectionSection({
  * change, and an empty key keeps the stored one. With `readOnly`, there is no key, because
  * responses never say whether one is set.
  */
-export function ConnectionFields({
+function ConnectionFields({
   fields,
   errors,
   update,

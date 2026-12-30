@@ -74,7 +74,7 @@ const NO_CONTROL_CLASS_CONSTANTS = {
 // AppFrame sets the page width and `max-w-form` the form width (UX rules, Page shape); a part may
 // still cap a narrow box
 const NO_PAGE_WIDTHS = CLASS_TEXT.map((node) => ({
-  selector: `${node}=/(^|\\s|:)max-w-(xl|[2-7]xl|full|screen)/]`,
+  selector: `${node}=/(^|\\s|:)max-w-(md|lg|xl|[2-7]xl|full|screen)/]`,
   message:
     "A page has two widths: the one AppFrame sets, and `max-w-form` for its form (UX rules, Page shape).",
 }))
