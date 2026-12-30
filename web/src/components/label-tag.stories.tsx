@@ -9,7 +9,7 @@ const meta = preview.meta({
 })
 
 /** A preview sync, beside the sync results title and on its Sync history row. */
-export const Default = meta.story({
+export const Preview = meta.story({
   args: { label: PREVIEW_LABEL },
   play: async ({ canvas }) => {
     await expect(canvas.getByText("Preview")).toBeVisible()

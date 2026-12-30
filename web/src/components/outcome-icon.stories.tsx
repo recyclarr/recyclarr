@@ -21,7 +21,7 @@ const meta = preview.meta({
 })
 
 /** Warnings and notes: the warning icon, with both counts on hover. */
-export const Default = meta.story({
+export const WarningsAndNotes = meta.story({
   args: { outcomes: { error: 0, warning: 2, info: 1 } },
   play: async ({ canvas, canvasElement }) => {
     const icon = canvas.getByRole("img", { name: "2 warnings, 1 note" })

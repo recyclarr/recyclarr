@@ -19,7 +19,7 @@ const meta = preview.meta({
 })
 
 /** Every change was applied. */
-export const Default = meta.story({ args: { kind: "succeeded" } })
+export const Succeeded = meta.story({ args: { kind: "succeeded" } })
 
 /** Some changes were not applied. */
 export const Partial = meta.story({ args: { kind: "partial" } })

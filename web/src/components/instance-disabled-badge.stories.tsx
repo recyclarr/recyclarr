@@ -8,7 +8,7 @@ const meta = preview.meta({
 })
 
 /** A disabled instance: scheduled syncs and Sync all skip it. */
-export const Default = meta.story({
+export const Disabled = meta.story({
   args: { enabled: false },
   play: async ({ canvas }) => {
     await expect(canvas.getByText("Disabled")).toBeVisible()

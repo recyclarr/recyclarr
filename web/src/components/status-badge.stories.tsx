@@ -14,7 +14,7 @@ const meta = preview.meta({
 })
 
 /** Something worked. */
-export const Default = meta.story({
+export const Good = meta.story({
   args: { tone: "good", label: "Succeeded" },
   play: async ({ canvas }) => {
     await expect(canvas.getByText("Succeeded")).toBeVisible()
