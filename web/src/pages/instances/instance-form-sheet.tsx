@@ -1,33 +1,14 @@
 import { useState, type FormEvent } from "react"
 import { useMutation } from "@tanstack/react-query"
-import { LoaderCircle, PlugZap } from "lucide-react"
-import { toast } from "sonner"
+import { LoaderCircle } from "lucide-react"
 
-import { ApiError } from "@/api/fetch"
-import {
-  instancesCreate,
-  instancesTest,
-  instancesTestSaved,
-  instancesUpdate,
-  type InstanceResponse,
-  type ProblemResponse,
-  type SupportedServices,
-  type TestSavedInstanceRequest,
+import type {
+  InstanceResponse,
+  SupportedServices,
 } from "@/api/generated/recyclarr"
-import { MessageAlert, type AlertLine } from "@/components/message-alert"
+import { MessageAlert } from "@/components/message-alert"
 import { Button } from "@/components/ui/button"
 import { ButtonPair } from "@/components/ui/button-pair"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { SecretInput } from "@/components/ui/secret-input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import {
   Sheet,
   SheetClose,
@@ -39,7 +20,28 @@ import {
 } from "@/components/ui/sheet"
 
 import { errorMessage, SERVICE_NAMES } from "@/lib/instance-display"
-import { instanceProblemAlert, problemLine } from "@/lib/instance-problem-alert"
+import { instanceProblemAlert } from "@/lib/instance-problem-alert"
+
+import {
+  ConnectionFields,
+  EnabledField,
+  NameField,
+  TestConnectionButton,
+} from "../instance-general/instance-fields"
+import {
+  ALL_FIELDS,
+  CONNECTION_FIELDS,
+  FIELD_IDS,
+  fieldErrors,
+  initialFields,
+  saveErrors,
+  sortErrors,
+  useConnectionTest,
+  writeInstance,
+  type CheckedField,
+  type FieldErrors,
+  type InstanceFields,
+} from "../instance-general/instance-form-model"
 
 /**
  * What the panel shows: a form for a new instance, a form for an API instance, or the read-only
@@ -49,165 +51,6 @@ export type FormTarget =
   | { mode: "add" }
   | { mode: "edit"; instance: InstanceResponse }
   | { mode: "view"; instance: InstanceResponse }
-
-/**
- * What to test: unsaved settings, or the saved instance `savedName` with `overrides` replacing its
- * saved values (an absent key means the saved key).
- */
-type ConnectionTarget =
-  | { service: SupportedServices; baseUrl: string; apiKey: string }
-  | {
-      service: SupportedServices
-      savedName: string
-      overrides: TestSavedInstanceRequest
-    }
-
-function testConnection(target: ConnectionTarget) {
-  return "savedName" in target
-    ? instancesTestSaved(target.savedName, target.overrides)
-    : instancesTest(target)
-}
-
-type Fields = {
-  name: string
-  service: SupportedServices | ""
-  baseUrl: string
-  apiKey: string
-  enabled: boolean
-}
-
-type CheckedField = "name" | "service" | "baseUrl" | "apiKey"
-type FieldErrors = Partial<Record<CheckedField, string>>
-
-const ALL_FIELDS: CheckedField[] = ["name", "service", "baseUrl", "apiKey"]
-const CONNECTION_FIELDS: CheckedField[] = ["service", "baseUrl", "apiKey"]
-
-const FIELD_IDS: Record<CheckedField, string> = {
-  name: "instance-name",
-  service: "instance-service",
-  baseUrl: "instance-base-url",
-  apiKey: "instance-api-key",
-}
-
-function isHttpUrl(value: string) {
-  return /^https?:\/\//i.test(value) && URL.canParse(value)
-}
-
-/** The name is part of the instance's URL, so the server refuses these characters. */
-function hasRefusedCharacter(name: string) {
-  return Array.from(name).some((c) => {
-    const code = c.charCodeAt(0)
-    return "/\\?#".includes(c) || code < 0x20 || code === 0x7f
-  })
-}
-
-function fieldErrors(
-  fields: Fields,
-  takenNames: string[],
-  keyRequired: boolean
-): FieldErrors {
-  const name = fields.name.trim()
-  const errors: FieldErrors = {}
-  if (!name) {
-    errors.name = "Enter a name"
-  } else if (hasRefusedCharacter(name)) {
-    errors.name = "Remove / \\ ? # from the name"
-  } else if (takenNames.some((n) => n.toLowerCase() === name.toLowerCase())) {
-    errors.name = `An instance named ${name} already exists`
-  }
-  if (!fields.service) errors.service = "Pick a service"
-  if (!isHttpUrl(fields.baseUrl.trim())) {
-    errors.baseUrl = "Start the URL with http:// or https://"
-  }
-  if (keyRequired && !fields.apiKey.trim()) {
-    errors.apiKey = "Enter the API key"
-  }
-  return errors
-}
-
-function initialFields(instance?: InstanceResponse): Fields {
-  if (!instance) {
-    return { name: "", service: "", baseUrl: "", apiKey: "", enabled: true }
-  }
-  const { name, service, baseUrl, enabled } = instance
-  // The server never returns the stored key, so editing starts with an empty key field
-  return { name, service, baseUrl: baseUrl ?? "", apiKey: "", enabled }
-}
-
-type ServerErrors = { fields: FieldErrors; general: (string | AlertLine)[] }
-
-const SERVER_FIELDS: readonly string[] = ["name", "baseUrl", "apiKey"]
-
-/**
- * Sorts server errors into those about one form field and the rest. Several errors about one
- * field share its error slot.
- */
-function sortErrors(errors: ProblemResponse[]): ServerErrors {
-  const sorted: ServerErrors = { fields: {}, general: [] }
-  errors.forEach((problem, i) => {
-    const { field, detail } = problem
-    if (field && SERVER_FIELDS.includes(field)) {
-      const key = field as CheckedField
-      sorted.fields[key] = [sorted.fields[key], detail]
-        .filter(Boolean)
-        .join(" ")
-    } else {
-      sorted.general.push(problemLine(problem, i))
-    }
-  })
-  return sorted
-}
-
-/** A failed save's errors: Problem Details problems by field, or one plain reason. */
-function saveErrors(error: unknown): ServerErrors {
-  const problems =
-    error instanceof ApiError ? error.problem?.problems : undefined
-  if (!problems?.length) return { fields: {}, general: [errorMessage(error)] }
-  return sortErrors(problems)
-}
-
-function FieldError(props: { field: CheckedField; error?: string }) {
-  if (!props.error) return null
-  return (
-    <p
-      id={`${FIELD_IDS[props.field]}-error`}
-      className="text-sm text-destructive"
-    >
-      {props.error}
-    </p>
-  )
-}
-
-/** Links a field to its error text, plus any `hintId` that always describes it. */
-function describeProps(field: CheckedField, error?: string, hintId?: string) {
-  const describedBy = [hintId, error && `${FIELD_IDS[field]}-error`]
-    .filter(Boolean)
-    .join(" ")
-  return {
-    "aria-invalid": error ? true : undefined,
-    "aria-describedby": describedBy || undefined,
-  }
-}
-
-/** A connection test; success shows a pop-up, and a failure stays on the mutation for an alert. */
-function useConnectionTest() {
-  return useMutation({
-    mutationFn: ({ target }: { target: ConnectionTarget; label: string }) =>
-      testConnection(target),
-    onSuccess: ({ version }, { target, label }) =>
-      toast.success(
-        `${label}: connected to ${SERVICE_NAMES[target.service]} v${version}`
-      ),
-  })
-}
-
-type Settings = {
-  name: string
-  service: SupportedServices
-  baseUrl: string
-  apiKey?: string
-  enabled: boolean
-}
 
 type InstanceFormProps = {
   /** The API instance to edit; absent when adding. */
@@ -227,22 +70,13 @@ function InstanceForm({ instance, takenNames, onSaved }: InstanceFormProps) {
 
   const originalName = instance?.name
   const write = useMutation({
-    // A write without a key keeps the stored key
-    mutationFn: ({ name, service, baseUrl, apiKey, enabled }: Settings) =>
-      originalName === undefined
-        ? instancesCreate({
-            name,
-            service,
-            baseUrl,
-            apiKey: apiKey ?? "",
-            enabled,
-          })
-        : instancesUpdate(originalName, { name, baseUrl, apiKey, enabled }),
+    mutationFn: (checked: InstanceFields & { service: SupportedServices }) =>
+      writeInstance(checked, originalName),
     onSuccess: onSaved,
     onError: (error) =>
       setServerErrors((s) => ({ ...s, ...saveErrors(error).fields })),
   })
-  const test = useConnectionTest()
+  const { test, run } = useConnectionTest(originalName)
   const generalSaveErrors = write.isError ? saveErrors(write.error).general : []
   const allErrors = fieldErrors(fields, takenNames, !instance)
   const errors: FieldErrors = Object.fromEntries(
@@ -251,10 +85,11 @@ function InstanceForm({ instance, takenNames, onSaved }: InstanceFormProps) {
       (checked.has(f) ? allErrors[f] : undefined) ?? serverErrors[f],
     ])
   )
-  const displayName = fields.name.trim() || fields.baseUrl.trim()
-  const apiKey = fields.apiKey.trim() || undefined
 
-  function update<K extends keyof Fields>(key: K, value: Fields[K]) {
+  function update<K extends keyof InstanceFields>(
+    key: K,
+    value: InstanceFields[K]
+  ) {
     setFields((f) => ({ ...f, [key]: value }))
     setServerErrors((s) => ({ ...s, [key]: undefined }))
   }
@@ -269,30 +104,16 @@ function InstanceForm({ instance, takenNames, onSaved }: InstanceFormProps) {
 
   // Tests only the connection fields, so it checks those alone
   function runTest() {
-    if (!check(CONNECTION_FIELDS) || !fields.service) return
-    const baseUrl = fields.baseUrl.trim()
-    const target: ConnectionTarget =
-      originalName === undefined
-        ? { service: fields.service, baseUrl, apiKey: apiKey ?? "" }
-        : {
-            service: fields.service,
-            savedName: originalName,
-            overrides: { baseUrl, apiKey },
-          }
-    test.mutate({ target, label: displayName })
+    if (check(CONNECTION_FIELDS)) run(fields)
   }
 
   function save(event: FormEvent) {
     event.preventDefault()
-    if (!check(ALL_FIELDS) || !fields.service) return
-    write.mutate({
-      name: fields.name.trim(),
-      service: fields.service,
-      baseUrl: fields.baseUrl.trim(),
-      apiKey,
-      enabled: fields.enabled,
-    })
+    const { service } = fields
+    if (check(ALL_FIELDS) && service) write.mutate({ ...fields, service })
   }
+
+  const fieldProps = { fields, errors, update }
 
   return (
     <form noValidate onSubmit={save} className="flex min-h-0 flex-1 flex-col">
@@ -300,95 +121,9 @@ function InstanceForm({ instance, takenNames, onSaved }: InstanceFormProps) {
         {instance && (
           <MessageAlert {...instanceProblemAlert(instance, stored.general)} />
         )}
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={FIELD_IDS.name}>Name</Label>
-          <Input
-            id={FIELD_IDS.name}
-            placeholder="sonarr-main"
-            value={fields.name}
-            onChange={(e) => update("name", e.target.value)}
-            {...describeProps("name", errors.name)}
-          />
-          <FieldError field="name" error={errors.name} />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={FIELD_IDS.service}>Service</Label>
-          <Select
-            value={fields.service}
-            onValueChange={(v) => update("service", v as SupportedServices)}
-            disabled={instance !== undefined}
-          >
-            <SelectTrigger
-              id={FIELD_IDS.service}
-              className="w-full"
-              {...describeProps("service", errors.service)}
-            >
-              <SelectValue placeholder="Pick a service" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="sonarr">Sonarr</SelectItem>
-              <SelectItem value="radarr">Radarr</SelectItem>
-            </SelectContent>
-          </Select>
-          <FieldError field="service" error={errors.service} />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={FIELD_IDS.baseUrl}>Base URL</Label>
-          <Input
-            id={FIELD_IDS.baseUrl}
-            type="url"
-            inputMode="url"
-            placeholder="http://localhost:8989"
-            value={fields.baseUrl}
-            onChange={(e) => update("baseUrl", e.target.value)}
-            {...describeProps("baseUrl", errors.baseUrl)}
-          />
-          <FieldError field="baseUrl" error={errors.baseUrl} />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={FIELD_IDS.apiKey}>API key</Label>
-          <SecretInput
-            id={FIELD_IDS.apiKey}
-            secretName="API key"
-            value={fields.apiKey}
-            onChange={(e) => update("apiKey", e.target.value)}
-            {...describeProps(
-              "apiKey",
-              errors.apiKey,
-              instance && "instance-api-key-hint"
-            )}
-          />
-          {instance && (
-            <p
-              id="instance-api-key-hint"
-              className="text-sm text-muted-foreground"
-            >
-              Leave blank to keep the current key.
-            </p>
-          )}
-          <FieldError field="apiKey" error={errors.apiKey} />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="instance-enabled"
-              checked={fields.enabled}
-              onCheckedChange={(checked) => update("enabled", checked === true)}
-              aria-describedby="instance-enabled-hint"
-            />
-            <Label htmlFor="instance-enabled">Enabled</Label>
-          </div>
-          <p
-            id="instance-enabled-hint"
-            className="text-sm text-muted-foreground"
-          >
-            When off, scheduled syncs and Sync all skip this instance.
-          </p>
-        </div>
+        <NameField {...fieldProps} />
+        <ConnectionFields {...fieldProps} saved={instance !== undefined} />
+        <EnabledField {...fieldProps} />
       </div>
 
       <SheetFooter className="flex-col gap-3">
@@ -408,19 +143,7 @@ function InstanceForm({ instance, takenNames, onSaved }: InstanceFormProps) {
         )}
         {/* On a phone, Test connection spans the top and Cancel and Save share the row below */}
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={test.isPending}
-            onClick={runTest}
-          >
-            {test.isPending ? (
-              <LoaderCircle className="animate-spin" />
-            ) : (
-              <PlugZap />
-            )}
-            {test.isPending ? "Testing connection" : "Test connection"}
-          </Button>
+          <TestConnectionButton testing={test.isPending} onTest={runTest} />
           <ButtonPair>
             <SheetClose asChild>
               <Button type="button" variant="outline">
