@@ -1,22 +1,17 @@
 using Recyclarr.Config.Models;
 using Recyclarr.Pipelines.MediaNaming;
 using Recyclarr.Pipelines.MediaNaming.Sonarr;
-using Recyclarr.ResourceProviders.Domain;
 using Recyclarr.Servarr.MediaNaming;
 
 namespace Recyclarr.Pipelines.Plan.Components;
 
-internal class SonarrMediaNamingPlanner(
-    MediaNamingResourceQuery guide,
-    IServiceConfiguration config
-) : IMediaNamingPlanner
+internal class SonarrMediaNamingPlanner(SonarrNamingFormats formats, SonarrConfiguration config)
+    : IMediaNamingPlanner
 {
     public PlannedMediaNaming? Plan(PlanningContext context)
     {
-        // DI resolves this planner only for Sonarr instances
-        var sonarrConfig = (SonarrConfiguration)config;
         var mismatches = new List<SonarrNamingReferenceMismatchOutcome>();
-        var data = BuildData(sonarrConfig, guide, mismatches, context);
+        var data = BuildData(mismatches, context);
 
         if (!data.HasValues() && mismatches.Count == 0)
         {
@@ -26,66 +21,31 @@ internal class SonarrMediaNamingPlanner(
         return new PlannedSonarrMediaNaming { Data = data, Mismatches = mismatches.AsReadOnly() };
     }
 
-    private static SonarrNamingData BuildData(
-        SonarrConfiguration config,
-        MediaNamingResourceQuery guide,
+    private SonarrNamingData BuildData(
         List<SonarrNamingReferenceMismatchOutcome> mismatches,
         PlanningContext context
     )
     {
-        var guideData = guide.GetSonarr();
-        var configData = config.MediaNaming;
-        const string keySuffix = ":4";
-
-        string? Resolve(
-            IReadOnlyDictionary<string, string> guideFormats,
-            string? configuredKey,
-            SonarrNamingFormatField field,
-            string? suffix = null
-        )
+        string? Resolve(SonarrNamingFormatField field)
         {
-            var value = NamingFormatLookup.ObtainFormat(guideFormats, configuredKey, suffix);
-            if (configuredKey is null || value is not null)
+            var format = formats.Resolve(field);
+            if (format is { IsMissingFromGuide: true, Key: { } key })
             {
-                return value;
+                mismatches.Add(new SonarrNamingReferenceMismatchOutcome(field, key));
+                context.Add(new InvalidNamingFormatOutcome(DisplayName(field), key));
             }
 
-            mismatches.Add(new SonarrNamingReferenceMismatchOutcome(field, configuredKey));
-            context.Add(new InvalidNamingFormatOutcome(DisplayName(field), configuredKey));
-            return null;
+            return format.Pattern;
         }
 
         return new SonarrNamingData
         {
-            SeasonFolderFormat = Resolve(
-                guideData.Season,
-                configData.Season,
-                SonarrNamingFormatField.SeasonFolderFormat
-            ),
-            SeriesFolderFormat = Resolve(
-                guideData.Series,
-                configData.Series,
-                SonarrNamingFormatField.SeriesFolderFormat
-            ),
-            StandardEpisodeFormat = Resolve(
-                guideData.Episodes.Standard,
-                configData.Episodes?.Standard,
-                SonarrNamingFormatField.StandardEpisodeFormat,
-                keySuffix
-            ),
-            DailyEpisodeFormat = Resolve(
-                guideData.Episodes.Daily,
-                configData.Episodes?.Daily,
-                SonarrNamingFormatField.DailyEpisodeFormat,
-                keySuffix
-            ),
-            AnimeEpisodeFormat = Resolve(
-                guideData.Episodes.Anime,
-                configData.Episodes?.Anime,
-                SonarrNamingFormatField.AnimeEpisodeFormat,
-                keySuffix
-            ),
-            RenameEpisodes = configData.Episodes?.Rename,
+            SeasonFolderFormat = Resolve(SonarrNamingFormatField.SeasonFolderFormat),
+            SeriesFolderFormat = Resolve(SonarrNamingFormatField.SeriesFolderFormat),
+            StandardEpisodeFormat = Resolve(SonarrNamingFormatField.StandardEpisodeFormat),
+            DailyEpisodeFormat = Resolve(SonarrNamingFormatField.DailyEpisodeFormat),
+            AnimeEpisodeFormat = Resolve(SonarrNamingFormatField.AnimeEpisodeFormat),
+            RenameEpisodes = config.MediaNaming.Episodes?.Rename,
         };
     }
 

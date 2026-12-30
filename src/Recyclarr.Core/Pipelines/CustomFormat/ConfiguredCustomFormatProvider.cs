@@ -192,7 +192,7 @@ internal class ConfiguredCustomFormatProvider(
                 yield return new ConfiguredCfEntry(
                     cf.TrashId,
                     assignScoresTo,
-                    groupResource.Name,
+                    groupResource,
                     CfSource.CfGroupImplicit,
                     reason
                 );
@@ -241,7 +241,7 @@ internal class ConfiguredCustomFormatProvider(
                 yield return new ConfiguredCfEntry(
                     trashId,
                     assignScoresTo,
-                    groupResource.Name,
+                    groupResource,
                     CfSource.CfGroupExplicit,
                     reason
                 );

@@ -15,6 +15,9 @@ public enum ConfigurationSkipReason
     MinimumGreaterThanPreferred,
     UnlimitedPreferredGreaterThanMaximum,
     PreferredGreaterThanMaximum,
+    CustomFormatNotInGuide,
+    CustomFormatDuplicateName,
+    NamingFormatNotInGuide,
 }
 
 internal static class ConfigurationSkipReasonMapping
@@ -44,6 +47,9 @@ internal static class ConfigurationSkipReasonMapping
                     ConfigurationSkipReason.UnlimitedPreferredGreaterThanMaximum,
                 PreferredGreaterThanMaxOutcome =>
                     ConfigurationSkipReason.PreferredGreaterThanMaximum,
+                InvalidCustomFormatTrashIdOutcome => ConfigurationSkipReason.CustomFormatNotInGuide,
+                DuplicateCustomFormatNameOutcome =>
+                    ConfigurationSkipReason.CustomFormatDuplicateName,
                 _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null),
             };
     }

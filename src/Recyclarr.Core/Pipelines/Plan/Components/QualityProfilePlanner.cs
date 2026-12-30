@@ -46,12 +46,9 @@ internal class QualityProfilePlanner(
             if (!allProfiles.TryGetValue(scoreConfig.Name, out var profile))
             {
                 // Implicitly add profile if only referenced via assign_scores_to
-                allProfiles[scoreConfig.Name] = profile = new PlannedQualityProfile.UserDefined
-                {
-                    Name = scoreConfig.Name,
-                    Config = new QualityProfileConfig { Name = scoreConfig.Name },
-                    IsManaged = false,
-                };
+                allProfiles[scoreConfig.Name] = profile = PlannedQualityProfile.ScoresOnly(
+                    scoreConfig.Name
+                );
             }
 
             AddCustomFormatScore(profile, scoreConfig, cf);

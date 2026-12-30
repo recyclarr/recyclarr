@@ -56,6 +56,17 @@ internal abstract record PlannedQualityProfile
 
     public string? ManagedCutoffName => Config.UpgradeUntilQuality ?? GuideResource?.Cutoff;
 
+    /// <summary>
+    /// A profile that is only named in <c>assign_scores_to</c>; see <see cref="IsManaged"/>.
+    /// </summary>
+    public static PlannedQualityProfile ScoresOnly(string name) =>
+        new UserDefined
+        {
+            Name = name,
+            Config = new QualityProfileConfig { Name = name },
+            IsManaged = false,
+        };
+
     internal sealed record GuideBacked : PlannedQualityProfile
     {
         public required QualityProfileResource Resource { get; init; }

@@ -41,6 +41,13 @@ public class PipelineAutofacModule : Module
         builder.RegisterType<EffectiveConfigurationReader>();
         builder.RegisterType<EffectiveQualityProfileReader>();
         builder.RegisterType<EffectiveQualitySizesReader>();
+        builder.RegisterType<EffectiveCustomFormatReader>();
+        builder
+            .RegisterType<SonarrEffectiveNamingReader>()
+            .Keyed<IEffectiveNamingReader>(SupportedServices.Sonarr);
+        builder
+            .RegisterType<RadarrEffectiveNamingReader>()
+            .Keyed<IEffectiveNamingReader>(SupportedServices.Radarr);
     }
 
     // Planning and execution order come from declared dependencies (PipelineGraph). Registration
@@ -99,6 +106,8 @@ public class PipelineAutofacModule : Module
 
     private static void RegisterMediaNamingSupport(ContainerBuilder builder)
     {
+        builder.RegisterType<SonarrNamingFormats>();
+        builder.RegisterType<RadarrNamingFormats>();
         builder
             .RegisterServiceGateway<IMediaNamingPlanner>()
             .For<SonarrMediaNamingPlanner>(ServiceApiTarget.SonarrV3)
@@ -113,6 +122,7 @@ public class PipelineAutofacModule : Module
 
     private static void RegisterCustomFormatSupport(ContainerBuilder builder)
     {
+        builder.RegisterType<CustomFormatResolver>();
         builder.RegisterType<ExplicitCfGroupValidator>().As<IValidator<CustomFormatGroupConfig>>();
         builder.RegisterType<CategorizedCustomFormatProvider>();
         builder.RegisterType<CustomFormatStatePersister>().As<ICustomFormatStatePersister>();

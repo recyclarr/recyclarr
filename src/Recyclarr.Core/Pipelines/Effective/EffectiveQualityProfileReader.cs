@@ -10,11 +10,13 @@ internal class EffectiveQualityProfileReader(EffectiveQualitySizesReader sizes)
     /// <summary>
     /// Describes a profile. <paramref name="selectors"/> holds one size selector for each way the
     /// service might store sizes, so a single one when its version is known. When they disagree,
-    /// the profile's sizes are unknown.
+    /// the profile's sizes are unknown. <paramref name="groups"/> holds the custom format groups of
+    /// each profile by name.
     /// </summary>
     public EffectiveQualityProfile Read(
         ResolvedQualityProfile resolved,
-        IReadOnlyList<IQualitySizeSelector> selectors
+        IReadOnlyList<IQualitySizeSelector> selectors,
+        IReadOnlyDictionary<string, IReadOnlyList<EffectiveCustomFormatGroup>> groups
     )
     {
         var profile = resolved.Profile ?? WithoutGuide(resolved.Config);
@@ -47,7 +49,8 @@ internal class EffectiveQualityProfileReader(EffectiveQualitySizesReader sizes)
             ),
             QualitySort = config.QualitySort,
             ResetUnmatchedScores = config.ResetUnmatchedScores,
-            QualitySizes = ReadSizes(profile, selectors),
+            QualitySizes = profile.IsManaged ? ReadSizes(profile, selectors) : null,
+            Groups = groups.GetValueOrDefault(profile.Name) ?? [],
         };
     }
 

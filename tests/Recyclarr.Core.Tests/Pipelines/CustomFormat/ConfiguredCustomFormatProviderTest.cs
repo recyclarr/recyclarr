@@ -88,7 +88,7 @@ internal sealed class ConfiguredCustomFormatProviderTest : CoreIntegrationTestFi
                 new
                 {
                     TrashId = "cf1",
-                    GroupName = "Default Group",
+                    Group = new { Name = "Default Group" },
                     Source = CfSource.CfGroupImplicit,
                     InclusionReason = CfInclusionReason.Default,
                 }
@@ -331,7 +331,7 @@ internal sealed class ConfiguredCustomFormatProviderTest : CoreIntegrationTestFi
                 new
                 {
                     TrashId = "cf1",
-                    GroupName = "Explicit Group",
+                    Group = new { Name = "Explicit Group" },
                     Source = CfSource.CfGroupExplicit,
                     InclusionReason = CfInclusionReason.Default,
                 }
@@ -362,7 +362,7 @@ internal sealed class ConfiguredCustomFormatProviderTest : CoreIntegrationTestFi
                 new
                 {
                     TrashId = "cf1",
-                    GroupName = (string?)null,
+                    Group = (CfGroupResource?)null,
                     Source = CfSource.FlatConfig,
                     InclusionReason = CfInclusionReason.None,
                 }
@@ -399,7 +399,7 @@ internal sealed class ConfiguredCustomFormatProviderTest : CoreIntegrationTestFi
                 new
                 {
                     TrashId = "cf1",
-                    GroupName = (string?)null,
+                    Group = (CfGroupResource?)null,
                     Source = CfSource.ProfileFormatItems,
                     InclusionReason = CfInclusionReason.None,
                 }

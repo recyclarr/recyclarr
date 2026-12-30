@@ -2,15 +2,13 @@ using FluentValidation;
 using FluentValidation.Results;
 using Recyclarr.Common.FluentValidation;
 using Recyclarr.Config.Models;
-using Recyclarr.Pipelines.CustomFormat;
-using Recyclarr.ResourceProviders.Domain;
+using Recyclarr.Sync;
 using Recyclarr.Sync.Results;
 
 namespace Recyclarr.Pipelines.Plan.Components;
 
 internal class CustomFormatPlanner(
-    ConfiguredCustomFormatProvider cfProvider,
-    CustomFormatResourceQuery cfQuery,
+    CustomFormatResolver resolver,
     IValidator<CustomFormatGroupConfig> cfGroupValidator,
     IServiceConfiguration config,
     ILogger log
@@ -29,102 +27,56 @@ internal class CustomFormatPlanner(
             }
         }
 
-        var cfResources = cfQuery
-            .Get(config.ServiceType)
-            .ToDictionary(r => r.TrashId, StringComparer.OrdinalIgnoreCase);
+        var resolved = resolver.Resolve(context.Add, context.AddPlanningOutcome);
 
-        // Group by TrashId (same CF can appear in multiple configs)
-        var configuredCfs = cfProvider
-            .GetAll(context.Add, context.AddPlanningOutcome)
-            .GroupBy(x => x.TrashId, StringComparer.OrdinalIgnoreCase);
-
-        var planned = new List<PlannedCustomFormat>();
-        foreach (var group in configuredCfs)
+        // Custom formats skipped for the same reason, a shared name, share one outcome object.
+        var skips = resolved
+            .Select(x => x.Skip)
+            .OfType<SyncOutcome>()
+            .Distinct<SyncOutcome>(ReferenceEqualityComparer.Instance);
+        foreach (var skip in skips)
         {
-            if (!cfResources.TryGetValue(group.Key, out var resource))
+            context.Add(skip);
+            if (skip is InvalidCustomFormatTrashIdOutcome invalid)
             {
-                context.Add(new InvalidCustomFormatTrashIdOutcome(group.Key));
                 context.AddPlanningOutcome(
-                    new CustomFormatReferenceMismatchPlanningOutcome(group.Key)
+                    new CustomFormatReferenceMismatchPlanningOutcome(invalid.TrashId)
                 );
-                continue;
             }
+        }
 
-            var first = group.First();
-            planned.Add(
-                new PlannedCustomFormat(resource)
-                {
-                    AssignScoresTo = MergeProfileAssignments(resource, group),
-                    GroupName = first.GroupName,
-                    Source = first.Source,
-                    InclusionReason = first.InclusionReason,
-                }
+        return new PlannedCustomFormats([
+            .. resolved.Where(x => x.Skip is null).Select(PlanOne).OfType<PlannedCustomFormat>(),
+        ]);
+    }
+
+    private PlannedCustomFormat? PlanOne(ResolvedCustomFormat customFormat)
+    {
+        if (customFormat.Resource is not { } resource)
+        {
+            return null;
+        }
+
+        foreach (var assignment in customFormat.Assignments.Where(x => x.ExplicitScores.Count > 1))
+        {
+            log.Information(
+                "Custom format {Name} ({TrashId}) has conflicting scores in profile "
+                    + "{Profile}: {Scores} (first value wins)",
+                resource.Name,
+                resource.TrashId,
+                assignment.Used.Name,
+                assignment.ExplicitScores
             );
         }
 
-        return new PlannedCustomFormats(ExcludeDuplicateNames(planned, context));
-    }
-
-    // A custom format can reach one profile from several sources (flat config, guide format items,
-    // CF groups). Keep one assignment per profile, matching profile names the way the quality
-    // profile planner does. An explicit config score overrides guide scores whatever the source
-    // order; among explicit scores, the first in source order wins.
-    private List<AssignScoresToConfig> MergeProfileAssignments(
-        CustomFormatResource resource,
-        IEnumerable<ConfiguredCfEntry> entries
-    )
-    {
-        var merged = new List<AssignScoresToConfig>();
-        var byProfile = entries
-            .SelectMany(x => x.AssignScoresTo)
-            .GroupBy(x => x.Name, StringComparer.InvariantCultureIgnoreCase);
-
-        foreach (var profile in byProfile)
+        var first = customFormat.Entries[0];
+        return new PlannedCustomFormat(resource)
         {
-            var explicitScores = profile.Where(x => x.Score is not null).ToList();
-            var chosen = explicitScores.FirstOrDefault() ?? profile.First();
-
-            var conflicting = explicitScores.Select(x => x.Score).Distinct().ToList();
-            if (conflicting.Count > 1)
-            {
-                log.Information(
-                    "Custom format {Name} ({TrashId}) has conflicting scores in profile "
-                        + "{Profile}: {Scores} (first value wins)",
-                    resource.Name,
-                    resource.TrashId,
-                    profile.Key,
-                    conflicting
-                );
-            }
-
-            merged.Add(chosen);
-        }
-
-        return merged;
-    }
-
-    // Services reject a second custom format with an existing name, or match both to one service
-    // custom format. All of them are skipped so the result does not depend on config order.
-    private static List<PlannedCustomFormat> ExcludeDuplicateNames(
-        List<PlannedCustomFormat> planned,
-        PlanningContext context
-    )
-    {
-        var byName = planned
-            .GroupBy(x => x.Resource.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        foreach (var duplicates in byName.Where(g => g.Count() > 1))
-        {
-            context.Add(
-                new DuplicateCustomFormatNameOutcome(
-                    duplicates.Key,
-                    duplicates.Select(x => x.Resource.TrashId).ToList()
-                )
-            );
-        }
-
-        return byName.Where(g => g.Count() == 1).Select(g => g.Single()).ToList();
+            AssignScoresTo = [.. customFormat.Assignments.Select(x => x.Used)],
+            GroupName = first.Group?.Name,
+            Source = first.Source,
+            InclusionReason = first.InclusionReason,
+        };
     }
 
     private static PlanningOutcome GetPlanningOutcome(ValidationFailure failure)

@@ -12,7 +12,20 @@ public sealed record EffectiveConfiguration
     /// <summary>The instance's own sizes; null when it sets none.</summary>
     public QualitySizesReference? DefaultQualitySizes { get; init; }
 
+    /// <summary>
+    /// The configured profiles in order, then the ones that only receive custom format scores
+    /// because <c>assign_scores_to</c> names them. Syncs manage nothing else in those.
+    /// </summary>
     public required IReadOnlyList<EffectiveQualityProfile> QualityProfiles { get; init; }
+
+    public required IReadOnlyList<EffectiveCustomFormat> CustomFormats { get; init; }
+    public required bool DeleteOldCustomFormats { get; init; }
+
+    /// <summary>Every naming setting the service has, also the ones nothing sets.</summary>
+    public required IReadOnlyList<EffectiveNamingSetting> Naming { get; init; }
+
+    /// <summary>Null when nothing sets it.</summary>
+    public PropersAndRepacksMode? PropersAndRepacks { get; init; }
 }
 
 /// <summary>
@@ -54,6 +67,8 @@ public sealed record EffectiveQualityProfile
 
     /// <summary>Null when nothing sets sizes for the profile.</summary>
     public EffectiveProfileSizes? QualitySizes { get; init; }
+
+    public required IReadOnlyList<EffectiveCustomFormatGroup> Groups { get; init; }
 }
 
 /// <summary><see cref="Name"/> is null when the guide does not have the profile.</summary>

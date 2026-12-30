@@ -1,4 +1,5 @@
 using System.IO.Abstractions;
+using System.Text.Json;
 using Autofac;
 using Recyclarr.Compatibility;
 using Recyclarr.Config.Models;
@@ -322,6 +323,286 @@ internal sealed class EffectiveConfigurationReaderTest : CoreIntegrationTestFixt
             .Be(ConfigurationSkipReason.MinimumGreaterThanPreferred);
     }
 
+    private SonarrConfiguration ConfigWithCustomFormats()
+    {
+        foreach (var (id, name, scores) in GuideFormats)
+        {
+            AddGuide(
+                id,
+                new SonarrCustomFormatResource
+                {
+                    TrashId = id,
+                    Name = name,
+                    TrashScores = scores,
+                }
+            );
+        }
+
+        AddGuide(
+            "profile-formats",
+            new SonarrQualityProfileResource
+            {
+                TrashId = "qp-formats",
+                Name = "Guide Formats",
+                TrashScoreSet = "strict",
+                FormatItems = new Dictionary<string, string> { ["Shared"] = "cf-shared" },
+            }
+        );
+        AddGuide(
+            "group-default",
+            Group("group-default", "Default Group", isDefault: true),
+            GlobalJsonSerializerSettings.Metadata
+        );
+        AddGuide(
+            "group-added",
+            Group("group-added", "Added Group", isDefault: false),
+            GlobalJsonSerializerSettings.Metadata
+        );
+
+        return NewConfig.Sonarr() with
+        {
+            DeleteOldCustomFormats = true,
+            QualityProfiles =
+            [
+                new QualityProfileConfig { TrashId = "qp-formats" },
+                new QualityProfileConfig { Name = "User Defined" },
+            ],
+            CustomFormats =
+            [
+                new CustomFormatConfig
+                {
+                    TrashIds = ["cf-shared", "cf-unknown"],
+                    AssignScoresTo =
+                    [
+                        new AssignScoresToConfig { Name = "guide formats", Score = 77 },
+                        new AssignScoresToConfig { Name = "Only Scored" },
+                    ],
+                },
+                new CustomFormatConfig { TrashIds = ["cf-twin-1", "cf-twin-2", "cf-unscored"] },
+            ],
+            CustomFormatGroups = new CustomFormatGroupsConfig
+            {
+                Add =
+                [
+                    new CustomFormatGroupConfig
+                    {
+                        TrashId = "group-added",
+                        Select = ["cf-optional"],
+                        Exclude = ["cf-default"],
+                        AssignScoresTo = [new AssignScoresToConfig { Name = "User Defined" }],
+                    },
+                ],
+            },
+        };
+    }
+
+    private static readonly IReadOnlyList<(
+        string Id,
+        string Name,
+        Dictionary<string, int> Scores
+    )> GuideFormats =
+    [
+        ("cf-shared", "Shared", new() { ["default"] = 10, ["strict"] = 20 }),
+        ("cf-required", "Required", new() { ["default"] = 30 }),
+        ("cf-default", "On By Default", new() { ["default"] = 40 }),
+        ("cf-optional", "Optional", new() { ["default"] = 50 }),
+        ("cf-twin-1", "Twin Format", []),
+        ("cf-twin-2", "twin format", []),
+        ("cf-unscored", "Unscored", []),
+    ];
+
+    private static SonarrCfGroupResource Group(string id, string name, bool isDefault) =>
+        new()
+        {
+            TrashId = id,
+            Name = name,
+            Default = isDefault ? "true" : "",
+            CustomFormats =
+            [
+                new CfGroupCustomFormat
+                {
+                    TrashId = "cf-required",
+                    Name = "Required",
+                    Required = true,
+                },
+                new CfGroupCustomFormat
+                {
+                    TrashId = "cf-default",
+                    Name = "On By Default",
+                    Default = true,
+                },
+                new CfGroupCustomFormat { TrashId = "cf-optional", Name = "Optional" },
+            ],
+            QualityProfiles = new CfGroupProfiles
+            {
+                Include = new Dictionary<string, string> { ["x"] = "qp-formats" },
+            },
+        };
+
+    [Test]
+    public void Used_custom_formats_have_the_scores_that_syncs_plan()
+    {
+        var config = ConfigWithCustomFormats();
+
+        var used = Read(config, SonarrV4).CustomFormats.Where(x => x.SkipReason is null).ToList();
+        var plan = Plan(config, SonarrV4);
+
+        used.Select(x => x.TrashId)
+            .Should()
+            .BeEquivalentTo(plan.CustomFormats.Select(x => x.Resource.TrashId));
+        used.SelectMany(x => x.UsedBy.Select(y => (y.Profile, x.TrashId, y.Score)))
+            .Should()
+            .BeEquivalentTo(
+                plan.QualityProfiles.SelectMany(x =>
+                    x.CfScores.Select(y => (x.Name, y.TrashId, (int?)y.Score))
+                )
+            );
+    }
+
+    [Test]
+    public void Custom_format_keeps_every_way_it_gets_into_a_profile()
+    {
+        var shared = Read(ConfigWithCustomFormats(), SonarrV4)
+            .CustomFormats.Single(x => x.TrashId == "cf-shared");
+
+        shared
+            .UsedBy.Should()
+            .BeEquivalentTo([
+                new CustomFormatUse(
+                    "Guide Formats",
+                    Score: 77,
+                    GuideScore: 20,
+                    [new IndividualSource(), new GuideProfileSource()]
+                ),
+                new CustomFormatUse(
+                    "Only Scored",
+                    Score: 10,
+                    GuideScore: 10,
+                    [new IndividualSource()]
+                ),
+            ]);
+    }
+
+    [Test]
+    public void Skipped_custom_formats_stay_with_their_reason()
+    {
+        var config = ConfigWithCustomFormats();
+
+        var formats = Read(config, SonarrV4).CustomFormats;
+
+        formats
+            .Where(x => x.SkipReason is not null)
+            .Select(x => (x.TrashId, x.Name, x.SkipReason))
+            .Should()
+            .Equal(
+                ("cf-unknown", null, ConfigurationSkipReason.CustomFormatNotInGuide),
+                ("cf-twin-1", "Twin Format", ConfigurationSkipReason.CustomFormatDuplicateName),
+                ("cf-twin-2", "twin format", ConfigurationSkipReason.CustomFormatDuplicateName)
+            );
+        formats.Single(x => x.TrashId == "cf-unscored").UsedBy.Should().BeEmpty();
+        Plan(config, SonarrV4)
+            .Outcomes.Should()
+            .Contain(new InvalidCustomFormatTrashIdOutcome("cf-unknown"));
+    }
+
+    [Test]
+    public void Groups_show_which_members_each_profile_gets()
+    {
+        var profiles = Read(ConfigWithCustomFormats(), SonarrV4).QualityProfiles;
+
+        GroupsOf("Guide Formats").Should().Equal(("Default Group", "cf-required,cf-default"));
+        GroupsOf("User Defined").Should().Equal(("Added Group", "cf-required,cf-optional"));
+
+        IEnumerable<(string, string)> GroupsOf(string profile) =>
+            profiles
+                .Single(x => x.Name == profile)
+                .Groups.Select(x =>
+                    (
+                        x.Name,
+                        string.Join(',', x.Members.Where(y => y.Included).Select(y => y.TrashId))
+                    )
+                );
+    }
+
+    [Test]
+    public void Profile_that_only_gets_scores_is_listed_without_settings()
+    {
+        var config = ConfigWithCustomFormats() with
+        {
+            QualityDefinition = new QualityDefinitionConfig { Type = "series" },
+        };
+
+        var profile = Read(config, SonarrV5).QualityProfiles[^1];
+
+        profile.Name.Should().Be("Only Scored");
+        profile.UpgradeAllowed.Value.Should().BeNull();
+        profile.QualitySizes.Should().BeNull();
+    }
+
+    [Test]
+    public void Naming_lists_every_setting_with_the_pattern_that_syncs_plan()
+    {
+        AddGuide(
+            "naming",
+            new SonarrMediaNamingResource
+            {
+                Series = new Dictionary<string, string> { ["default"] = "series" },
+                Episodes = new SonarrEpisodeNamingResource
+                {
+                    Standard = new Dictionary<string, string>
+                    {
+                        ["default"] = "standard",
+                        ["default:4"] = "standard-v4",
+                    },
+                },
+            }
+        );
+        var config = NewConfig.Sonarr() with
+        {
+            MediaManagement = new MediaManagementConfig
+            {
+                PropersAndRepacks = PropersAndRepacksMode.DoNotPrefer,
+            },
+            MediaNaming = new SonarrMediaNamingConfig
+            {
+                Series = "typo",
+                Episodes = new SonarrEpisodeNamingConfig { Rename = true, Standard = "default" },
+            },
+        };
+
+        var result = Read(config, service: null);
+        var planned = Plan(config, SonarrV4)
+            .MediaNaming.Should()
+            .BeOfType<PlannedSonarrMediaNaming>()
+            .Subject.Data;
+
+        result.PropersAndRepacks.Should().Be(PropersAndRepacksMode.DoNotPrefer);
+        result
+            .Naming.Should()
+            .Equal(
+                new EffectiveNamingToggle
+                {
+                    Setting = "RenameEpisodes",
+                    Value = planned.RenameEpisodes,
+                },
+                new EffectiveNamingFormat
+                {
+                    Setting = "StandardEpisodeFormat",
+                    Name = "default",
+                    Pattern = planned.StandardEpisodeFormat,
+                },
+                new EffectiveNamingFormat { Setting = "DailyEpisodeFormat" },
+                new EffectiveNamingFormat { Setting = "AnimeEpisodeFormat" },
+                new EffectiveNamingFormat
+                {
+                    Setting = "SeriesFolderFormat",
+                    Name = "typo",
+                    SkipReason = ConfigurationSkipReason.NamingFormatNotInGuide,
+                },
+                new EffectiveNamingFormat { Setting = "SeasonFolderFormat" }
+            );
+    }
+
     private EffectiveConfiguration Read(IServiceConfiguration config, DetectedService? service) =>
         Resolve<EffectiveConfigurationReader>().Read(config, service);
 
@@ -353,11 +634,15 @@ internal sealed class EffectiveConfigurationReaderTest : CoreIntegrationTestFixt
             }
         );
 
-    private void AddGuide<TResource>(string name, TResource resource)
+    private void AddGuide<TResource>(
+        string name,
+        TResource resource,
+        JsonSerializerOptions? options = null
+    )
         where TResource : class
     {
         var file = Fs.CurrentDirectory().SubDirectory("guide").File($"{name}.json");
-        Fs.AddJsonFile(file, resource, GlobalJsonSerializerSettings.Guide);
+        Fs.AddJsonFile(file, resource, options ?? GlobalJsonSerializerSettings.Guide);
         Guide.Files.Register<TResource>([file]);
     }
 }

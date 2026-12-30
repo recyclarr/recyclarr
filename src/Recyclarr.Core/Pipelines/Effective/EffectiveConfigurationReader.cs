@@ -38,7 +38,9 @@ public class EffectiveConfigurationReader(InstanceScopeFactory scopes)
             : [detected.Resolve<IQualitySizeSelector>()];
 
         var sizes = instance.Entry.Resolve<EffectiveQualitySizesReader>();
-        var profiles = instance.Entry.Resolve<EffectiveQualityProfileReader>();
+        var profileReader = instance.Entry.Resolve<EffectiveQualityProfileReader>();
+        var profiles = instance.Entry.Resolve<QualityProfileResolver>().Resolve();
+        var customFormats = instance.Entry.Resolve<EffectiveCustomFormatReader>().Read(profiles);
 
         return new EffectiveConfiguration
         {
@@ -47,13 +49,31 @@ public class EffectiveConfigurationReader(InstanceScopeFactory scopes)
                 : null,
             QualityProfiles =
             [
-                .. instance
-                    .Entry.Resolve<QualityProfileResolver>()
-                    .Resolve()
-                    .Select(x => profiles.Read(x, selectors)),
+                .. profiles
+                    .Concat(ProfilesOnlyScored(profiles, customFormats.Formats))
+                    .Select(x => profileReader.Read(x, selectors, customFormats.Groups)),
             ],
+            CustomFormats = customFormats.Formats,
+            DeleteOldCustomFormats = config.DeleteOldCustomFormats,
+            Naming = instance.Entry.ResolveKeyed<IEffectiveNamingReader>(config.ServiceType).Read(),
+            PropersAndRepacks = config.MediaManagement.PropersAndRepacks,
         };
     }
+
+    // Sync planning adds a profile that only `assign_scores_to` names the same way.
+    private static IEnumerable<ResolvedQualityProfile> ProfilesOnlyScored(
+        IReadOnlyList<ResolvedQualityProfile> configured,
+        IReadOnlyList<EffectiveCustomFormat> customFormats
+    ) =>
+        customFormats
+            .SelectMany(x => x.UsedBy)
+            .Select(x => x.Profile)
+            .Except(
+                configured.Select(x => x.Profile?.Name).OfType<string>(),
+                StringComparer.InvariantCultureIgnoreCase
+            )
+            .Select(PlannedQualityProfile.ScoresOnly)
+            .Select(x => new ResolvedQualityProfile(x.Config, x));
 
     /// <summary>
     /// Reads the values of every set of sizes that <see cref="Read"/> can refer to, whichever
