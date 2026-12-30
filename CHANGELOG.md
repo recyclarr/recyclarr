@@ -9,6 +9,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Web UI: Each instance has pages that show what a sync will use, with includes and guide defaults
+  applied: quality profiles, custom formats, quality sizes, and media management
+- API: Endpoints that return the configuration and quality sizes a sync will use for an instance
+- API: Requesting one instance also returns the Sonarr or Radarr version it runs
 - API: Endpoint that reports whether guides and templates have loaded, for scripts that call the
   server right after it starts
 
@@ -16,6 +20,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Server: The server and web UI start right away instead of waiting for guide downloads, so a slow
   or failed download no longer keeps them offline
+- Web UI: Clicking an instance opens its own page instead of a side panel. Its connection settings
+  are on the General page below it, and Delete is on the instance's page instead of its card
 
 ### Deprecated
 
@@ -31,6 +37,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Config: A custom format score set in an include no longer overrides the instance's score when one
   names the quality profile by `trash_id` and the other by `name`
 - Config: Listing a custom format group under `skip` now works when an include adds that group
+- Sync: When three quality profiles had the same name, the third still synced; now all of them are
+  skipped, as with two
+- API: Requests for an instance whose name contains a slash no longer report it as missing
 
 ## [9.3.0] - 2026-12-27
 
