@@ -114,6 +114,7 @@ internal static class CompositionRoot
         builder.RegisterType<ConfigFileNames>();
         builder.RegisterType<ApiInstanceCandidates>();
         builder.RegisterType<InstanceServiceCaller>();
+        builder.RegisterType<LiveVersionReader>();
 
         builder.RegisterInstance(TimeProvider.System);
         builder.RegisterType<DatabaseSyncJobStore>().As<ISyncJobStore>().SingleInstance();

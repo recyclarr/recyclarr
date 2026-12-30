@@ -16,6 +16,7 @@ using Recyclarr.Server.Api;
 using Recyclarr.Server.Features.Diagnostics.List;
 using Recyclarr.Server.Features.Instances;
 using Recyclarr.Server.Features.Instances.Create;
+using Recyclarr.Server.Features.Instances.Get;
 using Recyclarr.Server.Features.Instances.List;
 using Recyclarr.Server.Features.Instances.Test;
 using Recyclarr.Server.Features.Instances.TestSaved;
@@ -56,6 +57,8 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
     private static readonly Uri TestUnsaved = new("/api/v1/instances/test", UriKind.Relative);
 
     private readonly IServiceInformation _service = Substitute.For<IServiceInformation>();
+    private readonly IRadarrCapabilityFetcher _capabilities =
+        Substitute.For<IRadarrCapabilityFetcher>();
 
     // Shared by a test's server and a restarted one, so the restart reads what the first stored.
     private readonly ServerDatabase _database = ServerDatabase.InMemory();
@@ -71,18 +74,20 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
     public void ServiceAnswersAsRadarr()
     {
         _service.GetAppName(default).ReturnsForAnyArgs("Radarr");
-        _service.GetVersion(default).ReturnsForAnyArgs(new Version(6, 1));
+        ServiceRunsVersion(new Version(6, 1));
     }
 
     protected override void RegisterStubsAndMocks(ContainerBuilder builder)
     {
         builder.RegisterInstance(_service).As<IServiceInformation>();
 
-        var capabilities = Substitute.For<IRadarrCapabilityFetcher>();
-        capabilities
-            .GetCapabilities(default)
-            .ReturnsForAnyArgs(new RadarrCapabilities(new Version(6, 1)));
-        builder.RegisterInstance(capabilities).As<IRadarrCapabilityFetcher>();
+        builder.RegisterInstance(_capabilities).As<IRadarrCapabilityFetcher>();
+    }
+
+    private void ServiceRunsVersion(Version version)
+    {
+        _service.GetVersion(default).ReturnsForAnyArgs(version);
+        _capabilities.GetCapabilities(default).ReturnsForAnyArgs(new RadarrCapabilities(version));
     }
 
     private void AddYaml(string yaml) =>
@@ -117,6 +122,9 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
 
     private static async Task<IReadOnlyList<InstanceResponse>> List(HttpClient client) =>
         (await client.GetFromJsonAsync<ListInstancesResponse>(Instances, Json))!.Instances;
+
+    private static async Task<InstanceDetailResponse> Get(HttpClient client, string name) =>
+        (await client.GetFromJsonAsync<InstanceDetailResponse>(InstanceUri(name), Json))!;
 
     private static Uri InstanceUri(string name) =>
         new($"/api/v1/instances/{name}", UriKind.Relative);
@@ -312,6 +320,54 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
 
         found!.Name.Should().Be("movies");
         missing.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    public async Task Get_reports_the_version_the_service_runs_now_without_a_sync()
+    {
+        AddYaml(YamlInstances);
+        using var client = CreateClient();
+
+        var before = await Get(client, "movies");
+        ServiceRunsVersion(new Version(6, 2));
+        var upgraded = await Get(client, "movies");
+
+        before.ServiceVersion.Should().Be("6.1");
+        before.ServiceFailure.Should().BeNull();
+        before.LastSync.Should().BeNull();
+        upgraded.ServiceVersion.Should().Be("6.2");
+    }
+
+    [Test]
+    public async Task Get_names_the_failure_until_the_service_answers_again()
+    {
+        _service
+            .GetAppName(default)
+            .ThrowsAsyncForAnyArgs(await CreateApiException(HttpStatusCode.Unauthorized));
+        AddYaml(YamlInstances);
+        using var client = CreateClient();
+
+        var failed = await Get(client, "movies");
+        _service.GetAppName(default).ReturnsForAnyArgs("Radarr");
+        var recovered = await Get(client, "movies");
+
+        failed.ServiceVersion.Should().BeNull();
+        failed.ServiceFailure.Should().Be(InstanceFailureCategory.ServiceUnauthenticated);
+        recovered.ServiceVersion.Should().Be("6.1");
+        recovered.ServiceFailure.Should().BeNull();
+    }
+
+    [Test]
+    public async Task Get_has_neither_version_nor_failure_without_a_usable_definition()
+    {
+        AddYaml(YamlInstances);
+        using var client = CreateClient();
+
+        var leftOut = await Get(client, "broken");
+
+        leftOut.Status.Should().Be("leftOut");
+        leftOut.ServiceVersion.Should().BeNull();
+        leftOut.ServiceFailure.Should().BeNull();
     }
 
     [Test]

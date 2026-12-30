@@ -1252,7 +1252,7 @@
           "Instances"
         ],
         "summary": "Get an instance",
-        "description": "Returns one instance in the same shape as the instance list.",
+        "description": "Returns one instance as the instance list shows it, plus the version Sonarr or Radarr runs now. The server asks the service during the request, so the response can take up to 10 seconds; a service that does not answer never makes the request fail.",
         "operationId": "InstancesGet",
         "parameters": [
           {
@@ -1271,7 +1271,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InstanceResponse"
+                  "$ref": "#/components/schemas/InstanceDetailResponse"
                 }
               }
             }
@@ -3219,6 +3219,100 @@
             "type": "string"
           }
         }
+      },
+      "InstanceDetailResponse": {
+        "required": [
+          "name",
+          "service",
+          "source",
+          "enabled",
+          "status",
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "serviceVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The version Sonarr or Radarr reports now. Absent when `serviceFailure` says why it could not\nbe read."
+          },
+          "serviceFailure": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why the version could not be read; a service that does not answer within 10 seconds is\n`serviceUnavailable`.",
+                "$ref": "#/components/schemas/InstanceFailureCategory"
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "The instance name; unique across both sources, ignoring case."
+          },
+          "service": {
+            "$ref": "#/components/schemas/SupportedServices"
+          },
+          "source": {
+            "type": "string",
+            "description": "Where the configuration comes from: `yaml` (a YAML file on the server, read-only through\nthe API) or `api` (stored by the server; the instance write endpoints change it)."
+          },
+          "baseUrl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The base URL as written in the latest definition. Absent when the definition sets none."
+          },
+          "file": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The YAML file, relative to the config directory. Absent for API instances."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether syncs that name no instances include the instance (scheduled syncs, Sync all,\n`recyclarr sync` without instance names); a sync that names it runs it either way. The\nvalue of the version syncs use, or of the latest definition when the status is `leftOut`."
+          },
+          "status": {
+            "type": "string",
+            "description": "How the latest definition was judged: `valid` (syncs use it), `changeRejected` (it failed\na check, so syncs use the last version that passed), or `leftOut` (no version has passed,\nso syncs skip the instance)."
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemResponse"
+            },
+            "description": "Why the latest definition failed, with the problem codes of error responses; empty when the\nstatus is `valid`. `field` names the instance setting an error is about (`name`, `baseUrl`,\nor `apiKey`; more may be added)."
+          },
+          "activeSync": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The sync job that includes the instance while that job waits or runs, even after the\ninstance's own part finished; absent when no such job exists. With several, the oldest.",
+                "$ref": "#/components/schemas/ActiveSyncResponse"
+              }
+            ]
+          },
+          "lastSync": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The latest finished sync of the instance; absent when it has never synced.",
+                "$ref": "#/components/schemas/LastSyncResponse"
+              }
+            ]
+          }
+        },
+        "description": "One instance as the instance list shows it, plus what Sonarr or Radarr answered during this\nrequest. `serviceVersion` and `serviceFailure` are both absent when the status is `leftOut`,\nbecause there is no usable address to ask."
       },
       "InstanceDiagnosticData": {
         "required": [

@@ -12,7 +12,7 @@ internal sealed record ListInstancesResponse(IReadOnlyList<InstanceResponse> Ins
 /// <summary>
 /// One Sonarr or Radarr instance, from a YAML file or the API. The instance API key never appears.
 /// </summary>
-internal sealed record InstanceResponse
+internal record InstanceResponse
 {
     /// <summary>The instance name; unique across both sources, ignoring case.</summary>
     public required string Name { get; init; }

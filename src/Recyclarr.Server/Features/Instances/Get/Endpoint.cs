@@ -7,29 +7,28 @@ using Recyclarr.Server.Sync;
 
 namespace Recyclarr.Server.Features.Instances.Get;
 
-internal sealed record GetInstanceRequest
-{
-    /// <summary>The instance name; matching ignores case.</summary>
-    public string Name { get; init; } = "";
-}
-
 internal sealed class Endpoint(
     ResourceCoordinator resources,
     ISyncJobStore jobs,
-    ConfigFileNames fileNames
-) : Endpoint<GetInstanceRequest, InstanceResponse>
+    ConfigFileNames fileNames,
+    LiveVersionReader versions
+) : Endpoint<GetInstanceRequest, InstanceDetailResponse>
 {
     public override void Configure()
     {
         Get("/instances/{name}");
 
         Description(b =>
-            b.Produces<InstanceResponse>().ProducesProblems(404, 503).WithTags("Instances")
+            b.Produces<InstanceDetailResponse>().ProducesProblems(404, 503).WithTags("Instances")
         );
         Summary(s =>
         {
             s.Summary = "Get an instance";
-            s.Description = "Returns one instance in the same shape as the instance list.";
+            s.Description =
+                "Returns one instance as the instance list shows it, plus the version Sonarr or "
+                + "Radarr runs now. The server asks the service during the request, so the "
+                + "response can take up to 10 seconds; a service that does not answer never makes "
+                + "the request fail.";
             s.Responses[200] = "The instance.";
             s.Responses[404] = "No instance has this name.";
         });
@@ -44,7 +43,15 @@ internal sealed class Endpoint(
             return;
         }
 
+        var live = state.Active is { } active ? await versions.Read(active, ct) : null;
         var syncState = jobs.SyncStates().GetValueOrDefault(state.Name);
-        await Send.OkAsync(InstanceResponse.From(state, syncState, fileNames), ct);
+        await Send.OkAsync(
+            new InstanceDetailResponse(InstanceResponse.From(state, syncState, fileNames))
+            {
+                ServiceVersion = live?.Version?.ToString(),
+                ServiceFailure = live?.Failure,
+            },
+            ct
+        );
     }
 }
