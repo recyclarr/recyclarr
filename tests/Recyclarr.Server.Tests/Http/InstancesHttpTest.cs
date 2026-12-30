@@ -127,7 +127,7 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
         (await client.GetFromJsonAsync<InstanceDetailResponse>(InstanceUri(name), Json))!;
 
     private static Uri InstanceUri(string name) =>
-        new($"/api/v1/instances/{name}", UriKind.Relative);
+        new($"/api/v1/instances/{Uri.EscapeDataString(name)}", UriKind.Relative);
 
     private static Task<HttpResponseMessage> TestSaved(
         HttpClient client,
@@ -320,6 +320,26 @@ internal sealed class InstancesHttpTest : ServerHttpFixture
 
         found!.Name.Should().Be("movies");
         missing.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    [Arguments("100% 4K & más")]
+    [Arguments("movies/4k")]
+    public async Task Get_finds_an_instance_whose_name_needs_encoding_in_the_address(string name)
+    {
+        AddYaml(
+            $"""
+            radarr:
+              "{name}":
+                base_url: http://movies:7878
+                api_key: key
+            """
+        );
+        using var client = CreateClient();
+
+        var found = await Get(client, name);
+
+        found.Name.Should().Be(name);
     }
 
     [Test]

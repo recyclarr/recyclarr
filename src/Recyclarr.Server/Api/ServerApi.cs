@@ -48,6 +48,13 @@ internal static class ServerApi
     {
         public void UseServerApi()
         {
+            app.Use(
+                (context, next) =>
+                {
+                    DecodeSlashes(context.Request.RouteValues);
+                    return next(context);
+                }
+            );
             app.UseFastEndpoints(c =>
             {
                 // Prefix and version stay separate segments: the OpenAPI version filter matches
@@ -91,6 +98,24 @@ internal static class ServerApi
                     o.AddDocument(ApiVersions.DocumentName(version));
                 }
             });
+        }
+    }
+
+    /// <summary>
+    /// Restores <c>/</c> in the names an address holds, such as a YAML instance named
+    /// <c>movies/4k</c>. ASP.NET decodes every other character and leaves <c>%2F</c> as it is.
+    /// </summary>
+    /// <remarks>
+    /// A name that itself contains the text <c>%2F</c> cannot be told apart from one with a slash.
+    /// </remarks>
+    private static void DecodeSlashes(RouteValueDictionary values)
+    {
+        foreach (var (key, value) in values.ToList())
+        {
+            if (value is string text)
+            {
+                values[key] = text.Replace("%2F", "/", StringComparison.OrdinalIgnoreCase);
+            }
         }
     }
 
