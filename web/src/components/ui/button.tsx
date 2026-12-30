@@ -16,7 +16,9 @@ const buttonVariants = cva(
         ghost:
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/10 dark:hover:bg-destructive/15 dark:focus-visible:ring-destructive/40",
+          "bg-destructive-fill text-destructive-foreground hover:bg-destructive-fill/80",
+        "destructive-outline":
+          "border-destructive bg-background text-destructive-text hover:bg-destructive/10 dark:bg-input/30 dark:hover:bg-destructive/10",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
@@ -38,10 +40,11 @@ const buttonVariants = cva(
 
 /**
  * Use `default` for the main action of a screen or card; keep one per area. Use `outline` or
- * `secondary` for other actions, `ghost` for toolbar and navigation actions, `destructive` for
- * actions that delete data, and `link` for inline navigation. Icons go before the label. While an
- * action runs, disable the button and show a spinning `LoaderCircle` icon. Pick the
- * `size` by the button's job (UX rules, Control sizes).
+ * `secondary` for other actions, `ghost` for toolbar and navigation actions, and `link` for inline
+ * navigation. An action that deletes or discards data is `destructive` when it is the main action,
+ * as in the dialog that confirms it, and `destructive-outline` anywhere else. Icons go before the
+ * label. While an action runs, disable the button and show a spinning `LoaderCircle` icon. Pick
+ * the `size` by the button's job (UX rules, Control sizes).
  */
 function Button({
   className,

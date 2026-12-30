@@ -24,13 +24,15 @@ Every page and component works on phones, tablets, and desktops, from 360 pixels
   sign-in page goes without it.
 - A page starts with `PageHeader`. A gray label beside its title marks a mode that changes how to
   read the whole page, such as "Preview", never a status.
-- The header has buttons only for what users come to do to the whole page, such as "Add instance".
-  The main action comes last. An action on one section or item sits beside that section or item.
+- The header has buttons only for actions on the whole page, such as "Add instance", or on the item
+  the page is about, such as "Delete". The main action comes last and a destructive one first. An
+  action on one section or item sits beside that section or item.
 - What the user checks on every visit, such as counts, the next sync, or a sync's result, goes in
   the header's facts line ("4 instances · next sync 5:00 PM"). Leave out a fact that cannot load; an
   alert on the page says what did not load.
 - Save and Cancel sit at the end of their form, never in the page header. On a page they stay in
-  view while the user scrolls (`ConfigForm`).
+  view while the user scrolls (`ConfigForm`), and their bar holds no other button, since one there
+  would seem to act on the whole form.
 - Content sits on the page background, divided by section headings and space. A `Card` is only for:
   - One item the user acts on as a whole, such as an instance. Cards of one kind form a grid that
     starts at one column and adds columns as the screen widens. The status badge takes the top right
@@ -43,7 +45,8 @@ Every page and component works on phones, tablets, and desktops, from 360 pixels
   under a row, or in a dialog or side panel.
 - Each area has one `default` (sea green) button, for its main action; others use `outline`,
   `secondary`, or `ghost`, and in the page header always `outline`. A form with all its sections is
-  one area whose main action is Save, so a section's Add button is `outline`.
+  one area whose main action is Save, so a section's Add button is `outline`. Destructive actions
+  have their own two styles (Destructive actions).
 - The Settings page is one column. Each section has a one-word heading ("Appearance"); a section of
   settings adds one line that says how its changes apply. About, with the server's version and links
   to the documentation, GitHub, and Discord, is always last and has only its heading.
@@ -104,9 +107,10 @@ Every page and component works on phones, tablets, and desktops, from 360 pixels
 - A text link outside a sentence, such as "Manage instances", is a `TextLink`.
 - When each row of a list leads to another page, the whole row is the link (`ListRowLink`), in a
   side panel too. Never repeat a link or button such as "Go to profile" at the end of every row.
-- A row's own remove or delete is an icon at its end (`RemoveButton`), after its input. An action on
-  a whole table card, such as removing a group, is a labeled button in its heading row. Other cards
-  hold their actions in the footer.
+- A row's own remove or delete is an icon at its end (`RemoveButton`), after its input. A row that
+  opens the item's own page has none (Destructive actions). An action on a whole table card, such as
+  removing a group, is a labeled button in its heading row. Other cards hold their actions in the
+  footer.
 - A tooltip only names an icon button or repeats detail that shows elsewhere, since touch screens do
   not show it.
 
@@ -263,6 +267,9 @@ Pages that edit an instance's configuration also follow these rules:
   is the page. Without items, a section under a heading reads "None".
 - "Remove" takes an item out of the place that shows it; "Delete" removes the item itself.
 - An instance from a YAML file uses the same pages as plain text, without edit controls. The header
+- Text about a change says whether it is in Recyclarr or in Sonarr or Radarr, by name, never "your
+  config". Delete changes only Recyclarr. A setting that makes syncs delete something in Sonarr or
+  Radarr names that service beside it.
   names the file.
 - A configured item that syncs skip stays in its list, with the reason after its name (`SkipBadge`).
 - A page opens even when Recyclarr cannot connect to Sonarr or Radarr. Only a value that depends on
@@ -303,12 +310,19 @@ Pages that edit an instance's configuration also follow these rules:
 
 ## Destructive actions
 
+- Delete is in one place. An item with its own page is deleted only there, from the page's header
+  (`DeleteButton`), where the user sees what goes; an instance's is its main page. An item without a
+  page is deleted from its row.
 - An action that removes data or cannot be undone, such as Delete, asks for confirmation first
-  (`DeleteDialog`). The title is the action and the kind of item, "Delete instance?", and the
-  `destructive` confirm button repeats it. The text names the item in quotes and says what happens:
-  '"radarr-4k" will be removed from your config.'
+  (`DeleteDialog`). The title says what kind of item goes and from where, "Delete instance from
+  Recyclarr?", and the confirm button repeats the action and the kind. The text names the item in
+  quotes and says what happens to it in Recyclarr, then in Sonarr or Radarr: '"HD Bluray + WEB" will
+  be deleted from Recyclarr. It stays in Radarr.'
+- Its button is solid red (`destructive`) only where it is the main action, which is the dialog that
+  confirms it. Anywhere else it has a red outline and red text (`destructive-outline`). The icon at
+  the end of a row stays gray, since red on every row would draw the eye from the content.
 - Removing something from a form that is not saved yet asks only when values the user entered go
-  with it, and the dialog names them.
+  with it, and the dialog names them. Its button is a gray `outline`, since Cancel brings it back.
 
 ## Errors
 

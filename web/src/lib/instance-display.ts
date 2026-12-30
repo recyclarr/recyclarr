@@ -20,6 +20,10 @@ export const serviceLabel = (
 ) =>
   version ? `${SERVICE_NAMES[service]} v${version}` : SERVICE_NAMES[service]
 
+/** What deleting an instance does, as the `result` of a `DeleteDialog`. */
+export const deleteInstanceResult = (service: SupportedServices) =>
+  `and its settings will be deleted from Recyclarr. ${SERVICE_NAMES[service]} itself does not change.`
+
 /** A sentence for each way a call to Sonarr or Radarr can fail. */
 export const FAILURE_REASONS: Record<InstanceFailureCategory, string> = {
   serviceUnavailable: "The server could not be reached.",

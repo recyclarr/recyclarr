@@ -41,6 +41,7 @@ import {
 
 import { useSyncReports } from "@/hooks/use-sync-reports"
 import {
+  deleteInstanceResult,
   errorMessage,
   instanceStatus,
   isNotSyncing,
@@ -253,7 +254,7 @@ export function InstancesPage(props: {
   const { list, isBusy } = sync
   const diagnostics = useDiagnosticsList()
   const [adding, setAdding] = useState(false)
-  const [deleteName, setDeleteName] = useState("")
+  const [deleting, setDeleting] = useState<InstanceResponse>()
   const [deleteOpen, setDeleteOpen] = useState(false)
 
   const instances = list.data?.instances ?? []
@@ -295,7 +296,7 @@ export function InstancesPage(props: {
   function deleted(name: string) {
     refresh()
     setDeleteOpen(false)
-    toast.success(`${name}: deleted`)
+    toast.success(`${name}: deleted from Recyclarr`)
   }
 
   const editedName =
@@ -368,7 +369,7 @@ export function InstancesPage(props: {
                   onSync={() => sync.start([i.name])}
                   onOpen={() => props.onOpenInstanceChange(i.name)}
                   onDelete={() => {
-                    setDeleteName(i.name)
+                    setDeleting(i)
                     setDeleteOpen(true)
                   }}
                 />
@@ -387,15 +388,17 @@ export function InstancesPage(props: {
           .filter((n) => n !== editedName)}
         onSaved={saved}
       />
-      <DeleteDialog
-        kind="instance"
-        name={deleteName}
-        result="will be removed from your config."
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        remove={() => instancesDelete(deleteName)}
-        onDeleted={() => deleted(deleteName)}
-      />
+      {deleting && (
+        <DeleteDialog
+          kind="instance"
+          name={deleting.name}
+          result={deleteInstanceResult(deleting.service)}
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          remove={() => instancesDelete(deleting.name)}
+          onDeleted={() => deleted(deleting.name)}
+        />
+      )}
     </div>
   )
 }

@@ -25,9 +25,10 @@ const meta = preview.meta({
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete instance?</AlertDialogTitle>
+          <AlertDialogTitle>Delete instance from Recyclarr?</AlertDialogTitle>
           <AlertDialogDescription>
-            &quot;radarr-4k&quot; will be removed from your config.
+            &quot;radarr-4k&quot; and its settings will be deleted from
+            Recyclarr. Radarr itself does not change.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

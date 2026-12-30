@@ -35,6 +35,8 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
+  --color-destructive-fill: var(--destructive-fill);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive: var(--destructive);
   --color-warning: var(--warning);
   --color-success-text: var(--success-text);
@@ -82,6 +84,9 @@
   --accent-foreground: oklch(0.2 0.02 250);
   /* Dark enough for WCAG AA contrast as text on white and on its own tint */
   --destructive: oklch(0.5 0.2 27);
+  /* The solid button, under white text in both themes */
+  --destructive-fill: var(--destructive);
+  --destructive-foreground: oklch(0.99 0 0);
   /* Amber for states that need a look but still work, such as a partial sync */
   --warning: oklch(0.55 0.13 60);
   /* Status text on a 10% tint of its own color, also over a hovered row (muted). Green and amber
@@ -140,6 +145,8 @@
   --accent: oklch(0.3 0.04 165);
   --accent-foreground: oklch(0.96 0.005 240);
   --destructive: oklch(0.704 0.191 22.216);
+  /* Deeper than its base color, which looks pink as a large fill */
+  --destructive-fill: oklch(0.54 0.2 27);
   --warning: oklch(0.8 0.14 75);
   --success-text: var(--primary);
   --warning-text: var(--warning);

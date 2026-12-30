@@ -1,5 +1,9 @@
-import type { InstanceResponse } from "@/api/generated/recyclarr"
+import {
+  instancesDelete,
+  type InstanceResponse,
+} from "@/api/generated/recyclarr"
 import { PageContent, type ConfigData } from "@/components/config-page"
+import { DeleteButton } from "@/components/delete-button"
 import { InstanceDisabledBadge } from "@/components/instance-disabled-badge"
 import { InstanceStatusBadge } from "@/components/instance-status-badge"
 import { YAML_LABEL } from "@/components/label-tag"
@@ -11,6 +15,7 @@ import { SyncLabel } from "@/components/sync-label"
 import { Button } from "@/components/ui/button"
 import type { LiveInstance } from "@/lib/config-instance"
 import {
+  deleteInstanceResult,
   instanceStatus,
   isNotSyncing,
   serviceLabel,
@@ -128,7 +133,8 @@ function Loaded(props: { view: InstanceView; syncing: boolean }) {
  * One instance: whether it syncs, when it last did, and what each part of its configuration holds,
  * with a row that opens each part. Errors in its configuration show at the top; an instance that
  * syncs skip because of them has only its General page. Sync now works for a disabled instance
- * too, since it names the instance.
+ * too, since it names the instance. Only an instance added in the web UI can be deleted; a YAML
+ * instance goes when the user removes it from its file.
  */
 export function InstancePage(props: {
   name: string
@@ -136,6 +142,7 @@ export function InstancePage(props: {
   /** Whether a sync that includes the instance waits or runs. */
   syncing: boolean
   onSync: () => void
+  onDeleted: () => void
 }) {
   const { data, syncing } = props
   const view = data.state === "ready" ? data.value : undefined
@@ -153,12 +160,23 @@ export function InstancePage(props: {
               : []
         }
         actions={
-          <Button
-            disabled={syncing || !view || isNotSyncing(view.instance)}
-            onClick={props.onSync}
-          >
-            <SyncLabel syncing={syncing} idle="Sync now" />
-          </Button>
+          <>
+            {view?.instance.source === "api" && (
+              <DeleteButton
+                kind="instance"
+                name={props.name}
+                result={deleteInstanceResult(view.instance.service)}
+                remove={() => instancesDelete(props.name)}
+                onDeleted={props.onDeleted}
+              />
+            )}
+            <Button
+              disabled={syncing || !view || isNotSyncing(view.instance)}
+              onClick={props.onSync}
+            >
+              <SyncLabel syncing={syncing} idle="Sync now" />
+            </Button>
+          </>
         }
       />
       <PageContent subject={props.name} data={data}>

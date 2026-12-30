@@ -1,5 +1,6 @@
 import { expect, fn, userEvent, waitFor, within } from "storybook/test"
 
+import { deleteInstanceResult } from "@/lib/instance-display"
 import { body, shown, type PlayContext } from "@/lib/story-queries"
 
 import preview from "../../.storybook/preview"
@@ -16,7 +17,7 @@ const meta = preview.meta({
   args: {
     kind: "instance",
     name: "radarr-4k",
-    result: "will be removed from your config.",
+    result: deleteInstanceResult("radarr"),
     open: true,
     onOpenChange: fn(),
     remove: fn(async () => undefined),
@@ -40,10 +41,12 @@ export const Default = meta.story({
   play: async (context) => {
     const dialog = await dialogOf(context)
     await expect(
-      dialog.getByRole("heading", { name: "Delete instance?" })
+      dialog.getByRole("heading", { name: "Delete instance from Recyclarr?" })
     ).toBeVisible()
     await expect(
-      dialog.getByText('"radarr-4k" will be removed from your config.')
+      dialog.getByText(
+        '"radarr-4k" and its settings will be deleted from Recyclarr. Radarr itself does not change.'
+      )
     ).toBeVisible()
   },
 })

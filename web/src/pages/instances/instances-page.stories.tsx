@@ -1301,7 +1301,7 @@ export const Deleted = meta.story({
     await userEvent.click(
       dialog.getByRole("button", { name: "Delete instance" })
     )
-    await expectToast(context, "radarr-4k: deleted")
+    await expectToast(context, "radarr-4k: deleted from Recyclarr")
     await waitFor(() =>
       expect(
         page(context).queryByText("radarr-4k", {
