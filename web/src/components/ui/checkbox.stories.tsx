@@ -32,3 +32,17 @@ export const Unchecked = meta.story({
 })
 
 export const Disabled = meta.story({ args: { disabled: true } })
+
+/** A choice the user can read but not make, such as a setting that comes from a YAML file. */
+export const ReadOnly = meta.story({
+  args: { defaultChecked: true, readOnly: true },
+  play: async ({ canvas, userEvent }) => {
+    const checkbox = canvas.getByRole("checkbox", { name: "Enabled" })
+    await expect(checkbox).toHaveAttribute("aria-readonly", "true")
+    await userEvent.click(canvas.getByText("Enabled"))
+    await userEvent.type(checkbox, " ")
+    await expect(checkbox).toBeChecked()
+  },
+})
+
+export const ReadOnlyUnchecked = meta.story({ args: { readOnly: true } })

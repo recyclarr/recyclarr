@@ -7,6 +7,7 @@ import type {
   SupportedServices,
 } from "@/api/generated/recyclarr"
 import { MessageAlert } from "@/components/message-alert"
+import { ReadOnlyField } from "@/components/read-only-field"
 import { Button } from "@/components/ui/button"
 import { ButtonPair } from "@/components/ui/button-pair"
 import {
@@ -162,7 +163,7 @@ function InstanceForm({ instance, takenNames, onSaved }: InstanceFormProps) {
 }
 
 /**
- * The read-only details of a YAML instance, as plain text: only its YAML file can change it. No
+ * The read-only details of a YAML instance, in locked fields: only its YAML file can change it. No
  * API key row, because responses never say whether a key is set. No connection test: it exists to
  * check unsaved API instance settings, and a YAML instance's last sync already shows its health.
  */
@@ -179,20 +180,15 @@ function InstanceDetails({ instance }: { instance: InstanceResponse }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4">
         <MessageAlert {...instanceProblemAlert(instance)} />
-        <dl className="flex flex-col divide-y text-sm">
+        <div className="flex flex-col gap-4">
           {rows.map(([label, value]) => (
-            <div key={label} className="flex justify-between gap-4 py-2">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd className="text-right wrap-anywhere">
-                {value ?? (
-                  <span className="text-muted-foreground italic">
-                    Not set in the file
-                  </span>
-                )}
-              </dd>
-            </div>
+            <ReadOnlyField
+              key={label}
+              label={label}
+              value={value ?? "Not set in the file"}
+            />
           ))}
-        </dl>
+        </div>
       </div>
       <SheetFooter className="flex-row justify-end">
         <SheetClose asChild>

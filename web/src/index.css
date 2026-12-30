@@ -14,6 +14,8 @@
   --color-*: initial;
   --color-black: #000;
   --color-white: #fff;
+  /* The one width inside a page's own: fields, what belongs to them, and tables of settings */
+  --container-form: 42rem;
 }
 
 @theme inline {

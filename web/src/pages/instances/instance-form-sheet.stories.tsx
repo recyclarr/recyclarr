@@ -139,7 +139,7 @@ const expectNoDescription = ({ canvasElement }: PlayContext) =>
   ).not.toHaveAccessibleDescription()
 
 /** The empty add form under its title alone; a new instance starts enabled. */
-export const Default = meta.story({
+export const Add = meta.story({
   play: async (context) => {
     const panel = await panelOf(context)
     await expectNoDescription(context)
@@ -258,7 +258,10 @@ export const Edit = meta.story({
       "http://radarr-4k:7878"
     )
     await expect(panel.getByLabelText("API key")).toHaveValue("")
-    await expect(panel.getByLabelText("Service")).toBeDisabled()
+    await expect(panel.getByLabelText("Service")).toHaveAttribute(
+      "aria-readonly",
+      "true"
+    )
     await expect(panel.getByRole("checkbox", { name: "Enabled" })).toBeChecked()
   },
 })
@@ -308,12 +311,14 @@ export const View = meta.story({
   args: viewing(SONARR_MAIN),
   play: async (context) => {
     const panel = await panelOf(context)
-    await expect(panel.getByText("recyclarr.yml")).toBeVisible()
-    await expect(panel.getByText("http://sonarr:8989")).toBeVisible()
-    await expect(panel.getByText("Enabled").closest("div")).toHaveTextContent(
-      "Yes"
+    await expect(panel.getByLabelText("File")).toHaveValue("recyclarr.yml")
+    await expect(panel.getByLabelText("Base URL")).toHaveValue(
+      "http://sonarr:8989"
     )
-    await expect(panel.queryByRole("textbox")).toBeNull()
+    await expect(panel.getByLabelText("Enabled")).toHaveValue("Yes")
+    for (const field of panel.getAllByRole("textbox")) {
+      await expect(field).toHaveAttribute("readonly")
+    }
     await expect(panel.queryByRole("button", { name: "Save" })).toBeNull()
     await expect(
       panel.queryByRole("button", { name: "Test connection" })
@@ -328,7 +333,9 @@ export const InvalidYaml = meta.story({
     const panel = await panelOf(context)
     await expect(panel.getByText("Not syncing until fixed.")).toBeVisible()
     await expect(panel.getByText("api_key must be set")).toBeVisible()
-    await expect(panel.getByText("Not set in the file")).toBeVisible()
+    await expect(panel.getByLabelText("Base URL")).toHaveValue(
+      "Not set in the file"
+    )
   },
 })
 

@@ -27,6 +27,20 @@ import {
 
 const meta = preview.meta({ component: ProfilePage, ...PROFILE_PAGE })
 
+/** The dialog says what goes with the profile. */
+export const DeleteConfirmation = meta.story({
+  args: { data: changed(HD_VIEW, { scores: { scene: "-200", lq: "-600" } }) },
+  play: async () => {
+    await userEvent.click(await button("Delete"))
+    const dialog = within(await shown(screen.findByRole("alertdialog")))
+    await expect(
+      dialog.getByText(
+        '"HD Bluray + WEB" will be deleted from Recyclarr, with 2 custom scores. It stays in Radarr.'
+      )
+    ).toBeVisible()
+  },
+})
+
 /** The user's list replaces the guide's, and one reset gives it back. */
 export const QualitiesChanged = meta.story({
   args: {
@@ -140,7 +154,7 @@ export const AddGroups = meta.story({
     const panel = within(await shown(screen.findByRole("dialog")))
     await expect(
       panel.getByRole("checkbox", { name: UNWANTED.name })
-    ).toBeDisabled()
+    ).toHaveAttribute("aria-readonly", "true")
     await expect(
       within(
         panel.getByRole("list", { name: "More from the guide" })
@@ -153,7 +167,9 @@ export const AddGroups = meta.story({
 export const SizesNotManaged = meta.story({
   args: { part: "sizes", data: ready({ ...HD_VIEW, sizes: undefined }) },
   play: async () => {
-    await expect(await screen.findByText("Not managed")).toBeVisible()
+    await expect(await screen.findByLabelText("Sizes")).toHaveValue(
+      "Not managed"
+    )
     await expect(screen.queryByRole("table")).toBeNull()
   },
 })

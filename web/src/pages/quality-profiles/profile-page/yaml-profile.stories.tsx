@@ -9,7 +9,7 @@ import { ProfilePage } from "../profile-page"
 import { CUSTOMIZED_GROUPS, HD_VIEW, WEB_VIEW } from "../sample-profiles"
 import { changed, PROFILE_PAGE } from "./story-setup"
 
-// General and Upgrades are left out: like Custom Formats, they show each setting as plain text
+// General and Upgrades are left out: like Custom Formats, they show the same fields locked
 const meta = preview.meta({
   component: ProfilePage,
   ...PROFILE_PAGE,
@@ -25,7 +25,7 @@ export const Qualities = meta.story({
   },
 })
 
-/** Plain text: a group lists what is on, and what the file turns off although the guide has it on. */
+/** The same tables as for editing, locked: no reset, no buttons, and the guide's value stays. */
 export const CustomFormats = meta.story({
   args: {
     part: "formats",
@@ -39,13 +39,19 @@ export const CustomFormats = meta.story({
   play: async () => {
     await expect(await screen.findByText("recyclarr.yml")).toBeVisible()
     const group = within(screen.getByRole("table", { name: UNWANTED.name }))
-    await expect(group.getByText("Scene")).toBeVisible()
-    await expect(group.getByText("Extras")).toBeVisible()
-    await expect(group.queryByText("Retags")).toBeNull()
-    await expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull()
-    await expect(screen.queryByRole("textbox")).toBeNull()
-    await expect(screen.queryByRole("checkbox")).toBeNull()
-    await expect(screen.queryByRole("button", { name: "Save" })).toBeNull()
+    await expect(group.getByRole("checkbox", { name: "Scene" })).toBeChecked()
+    await expect(
+      group.getByRole("checkbox", { name: "Extras" })
+    ).not.toBeChecked()
+    for (const checkbox of screen.getAllByRole("checkbox")) {
+      await expect(checkbox).toHaveAttribute("aria-readonly", "true")
+    }
+    for (const field of screen.getAllByRole("textbox")) {
+      await expect(field).toHaveAttribute("readonly")
+    }
+    for (const name of [/^Remove/, /^Reset/, /^Add/, "Save", "Delete"]) {
+      await expect(screen.queryByRole("button", { name })).toBeNull()
+    }
   },
 })
 
@@ -60,7 +66,7 @@ export const QualitySizes = meta.story({
     }),
   },
   play: async () => {
-    await expect(await screen.findByText("This profile")).toBeVisible()
+    await expect(await screen.findByText("Set by this profile.")).toBeVisible()
     await expect(screen.getByText("Default: 5")).toBeVisible()
   },
 })

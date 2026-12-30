@@ -23,7 +23,7 @@ const meta = preview.meta({
 
 export const Default = meta.story({
   play: async () => {
-    await expect(await screen.findByText("movie")).toBeVisible()
+    await expect(await screen.findByDisplayValue("movie")).toBeVisible()
     await expect(
       screen.getByRole("cell", { name: "Bluray-1080p" })
     ).toBeVisible()
@@ -34,7 +34,7 @@ export const Default = meta.story({
 export const Changed = meta.story({
   args: { data: ready({ byDefault: MOVIE_SIZES_CHANGED }) },
   play: async () => {
-    await expect(await screen.findByText("movie")).toBeVisible()
+    await expect(await screen.findByDisplayValue("movie")).toBeVisible()
     await expect(screen.getByText("Default: 12.5")).toBeVisible()
   },
 })
@@ -49,9 +49,9 @@ export const NotInGuide = meta.story({
 })
 
 /** An instance from the web UI, whose configuration cannot be edited yet, with nothing set. */
-export const ApiUnset = meta.story({
+export const NothingConfigured = meta.story({
   args: { instance: readOnly(RADARR), data: ready({}) },
   play: async () => {
-    await expect(await screen.findByText("Not managed")).toBeVisible()
+    await expect(await screen.findByDisplayValue("Not managed")).toBeVisible()
   },
 })

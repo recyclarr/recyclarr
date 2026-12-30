@@ -1,7 +1,6 @@
 import { useId, type ReactNode } from "react"
 
 import { DefaultValue, ResetToDefault } from "@/components/reset-to-default"
-import { SettingText } from "@/components/setting-text"
 import { Label } from "@/components/ui/label"
 import { NumberInput } from "@/components/ui/number-input"
 import {
@@ -46,46 +45,48 @@ type ControlProps = {
 }
 
 /**
- * One setting: its label, the control with its reset, and its hint and error. A changed one names the
- * guide's value beside the label. Without `children`, for a YAML instance, `text` shows.
+ * One setting: its label, the control, and its hint and error. A changed one has the guide's value and
+ * the reset beside its label. A `readOnly` one has no reset; its control locks itself.
  */
 export function SettingField(props: {
   label: string
-  text: string
+  readOnly: boolean
   hint?: string
   error?: string
   /** Absent when the guide has no value; `changed` says the user replaced its `value`. */
   guideReset?: { value: string; changed: boolean; onReset: () => void }
-  children?: (control: ControlProps) => ReactNode
+  children: (control: ControlProps) => ReactNode
 }) {
   const id = useId()
   const { label, hint, error, guideReset, children } = props
-  if (!children) return <SettingText label={label} value={props.text} />
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`]
     .filter(Boolean)
     .join(" ")
   return (
-    <div className="flex max-w-md flex-col gap-2">
-      <div className="flex flex-wrap items-baseline gap-x-3">
+    <div className="flex flex-col gap-2">
+      <div className="flex min-h-4 flex-wrap items-center gap-x-3 gap-y-2">
         <Label htmlFor={id}>{label}</Label>
-        {guideReset?.changed && <DefaultValue value={guideReset.value} />}
-      </div>
-      <div className="flex items-center gap-1">
-        {children({
-          id,
-          "aria-invalid": error ? true : undefined,
-          "aria-describedby": describedBy || undefined,
-        })}
-        {guideReset && (
-          <ResetToDefault
-            size="default"
-            subject={label.toLowerCase()}
-            value={guideReset.value}
-            hidden={!guideReset.changed}
-            onReset={guideReset.onReset}
-          />
+        {guideReset?.changed && (
+          <span className="flex items-center gap-1">
+            <DefaultValue value={guideReset.value} />
+            {!props.readOnly && (
+              // Taller than the line it sits on, which must not grow when the icon appears
+              <span className="-my-2 any-pointer-coarse:-my-3.5">
+                <ResetToDefault
+                  subject={label.toLowerCase()}
+                  value={guideReset.value}
+                  onReset={guideReset.onReset}
+                />
+              </span>
+            )}
+          </span>
         )}
       </div>
+      {children({
+        id,
+        "aria-invalid": error ? true : undefined,
+        "aria-describedby": describedBy || undefined,
+      })}
       {hint && (
         <p id={`${id}-hint`} className="text-sm text-muted-foreground">
           {hint}
@@ -117,8 +118,8 @@ export function NumberSetting(props: {
   return (
     <SettingField
       label={props.label}
+      readOnly={readOnly}
       hint={props.hint}
-      text={own ?? guide ?? NOT_MANAGED}
       error={form.errorOf(field)}
       guideReset={
         guide === undefined
@@ -130,20 +131,19 @@ export function NumberSetting(props: {
             }
       }
     >
-      {readOnly
-        ? undefined
-        : (control) => (
-            <NumberInput
-              {...control}
-              className="tabular-nums sm:w-40"
-              placeholder={NOT_MANAGED}
-              value={own ?? guide ?? ""}
-              onChange={change}
-              onBlur={() => {
-                if (own?.trim() === "") change()
-              }}
-            />
-          )}
+      {(control) => (
+        <NumberInput
+          {...control}
+          readOnly={readOnly}
+          className="tabular-nums"
+          placeholder={NOT_MANAGED}
+          value={own ?? guide ?? ""}
+          onChange={change}
+          onBlur={() => {
+            if (own?.trim() === "") change()
+          }}
+        />
+      )}
     </SettingField>
   )
 }
@@ -174,7 +174,7 @@ export function ChoiceSetting(props: {
   return (
     <SettingField
       label={props.label}
-      text={nameOf(value)}
+      readOnly={editor.readOnly}
       error={editor.form.errorOf(props.field)}
       guideReset={
         guide === undefined
@@ -186,32 +186,29 @@ export function ChoiceSetting(props: {
             }
       }
     >
-      {editor.readOnly
-        ? undefined
-        : (control) => (
-            <Select
-              value={value ?? UNSET}
-              onValueChange={(next) =>
-                onChange(
-                  next === UNSET || next === inherited ? undefined : next
-                )
-              }
-            >
-              <SelectTrigger {...control} className="w-full sm:w-64">
-                <SelectValue>{nameOf(value)}</SelectValue>
-              </SelectTrigger>
-              <SelectContent position="popper">
-                {inherited === undefined && (
-                  <SelectItem value={UNSET}>{unset}</SelectItem>
-                )}
-                {choices.map((c) => (
-                  <SelectItem key={c.value} value={c.value}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
+      {(control) => (
+        <Select
+          readOnly={editor.readOnly}
+          value={value ?? UNSET}
+          onValueChange={(next) =>
+            onChange(next === UNSET || next === inherited ? undefined : next)
+          }
+        >
+          <SelectTrigger {...control} className="w-full">
+            <SelectValue>{nameOf(value)}</SelectValue>
+          </SelectTrigger>
+          <SelectContent position="popper">
+            {inherited === undefined && (
+              <SelectItem value={UNSET}>{unset}</SelectItem>
+            )}
+            {choices.map((c) => (
+              <SelectItem key={c.value} value={c.value}>
+                {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
     </SettingField>
   )
 }

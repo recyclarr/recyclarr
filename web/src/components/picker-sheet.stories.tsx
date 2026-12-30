@@ -62,7 +62,7 @@ export const CustomFormats = meta.story({
     const picker = await panel()
     await expect(
       picker.getByRole("checkbox", { name: "x265 (HD)" })
-    ).toBeDisabled()
+    ).toHaveAttribute("aria-readonly", "true")
     await userEvent.click(picker.getByRole("checkbox", { name: "IMAX" }))
     await expect(picker.getByRole("status")).toHaveTextContent("1 selected")
   },
@@ -107,9 +107,9 @@ export const Groups = meta.story({
     )
     const [first, last] = here.getAllByRole("checkbox")
     await expect(first).toHaveAccessibleName(ANIME_STREAMING.name)
-    await expect(first).toBeEnabled()
+    await expect(first).not.toHaveAttribute("aria-readonly")
     await expect(last).toHaveAccessibleName(UNWANTED.name)
-    await expect(last).toBeDisabled()
+    await expect(last).toHaveAttribute("aria-readonly", "true")
     await expect(
       picker.getByRole("list", { name: "More from the guide" })
     ).toHaveTextContent("Suggested by guide")

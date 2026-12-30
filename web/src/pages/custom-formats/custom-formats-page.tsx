@@ -1,6 +1,5 @@
 import { Fragment, useId, useState } from "react"
 import { Plus } from "lucide-react"
-import { toast } from "sonner"
 
 import { ConfigForm } from "@/components/config-form"
 import {
@@ -31,6 +30,7 @@ import {
   type SaveProblem,
 } from "@/hooks/use-config-form"
 import { usePanel } from "@/hooks/use-panel"
+import { configChangedToast } from "@/lib/config-toast"
 import { SERVICE_NAMES } from "@/lib/instance-display"
 
 import {
@@ -163,32 +163,25 @@ function Formats(props: {
 }
 
 function DeleteOld(props: { form: Form; service: string; readOnly: boolean }) {
-  const { form, readOnly } = props
+  const { form } = props
   const id = useId()
-  const label = "Delete old custom formats"
   return (
-    <div className="flex flex-col gap-2 text-sm">
-      {readOnly ? (
-        <p>
-          <span className="font-medium">{label}</span>:{" "}
-          {form.value.deleteOld ? "Yes" : "No"}
-        </p>
-      ) : (
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id={id}
-            checked={form.value.deleteOld}
-            onCheckedChange={(checked) =>
-              form.change(
-                { ...form.value, deleteOld: checked === true },
-                "deleteOld"
-              )
-            }
-            aria-describedby={`${id}-hint`}
-          />
-          <Label htmlFor={id}>{label}</Label>
-        </div>
-      )}
+    <div className="flex max-w-form flex-col gap-2 text-sm">
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id={id}
+          readOnly={props.readOnly}
+          checked={form.value.deleteOld}
+          onCheckedChange={(checked) =>
+            form.change(
+              { ...form.value, deleteOld: checked === true },
+              "deleteOld"
+            )
+          }
+          aria-describedby={`${id}-hint`}
+        />
+        <Label htmlFor={id}>Delete old custom formats</Label>
+      </div>
       <p id={`${id}-hint`} className="text-muted-foreground">
         Deletes the ones Recyclarr added to {props.service} but no longer syncs.
       </p>
@@ -216,7 +209,7 @@ function FormatPanel(props: {
         onRemove && (
           <Button
             type="button"
-            variant="destructive"
+            variant="outline"
             className="self-start"
             onClick={onRemove}
           >
@@ -266,7 +259,7 @@ function Editor(
   const form = useConfigForm({
     saved: view.config,
     onSave: props.onSave,
-    onSaved: () => toast.success(`${instance.name}: ${TITLE} saved`),
+    onSaved: () => configChangedToast(instance, `${TITLE} saved`),
   })
   const panel = usePanel<UsedFormat>()
   const config = form.value

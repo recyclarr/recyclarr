@@ -64,9 +64,9 @@ const meta = preview.meta({
   args: { instance: fromYaml(RADARR), data: ready(RADARR_VIEW) },
 })
 
-export const Default = meta.story({
+export const Radarr = meta.story({
   play: async () => {
-    await expect(await screen.findByText("plex-imdb")).toBeVisible()
+    await expect(await screen.findByDisplayValue("plex-imdb")).toBeVisible()
     await expect(
       screen.getByText("{Movie CleanTitle} ({Release Year})")
     ).toBeVisible()
@@ -78,7 +78,7 @@ export const Sonarr = meta.story({
   args: { instance: fromYaml(SONARR_V5), data: ready(SONARR_VIEW) },
   play: async () => {
     await expect(await screen.findByText("Season folder format")).toBeVisible()
-    await expect(screen.getAllByText("Not managed")).toHaveLength(2)
+    await expect(screen.getAllByDisplayValue("Not managed")).toHaveLength(2)
   },
 })
 
@@ -104,7 +104,7 @@ export const NotInGuide = meta.story({
 })
 
 /** An instance from the web UI, whose configuration cannot be edited yet, with nothing set. */
-export const ApiUnset = meta.story({
+export const NothingConfigured = meta.story({
   args: {
     instance: readOnly(RADARR),
     data: ready({
@@ -113,6 +113,8 @@ export const ApiUnset = meta.story({
     }),
   },
   play: async () => {
-    await expect(await screen.findAllByText("Not managed")).toHaveLength(4)
+    await expect(
+      await screen.findAllByDisplayValue("Not managed")
+    ).toHaveLength(4)
   },
 })

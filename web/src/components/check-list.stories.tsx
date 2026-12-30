@@ -40,7 +40,7 @@ export const Default = meta.story({
   play: async ({ canvas }) => {
     await expect(
       canvas.getByRole("checkbox", { name: "BR-DISK" })
-    ).toBeDisabled()
+    ).toHaveAttribute("aria-readonly", "true")
   },
 })
 

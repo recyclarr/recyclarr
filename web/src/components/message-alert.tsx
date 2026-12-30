@@ -71,6 +71,8 @@ export type DocLink = { title: string; url: string }
  * - `headingLevel`: for an alert that is part of what the user opened the page to read, such as a
  *   sync's problems. Its title becomes a heading, and screen readers do not announce the alert when
  *   it appears. Leave it out for news, such as a failed save.
+ * - `standing`: for a lasting fact about the page, such as that it is read-only. Screen readers do
+ *   not announce it as news.
  */
 export function MessageAlert(props: {
   title: string
@@ -80,6 +82,7 @@ export function MessageAlert(props: {
   onRetry?: () => void
   retrying?: boolean
   headingLevel?: 3 | 4
+  standing?: boolean
 }) {
   if (props.messages.length === 0) return null
   const { icon: Icon, box, title } = SEVERITIES[props.severity ?? "error"]
@@ -94,6 +97,7 @@ export function MessageAlert(props: {
     <Alert
       className={cn(box, title)}
       {...(props.headingLevel && { role: undefined })}
+      {...(props.standing && { role: "note" })}
     >
       <Icon aria-hidden />
       {/* Spans the same two rows as the icon; its width decides where the buttons go */}

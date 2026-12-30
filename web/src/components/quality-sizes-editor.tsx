@@ -259,7 +259,7 @@ function EditableSizes(props: EditorProps & { sizes: GuideSize[] }) {
   const changedAny = Object.keys(value.changes).length > 0
   return (
     // The cap keeps each quality's name near its sizes on a wide page
-    <section aria-label="Sizes" className="@container flex max-w-2xl flex-col">
+    <section aria-label="Sizes" className="@container flex max-w-form flex-col">
       <div className="flex items-center gap-1">
         <p className="text-sm text-muted-foreground">
           MB per minute. Leave empty for unlimited.

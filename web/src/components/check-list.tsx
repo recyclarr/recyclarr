@@ -55,7 +55,7 @@ export function CheckList(props: {
                 id={id}
                 className="mt-0.5"
                 checked={item.checked}
-                disabled={item.locked}
+                readOnly={item.locked}
                 onCheckedChange={(value) => onChange(item.id, value === true)}
               />
               <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">

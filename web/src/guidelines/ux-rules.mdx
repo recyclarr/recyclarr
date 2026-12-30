@@ -58,10 +58,16 @@ Every page and component works on phones, tablets, and desktops, from 360 pixels
 - No dashboard parts: no row of number cards, no decorative chart, and no short copy of another
   page's list with a "View all" link. Numbers go in the facts line or beside the item they count; to
   reach a full list, link to the page that owns it.
-- Every page has the width `AppFrame` sets, up to 1024 pixels, and never sets its own.
-- A row's parts stay together: its status badge follows the name, never at the far edge. Rows of a
-  name and one input stop at `max-w-lg`, and so do their section's heading and Add button. A table
-  with more columns is only as wide as its columns need.
+- A page has two widths, both starting at its left edge:
+  - Page width, up to 1024 pixels, which `AppFrame` sets: the header, notices about the page, lists
+    of rows, and the bar with Save.
+  - Form width, up to 672 pixels (`max-w-form`): fields with all that belongs to them, tables of
+    settings, and the headings and Add buttons of both.
+- Below the header and notices, a page's width changes at most once: everything at form width comes
+  first, then everything at page width. A page that would switch back is split into two pages. The
+  bar with Save does not count.
+- Every field fills the form width, and nothing under a field is wider than the field.
+- A row's parts stay together: its status badge follows the name, never at the far edge.
 - Inputs of the same kind, such as scores, line up in one column down the whole page, across
   sections and cards. Icons that come and go keep their space, so nothing moves.
 - A control never shares a line with text that can wrap. An item's own action, such as "Go to
@@ -72,9 +78,10 @@ Every page and component works on phones, tablets, and desktops, from 360 pixels
 
 - A list is a set of rows. Use a table with column headings only when users compare one value down
   many rows, such as sizes or scores.
-- A row's first line holds its name and status, never the reason for the status; the row opens or
-  links to the details that explain it. An optional second line adds what the user checks in that
-  list: counts, or in a list for checking health, the service and last sync.
+- A row's first line holds its name and status, never the reason for the status, except the short
+  one of a skipped item (`SkipBadge`); the row opens or links to the details that explain it. An
+  optional second line adds what the user checks in that list: counts, or in a list for checking
+  health, the service and last sync.
 - Counts are words joined by middle dots, such as "2 warnings · 6 created" (`CountLine`), never
   icon-and-number chips.
 - Rows of one list, and cards of one grid, keep one height. A name in a row or card title stays on
@@ -213,15 +220,26 @@ Every dialog and side panel:
 - Selected: sea green, and no change on hover. A selected row that holds status badges keeps its
   tint and shows a sea green outline and name, since badges lose contrast on a green background.
 - Keyboard focus: the soft sea green focus outline, shown only after keyboard use.
-- Disabled: dimmed and not clickable.
+- Disabled: dimmed and not clickable. Only for a control that has no effect right now but can have
+  one later on the same page, such as Save before anything changed.
+- Read-only: full contrast on a gray fill, still reached by keyboard, with a lock in a field. For a
+  value the user may read but not change here, such as the service of a saved instance. `Input`,
+  `Textarea`, `Select`, and `Checkbox` have a `readOnly` form. Never use Disabled for this.
 
 Keyboard shortcuts are designed and approved like any other feature. Remove a shortcut that a shadcn
 component brings with it.
 
 ## Forms and validation
 
-- Each field has a visible `Label` linked to it. A placeholder shows an example, what a search box
-  searches (`SearchInput`), or what an empty optional field means, such as "None" or "Not managed".
+- A page keeps one layout whether or not the user can edit it. When they cannot, its controls are
+  read-only, the buttons that change something are gone, and one notice under the header says why
+  and, when there is a way, how to change it (`ConfigPage`).
+- Each field has a visible `Label` above it, linked to it; a checkbox has it on the right. A
+  placeholder shows an example, what a search box searches (`SearchInput`), or what an empty
+  optional field means, such as "None" or "Not managed".
+- When a field's value is a short name for a longer text, such as a naming format, that text shows
+  directly under the field, inside the same border (`ReadOnlyField`). Text that a program reads,
+  such as a pattern, uses a monospace font.
 - A number is typed in a `NumberInput`, without up and down arrows.
 - Changes apply only when the user clicks Save; Cancel discards them. On a page, both are disabled
   until something differs from what is saved, and leaving with unsaved changes asks first
@@ -239,7 +257,7 @@ component brings with it.
 
 ## Configuration pages
 
-Pages that edit an instance's configuration also follow these rules:
+Pages that show or edit an instance's configuration also follow these rules:
 
 - Each page is a `ConfigPage` that owns one kind of setting. Another page may show that setting's
   result, with a link to the page that owns it, but never edits it.
@@ -247,11 +265,12 @@ Pages that edit an instance's configuration also follow these rules:
   profile.
 - A field shows the value in effect, from the guide or the user. A value the user never changed
   keeps following the guide and has no mark.
-- A value the user changed shows beside it the guide's value as text, "Default: -10000"
-  (`DefaultValue`), and a reset icon (`ResetToDefault`) where the user can edit it. "Default" alone
-  always means the guide's value; the sizes that profiles use unless something else sets them are
-  the "Instance default". A value too long to show, such as a list, has only the icon, after the
-  text above it.
+- A value the user changed shows the guide's value as text, "Default: -10000" (`DefaultValue`), and,
+  where the user can edit it, a reset icon (`ResetToDefault`). Both sit beside the field's label, so
+  the field keeps its width; in a table row, the icon follows the input. "Default" alone always
+  means the guide's value; the sizes that profiles use unless something else sets them are the
+  "Instance default". A value too long to show, such as a list, has only the icon, after the text
+  above it.
 - A single checkbox has no reset icon. In a list that resets as a whole, a checkbox that differs
   says "Default: on" or "Default: off". That reset also brings back every other value the list
   shows, such as scores.
@@ -266,12 +285,16 @@ Pages that edit an instance's configuration also follow these rules:
 - A list the user adds to has its Add button beside its heading, or in the page header when the list
   is the page. Without items, a section under a heading reads "None".
 - "Remove" takes an item out of the place that shows it; "Delete" removes the item itself.
-- An instance from a YAML file uses the same pages as plain text, without edit controls. The header
 - Text about a change says whether it is in Recyclarr or in Sonarr or Radarr, by name, never "your
   config". Delete changes only Recyclarr. A setting that makes syncs delete something in Sonarr or
   Radarr names that service beside it.
+- After saving something that syncs send to Sonarr or Radarr, the pop-up message adds "The next sync
+  applies this to Radarr." (`configChangedToast`).
+- An instance from a YAML file uses the same pages, read-only (Forms and validation). The header
   names the file.
 - A configured item that syncs skip stays in its list, with the reason after its name (`SkipBadge`).
+  For a field's value, the reason sits under the value, inside the field's border, never beside the
+  label, where it would seem to be about the setting (`ReadOnlyField`).
 - A page opens even when Recyclarr cannot connect to Sonarr or Radarr. Only a value that depends on
   the connection reads "Cannot connect", with the reason and Try again beside it.
 

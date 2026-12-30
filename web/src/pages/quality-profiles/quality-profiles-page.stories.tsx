@@ -28,13 +28,12 @@ const row = (
   href: `/instances/radarr-4k/quality-profiles/${id}`,
   fromGuide: true,
   customFormats: 0,
-  customScores: 0,
   ...rest,
 })
 
 const VIEW: QualityProfilesView = {
   profiles: [
-    row(HD, { customFormats: 33, customScores: 2 }),
+    row(HD, { customFormats: 33 }),
     row(UHD, { customFormats: 46 }),
     row(ANIME, { customFormats: 12 }),
     row(OWN, { customFormats: 13, fromGuide: false }),
@@ -62,18 +61,10 @@ const meta = preview.meta({
     data: ready(VIEW),
     onAdd: fn(async () => {}),
     onCreate: fn(),
-    onDelete: fn(async () => {}),
   },
 })
 
 const panel = async () => within(await shown(screen.findByRole("dialog")))
-
-async function openDelete() {
-  await userEvent.click(
-    await screen.findByRole("button", { name: `Delete ${HD.name}` })
-  )
-  return within(await shown(screen.findByRole("alertdialog")))
-}
 
 /** Each row leads to the profile's own page. */
 export const Default = meta.story({
@@ -162,37 +153,11 @@ export const OwnCreated = meta.story({
   },
 })
 
-/** The dialog says what goes with the profile. */
-export const DeleteConfirm = meta.story({
-  play: async () => {
-    const dialog = await openDelete()
-    await expect(
-      dialog.getByText(
-        '"HD Bluray + WEB" will be removed from your config, with 2 custom scores. The profile stays in Radarr.'
-      )
-    ).toBeVisible()
-  },
-})
-
-export const Deleted = meta.story({
-  tags: ["behavior"],
-  play: async ({ args }) => {
-    const dialog = await openDelete()
-    await userEvent.click(
-      dialog.getByRole("button", { name: "Delete quality profile" })
-    )
-    await shown(screen.findByText("HD Bluray + WEB: deleted"))
-    await expect(args.onDelete).toHaveBeenCalledWith("hd")
-  },
-})
-
 export const YamlInstance = meta.story({
   args: { instance: fromYaml(RADARR) },
   play: async () => {
     await expect(await screen.findByText("recyclarr.yml")).toBeVisible()
-    await expect(
-      screen.queryByRole("button", { name: /^(Add|Delete)/ })
-    ).toBeNull()
+    await expect(screen.queryByRole("button", { name: /^Add/ })).toBeNull()
   },
 })
 
@@ -217,7 +182,7 @@ export const Skipped = meta.story({
 })
 
 /** An instance from the web UI, whose configuration cannot be edited yet, with nothing set. */
-export const ApiUnset = meta.story({
+export const NothingConfigured = meta.story({
   args: { instance: readOnly(RADARR), data: ready(EMPTY) },
   play: async () => {
     await expect(

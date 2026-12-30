@@ -5,8 +5,8 @@ import {
   type SizesInUse,
 } from "@/lib/quality-sizes"
 
+import { ReadOnlyField } from "./read-only-field"
 import { DefaultValue } from "./reset-to-default"
-import { SettingText } from "./setting-text"
 import {
   Table,
   TableBody,
@@ -24,10 +24,9 @@ import {
 export function QualitySizesTable(props: { sizes: SizesInUse }) {
   const { preferredRatio, qualities } = props.sizes
   return (
-    // The cap keeps each quality's name near its sizes on a wide page
-    <div className="flex max-w-2xl flex-col gap-4">
+    <div className="flex max-w-form flex-col gap-4">
       {preferredRatio !== undefined && (
-        <SettingText label="Preferred ratio" value={String(preferredRatio)} />
+        <ReadOnlyField label="Preferred ratio" value={String(preferredRatio)} />
       )}
       {qualities.length > 0 && (
         <Table>

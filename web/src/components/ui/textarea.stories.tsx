@@ -23,6 +23,11 @@ export const Default = meta.story({
   },
 })
 
+/** A list the user can read and copy but not change, such as one that comes from a YAML file. */
+export const ReadOnly = meta.story({
+  args: { defaultValue: "IMAX\nHybrid", readOnly: true },
+})
+
 export const Invalid = meta.story({
   args: { defaultValue: "^(HDR", "aria-invalid": true },
   play: async ({ canvas }) => {

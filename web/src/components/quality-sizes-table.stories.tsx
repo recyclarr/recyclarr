@@ -36,7 +36,7 @@ export const Changed = meta.story({
 export const PreferredRatio = meta.story({
   args: { sizes: MOVIE_SIZES_RATIO },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText("0.5")).toBeVisible()
+    await expect(canvas.getByLabelText("Preferred ratio")).toHaveValue("0.5")
     await expect(canvas.queryByText(/^Default:/)).toBeNull()
   },
 })

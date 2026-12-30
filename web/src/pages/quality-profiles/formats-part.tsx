@@ -136,7 +136,7 @@ const guideScoreText = ({ view, form }: ProfileEditor, format: ProfileFormat) =>
 
 /** The guide's score, where the user set another one. */
 const changedScore = (editor: ProfileEditor, format: ProfileFormat) =>
-  !editor.readOnly && format.id in editor.form.value.scores
+  format.id in editor.form.value.scores
     ? guideScoreText(editor, format)
     : undefined
 
@@ -172,7 +172,12 @@ function FormatTable(props: {
               Default
             </TableHead>
             <TableHead
-              className={cn(HEAD, "w-26 pr-2.5 text-right last:pr-2.5")}
+              className={cn(
+                HEAD,
+                "w-26 pr-2.5 text-right last:pr-2.5",
+                // The lock and a phone's larger text leave too little room for "-10000"
+                props.readOnly && "w-30 md:w-26"
+              )}
             >
               Score
             </TableHead>
@@ -219,14 +224,8 @@ function ScoreCells(
       {off ? (
         <TableCell
           colSpan={readOnly ? 1 : 3}
-          className={cn(
-            CELL,
-            TEXT_CELL,
-            "h-10 text-right text-muted-foreground last:pr-2.5 any-pointer-coarse:h-13"
-          )}
-        >
-          {readOnly && "Off"}
-        </TableCell>
+          className={cn(CELL, "h-10 any-pointer-coarse:h-13")}
+        />
       ) : (
         <ScoreField editor={editor} format={format} />
       )}
@@ -256,20 +255,12 @@ function ScoreField(props: PartProps & { format: ProfileFormat }) {
     update(editor, { scores: changed }, field)
   }
 
-  if (readOnly) {
-    return (
-      <TableCell
-        className={cn(CELL, TEXT_CELL, "text-right tabular-nums last:pr-2.5")}
-      >
-        {text || NO_SCORE}
-      </TableCell>
-    )
-  }
   return (
     <>
       <TableCell className={cn(CELL, "pl-2")}>
         <NumberInput
           size="sm"
+          readOnly={readOnly}
           className="text-right tabular-nums"
           aria-label={`${format.name} score`}
           aria-invalid={error ? true : undefined}
@@ -287,14 +278,16 @@ function ScoreField(props: PartProps & { format: ProfileFormat }) {
           </span>
         )}
       </TableCell>
-      <TableCell className={cn(CELL, "pl-1")}>
-        <ResetToDefault
-          hidden={own === undefined}
-          subject={`${format.name} score`}
-          value={guideScoreText(editor, format)}
-          onReset={() => change()}
-        />
-      </TableCell>
+      {!readOnly && (
+        <TableCell className={cn(CELL, "pl-1")}>
+          <ResetToDefault
+            hidden={own === undefined}
+            subject={`${format.name} score`}
+            value={guideScoreText(editor, format)}
+            onReset={() => change()}
+          />
+        </TableCell>
+      )}
     </>
   )
 }
@@ -322,7 +315,7 @@ function SingleRow(
   const error = editor.form.errorOf(formatField(format.id))
   const changedFrom = changedScore(editor, format)
   return (
-    <TableRow className="border-0 hover:bg-transparent">
+    <TableRow className="hover:bg-transparent">
       <TableCell className={CELL}>
         <span className={NAME}>
           <span className="leading-snug wrap-anywhere">{format.name}</span>
@@ -364,24 +357,22 @@ function MemberRow(
   const switched = !member.required && member.onByDefault !== on
   const changedFrom = on ? changedScore(editor, member) : undefined
   return (
-    <TableRow className="border-0 hover:bg-transparent">
+    <TableRow className="hover:bg-transparent">
       <TableCell className={CELL}>
         <div className="flex items-start gap-2">
-          {!editor.readOnly && (
-            <Checkbox
-              id={id}
-              className="mt-2 any-pointer-coarse:mt-3.5"
-              checked={on}
-              disabled={member.required}
-              onCheckedChange={(checked) => props.onToggle(checked === true)}
-              aria-describedby={
-                member.required || switched ? `${id}-note` : undefined
-              }
-            />
-          )}
+          <Checkbox
+            id={id}
+            className="mt-2 any-pointer-coarse:mt-3.5"
+            checked={on}
+            readOnly={editor.readOnly || member.required}
+            onCheckedChange={(checked) => props.onToggle(checked === true)}
+            aria-describedby={
+              member.required || switched ? `${id}-note` : undefined
+            }
+          />
           <span className={NAME}>
             <Label
-              {...(!editor.readOnly && { htmlFor: id })}
+              htmlFor={id}
               className={cn(
                 "leading-snug font-normal wrap-anywhere",
                 !on && "text-muted-foreground"
@@ -465,24 +456,21 @@ function Group(
         )
       }
     >
-      {group.formats
-        // The file cannot change here, so what it leaves out as the guide does is no news
-        .filter((m) => !readOnly || isOn(m, included) || m.onByDefault)
-        .map((member) => (
-          <MemberRow
-            key={member.id}
-            editor={editor}
-            member={member}
-            on={isOn(member, included)}
-            onToggle={(on) =>
-              setIncluded(
-                editor,
-                group,
-                toggled(group.formats, included, member.id, on)
-              )
-            }
-          />
-        ))}
+      {group.formats.map((member) => (
+        <MemberRow
+          key={member.id}
+          editor={editor}
+          member={member}
+          on={isOn(member, included)}
+          onToggle={(on) =>
+            setIncluded(
+              editor,
+              group,
+              toggled(group.formats, included, member.id, on)
+            )
+          }
+        />
+      ))}
     </FormatTable>
   )
 }
@@ -497,10 +485,7 @@ function Section(props: {
 }) {
   const id = useId()
   return (
-    <section
-      aria-labelledby={id}
-      className="flex max-w-lg flex-col gap-2 text-sm"
-    >
+    <section aria-labelledby={id} className="flex flex-col gap-2 text-sm">
       <div className="flex min-h-(--control-sm) items-center gap-4">
         <h3
           id={id}
@@ -618,21 +603,19 @@ function LinesSetting(props: {
   return (
     <SettingField
       label={props.label}
-      hint="One per line."
-      text={text || "None"}
+      readOnly={readOnly}
+      hint={readOnly ? undefined : "One per line."}
       error={form.errorOf(field)}
     >
-      {readOnly
-        ? undefined
-        : (control) => (
-            <Textarea
-              {...control}
-              value={text}
-              onChange={(e) =>
-                update(editor, { [setting]: e.target.value }, field)
-              }
-            />
-          )}
+      {(control) => (
+        <Textarea
+          {...control}
+          readOnly={readOnly}
+          placeholder="None"
+          value={text}
+          onChange={(e) => update(editor, { [setting]: e.target.value }, field)}
+        />
+      )}
     </SettingField>
   )
 }
@@ -642,29 +625,25 @@ function ResetOthers({ editor }: PartProps) {
   const { form, service, readOnly } = editor
   const { resetOthers } = form.value
   const id = useId()
-  const label = "Reset other scores"
   return (
     <>
-      {readOnly ? (
-        <SettingField label={label} text={resetOthers ? "Yes" : "No"} />
-      ) : (
-        <div className="flex flex-col gap-2 text-sm">
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id={id}
-              checked={resetOthers}
-              onCheckedChange={(checked) =>
-                update(editor, { resetOthers: checked === true })
-              }
-              aria-describedby={`${id}-hint`}
-            />
-            <Label htmlFor={id}>{label}</Label>
-          </div>
-          <p id={`${id}-hint`} className="text-muted-foreground">
-            Sets the scores in {service} that this page does not list to 0.
-          </p>
+      <div className="flex flex-col gap-2 text-sm">
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id={id}
+            readOnly={readOnly}
+            checked={resetOthers}
+            onCheckedChange={(checked) =>
+              update(editor, { resetOthers: checked === true })
+            }
+            aria-describedby={`${id}-hint`}
+          />
+          <Label htmlFor={id}>Reset other scores</Label>
         </div>
-      )}
+        <p id={`${id}-hint`} className="text-muted-foreground">
+          Sets the scores in {service} that this page does not list to 0.
+        </p>
+      </div>
       {resetOthers && (
         <>
           <LinesSetting

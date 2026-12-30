@@ -28,3 +28,29 @@ export const Success = meta.story({
     await waitFor(() => expect(message).toBeVisible())
   },
 })
+
+/** A saved change that Radarr does not have yet says when it gets it. */
+export const WithDescription = meta.story({
+  render: (args) => (
+    <>
+      <Button
+        variant="outline"
+        onClick={() =>
+          toast.success("radarr-4k: Custom Formats saved", {
+            description: "The next sync applies this to Radarr.",
+          })
+        }
+      >
+        Show message
+      </Button>
+      <Toaster {...args} />
+    </>
+  ),
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Show message" }))
+    const next = await canvas.findByText(
+      "The next sync applies this to Radarr."
+    )
+    await waitFor(() => expect(next).toBeVisible())
+  },
+})

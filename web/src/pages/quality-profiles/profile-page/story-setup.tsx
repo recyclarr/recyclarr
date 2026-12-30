@@ -25,6 +25,8 @@ export const PROFILE_PAGE = {
     onPartChange: fn(),
     links: { qualitySizes: "/instances/radarr-4k/quality-sizes" },
     onSave: saves,
+    onDelete: fn(async () => {}),
+    onDeleted: fn(),
   },
   // The app keeps the open part in the address; here it is state
   render: function Render(args: ComponentProps<typeof ProfilePage>) {

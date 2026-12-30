@@ -2,7 +2,7 @@ import { useId } from "react"
 
 import { MessageAlert } from "@/components/message-alert"
 import { QualitySizesTable } from "@/components/quality-sizes-table"
-import { SettingText } from "@/components/setting-text"
+import { ReadOnlyField } from "@/components/read-only-field"
 import { TextLink } from "@/components/text-link"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -46,7 +46,7 @@ export function GeneralPart({ editor }: PartProps) {
     <div className="flex flex-col gap-4">
       <SettingField
         label="Name"
-        text={config.name ?? guide?.name ?? ""}
+        readOnly={readOnly}
         error={form.errorOf(NAME_FIELD)}
         guideReset={
           guide && {
@@ -56,15 +56,14 @@ export function GeneralPart({ editor }: PartProps) {
           }
         }
       >
-        {readOnly
-          ? undefined
-          : (control) => (
-              <Input
-                {...control}
-                value={config.name ?? guide?.name ?? ""}
-                onChange={(e) => changeName(e.target.value)}
-              />
-            )}
+        {(control) => (
+          <Input
+            {...control}
+            readOnly={readOnly}
+            value={config.name ?? guide?.name ?? ""}
+            onChange={(e) => changeName(e.target.value)}
+          />
+        )}
       </SettingField>
       {view.languages && (
         <ChoiceSetting
@@ -126,29 +125,23 @@ export function QualitiesPart({ editor }: PartProps) {
                 )
         }
       />
-      {readOnly ? (
-        <SettingField
-          label="Unlisted qualities first"
-          text={config.othersFirst ? "Yes" : "No"}
-        />
-      ) : (
-        <div className="flex flex-col gap-2 text-sm">
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id={id}
-              checked={config.othersFirst}
-              onCheckedChange={(checked) =>
-                update(editor, { othersFirst: checked === true })
-              }
-              aria-describedby={`${id}-hint`}
-            />
-            <Label htmlFor={id}>Unlisted qualities first</Label>
-          </div>
-          <p id={`${id}-hint`} className="text-muted-foreground">
-            Qualities that neither you nor the guide placed. They stay off.
-          </p>
+      <div className="flex flex-col gap-2 text-sm">
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id={id}
+            readOnly={readOnly}
+            checked={config.othersFirst}
+            onCheckedChange={(checked) =>
+              update(editor, { othersFirst: checked === true })
+            }
+            aria-describedby={`${id}-hint`}
+          />
+          <Label htmlFor={id}>Unlisted qualities first</Label>
         </div>
-      )}
+        <p id={`${id}-hint`} className="text-muted-foreground">
+          Qualities that neither you nor the guide placed. They stay off.
+        </p>
+      </div>
     </div>
   )
 }
@@ -215,9 +208,9 @@ export function UpgradesPart({ editor }: PartProps) {
 }
 
 const SIZES_SOURCES: Record<SizesSource, string> = {
-  profile: "This profile",
-  guideProfile: "The guide profile",
-  default: "Instance default",
+  profile: "Set by this profile.",
+  guideProfile: "Set by the guide profile.",
+  default: "Instance default.",
 }
 
 /**
@@ -238,23 +231,19 @@ export function SizesPart(props: PartProps & { instanceSizesHref: string }) {
   }
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3">
-        <SettingText
-          label="Sizes"
-          value={sizes?.inUse.name ?? NOT_MANAGED}
-          skipReason={sizes?.inUse.skipReason}
+      <ReadOnlyField
+        label="Sizes"
+        value={sizes?.inUse.name ?? NOT_MANAGED}
+        skipReason={sizes?.inUse.skipReason}
+        hint={sizes && SIZES_SOURCES[sizes.source]}
+      />
+      {sizes?.skipReason && (
+        <ReadOnlyField
+          label="Sizes in this profile"
+          value="Not used"
+          skipReason={sizes.skipReason}
         />
-        {sizes && (
-          <SettingText label="Set by" value={SIZES_SOURCES[sizes.source]} />
-        )}
-        {sizes?.skipReason && (
-          <SettingText
-            label="Sizes in this profile"
-            value="Not used"
-            skipReason={sizes.skipReason}
-          />
-        )}
-      </div>
+      )}
       {(!sizes || sizes.source === "default") && (
         <TextLink to={props.instanceSizesHref} className="self-start">
           Quality Sizes of this instance

@@ -71,11 +71,12 @@ const NO_CONTROL_CLASS_CONSTANTS = {
     "Write the control's classes in place, so lint can check them for heights (UX rules, Control sizes).",
 }
 
-// AppFrame sets the one page width (UX rules, Page shape); a part may still cap a narrow box
+// AppFrame sets the page width and `max-w-form` the form width (UX rules, Page shape); a part may
+// still cap a narrow box
 const NO_PAGE_WIDTHS = CLASS_TEXT.map((node) => ({
   selector: `${node}=/(^|\\s|:)max-w-(xl|[2-7]xl|full|screen)/]`,
   message:
-    "Pages never set their own width; AppFrame gives every page the same one (UX rules, Page shape).",
+    "A page has two widths: the one AppFrame sets, and `max-w-form` for its form (UX rules, Page shape).",
 }))
 
 export default defineConfig([

@@ -5,7 +5,7 @@ import {
   type ConfigData,
   type ConfigInstance,
 } from "@/components/config-page"
-import { SettingText } from "@/components/setting-text"
+import { ReadOnlyField } from "@/components/read-only-field"
 import { SETTING_NAMES } from "@/lib/setting-names"
 
 /**
@@ -29,20 +29,20 @@ export type MediaManagementView = {
 
 function Section(props: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex max-w-form flex-col gap-4">
       <h2 className="font-heading text-lg font-semibold">{props.title}</h2>
       {props.children}
     </section>
   )
 }
 
-const settingRows = (settings: ManagedSetting[]) =>
+const settingFields = (settings: ManagedSetting[]) =>
   settings.map(({ setting, value, pattern, skipReason }) => (
-    <SettingText
+    <ReadOnlyField
       key={setting}
       label={SETTING_NAMES[setting] ?? setting}
       value={value ?? "Not managed"}
-      detail={pattern}
+      pattern={pattern}
       skipReason={skipReason}
     />
   ))
@@ -63,9 +63,9 @@ export function MediaManagementPage(props: {
     >
       {({ naming, fileManagement }) => (
         <div className="flex flex-col gap-8">
-          <Section title="Naming">{settingRows(naming)}</Section>
+          <Section title="Naming">{settingFields(naming)}</Section>
           <Section title="File Management">
-            {settingRows(fileManagement)}
+            {settingFields(fileManagement)}
           </Section>
         </div>
       )}

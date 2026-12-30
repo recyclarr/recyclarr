@@ -272,7 +272,7 @@ export const Added = meta.story({
     // Already in the instance, through a group
     await expect(
       picker.getByRole("checkbox", { name: "BR-DISK" })
-    ).toBeDisabled()
+    ).toHaveAttribute("aria-readonly", "true")
     await userEvent.click(picker.getByRole("checkbox", { name: "Remaster" }))
     await userEvent.click(picker.getByRole("button", { name: "Add 1" }))
     await closed(context)
@@ -349,7 +349,7 @@ export const SaveFailedPanel = meta.story({
   },
 })
 
-/** Text only: the file decides everything. */
+/** The file decides everything, so the checkbox is locked and the buttons are gone. */
 export const YamlInstance = meta.story({
   args: { instance: fromYaml(RADARR) },
   play: async (context) => {
@@ -394,7 +394,7 @@ export const Skipped = meta.story({
 })
 
 /** An instance from the web UI, whose configuration cannot be edited yet, with nothing set. */
-export const ApiUnset = meta.story({
+export const NothingConfigured = meta.story({
   args: {
     instance: readOnly(RADARR),
     data: ready({

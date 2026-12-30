@@ -1,17 +1,38 @@
 import * as React from "react"
 import { cn } from "cn"
 import { Select as SelectPrimitive } from "radix-ui"
-import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
+import {
+  ChevronDownIcon,
+  CheckIcon,
+  ChevronUpIcon,
+  LockIcon,
+} from "lucide-react"
+
+/** Tells the trigger that its `Select` is read-only. */
+const ReadOnlyContext = React.createContext(false)
 
 /**
  * Picks one value from a short, fixed list. Pair it with a `Label` linked to the trigger's `id`.
  * For yes/no settings use `Switch` instead. An option can hold status badges and icons, which keep
- * their colors while it is highlighted.
+ * their colors while it is highlighted. A `readOnly` one looks like a read-only `Input` and never
+ * opens or changes: use it where the user may read the choice but not make it, and `disabled` only
+ * for a choice that has no effect right now.
  */
 function Select({
+  readOnly = false,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />
+}: React.ComponentProps<typeof SelectPrimitive.Root> & {
+  readOnly?: boolean
+}) {
+  return (
+    <ReadOnlyContext value={readOnly}>
+      <SelectPrimitive.Root
+        data-slot="select"
+        {...props}
+        {...(readOnly && { open: false })}
+      />
+    </ReadOnlyContext>
+  )
 }
 
 function SelectGroup({
@@ -41,19 +62,30 @@ function SelectTrigger({
 }: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
   size?: "sm" | "default"
 }) {
+  const readOnly = React.use(ReadOnlyContext)
+  const Icon = readOnly ? LockIcon : ChevronDownIcon
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       data-size={size}
       className={cn(
         "flex w-fit items-center justify-between gap-1.5 rounded-lg border border-input bg-transparent py-1 pr-2.5 pl-3 text-base whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground data-[size=default]:h-(--control) data-[size=sm]:h-(--control-sm) *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 md:text-sm dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        readOnly &&
+          "cursor-default border-transparent bg-muted dark:bg-muted dark:hover:bg-muted",
         className
       )}
       {...props}
+      {...(readOnly && {
+        "aria-readonly": true,
+        // Typing on a closed trigger picks the next matching option
+        onKeyDown: (e: React.KeyboardEvent) => {
+          if (e.key !== "Tab") e.preventDefault()
+        },
+      })}
     >
       {children}
       <SelectPrimitive.Icon asChild>
-        <ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" />
+        <Icon className="pointer-events-none size-4 text-muted-foreground" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   )

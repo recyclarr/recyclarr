@@ -6,8 +6,10 @@ import { Lock } from "lucide-react"
  * A one-line text field. Always pair it with a `Label` linked by `htmlFor` and `id`. For an
  * invalid value, set `aria-invalid` and show the error text under the field with
  * `text-destructive`. A `readOnly` field shows a faded lock at its right end; screen readers
- * announce read-only from the attribute itself, so the lock is hidden from them. Use `size` "sm"
- * in the rows of a table or list; the default is for a field with its label above it.
+ * announce read-only from the attribute itself, so the lock is hidden from them. Use it for a value
+ * the user may read but not change here, and `disabled` only for a field that has no effect right
+ * now. Use `size` "sm" in the rows of a table or list; the default is for a field with its label
+ * above it.
  */
 function Input({
   className,
@@ -34,7 +36,7 @@ function Input({
   if (!readOnly) return input
 
   return (
-    <div data-slot="input-read-only" className="relative">
+    <div data-slot="input-read-only" className="relative w-full">
       {input}
       <Lock
         aria-hidden

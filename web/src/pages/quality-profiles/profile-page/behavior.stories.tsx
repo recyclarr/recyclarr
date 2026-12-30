@@ -76,7 +76,10 @@ export const UpgradesNotAllowed = meta.story({
 
 /** Save opens the part with the error and moves to the field. */
 export const NameRequired = meta.story({
-  args: { data: ready({ ...OWN_VIEW, config: EMPTY_PROFILE }) },
+  args: {
+    data: ready({ ...OWN_VIEW, config: EMPTY_PROFILE }),
+    onDelete: undefined,
+  },
   play: async () => {
     await openPart(/^Qualities/)
     await userEvent.click(await checkbox("Bluray-1080p"))
@@ -136,7 +139,8 @@ export const GroupReset = meta.story({
       screen.queryByRole("textbox", { name: "Extras score" })
     ).toBeNull()
     await expect(await field("Scene score")).toBeVisible()
-    await expect(await checkbox("AMZN")).toBeDisabled()
+    await userEvent.click(await checkbox("AMZN"))
+    await expect(await checkbox("AMZN")).toBeChecked()
     await userEvent.click(await button(`Reset ${UNWANTED.name} to default`))
     await expect(await field("BR-DISK score")).toHaveValue("-10000")
     await expect(await checkbox("Extras")).toBeChecked()
@@ -310,6 +314,7 @@ export const Saved = meta.story({
     await replace("Upgrade until score", "5000")
     await save()
     await shown(screen.findByText("radarr-4k: HD Bluray + WEB saved"))
+    await shown(screen.findByText("The next sync applies this to Radarr."))
     await expect(await button("Save")).toBeDisabled()
   },
 })

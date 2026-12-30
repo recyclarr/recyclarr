@@ -668,8 +668,7 @@ export const DisabledYaml = meta.story({
     const radarr = await card(context, "radarr-main")
     await expect(radarr.getByText("Disabled")).toBeVisible()
     const panel = await openPanel(context, "View", "radarr-main")
-    const row = panel.getByText("Enabled").closest("div")
-    await expect(row).toHaveTextContent("No")
+    await expect(panel.getByLabelText("Enabled")).toHaveValue("No")
   },
 })
 

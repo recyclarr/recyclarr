@@ -6,7 +6,7 @@ export type LiveInstance = { instance: InstanceResponse; version?: string }
 
 /**
  * The instance as its configuration pages take it. They are read-only for every instance until the
- * server can store changes to a configuration.
+ * server can store changes to a configuration; the General page, which it can store, decides itself.
  */
 export const configInstance = ({
   instance,

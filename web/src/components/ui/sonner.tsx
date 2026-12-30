@@ -31,6 +31,10 @@ const Toaster = ({ ...props }: ToasterProps) => {
         error: <OctagonXIcon className="size-4" />,
         loading: <Loader2Icon className="size-4 animate-spin" />,
       }}
+      // Important, because sonner's own gray for descriptions ignores the tokens and is stronger
+      toastOptions={{
+        classNames: { description: "text-muted-foreground!" },
+      }}
       style={
         {
           "--normal-bg": "var(--popover)",

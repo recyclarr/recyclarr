@@ -17,7 +17,10 @@ const meta = preview.meta({
 
 /** A new profile has no name yet, and Recyclarr leaves the language alone. */
 export const General = meta.story({
-  args: { data: ready({ ...OWN_VIEW, config: EMPTY_PROFILE }) },
+  args: {
+    data: ready({ ...OWN_VIEW, config: EMPTY_PROFILE }),
+    onDelete: undefined,
+  },
   play: async () => {
     await expect(
       await screen.findByRole("heading", { level: 1, name: "New profile" })
@@ -62,7 +65,7 @@ export const CustomFormats = meta.story({
 export const QualitySizes = meta.story({
   args: { instance: SONARR_V5, data: ready(OWN_SONARR_VIEW), part: "sizes" },
   play: async () => {
-    await expect(await screen.findByText("Instance default")).toBeVisible()
+    await expect(await screen.findByText("Instance default.")).toBeVisible()
     await expect(
       screen.getByRole("link", { name: "Quality Sizes of this instance" })
     ).toHaveAttribute("href", "/instances/radarr-4k/quality-sizes")

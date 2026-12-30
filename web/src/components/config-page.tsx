@@ -15,9 +15,9 @@ import { Skeleton } from "./ui/skeleton"
 
 /**
  * The instance a configuration page belongs to. `file` is the YAML file it comes from. `version`
- * is absent when Recyclarr could not read it from the service. With `readOnly`, the page shows its
- * settings as plain text. `problem` holds the errors of a configuration that Recyclarr does not
- * use, which show above the settings that syncs use instead.
+ * is absent when Recyclarr could not read it from the service. With `readOnly`, the page locks its
+ * controls and leaves out the buttons that change something. `problem` holds the errors of a
+ * configuration that Recyclarr does not use, which show above the settings that syncs use instead.
  */
 export type ConfigInstance = {
   name: string
@@ -112,11 +112,27 @@ export function PageContent<T>(props: {
   }
 }
 
+/** Why the user cannot change the page, which its locked controls alone do not say. */
+function ReadOnlyNotice({ file }: { file?: string }) {
+  return (
+    <MessageAlert
+      standing
+      severity="info"
+      title="Read-only"
+      messages={[
+        file
+          ? `Edit ${file} on the server to change this page.`
+          : "You cannot change these settings here yet.",
+      ]}
+    />
+  )
+}
+
 /**
- * The frame of a page that edits one section of an instance's configuration, such as Custom
+ * The frame of a page that shows one section of an instance's configuration, such as Custom
  * Formats: the header names the instance, and the page's data decides between placeholders, the
  * reason nothing shows with Try again, and `children`, which gets the loaded value. A YAML
- * instance carries the YAML tag and its file name.
+ * instance carries the YAML tag and its file name. A read-only page says why above its content.
  */
 export function ConfigPage<T>(props: {
   title: string
@@ -138,6 +154,9 @@ export function ConfigPage<T>(props: {
         actions={data.state === "ready" && props.actions}
       />
       {instance.problem && <MessageAlert {...instance.problem} />}
+      {instance.readOnly && data.state === "ready" && (
+        <ReadOnlyNotice file={instance.file} />
+      )}
       <PageContent subject={props.title} data={data}>
         {props.children}
       </PageContent>

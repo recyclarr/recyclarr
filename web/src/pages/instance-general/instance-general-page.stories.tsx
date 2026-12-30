@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw"
-import { expect, fn, mocked, userEvent, waitFor, within } from "storybook/test"
+import { expect, fn, mocked, userEvent, within } from "storybook/test"
 
 import type { InstanceResponse } from "@/api/generated/recyclarr"
 import {
@@ -31,7 +31,6 @@ const meta = preview.meta({
     ...showing(RADARR_4K, "6.0.4"),
     takenNames: ["radarr-main", "sonarr-main"],
     onSaved: fn(),
-    onDeleted: fn(),
   },
 })
 
@@ -51,29 +50,30 @@ async function testConnection({ canvasElement }: PlayContext) {
   return page
 }
 
-async function openDelete({ canvasElement }: PlayContext) {
-  const page = within(canvasElement)
-  await userEvent.click(await page.findByRole("button", { name: "Delete" }))
-  const dialog = body(canvasElement).findByRole("alertdialog")
-  return within(await shown(dialog))
-}
-
 /** An API instance: its service cannot change, and an empty key keeps the stored one. */
 export const Default = meta.story({
   play: async ({ canvas }) => {
     await expect(await canvas.findByLabelText("Name")).toHaveValue("radarr-4k")
     await expect(canvas.getByLabelText("API key")).toHaveValue("")
-    await expect(canvas.getByLabelText("Service")).toBeDisabled()
+    await expect(canvas.getByLabelText("Service")).toHaveAttribute(
+      "aria-readonly",
+      "true"
+    )
     await expect(canvas.getByRole("button", { name: "Save" })).toBeDisabled()
   },
 })
 
-/** A YAML instance: the same settings as plain text, without buttons. */
+/** A YAML instance: the same form locked, without buttons or API key. */
 export const Yaml = meta.story({
   args: showing(SONARR_MAIN, "4.0.10"),
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText("http://sonarr:8989")).toBeVisible()
-    for (const name of ["Save", "Test connection", "Delete"]) {
+    const url = await canvas.findByLabelText("Base URL")
+    await expect(url).toHaveValue("http://sonarr:8989")
+    await expect(url).toHaveAttribute("readonly")
+    await expect(canvas.getByRole("note")).toHaveTextContent(
+      "Edit recyclarr.yml on the server to change this page."
+    )
+    for (const name of ["Save", "Test connection"]) {
       await expect(canvas.queryByRole("button", { name })).toBeNull()
     }
   },
@@ -86,7 +86,9 @@ export const YamlInvalid = meta.story({
     await expect(await canvas.findByRole("alert")).toHaveTextContent(
       "Not syncing until fixed."
     )
-    await expect(canvas.getByText("Not set in the file")).toBeVisible()
+    await expect(
+      canvas.getByPlaceholderText("Not set in the file")
+    ).toBeVisible()
   },
 })
 
@@ -176,39 +178,6 @@ export const TestRunning = meta.story({
     await expect(
       await page.findByRole("button", { name: "Testing connection" })
     ).toBeDisabled()
-  },
-})
-
-export const DeleteConfirmation = meta.story({
-  play: async (context) => {
-    const dialog = await openDelete(context)
-    await expect(
-      dialog.getByText('"radarr-4k" will be removed from your config.')
-    ).toBeVisible()
-  },
-})
-
-export const DeleteFailed = meta.story({
-  beforeEach: answering(http.delete(INSTANCE, () => HttpResponse.error())),
-  play: async (context) => {
-    const dialog = await openDelete(context)
-    await userEvent.click(
-      dialog.getByRole("button", { name: "Delete instance" })
-    )
-    await expect(await dialog.findByRole("alert")).toHaveTextContent(
-      "Cannot reach the Recyclarr server"
-    )
-  },
-})
-
-export const Deleted = meta.story({
-  tags: ["behavior"],
-  play: async (context) => {
-    const dialog = await openDelete(context)
-    await userEvent.click(
-      dialog.getByRole("button", { name: "Delete instance" })
-    )
-    await waitFor(() => expect(context.args.onDeleted).toHaveBeenCalled())
   },
 })
 

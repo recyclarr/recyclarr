@@ -8,9 +8,8 @@ import { errorMessage } from "@/lib/instance-display"
 import { instanceProblemAlert } from "@/lib/instance-problem-alert"
 
 import {
-  ConnectionFields,
-  EnabledField,
-  NameField,
+  ConnectionSection,
+  MainFields,
   TestConnectionButton,
 } from "./instance-fields"
 import {
@@ -113,13 +112,8 @@ export function InstanceForm(props: {
       {instance && (
         <MessageAlert {...instanceProblemAlert(instance, stored.general)} />
       )}
-      <div className="flex max-w-md flex-col gap-4">
-        <NameField {...fieldProps} />
-        <EnabledField {...fieldProps} />
-      </div>
-      <section className="flex max-w-md flex-col gap-4">
-        <h2 className="font-heading text-lg font-semibold">Connection</h2>
-        <ConnectionFields {...fieldProps} saved={instance !== undefined} />
+      <MainFields {...fieldProps} />
+      <ConnectionSection {...fieldProps} saved={instance !== undefined}>
         <div>
           <TestConnectionButton testing={test.isPending} onTest={runTest} />
         </div>
@@ -130,7 +124,7 @@ export function InstanceForm(props: {
             onDismiss={test.reset}
           />
         )}
-      </section>
+      </ConnectionSection>
     </ConfigForm>
   )
 }

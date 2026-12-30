@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react"
-import { toast } from "sonner"
 
 import { ConfigForm } from "@/components/config-form"
 import {
@@ -7,9 +6,12 @@ import {
   type ConfigData,
   type ConfigInstance,
 } from "@/components/config-page"
+import { DeleteButton } from "@/components/delete-button"
 import { ListDetail, type ListDetailItem } from "@/components/list-detail"
 import { ResetToDefault } from "@/components/reset-to-default"
 import { useConfigForm, type SaveProblem } from "@/hooks/use-config-form"
+import { configChangedToast } from "@/lib/config-toast"
+import { counted } from "@/lib/guide-config"
 import { SERVICE_NAMES } from "@/lib/instance-display"
 
 import { FormatPickers, FormatsPart, type Adding } from "./formats-part"
@@ -110,7 +112,7 @@ function Editor(
     saved: view.config,
     validate: (value) => profileProblems(view, value),
     onSave: props.onSave,
-    onSaved: () => toast.success(`${instance.name}: ${name} saved`),
+    onSaved: () => configChangedToast(instance, `${name} saved`),
     onFailed: showErrors,
   })
   const editor: ProfileEditor = {
@@ -128,7 +130,8 @@ function Editor(
         key,
         name: title,
         errors: form.errorCount(`${key}:`),
-        ...items[key],
+        line: items[key].line,
+        content: <div className="max-w-form">{items[key].content}</div>,
       }))}
       picked={part}
       onPick={(key) => {
@@ -161,6 +164,13 @@ function kindOf(view: ProfileView) {
     : `Guide-backed profile (${guide.name})`
 }
 
+/** What deleting the profile does, with the scores that go with it. */
+function deleteResult(view: ProfileView, service: string) {
+  const count = Object.keys(view.config.scores).length
+  const scores = count > 0 ? `, with ${counted(count, "custom score")}` : ""
+  return `will be deleted from Recyclarr${scores}. It stays in ${service}.`
+}
+
 /**
  * One quality profile of an instance, as Recyclarr will sync it. Its settings are split into parts
  * with one Save, because they depend on each other: upgrades stop at a quality the profile allows.
@@ -175,9 +185,15 @@ export function ProfilePage(
     data: ConfigData<ProfileView>
     links: Links
     onSave: (config: ProfileConfig) => Promise<SaveProblem[]>
+    /**
+     * Deletes the saved profile at once; absent for a new profile. Throws an `Error` with a plain
+     * sentence.
+     */
+    onDelete?: () => Promise<void>
+    onDeleted: () => void
   }
 ) {
-  const { data, instance, ...editor } = props
+  const { data, instance, onDelete, onDeleted, ...editor } = props
   const view = data.state === "ready" ? data.value : undefined
   return (
     <ConfigPage
@@ -185,6 +201,19 @@ export function ProfilePage(
       description={view && kindOf(view)}
       instance={instance}
       data={data}
+      actions={
+        view &&
+        onDelete &&
+        !instance.readOnly && (
+          <DeleteButton
+            kind="quality profile"
+            name={profileName(view)}
+            result={deleteResult(view, SERVICE_NAMES[instance.service])}
+            remove={onDelete}
+            onDeleted={onDeleted}
+          />
+        )
+      }
     >
       {(value) => <Editor {...editor} instance={instance} view={value} />}
     </ConfigPage>

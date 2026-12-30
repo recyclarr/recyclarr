@@ -1,6 +1,5 @@
 import { useState } from "react"
 import { Plus } from "lucide-react"
-import { toast } from "sonner"
 
 import {
   ConfigPage,
@@ -8,10 +7,8 @@ import {
   type ConfigInstance,
 } from "@/components/config-page"
 import { CountLine } from "@/components/count-line"
-import { DeleteDialog } from "@/components/delete-dialog"
 import { ListRowLink, RowList } from "@/components/list-row"
 import { PickerSheet, type PickerItem } from "@/components/picker-sheet"
-import { RemoveButton } from "@/components/remove-button"
 import { SkipBadge } from "@/components/skip-badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -21,8 +18,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { configChangedToast } from "@/lib/config-toast"
 import { counted } from "@/lib/guide-config"
-import { SERVICE_NAMES } from "@/lib/instance-display"
 
 const TITLE = "Quality Profiles"
 
@@ -33,8 +30,6 @@ export type ProfileRow = {
   href: string
   fromGuide: boolean
   customFormats: number
-  /** How many scores the user set in it, which deleting it removes. */
-  customScores: number
   /** Why syncs skip it, as a `SkipBadge` takes it. */
   skipReason?: string
 }
@@ -54,8 +49,6 @@ type Actions = {
   onAdd: (ids: string[]) => Promise<void>
   /** Opens the page of a new user-defined profile. */
   onCreate: () => void
-  /** Deletes a profile at once. Throws an `Error` with a plain sentence. */
-  onDelete: (id: string) => Promise<void>
 }
 
 function NoProfiles(props: { onAdd?: () => void }) {
@@ -78,13 +71,11 @@ function NoProfiles(props: { onAdd?: () => void }) {
   )
 }
 
-function Row(props: { profile: ProfileRow; onDelete?: () => void }) {
-  const { profile, onDelete } = props
+function Row({ profile }: { profile: ProfileRow }) {
   return (
-    <li className="flex items-center gap-1">
+    <li>
       <ListRowLink
         to={profile.href}
-        className="min-w-0 flex-1"
         name={profile.name}
         status={<SkipBadge reason={profile.skipReason} />}
         line={
@@ -96,45 +87,14 @@ function Row(props: { profile: ProfileRow; onDelete?: () => void }) {
           />
         }
       />
-      {onDelete && (
-        <RemoveButton label={`Delete ${profile.name}`} onClick={onDelete} />
-      )}
     </li>
   )
 }
 
-function DeleteProfile(props: {
-  profile?: ProfileRow
-  service: string
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onDelete: (id: string) => Promise<void>
-}) {
-  const { profile, service, onOpenChange } = props
-  if (!profile) return null
-  const { name, customScores } = profile
-  const scores =
-    customScores > 0 ? `, with ${counted(customScores, "custom score")}` : ""
-  return (
-    <DeleteDialog
-      kind="quality profile"
-      name={name}
-      result={`will be removed from your config${scores}. The profile stays in ${service}.`}
-      open={props.open}
-      onOpenChange={onOpenChange}
-      remove={() => props.onDelete(profile.id)}
-      onDeleted={() => {
-        onOpenChange(false)
-        toast.success(`${name}: deleted`)
-      }}
-    />
-  )
-}
-
 /**
- * The quality profiles of an instance. Each row opens the profile's own page. Adding and deleting
- * take effect at once, so the page has no Save. An instance without profiles opens the picker,
- * since a guide profile is all a first sync needs.
+ * The quality profiles of an instance. Each row opens the profile's own page, which also deletes
+ * it. Adding takes effect at once, so the page has no Save. An instance without profiles opens the
+ * picker, since a guide profile is all a first sync needs.
  */
 export function QualityProfilesPage(
   props: Actions & {
@@ -146,8 +106,6 @@ export function QualityProfilesPage(
   const { readOnly } = instance
   // Until the user opens or closes the picker, it is open for an instance without profiles
   const [picking, setPicking] = useState<boolean>()
-  const [deleting, setDeleting] = useState<ProfileRow>()
-  const [deleteOpen, setDeleteOpen] = useState(false)
 
   return (
     <ConfigPage
@@ -169,18 +127,7 @@ export function QualityProfilesPage(
           ) : (
             <RowList label={TITLE}>
               {profiles.map((profile) => (
-                <Row
-                  key={profile.id}
-                  profile={profile}
-                  onDelete={
-                    readOnly
-                      ? undefined
-                      : () => {
-                          setDeleting(profile)
-                          setDeleteOpen(true)
-                        }
-                  }
-                />
+                <Row key={profile.id} profile={profile} />
               ))}
             </RowList>
           )}
@@ -209,19 +156,13 @@ export function QualityProfilesPage(
               }
               onAdd={async (picked) => {
                 await props.onAdd(picked)
-                toast.success(
-                  `${instance.name}: ${counted(picked.length, "profile")} added`
+                configChangedToast(
+                  instance,
+                  `${counted(picked.length, "profile")} added`
                 )
               }}
             />
           )}
-          <DeleteProfile
-            profile={deleting}
-            service={SERVICE_NAMES[instance.service]}
-            open={deleteOpen}
-            onOpenChange={setDeleteOpen}
-            onDelete={props.onDelete}
-          />
         </>
       )}
     </ConfigPage>
