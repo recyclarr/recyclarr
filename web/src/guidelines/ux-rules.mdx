@@ -245,8 +245,8 @@ Pages that edit an instance's configuration also follow these rules:
 - "Remove" takes an item out of the place that shows it; "Delete" removes the item itself.
 - An instance from a YAML file uses the same pages as plain text, without edit controls. The header
   names the file.
-- When a page depends on the version of Sonarr or Radarr and Recyclarr has never read it, the page
-  shows the reason and Try again in place of its settings. A YAML instance's page never locks.
+- A page opens even when Recyclarr cannot connect to Sonarr or Radarr. Only a value that depends on
+  the connection reads "Cannot connect", with the reason and Try again beside it.
 
 ## Status
 

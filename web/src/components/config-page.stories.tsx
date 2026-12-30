@@ -1,12 +1,11 @@
-import { expect, fn, userEvent, waitFor } from "storybook/test"
+import { expect, fn, waitFor } from "storybook/test"
 
-import { fromYaml, neverConnected, SONARR_V4 } from "@/lib/sample-config"
+import { fromYaml, SONARR_V4 } from "@/lib/sample-config"
 import { ready } from "@/lib/story-config"
 import { withStoryRouter } from "@/lib/story-router"
 
 import preview from "../../.storybook/preview"
 import { ConfigPage } from "./config-page"
-import { Button } from "./ui/button"
 
 const meta = preview.meta({
   component: ConfigPage<string>,
@@ -62,28 +61,5 @@ export const LoadFailed = meta.story({
     await expect(
       canvas.getByRole("button", { name: "Try again" })
     ).toBeEnabled()
-  },
-})
-
-const retry = fn()
-
-/** Until Recyclarr has read the version once, the page and its actions stay locked. */
-export const Locked = meta.story({
-  args: {
-    instance: neverConnected(SONARR_V4),
-    data: {
-      state: "neverConnected",
-      reason: "The server could not be reached.",
-      onRetry: retry,
-    },
-    actions: <Button>Add</Button>,
-  },
-  play: async ({ canvas }) => {
-    await expect(await canvas.findByRole("alert")).toHaveTextContent(
-      "These settings depend on the Sonarr version."
-    )
-    await expect(canvas.queryByRole("button", { name: "Add" })).toBeNull()
-    await userEvent.click(canvas.getByRole("button", { name: "Try again" }))
-    await expect(retry).toHaveBeenCalled()
   },
 })

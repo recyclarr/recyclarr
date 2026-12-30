@@ -1,5 +1,5 @@
 import type { InstanceResponse } from "@/api/generated/recyclarr"
-import { PageContent, type PageData } from "@/components/config-page"
+import { PageContent, type ConfigData } from "@/components/config-page"
 import { InstanceDisabledBadge } from "@/components/instance-disabled-badge"
 import { InstanceStatusBadge } from "@/components/instance-status-badge"
 import { YAML_LABEL } from "@/components/label-tag"
@@ -9,6 +9,7 @@ import { OutcomeIcon } from "@/components/outcome-icon"
 import { PageHeader, type PageFact } from "@/components/page-header"
 import { SyncLabel } from "@/components/sync-label"
 import { Button } from "@/components/ui/button"
+import type { LiveInstance } from "@/lib/config-instance"
 import {
   instanceStatus,
   isNotSyncing,
@@ -27,15 +28,8 @@ export type ConfigSummary = {
   propersAndRepacks: boolean
 }
 
-/**
- * An instance and, once loaded, a summary of its configuration. `version` is absent when Recyclarr
- * could not read it from Sonarr or Radarr.
- */
-export type InstanceView = {
-  instance: InstanceResponse
-  version?: string
-  summary?: ConfigSummary
-}
+/** An instance and, once loaded, a summary of its configuration. */
+export type InstanceView = LiveInstance & { summary?: ConfigSummary }
 
 const counted = (count: number, one: string) =>
   count === 0 ? "None" : `${count} ${one}${count === 1 ? "" : "s"}`
@@ -138,7 +132,7 @@ function Loaded(props: { view: InstanceView; syncing: boolean }) {
  */
 export function InstancePage(props: {
   name: string
-  data: PageData<InstanceView>
+  data: ConfigData<InstanceView>
   /** Whether a sync that includes the instance waits or runs. */
   syncing: boolean
   onSync: () => void

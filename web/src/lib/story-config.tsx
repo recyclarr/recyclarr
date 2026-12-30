@@ -4,7 +4,7 @@
 import type { ComponentType } from "react"
 
 import { AppFrame } from "@/components/app-frame"
-import type { ConfigInstance, PageData } from "@/components/config-page"
+import type { ConfigData, ConfigInstance } from "@/components/config-page"
 import type { SaveProblem } from "@/hooks/use-config-form"
 import {
   HOME,
@@ -52,7 +52,7 @@ export const PAGE_PARAMETERS = {
   docs: { story: { inline: false, height: "720px" } },
 } as const
 
-export const ready = <T,>(value: T): PageData<T> => ({
+export const ready = <T,>(value: T): ConfigData<T> => ({
   state: "ready",
   value,
 })

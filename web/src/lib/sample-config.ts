@@ -31,11 +31,6 @@ export const fromYaml = (instance: ConfigInstance): ConfigInstance => ({
   file: "recyclarr.yml",
 })
 
-export const neverConnected = (instance: ConfigInstance): ConfigInstance => ({
-  ...instance,
-  version: undefined,
-})
-
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-")
 
 export const HD: ProfileRef = { id: "hd", name: "HD Bluray + WEB" }

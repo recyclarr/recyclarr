@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react"
 
 import { DefaultValue, ResetToDefault } from "@/components/reset-to-default"
+import { SettingText } from "@/components/setting-text"
 import { Label } from "@/components/ui/label"
 import { NumberInput } from "@/components/ui/number-input"
 import {
@@ -59,14 +60,7 @@ export function SettingField(props: {
 }) {
   const id = useId()
   const { label, hint, error, guideReset, children } = props
-  if (!children) {
-    return (
-      <div className="flex max-w-md justify-between gap-4 text-sm">
-        <span className="text-muted-foreground">{label}</span>
-        <span className="text-right whitespace-pre-line">{props.text}</span>
-      </div>
-    )
-  }
+  if (!children) return <SettingText label={label} value={props.text} />
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`]
     .filter(Boolean)
     .join(" ")

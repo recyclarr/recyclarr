@@ -95,9 +95,10 @@ export function ConfigForm<T>(props: {
         <div data-save-failed tabIndex={-1} className="outline-none">
           <MessageAlert
             title="Not saved"
-            messages={form.general.map(({ message, link }, i) => ({
+            messages={form.general.map(({ message, docs, link }, i) => ({
               id: `problem-${i}`,
               message,
+              docs,
               link,
             }))}
           />

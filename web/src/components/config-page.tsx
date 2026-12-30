@@ -3,7 +3,7 @@ import type { ReactNode } from "react"
 import { cn } from "cn"
 
 import type { SupportedServices } from "@/api/generated/recyclarr"
-import { SERVICE_NAMES, serviceLabel } from "@/lib/instance-display"
+import { serviceLabel } from "@/lib/instance-display"
 
 import { YAML_LABEL } from "./label-tag"
 import { ROW_SURFACE } from "./list-row"
@@ -24,19 +24,22 @@ export type ConfigInstance = {
 
 type Retry = { reason: string; onRetry: () => void; retrying?: boolean }
 
-/** Data that a page asks the server for. */
-export type PageData<T> =
+/** The data of an instance's page. */
+export type ConfigData<T> =
   | { state: "loading" }
   | ({ state: "failed" } & Retry)
   | { state: "ready"; value: T }
 
-/**
- * A configuration page's data. `neverConnected` locks the page: which settings it shows depends on
- * the service's version, which Recyclarr has not read yet.
- */
-export type ConfigData<T> = PageData<T> | ({ state: "neverConnected" } & Retry)
+/** An instance whose name is known from the page's address, before the rest has loaded. */
+type NamedInstance = Pick<ConfigInstance, "name"> & Partial<ConfigInstance>
 
-function instanceFacts(instance: ConfigInstance): PageFact[] {
+function instanceFacts(instance: NamedInstance, loading: boolean): PageFact[] {
+  if (!instance.service) {
+    return [
+      { text: instance.name },
+      ...(loading ? [{ loading: true } as const] : []),
+    ]
+  }
   return [
     { text: instance.name },
     { text: serviceLabel(instance.service, instance.version) },
@@ -68,7 +71,7 @@ function Loading() {
  */
 export function PageContent<T>(props: {
   subject: string
-  data: PageData<T>
+  data: ConfigData<T>
   children: (value: T) => ReactNode
 }) {
   const { data } = props
@@ -93,7 +96,7 @@ export function PageContent<T>(props: {
 export function ConfigPage<T>(props: {
   title: string
   description?: string
-  instance: ConfigInstance
+  instance: NamedInstance
   data: ConfigData<T>
   /** Main actions of the page, shown once its data has loaded. */
   actions?: ReactNode
@@ -106,24 +109,12 @@ export function ConfigPage<T>(props: {
         title={props.title}
         description={props.description}
         label={instance.file ? YAML_LABEL : undefined}
-        facts={instanceFacts(instance)}
+        facts={instanceFacts(instance, data.state === "loading")}
         actions={data.state === "ready" && props.actions}
       />
-      {data.state === "neverConnected" ? (
-        <MessageAlert
-          title={`Cannot connect to ${instance.name}`}
-          messages={[
-            data.reason,
-            `These settings depend on the ${SERVICE_NAMES[instance.service]} version.`,
-          ]}
-          onRetry={data.onRetry}
-          retrying={data.retrying}
-        />
-      ) : (
-        <PageContent subject={props.title} data={data}>
-          {props.children}
-        </PageContent>
-      )}
+      <PageContent subject={props.title} data={data}>
+        {props.children}
+      </PageContent>
     </div>
   )
 }
