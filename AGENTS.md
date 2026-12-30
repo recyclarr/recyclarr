@@ -333,6 +333,8 @@ worktree runs its own copy on its own ports and data, so parallel worktrees neve
 - Dev servers of any checkout, including the main one, are free to use, restart
   (`mise daemons restart <name>`), or stop. Restart one running stale code or config instead of
   working around it. Stop a foreign process holding a needed port with `fuser -k -TERM <port>/tcp`.
+- The server's own port serves the web UI from its last build, not current source. Run
+  `mise run dev:restart` to rebuild it and restart both servers; it also covers branch switches.
 - Dev servers outlive the session; run `mise run dev:stop` in that checkout when done.
 - Start the compose services with `mise run services` or `mise run dev`, never `docker compose up`
   in a worktree: that recreates the shared containers with mounts into the worktree.

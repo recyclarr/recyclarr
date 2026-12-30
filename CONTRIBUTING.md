@@ -81,6 +81,14 @@ mise daemons logs server   # or web
 mise run dev:stop
 ```
 
+The web UI dev server shows web changes as you save them. The server also serves the web UI, but
+from the last build. To update that copy, or after you switch branches or merge, rebuild everything
+and restart both servers:
+
+```bash
+mise run dev:restart
+```
+
 Each Git worktree runs its own servers on its own ports with its own database, so several branches
 can run at once. They share the `compose.yaml` services, which `mise run dev:stop` stops only after
 the last worktree stops its servers.

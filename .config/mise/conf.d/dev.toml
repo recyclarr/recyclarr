@@ -62,6 +62,18 @@ Logs:           mise daemons logs [server|web]
 EOF
 '''
 
+# The server embeds web/dist when it compiles, and the web build reads the OpenAPI spec that a server
+# build writes, so the server builds before and after the web UI. The first build has its own output
+# path so it never races dotnet watch; a failed build leaves the running servers alone.
+[tasks."dev:restart"]
+description = "Rebuild the server and web UI from this checkout, then restart its dev servers"
+run = [
+  'dotnet build src/Recyclarr.Server --artifacts-path "/tmp/recyclarr-dev/$(basename "$PWD")/build" -v quiet',
+  { task = "web:build" },
+  "mise daemons restart server --quiet",
+  "mise daemons restart web --quiet",
+]
+
 # Compose services are shared by every checkout, so they stop only with the last running server
 [tasks."dev:stop"]
 description = "Stop this checkout's dev servers, and compose.yaml services no other checkout uses"
