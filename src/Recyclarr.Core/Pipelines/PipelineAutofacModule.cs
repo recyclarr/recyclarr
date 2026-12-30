@@ -5,6 +5,7 @@ using Recyclarr.Compatibility;
 using Recyclarr.Config.Models;
 using Recyclarr.Pipelines.CustomFormat;
 using Recyclarr.Pipelines.CustomFormat.State;
+using Recyclarr.Pipelines.Effective;
 using Recyclarr.Pipelines.MediaManagement;
 using Recyclarr.Pipelines.MediaNaming;
 using Recyclarr.Pipelines.MediaNaming.Radarr;
@@ -32,6 +33,14 @@ public class PipelineAutofacModule : Module
         RegisterQualityProfileSupport(builder);
         RegisterQualitySizeSupport(builder);
         RegisterMediaNamingSupport(builder);
+        RegisterEffectiveConfiguration(builder);
+    }
+
+    private static void RegisterEffectiveConfiguration(ContainerBuilder builder)
+    {
+        builder.RegisterType<EffectiveConfigurationReader>();
+        builder.RegisterType<EffectiveQualityProfileReader>();
+        builder.RegisterType<EffectiveQualitySizesReader>();
     }
 
     // Planning and execution order come from declared dependencies (PipelineGraph). Registration
@@ -115,6 +124,21 @@ public class PipelineAutofacModule : Module
         builder.RegisterType<QualityProfileResolver>();
         builder.RegisterType<GlobalQualitySizeSelector>();
         builder.RegisterType<PerProfileQualitySizeSelector>();
+        builder
+            .RegisterServiceGateway<IQualitySizeSelector>()
+            .For<GlobalQualitySizeSelector>(ServiceApiTarget.SonarrV3)
+            .For<PerProfileQualitySizeSelector>(ServiceApiTarget.SonarrV5)
+            .For<GlobalQualitySizeSelector>(ServiceApiTarget.RadarrV3);
+
+        // Every selector a version of the service can have, for readers that do not know which
+        // version it runs. Each must also be listed above.
+        builder
+            .RegisterType<GlobalQualitySizeSelector>()
+            .Keyed<IQualitySizeSelector>(SupportedServices.Radarr)
+            .Keyed<IQualitySizeSelector>(SupportedServices.Sonarr);
+        builder
+            .RegisterType<PerProfileQualitySizeSelector>()
+            .Keyed<IQualitySizeSelector>(SupportedServices.Sonarr);
         builder
             .RegisterServiceGateway<IQualityProfileServiceFields>()
             .For<SonarrV3QualityProfileFields>(ServiceApiTarget.SonarrV3)

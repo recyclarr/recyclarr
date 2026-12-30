@@ -7,6 +7,26 @@ using Recyclarr.TrashGuide.QualitySize;
 namespace Recyclarr.Pipelines.Plan.Components;
 
 /// <summary>
+/// One quality's sizes beside the guide's. <see cref="Problem"/> says why syncs leave the quality
+/// out, and is null when they use it.
+/// </summary>
+internal sealed record ResolvedQualitySize(
+    QualityItem Guide,
+    PlannedQualityItem Planned,
+    SyncOutcome? Problem
+);
+
+/// <summary>
+/// One configured size source against the guide. <see cref="Guide"/> is null when the guide does not
+/// have the type, and there are then no qualities.
+/// </summary>
+internal sealed record ResolvedQualitySizes(
+    QualitySizeResource? Guide,
+    decimal? PreferredRatio,
+    IReadOnlyList<ResolvedQualitySize> Qualities
+);
+
+/// <summary>
 /// Resolves one configured size source against the guide: merges user overrides into the guide
 /// sizes, clamps the preferred ratio, and drops qualities whose limits are out of order. Shared by
 /// global quality size planning and per-profile size planning (Sonarr v5); it knows neither
@@ -20,6 +40,33 @@ internal class QualitySizeResolver(QualitySizeResourceQuery guide, IServiceConfi
         Action<SyncOutcome> report
     )
     {
+        var resolved = ResolveAll(configSizeData, report);
+
+        foreach (var problem in resolved.Qualities.Select(x => x.Problem).OfType<SyncOutcome>())
+        {
+            report(problem);
+        }
+
+        return new PlannedQualitySizes
+        {
+            Type = configSizeData.Type,
+            PreferredRatio = resolved.PreferredRatio,
+            Qualities =
+            [
+                .. resolved.Qualities.Where(x => x.Problem is null).Select(x => x.Planned),
+            ],
+        };
+    }
+
+    /// <summary>
+    /// Resolves the same values as <see cref="Resolve"/>, but keeps the guide's values beside them
+    /// and the qualities whose limits are out of order, each with its problem.
+    /// </summary>
+    public ResolvedQualitySizes ResolveAll(
+        QualityDefinitionConfig configSizeData,
+        Action<SyncOutcome> report
+    )
+    {
         var preferredRatio = ClampPreferredRatio(configSizeData.PreferredRatio, report);
 
         var guideSizeData = guide
@@ -29,31 +76,7 @@ internal class QualitySizeResolver(QualitySizeResourceQuery guide, IServiceConfi
         if (guideSizeData is null)
         {
             report(new QualityDefinitionNotFoundOutcome(configSizeData.Type));
-            return new PlannedQualitySizes
-            {
-                Type = configSizeData.Type,
-                PreferredRatio = preferredRatio,
-                Qualities = [],
-            };
-        }
-
-        var overrideLookup = configSizeData.Qualities.ToDictionary(
-            x => x.Name,
-            StringComparer.OrdinalIgnoreCase
-        );
-
-        // Merge guide values with user overrides
-        var plannedQualities = guideSizeData
-            .Qualities.Select(q => MergeQuality(q, overrideLookup))
-            .ToList();
-
-        var validQualities = new List<PlannedQualityItem>();
-        foreach (var quality in plannedQualities)
-        {
-            if (ValidateQualitySizeOrder(quality, report))
-            {
-                validQualities.Add(quality);
-            }
+            return new ResolvedQualitySizes(Guide: null, preferredRatio, []);
         }
 
         // Check for overrides that don't match any guide quality
@@ -65,12 +88,22 @@ internal class QualitySizeResolver(QualitySizeResourceQuery guide, IServiceConfi
             }
         }
 
-        return new PlannedQualitySizes
-        {
-            Type = configSizeData.Type,
-            PreferredRatio = preferredRatio,
-            Qualities = validQualities,
-        };
+        var overrideLookup = configSizeData.Qualities.ToDictionary(
+            x => x.Name,
+            StringComparer.OrdinalIgnoreCase
+        );
+
+        return new ResolvedQualitySizes(
+            guideSizeData,
+            preferredRatio,
+            [
+                .. guideSizeData.Qualities.Select(x =>
+                {
+                    var planned = MergeQuality(x, overrideLookup);
+                    return new ResolvedQualitySize(x, planned, FindOrderProblem(planned));
+                }),
+            ]
+        );
     }
 
     private static decimal? ClampPreferredRatio(decimal? ratio, Action<SyncOutcome> report)
@@ -126,30 +159,23 @@ internal class QualitySizeResolver(QualitySizeResourceQuery guide, IServiceConfi
         };
     }
 
-    private static bool ValidateQualitySizeOrder(
-        PlannedQualityItem quality,
-        Action<SyncOutcome> report
-    )
+    private static SyncOutcome? FindOrderProblem(PlannedQualityItem quality)
     {
         // preferred null = unlimited, so min is always ≤ preferred when preferred is unlimited
         if (quality.Preferred is not null && quality.Min > quality.Preferred)
         {
-            report(
-                new MinGreaterThanPreferredOutcome(
-                    quality.Quality,
-                    quality.Min,
-                    quality.Preferred.Value
-                )
+            return new MinGreaterThanPreferredOutcome(
+                quality.Quality,
+                quality.Min,
+                quality.Preferred.Value
             );
-            return false;
         }
 
         // max null = unlimited, so preferred is always ≤ max when max is unlimited
         // But if preferred is unlimited (null) and max is not, that's invalid
         if (quality.Preferred is null && quality.Max is not null)
         {
-            report(new UnlimitedPreferredGreaterThanMaxOutcome(quality.Quality, quality.Max.Value));
-            return false;
+            return new UnlimitedPreferredGreaterThanMaxOutcome(quality.Quality, quality.Max.Value);
         }
 
         if (
@@ -158,16 +184,13 @@ internal class QualitySizeResolver(QualitySizeResourceQuery guide, IServiceConfi
             && quality.Preferred > quality.Max
         )
         {
-            report(
-                new PreferredGreaterThanMaxOutcome(
-                    quality.Quality,
-                    quality.Preferred.Value,
-                    quality.Max.Value
-                )
+            return new PreferredGreaterThanMaxOutcome(
+                quality.Quality,
+                quality.Preferred.Value,
+                quality.Max.Value
             );
-            return false;
         }
 
-        return true;
+        return null;
     }
 }

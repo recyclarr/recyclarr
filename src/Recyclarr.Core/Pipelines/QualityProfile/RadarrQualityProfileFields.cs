@@ -1,6 +1,5 @@
 using FluentValidation.Results;
 using Recyclarr.Pipelines.Plan;
-using Recyclarr.ResourceProviders.Domain;
 using Recyclarr.Servarr.QualityProfile;
 using Recyclarr.Sync.Results;
 
@@ -78,14 +77,8 @@ internal class RadarrQualityProfileFields(IRadarrLanguageService languageService
             )
         );
 
-    private ProfileLanguage? FindGuideLanguage(PlannedQualityProfile planned)
-    {
-        var guideLanguage = planned.GuideResource is RadarrQualityProfileResource guide
-            ? guide.Language
-            : "";
-
-        return string.IsNullOrEmpty(guideLanguage) ? null : FindLanguage(guideLanguage);
-    }
+    private ProfileLanguage? FindGuideLanguage(PlannedQualityProfile planned) =>
+        planned.GuideResource?.GuideLanguage is { } language ? FindLanguage(language) : null;
 
     private ProfileLanguage? FindLanguage(string name) =>
         _languages.FirstOrDefault(l => l.Name.Equals(name, StringComparison.OrdinalIgnoreCase));

@@ -52,6 +52,10 @@ public record QualityProfileResource : IGuideResource
     [JsonPropertyName("trash_quality_definition")]
     public IReadOnlyDictionary<string, string> TrashQualityDefinition { get; init; } =
         new Dictionary<string, string>();
+
+    /// <summary>The guide's language; null when it names none or the service has none.</summary>
+    [JsonIgnore]
+    public virtual string? GuideLanguage => null;
 }
 
 /// <summary>
@@ -61,6 +65,9 @@ public record QualityProfileResource : IGuideResource
 public record RadarrQualityProfileResource : QualityProfileResource
 {
     public string Language { get; init; } = "";
+
+    [JsonIgnore]
+    public override string? GuideLanguage => string.IsNullOrEmpty(Language) ? null : Language;
 }
 
 public record SonarrQualityProfileResource : QualityProfileResource;
