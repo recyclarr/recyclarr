@@ -21,8 +21,11 @@ import { ButtonPair } from "./ui/button-pair"
 /** Asks before the user leaves the page, or closes the tab, with unsaved changes. */
 function LeaveDialog(props: { title: string; dirty: boolean }) {
   const blocker = useBlocker({
-    // A change of the address within the page, such as the open part, keeps the changes
-    shouldBlockFn: ({ current, next }) => current.pathname !== next.pathname,
+    // A change of the address within the page, such as the open part, keeps the changes. `add`
+    // makes another page of the same path; see `isSamePage`.
+    shouldBlockFn: ({ current, next }) =>
+      current.pathname !== next.pathname ||
+      "add" in current.search !== "add" in next.search,
     enableBeforeUnload: props.dirty,
     disabled: !props.dirty,
     withResolver: true,

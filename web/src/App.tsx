@@ -10,6 +10,7 @@ import {
   useLocation,
   useMatches,
   useRouter,
+  type AnyRouteMatch,
   type AnyRouter,
   type RouterHistory,
 } from "@tanstack/react-router"
@@ -19,7 +20,12 @@ import { isUnauthorized, useBrowserSession } from "@/api/session"
 import { AppFrame } from "@/components/app-frame"
 import type { BackLinkProps } from "@/components/back-link"
 import { pathOf, withOrigins } from "@/lib/origin-history"
-import { HOME, NAV } from "@/navigation"
+import {
+  AddInstanceRoute,
+  InstanceGeneralRoute,
+  InstanceRoute,
+} from "@/instance-routes"
+import { HOME, sidebarAt } from "@/navigation"
 import { InstancesPage } from "@/pages/instances/instances-page"
 import { NotFoundPage } from "@/pages/not-found-page"
 import { OverviewPage } from "@/pages/overview-page"
@@ -62,13 +68,19 @@ function useSession() {
 declare module "@tanstack/react-router" {
   interface StaticDataRouteOption {
     /** The page's title, for the browser tab and for back links that lead to the page. */
-    title?: string
+    title?: string | ((params: Record<string, string>) => string)
   }
 }
 
 /** The title of the deepest route that declares one, among the routes matching a location. */
-function titleOf(matches: { staticData: { title?: string } }[]) {
-  return matches.findLast((match) => match.staticData.title)?.staticData.title
+function titleOf(
+  matches: Pick<AnyRouteMatch, "staticData" | "params">[]
+): string | undefined {
+  const match = matches.findLast((m) => m.staticData.title)
+  const title = match?.staticData.title
+  return typeof title === "function"
+    ? title(match?.params as Record<string, string>)
+    : title
 }
 
 function Root() {
@@ -157,12 +169,12 @@ function SignInRoute() {
  */
 function backLinkFor(
   router: AnyRouter,
-  location: { pathname: string; state: { origin?: string } }
+  location: { pathname: string; search: object; state: { origin?: string } }
 ): BackLinkProps | undefined {
   const { origin } = location.state
-  if (!origin || NAV.some((item) => item.href === location.pathname)) {
-    return undefined
-  }
+  const inSidebar =
+    sidebarAt(location.pathname).listed && !("add" in location.search)
+  if (!origin || inSidebar) return undefined
   const title = titleOf(router.matchRoutes(pathOf(origin)))
   if (!title) return undefined
   return {
@@ -201,11 +213,12 @@ function AppLayout() {
     return <ReplaceAddress href={href} />
   }
 
+  const sidebar = sidebarAt(location.pathname)
   return (
     <AppFrame
-      nav={NAV}
+      nav={sidebar.nav}
       home={HOME}
-      currentHref={location.pathname}
+      currentHref={sidebar.href}
       back={backLinkFor(router, location)}
       user={
         session.status === "signed-in"
@@ -236,30 +249,43 @@ const instancesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "instances",
   staticData: { title: "Instances" },
-  validateSearch: (search: Record<string, unknown>): { instance?: string } =>
-    typeof search.instance === "string" ? { instance: search.instance } : {},
+  validateSearch: (
+    search: Record<string, unknown>
+  ): { add?: true; instance?: string } => ({
+    ...(search.add === true && { add: true }),
+    ...(typeof search.instance === "string" && { instance: search.instance }),
+  }),
+  // Links from before each instance had its own page
+  beforeLoad: ({ search }) => {
+    if (search.instance === undefined) return
+    throw redirect({
+      to: "/instances/$name",
+      params: { name: search.instance },
+      replace: true,
+    })
+  },
   component: InstancesRoute,
 })
 
-/**
- * The Instances page; `?instance=` names the instance whose panel is open. Opening and closing a
- * panel replaces the history entry, so Back leaves the page instead of reopening a closed panel.
- */
+/** The Instances page, or with `?add=true` the page that adds one. */
 function InstancesRoute() {
-  const { instance } = instancesRoute.useSearch()
-  const navigate = instancesRoute.useNavigate()
-  return (
-    <InstancesPage
-      openInstance={instance}
-      onOpenInstanceChange={(name) =>
-        void navigate({
-          search: name === undefined ? {} : { instance: name },
-          replace: true,
-        })
-      }
-    />
-  )
+  const { add } = instancesRoute.useSearch()
+  return add ? <AddInstanceRoute /> : <InstancesPage />
 }
+
+const instanceRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "instances/$name",
+  staticData: { title: ({ name }) => name },
+  component: InstanceRoute,
+})
+
+const instanceGeneralRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "instances/$name/general",
+  staticData: { title: "General" },
+  component: InstanceGeneralRoute,
+})
 
 const syncHistoryRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -318,6 +344,8 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     overviewRoute,
     instancesRoute,
+    instanceRoute,
+    instanceGeneralRoute,
     syncHistoryRoute,
     syncResultsRoute,
     settingsRoute,

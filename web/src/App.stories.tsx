@@ -3,11 +3,12 @@ import { createMemoryHistory } from "@tanstack/react-router"
 import { http, HttpResponse } from "msw"
 import { expect, userEvent, waitFor, within } from "storybook/test"
 
-import {
-  LAST_JOB_ID,
-  SONARR_MAIN,
-  SONARR_MAIN_REJECTED,
-} from "@/lib/sample-instances"
+import type {
+  CreateInstanceRequest,
+  InstanceResponse,
+  UpdateInstanceRequest,
+} from "@/api/generated/recyclarr"
+import { LAST_JOB_ID, RADARR_4K, SONARR_MAIN } from "@/lib/sample-instances"
 import {
   finishedJob,
   JOB_ID,
@@ -19,6 +20,7 @@ import {
 import {
   answering,
   DIAGNOSTICS,
+  INSTANCE,
   INSTANCES,
   never,
   problem,
@@ -29,7 +31,8 @@ import {
   SYNC_JOBS,
   SYNC_SCHEDULE,
 } from "@/lib/story-api"
-import { body } from "@/lib/story-queries"
+import { body, fill, shown } from "@/lib/story-queries"
+import { fillNewInstance } from "@/pages/instances/story-fixtures"
 
 import preview from "../.storybook/preview"
 import { App, createAppRouter, type AppRouter } from "./App"
@@ -254,27 +257,175 @@ export const BackToOtherSync = meta.story({
 })
 
 /**
- * An Overview row with configuration errors opens the instance's panel at the Instances page's
- * address for it. Closing the panel returns the address to `/instances` without a history entry,
- * so Back leads to Overview.
+ * A server whose instances stay as the story left them: adding, renaming, and deleting one changes
+ * what the next request returns.
  */
-export const InstancePanelAddress = meta.story({
-  parameters: { path: "/overview" },
-  beforeEach: answering(
-    http.get(INSTANCES, () =>
-      HttpResponse.json({ instances: [SONARR_MAIN_REJECTED] })
+function instanceServer(...initial: InstanceResponse[]) {
+  return (context: StoryContext) => {
+    let stored = initial
+    const find = (name: unknown) =>
+      stored.find((i) => i.name.toLowerCase() === String(name).toLowerCase())
+    const missing = () =>
+      problem(404, {
+        problems: [
+          {
+            code: "instanceNotFound",
+            detail: "No instance has this name.",
+            links: [],
+          },
+        ],
+      })
+    answering(
+      http.get(INSTANCES, () => HttpResponse.json({ instances: stored })),
+      http.get(INSTANCE, ({ params }) => {
+        const instance = find(params.name)
+        return instance
+          ? HttpResponse.json({ ...instance, serviceVersion: "6.0.4" })
+          : missing()
+      }),
+      http.post(INSTANCES, async ({ request }) => {
+        const sent = (await request.json()) as CreateInstanceRequest
+        const created = { ...RADARR_4K, ...sent, lastSync: null }
+        stored = [...stored, created]
+        return HttpResponse.json(created, { status: 201 })
+      }),
+      http.patch(INSTANCE, async ({ params, request }) => {
+        const current = find(params.name)
+        if (!current) return missing()
+        const sent = (await request.json()) as UpdateInstanceRequest
+        const changed = { ...current, name: sent.name ?? current.name }
+        stored = stored.map((i) => (i === current ? changed : i))
+        return HttpResponse.json(changed)
+      }),
+      http.delete(INSTANCE, ({ params }) => {
+        stored = stored.filter((i) => i !== find(params.name))
+        return new HttpResponse(null, { status: 204 })
+      })
+    )(context)
+  }
+}
+
+/** A saved new instance opens on its own page, and Back leads to the list, not to the form. */
+export const AddedInstanceOpens = meta.story({
+  beforeEach: instanceServer(SONARR_MAIN),
+  play: async ({ canvas, canvasElement }) => {
+    const addLink = await canvas.findByRole("link", { name: "Add instance" })
+    await userEvent.click(addLink)
+    await expect(
+      await canvas.findByRole("link", { name: "Back to Instances" })
+    ).toBeVisible()
+    await fillNewInstance(canvas, body(canvasElement))
+    await userEvent.click(canvas.getByRole("button", { name: "Save" }))
+    await expectAddress("/instances/sonarr-anime")
+    await expect(
+      await canvas.findByRole("heading", { level: 1, name: "sonarr-anime" })
+    ).toBeVisible()
+    router.history.back()
+    await expectAddress("/instances")
+  },
+})
+
+/** Leaving the Add page with unsaved changes asks first, although the list has the same path. */
+export const LeavingAddAsks = meta.story({
+  parameters: { path: "/instances?add=true" },
+  beforeEach: instanceServer(SONARR_MAIN),
+  play: async ({ canvas, canvasElement }) => {
+    await fill(await canvas.findByLabelText("Name"), "sonarr-anime")
+    await userEvent.click(canvas.getByRole("link", { name: "Instances" }))
+    await shown(
+      body(canvasElement).findByRole("alertdialog", {
+        name: "Discard changes?",
+      })
     )
-  ),
+    await expectAddress("/instances?add=true")
+  },
+})
+
+/** Deleting an instance returns to the list, and Back does not lead to the deleted one. */
+export const DeletedInstanceReturns = meta.story({
+  parameters: { path: "/overview" },
+  beforeEach: instanceServer(SONARR_MAIN, RADARR_4K),
   play: async ({ canvas, canvasElement }) => {
     await userEvent.click(
-      await canvas.findByRole("link", { name: /sonarr-main/ })
+      await canvas.findByRole("link", { name: "Instances" })
     )
-    await expectAddress("/instances?instance=sonarr-main")
-    await body(canvasElement).findByRole("dialog")
-    await userEvent.keyboard("{Escape}")
+    await userEvent.click(
+      await canvas.findByRole("link", { name: "Edit radarr-4k" })
+    )
+    await userEvent.click(await canvas.findByRole("button", { name: "Delete" }))
+    const dialog = within(
+      await shown(body(canvasElement).findByRole("alertdialog"))
+    )
+    await userEvent.click(
+      dialog.getByRole("button", { name: "Delete instance" })
+    )
     await expectAddress("/instances")
-    router.history.back()
-    await expectAddress("/overview")
+    await canvas.findByRole("link", { name: "View sonarr-main" })
+    await waitFor(() =>
+      expect(canvas.queryByRole("link", { name: "Edit radarr-4k" })).toBeNull()
+    )
+  },
+})
+
+/** A rename moves the page to the instance's new address. */
+export const RenamedInstanceMoves = meta.story({
+  parameters: { path: "/instances/radarr-4k/general" },
+  beforeEach: instanceServer(RADARR_4K),
+  play: async ({ canvas }) => {
+    await fill(await canvas.findByLabelText("Name"), "radarr-uhd")
+    await userEvent.click(canvas.getByRole("button", { name: "Save" }))
+    await expectAddress("/instances/radarr-uhd/general")
+    await waitFor(() =>
+      expect(canvas.getByLabelText("Name")).toHaveValue("radarr-uhd")
+    )
+  },
+})
+
+const ODD_NAME = "4K & más/100%"
+
+/** The sidebar marks the open page for a name whose address needs encoding. */
+export const NameWithSpecialCharacters = meta.story({
+  parameters: { path: "/instances" },
+  beforeEach: instanceServer({ ...RADARR_4K, name: ODD_NAME }),
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole("link", { name: `Edit ${ODD_NAME}` })
+    )
+    await canvas.findByRole("heading", { level: 1, name: ODD_NAME })
+    await expect(canvas.getByRole("link", { name: ODD_NAME })).toHaveAttribute(
+      "aria-current",
+      "page"
+    )
+    await userEvent.click(canvas.getAllByRole("link", { name: /^General/ })[0])
+    await canvas.findByRole("heading", { level: 1, name: "General" })
+    await expect(canvas.getByRole("link", { name: "General" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    )
+    await expect(await canvas.findByLabelText("Name")).toHaveValue(ODD_NAME)
+    await expect(backLink(canvas)).toBeNull()
+  },
+})
+
+/** A link from before instances had pages opens the instance's page, and Back skips the old one. */
+export const OldInstanceLink = meta.story({
+  parameters: { path: "/instances?instance=sonarr-main" },
+  beforeEach: instanceServer(SONARR_MAIN),
+  play: async ({ canvas }) => {
+    await expectAddress("/instances/sonarr-main")
+    await canvas.findByRole("heading", { level: 1, name: "sonarr-main" })
+    await expect(router.history.canGoBack()).toBe(false)
+  },
+})
+
+/** An address whose instance is gone says so. */
+export const UnknownInstance = meta.story({
+  parameters: { path: "/instances/radarr-gone" },
+  beforeEach: instanceServer(SONARR_MAIN),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "No instance has this name."
+    )
   },
 })
 

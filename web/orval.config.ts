@@ -11,6 +11,8 @@ export default defineConfig({
       client: "react-query",
       httpClient: "fetch",
       clean: true,
+      // An instance name can hold characters such as % and /
+      urlEncodeParameters: true,
       override: {
         mutator: { path: "src/api/fetch.ts", name: "apiFetch" },
         fetch: { includeHttpResponseReturnType: false },

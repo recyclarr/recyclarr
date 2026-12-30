@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react"
+
 import {
   instancesDelete,
   type InstanceResponse,
@@ -141,6 +143,8 @@ export function InstancePage(props: {
   data: ConfigData<InstanceView>
   /** Whether a sync that includes the instance waits or runs. */
   syncing: boolean
+  /** The syncs that did not succeed while the page is open. */
+  syncProblems?: ComponentProps<typeof MessageAlert>
   onSync: () => void
   onDeleted: () => void
 }) {
@@ -179,6 +183,7 @@ export function InstancePage(props: {
           </>
         }
       />
+      {props.syncProblems && <MessageAlert {...props.syncProblems} />}
       <PageContent subject={props.name} data={data}>
         {(value) => <Loaded view={value} syncing={syncing} />}
       </PageContent>

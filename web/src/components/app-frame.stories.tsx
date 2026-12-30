@@ -38,7 +38,7 @@ const meta = preview.meta({
     nav: NAV,
     home: HOME,
     currentHref: "/instances",
-    children: <InstancesPage onOpenInstanceChange={fn()} />,
+    children: <InstancesPage />,
   },
   // Page content and icon components cannot be edited as raw data
   argTypes: {

@@ -40,6 +40,26 @@ export const instancePages = (instance: string) =>
     href: instanceHref(instance, page.path),
   }))
 
+/** The router leaves some characters of a path readable; the sidebar's addresses encode them all. */
+const encoded = (pathname: string) =>
+  pathname
+    .split("/")
+    .map((part) => encodeURIComponent(decodeURIComponent(part)))
+    .join("/")
+
+/** The sidebar for the page at `pathname`, and that page's address as the sidebar writes it. */
+export function sidebarAt(pathname: string) {
+  const href = encoded(pathname)
+  const open = /^\/instances\/([^/]+)/.exec(href)?.[1]
+  const nav = open ? navWithInstance(decodeURIComponent(open)) : NAV
+  const listed = nav
+    .flatMap((item) =>
+      item.open ? [item, item.open, ...item.open.pages] : [item]
+    )
+    .some((page) => page.href === href)
+  return { nav, href, listed }
+}
+
 /** The sidebar while an instance is open: its pages are listed under Instances. */
 export function navWithInstance(instance: string): NavItem[] {
   const open = {
