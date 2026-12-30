@@ -20,6 +20,7 @@ import { LabelTag, YAML_LABEL } from "@/components/label-tag"
 import { MessageAlert } from "@/components/message-alert"
 import { PageHeader } from "@/components/page-header"
 import { ProviderDataLoading } from "@/components/provider-data-loading"
+import { ServiceLogo } from "@/components/service-logo"
 import { SyncLabel } from "@/components/sync-label"
 import { Button } from "@/components/ui/button"
 import {
@@ -73,12 +74,20 @@ function InstanceCard(props: {
   return (
     <Card>
       <CardHeader>
-        <CardTitle title={instance.name} className="truncate">
-          {instance.name}
-        </CardTitle>
-        <CardDescription>
-          {serviceLabel(instance.service, instance.lastSync?.serviceVersion)}
-        </CardDescription>
+        <div className="flex min-w-0 items-center gap-3">
+          <ServiceLogo service={instance.service} />
+          <div className="flex min-w-0 flex-col gap-1">
+            <CardTitle title={instance.name} className="truncate">
+              {instance.name}
+            </CardTitle>
+            <CardDescription>
+              {serviceLabel(
+                instance.service,
+                instance.lastSync?.serviceVersion
+              )}
+            </CardDescription>
+          </div>
+        </div>
         {/* gap-1 keeps two badges within the name and service lines, so cards keep one height */}
         <CardAction className="flex flex-col items-end gap-1">
           <InstanceStatusBadge kind={status.kind} />
@@ -144,9 +153,14 @@ function InstanceCard(props: {
 function LoadingCards() {
   return [0, 1, 2].map((i) => (
     <Card key={i} aria-hidden>
-      <CardHeader className="gap-2">
-        <Skeleton className="h-5 w-32" />
-        <Skeleton className="h-4 w-20" />
+      <CardHeader>
+        <div className="flex items-center gap-3">
+          <Skeleton className="size-8 shrink-0 rounded-full" />
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-4 w-20" />
+          </div>
+        </div>
       </CardHeader>
       <CardContent>
         <Skeleton className="h-4 w-48" />

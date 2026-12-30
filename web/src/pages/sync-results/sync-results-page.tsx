@@ -19,6 +19,7 @@ import { ListDetail, type ListDetailItem } from "@/components/list-detail"
 import { ROW_SURFACE } from "@/components/list-row"
 import { MessageAlert } from "@/components/message-alert"
 import { PageHeader, type PageFact } from "@/components/page-header"
+import { ServiceLogo } from "@/components/service-logo"
 import { SYNC_RESULTS, SyncResultBadge } from "@/components/sync-result-badge"
 import { TextLink } from "@/components/text-link"
 import { Button } from "@/components/ui/button"
@@ -30,7 +31,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import { errorMessage, timeAgo } from "@/lib/instance-display"
+import { errorMessage, SERVICE_NAMES, timeAgo } from "@/lib/instance-display"
 import {
   SEVERITIES,
   SEVERITY_ORDER,
@@ -286,7 +287,10 @@ function instanceItem(
   instance: InstanceResultView,
   view: SyncResultsView
 ): ListDetailItem {
-  const lead = [instance.service, instance.line].filter(Boolean).join(" · ")
+  const { service } = instance
+  const lead = [service && SERVICE_NAMES[service], instance.line]
+    .filter(Boolean)
+    .join(" · ")
   const counts = [
     ...(lead ? [{ text: lead }] : []),
     ...problemCounts(allProblems(instance)),
@@ -295,6 +299,10 @@ function instanceItem(
     instance.problems.length === 0 && instance.resourceTypes.length === 0
   return {
     key: instance.name,
+    // A sync that still runs or stopped early does not know every service, so its list has no logos
+    icon: service && view.instances.every((i) => i.service) && (
+      <ServiceLogo service={service} size="sm" />
+    ),
     name: instance.name,
     status: <SyncResultBadge kind={instance.kind} />,
     outcomes: instance.outcomes,

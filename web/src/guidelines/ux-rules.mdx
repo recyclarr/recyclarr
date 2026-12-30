@@ -80,8 +80,8 @@ Every page and component works on phones, tablets, and desktops, from 360 pixels
   `ListRow` or `ListRowLink`). Rows inside one item, under an opened row or in a detail pane, sit on
   the page background, divided by thin lines. A tinted row never holds its details.
 - When users read a list's items one at a time, use a list and detail split (`ListDetail`). The list
-  shows only names and statuses, so it never repeats the details. The picked item is part of the
-  page's address, and picking one replaces the history entry, so Back leaves the page.
+  shows only names, statuses, and logos, so it never repeats the details. The picked item is part of
+  the page's address, and picking one replaces the history entry, so Back leaves the page.
 - Expandable sections (`ExpandableList`) go one level deep; content with more levels moves into a
   list and detail split or onto its own page. Sections start open when the user comes to read them,
   such as a sync's results, and closed when the user comes to scan them. Collapse all needs two or
@@ -109,6 +109,23 @@ Every page and component works on phones, tablets, and desktops, from 360 pixels
   hold their actions in the footer.
 - A tooltip only names an icon button or repeats detail that shows elsewhere, since touch screens do
   not show it.
+
+## Icons and logos
+
+- An icon marks one of these: a page at the top level of the sidebar, a status, a kind of change
+  (created, updated, deleted), what a button does, or where a row or link leads. Any other heading,
+  page title, or label has none, and neither do the sidebar's lower levels.
+- An icon needs a symbol that users already know. When none comes to mind at once, as for Custom
+  Formats, the text stands alone.
+- In one list, every item has an icon before its name or none has. An icon that would be the same on
+  every row is left out, unless it says what the row or its button does.
+- An icon stands beside its text. Only a button whose symbol is well known, such as remove, reset,
+  or show password, has an icon alone, with an accessible name.
+- An instance shows the logo of its service (`ServiceLogo`) before its name wherever it is a row, a
+  card, or the title of its own page. The service's name still shows as text. A list that does not
+  know every instance's service, such as that of a running sync, shows no logos.
+- A picture, color, or chart that tells the user nothing is left out. A screen that reads as a wall
+  of text needs fewer words, clearer groups, or a stronger main fact before it needs an icon.
 
 ## Control sizes
 

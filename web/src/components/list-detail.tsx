@@ -16,14 +16,16 @@ import {
 } from "./ui/select"
 
 /**
- * One item of a list and detail split. The list shows only its `name`, `status`, and an
- * `OutcomeIcon` for its `outcomes`. The detail pane shows the name as a heading with the status,
- * then `line` (such as counts, which say what the icon marks), then `content`. `action`, such as a
- * link to the item's own page, sits at the header's top right. `errors` counts the settings in the
- * detail that have an error; the list marks them, since the messages show only in the detail.
+ * One item of a list and detail split. The list shows only its `name`, `status`, an `OutcomeIcon`
+ * for its `outcomes`, and an `icon` before the name, which every item has or none. The detail pane
+ * shows the name as a heading with the status, then `line` (such as counts, which say what the
+ * outcome icon marks), then `content`. `action`, such as a link to the item's own page, sits at the
+ * header's top right. `errors` counts the settings in the detail that have an error; the list marks
+ * them, since the messages show only in the detail.
  */
 export type ListDetailItem = {
   key: string
+  icon?: ReactNode
   name: string
   status?: ReactNode
   outcomes?: OutcomeCountsResponse
@@ -37,6 +39,7 @@ export type ListDetailItem = {
 function ItemSummary({ item }: { item: ListDetailItem }) {
   return (
     <RowContent
+      icon={item.icon}
       name={item.name}
       status={
         <>

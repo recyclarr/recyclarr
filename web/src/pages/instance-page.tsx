@@ -143,6 +143,7 @@ export function InstancePage(props: {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={props.name}
+        service={data.state === "loading" ? "loading" : view?.instance.service}
         label={view?.instance.file ? YAML_LABEL : undefined}
         facts={
           view

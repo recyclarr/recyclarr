@@ -21,6 +21,7 @@ import { MessageAlert } from "@/components/message-alert"
 import { OutcomeIcon } from "@/components/outcome-icon"
 import { PageHeader, type PageFact } from "@/components/page-header"
 import { ProviderDataLoading } from "@/components/provider-data-loading"
+import { ServiceLogo } from "@/components/service-logo"
 import { SyncLabel } from "@/components/sync-label"
 import { TextLink } from "@/components/text-link"
 import { Button } from "@/components/ui/button"
@@ -106,6 +107,7 @@ function rowContent({ instance, status }: Row) {
       ? instance.lastSync?.outcomeCounts
       : undefined
   return {
+    icon: <ServiceLogo service={instance.service} />,
     name: instance.name,
     status: (
       <>
@@ -215,11 +217,14 @@ function Loading() {
       {[0, 1, 2].map((i) => (
         <div
           key={i}
-          className={cn(ROW_SURFACE, "flex flex-col gap-1 p-4")}
+          className={cn(ROW_SURFACE, "flex items-center gap-3 p-4")}
           aria-hidden
         >
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-4 w-56" />
+          <Skeleton className="size-8 shrink-0 rounded-full" />
+          <div className="flex min-w-0 flex-col gap-1">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-4 w-56" />
+          </div>
         </div>
       ))}
     </div>

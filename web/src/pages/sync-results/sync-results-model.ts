@@ -9,6 +9,7 @@ import type {
   RadarrQualityProfileItemResponse,
   ResourceAction,
   SonarrQualityProfileItemResponse,
+  SupportedServices,
   SyncInstanceResultsResponse,
   SyncJobResultsResponse,
 } from "@/api/generated/recyclarr"
@@ -76,8 +77,8 @@ export type ResourceTypeView = {
 
 export type InstanceResultView = {
   name: string
-  /** "Sonarr" or "Radarr"; unknown for an instance the sync never reached. */
-  service?: string
+  /** Unknown for an instance the sync never reached. */
+  service?: SupportedServices
   kind: SyncResultKind
   /** How many items the sync changed; absent when the job record is all the page has. */
   line?: string
@@ -369,7 +370,7 @@ function finishedInstance(
   const resourceTypes = resourceTypeViews(result, place)
   return {
     name: result.name,
-    service: place.service,
+    service: result.service,
     kind: result.status,
     line: instanceLine(resourceTypes),
     problems: instanceProblems(result, place),
