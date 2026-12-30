@@ -7,13 +7,12 @@ import type {
   InstanceQualitySizesResponse,
   ProfileQualityResponse,
   ProfileQualitySizesResponse,
-  SupportedServices,
 } from "@/api/generated/recyclarr"
 import type { Retry } from "@/components/config-page"
 import type { SortableEntry } from "@/components/ui/sortable-group-list"
 import { FAILURE_REASONS } from "@/lib/instance-display"
 import { sizesInUse } from "@/lib/quality-sizes"
-import { instanceHref } from "@/navigation"
+import { profileHref } from "@/navigation"
 
 import {
   DEFAULT_SCORE_SET,
@@ -25,16 +24,6 @@ import {
   type ProfileView,
 } from "./profile-model"
 import type { QualityProfilesView } from "./quality-profiles-page"
-
-/** Whether a service's profiles have a language. */
-const HAS_LANGUAGE: Record<SupportedServices, boolean> = {
-  radarr: true,
-  sonarr: false,
-}
-
-/** The address of a profile's page. Profiles that share a name share it too; syncs skip those. */
-export const profileHref = (instance: string, profile: string) =>
-  `${instanceHref(instance, "quality-profiles")}/${encodeURIComponent(profile)}`
 
 /** How a profile uses a custom format, or undefined when it does not. */
 const useOf = (format: ConfiguredCustomFormatResponse, profile: string) =>
@@ -134,7 +123,7 @@ function sizesOf(
 export function profileView(
   profile: InstanceQualityProfileResponse,
   options: {
-    service: SupportedServices
+    languages: ProfileView["languages"]
     customFormats: ConfiguredCustomFormatResponse[]
     qualitySizes: InstanceQualitySizesResponse[]
     retry: Omit<Retry, "reason">
@@ -198,7 +187,7 @@ export function profileView(
     config,
     guide,
     takenNames: [],
-    languages: HAS_LANGUAGE[options.service] ? [] : undefined,
+    languages: options.languages,
     scoreSets: [DEFAULT_SCORE_SET],
     groups,
     formats,

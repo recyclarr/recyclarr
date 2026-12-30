@@ -2,7 +2,7 @@ import type {
   CustomFormatSourceResponse,
   InstanceConfigurationResponse,
 } from "@/api/generated/recyclarr"
-import { profileHref } from "@/pages/quality-profiles/profile-from-api"
+import { profileHref } from "@/navigation"
 
 import type { CustomFormatsView, Source } from "./custom-formats-model"
 

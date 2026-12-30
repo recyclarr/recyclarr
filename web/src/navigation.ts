@@ -33,6 +33,10 @@ export function instanceHref(instance: string, page?: InstancePagePath) {
   return page ? `${href}/${page}` : href
 }
 
+/** The address of a profile's page. Profiles that share a name share it too; syncs skip those. */
+export const profileHref = (instance: string, profile: string) =>
+  `${instanceHref(instance, "quality-profiles")}/${encodeURIComponent(profile)}`
+
 /** An instance's configuration pages with their addresses, in display order. */
 export const instancePages = (instance: string) =>
   INSTANCE_PAGES.map((page) => ({

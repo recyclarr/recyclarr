@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { getRouteApi } from "@tanstack/react-router"
 
+import type { SupportedServices } from "@/api/generated/recyclarr"
 import {
   ConfigPage,
   type ConfigData,
@@ -90,6 +91,15 @@ export function QualityProfilesRoute() {
   )
 }
 
+/**
+ * The languages each service's profiles can have, absent where profiles have none. Radarr's list
+ * is empty because the page is read-only and nothing can pick from it yet.
+ */
+const PROFILE_LANGUAGES: Record<SupportedServices, ProfileView["languages"]> = {
+  radarr: [],
+  sonarr: undefined,
+}
+
 const UNKNOWN_PROFILE = "This instance has no quality profile with this name."
 
 /**
@@ -136,7 +146,7 @@ function OpenProfile(props: {
     return {
       state: "ready",
       value: profileView(profile, {
-        service: instance.service,
+        languages: PROFILE_LANGUAGES[instance.service],
         customFormats: configuration.customFormats,
         qualitySizes,
         retry,

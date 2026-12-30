@@ -546,20 +546,30 @@ export const ConnectedOnTryAgain = meta.story({
   },
 })
 
+/**
+ * Makes every wait of 20 to 60 seconds take 100 ms, whichever browser timer the app uses. Shorter
+ * ones stay, because the test library's own time limit is 10 seconds.
+ */
+function shortenLongWaits() {
+  const spies = (["setTimeout", "setInterval"] as const).map((timer) => {
+    const real = window[timer].bind(window) as (
+      run: TimerHandler,
+      ms?: number,
+      ...args: unknown[]
+    ) => number
+    const shortened = (run: TimerHandler, ms = 0, ...args: unknown[]) =>
+      real(run, ms >= 20_000 && ms <= 60_000 ? 100 : ms, ...args)
+    return spyOn(window, timer).mockImplementation(
+      shortened as unknown as typeof setTimeout & typeof setInterval
+    )
+  })
+  return () => spies.forEach((spy) => spy.mockRestore())
+}
+
 /** An open page that shows "Cannot connect" asks again by itself. */
 export const ConnectedByItself = meta.story({
   parameters: { path: PROFILE_PATH },
-  beforeEach: [
-    sonarrWithConfiguration,
-    () => {
-      const real = window.setInterval.bind(window)
-      const spy = spyOn(window, "setInterval").mockImplementation(((
-        run: () => void,
-        ms?: number
-      ) => real(run, ms === 30_000 ? 100 : ms)) as typeof setInterval)
-      return () => spy.mockRestore()
-    },
-  ],
+  beforeEach: [sonarrWithConfiguration, shortenLongWaits],
   play: async ({ canvas }) => {
     await expect(await canvas.findByRole("alert")).toHaveTextContent(
       "Cannot connect"

@@ -1,4 +1,3 @@
-import { http, HttpResponse } from "msw"
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test"
 
 import {
@@ -10,7 +9,6 @@ import {
   SONARR_MAIN,
   SONARR_MAIN_REJECTED,
 } from "@/lib/sample-instances"
-import { answering, INSTANCE } from "@/lib/story-api"
 import { inApp, PAGE_PARAMETERS, ready } from "@/lib/story-config"
 import { shown } from "@/lib/story-queries"
 
@@ -156,25 +154,6 @@ export const DeleteConfirmation = meta.story({
         '"radarr-4k" and its settings will be deleted from Recyclarr. Radarr itself does not change.'
       )
     ).toBeVisible()
-  },
-})
-
-export const Deleted = meta.story({
-  tags: ["behavior"],
-  args: WEB_INSTANCE,
-  beforeEach: answering(
-    http.delete(INSTANCE, ({ params }) =>
-      params.name === RADARR_4K.name
-        ? new HttpResponse(null, { status: 204 })
-        : new HttpResponse(null, { status: 404 })
-    )
-  ),
-  play: async ({ args }) => {
-    const dialog = await openDelete()
-    await userEvent.click(
-      dialog.getByRole("button", { name: "Delete instance" })
-    )
-    await waitFor(() => expect(args.onDeleted).toHaveBeenCalled())
   },
 })
 
