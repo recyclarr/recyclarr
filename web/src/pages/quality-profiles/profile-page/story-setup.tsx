@@ -14,7 +14,10 @@ import { HD_VIEW } from "../sample-profiles"
 /** The meta of every story file of the page: a guide profile on Radarr. */
 export const PROFILE_PAGE = {
   parameters: PAGE_PARAMETERS,
-  decorators: inApp("Quality Profiles"),
+  decorators: inApp("quality-profiles", {
+    path: "hd",
+    backTo: "Quality Profiles",
+  }),
   args: {
     instance: RADARR,
     data: ready(HD_VIEW),

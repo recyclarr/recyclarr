@@ -36,7 +36,7 @@ const CHANGED: QualitySizesView = {
 const meta = preview.meta({
   component: QualitySizesPage,
   parameters: PAGE_PARAMETERS,
-  decorators: inApp("radarr-4k"),
+  decorators: inApp("quality-sizes"),
   args: { instance: RADARR, data: ready(VIEW), onSave: saves },
 })
 

@@ -48,7 +48,7 @@ const EMPTY: QualityProfilesView = {
 const meta = preview.meta({
   component: QualityProfilesPage,
   parameters: PAGE_PARAMETERS,
-  decorators: inApp("radarr-4k"),
+  decorators: inApp("quality-profiles"),
   args: {
     instance: RADARR,
     data: ready(VIEW),

@@ -170,12 +170,17 @@ Every dialog and side panel:
 
 - The sidebar in `AppFrame` holds only the navigation, with Settings last, and the signed-in user.
   Statuses and counts go on pages.
+- While the user has one item of a list open that has pages of its own, such as an instance, the
+  sidebar lists that item and its pages under the list's page. It never lists the other items, nor a
+  page's own items, such as profiles, so it stays short however many there are. Indents show the
+  depth.
 - Every page with its own address inside `AppFrame` belongs to one sidebar page, its owner, however
   many pages link to it. A page outside the sidebar has an address that starts with its owner's
-  address, which is how the sidebar marks the owner. An address without an owner, such as an unknown
-  one, marks no item.
+  address, which is how the sidebar marks the owner with a sea green bar at its left edge. Only the
+  closest owner is marked. An address without an owner, such as an unknown one, marks no item.
 - A page outside the sidebar gets a back link to the page the user came from, which may not be the
-  owner. `AppFrame` shows it from the route titles; pages never add it.
+  owner. `AppFrame` shows it from the route titles; pages never add it. A page the sidebar lists,
+  such as an instance's Custom Formats, has none.
 - A redirect, and a form that leads to another page after saving, replaces its history entry, so it
   never becomes the page a back link names.
 - Use tabs only to switch between views of the same kind of data on one page.

@@ -10,12 +10,13 @@ import {
 import { answering, DIAGNOSTICS, INSTANCES } from "@/lib/story-api"
 import { shown } from "@/lib/story-queries"
 import { withStoryRouter } from "@/lib/story-router"
-import { HOME, NAV } from "@/navigation"
+import { HOME, instanceHref, NAV, navWithInstance } from "@/navigation"
 import { InstancesPage } from "@/pages/instances/instances-page"
 import { SyncResultsPage } from "@/pages/sync-results/sync-results-page"
 
 import preview from "../../.storybook/preview"
 import { AppFrame } from "./app-frame"
+import { PageHeader } from "./page-header"
 
 const meta = preview.meta({
   component: AppFrame,
@@ -86,8 +87,70 @@ export const WithBackLink = meta.story({
   },
 })
 
+const openInstance = {
+  nav: navWithInstance("radarr-4k"),
+  currentHref: instanceHref("radarr-4k"),
+  children: <PageHeader title="radarr-4k" />,
+}
+
+/** An open instance: the sidebar lists it and its pages under Instances, and no other instance. */
+export const OpenInstance = meta.story({
+  args: openInstance,
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("link", { name: "radarr-4k" })
+    ).toHaveAttribute("aria-current", "page")
+    await expect(
+      canvas.getByRole("link", { name: "Instances" })
+    ).not.toHaveAttribute("aria-current")
+  },
+})
+
+/** One of the open instance's pages, marked in the sidebar. */
+export const InstanceSection = meta.story({
+  args: {
+    ...openInstance,
+    currentHref: instanceHref("radarr-4k", "custom-formats"),
+    children: <PageHeader title="Custom Formats" />,
+  },
+})
+
+/**
+ * A page below one of the instance's pages, such as a profile: the sidebar marks the page it
+ * belongs to, and the back link leads there.
+ */
+export const BelowInstanceSection = meta.story({
+  args: {
+    ...openInstance,
+    currentHref: `${instanceHref("radarr-4k", "quality-profiles")}/hd`,
+    back: {
+      title: "Quality Profiles",
+      href: instanceHref("radarr-4k", "quality-profiles"),
+      onBack: fn(),
+    },
+    children: <PageHeader title="HD Bluray + WEB" />,
+  },
+})
+
+/** The sidebar marks only the closest page: as the current page, or as the owner of a page below. */
+export const ClosestPageMarked = meta.story({
+  tags: ["behavior"],
+  args: BelowInstanceSection.input.args,
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByRole("link", { name: "Quality Profiles" })
+    ).toHaveAttribute("aria-current", "true")
+    for (const name of ["Instances", "radarr-4k", "General"]) {
+      await expect(canvas.getByRole("link", { name })).not.toHaveAttribute(
+        "aria-current"
+      )
+    }
+  },
+})
+
 /** On a phone, the menu button opens the sidebar over the page. */
 export const PhoneMenu = meta.story({
+  args: openInstance,
   globals: { viewport: { value: "mobile1", isRotated: false } },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(

@@ -81,7 +81,7 @@ const VIEW: CustomFormatsView = {
 const meta = preview.meta({
   component: CustomFormatsPage,
   parameters: PAGE_PARAMETERS,
-  decorators: inApp("radarr-4k"),
+  decorators: inApp("custom-formats"),
   args: { instance: RADARR, data: ready(VIEW), onSave: saves },
 })
 

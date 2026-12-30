@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
+import { cn } from "cn"
 import { LoaderCircle, LogOut, type LucideIcon } from "lucide-react"
 
 import logo from "@/assets/recyclarr.svg"
@@ -17,6 +18,9 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarProvider,
   SidebarTrigger,
   useSidebar,
@@ -24,10 +28,12 @@ import {
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
-export type NavItem = {
-  title: string
-  href: string
+type NavPage = { title: string; href: string }
+
+/** A sidebar item. `open` is the one item of its list the user has open, with that item's pages. */
+export type NavItem = NavPage & {
   icon: LucideIcon
+  open?: NavPage & { pages: NavPage[] }
 }
 
 /** The signed-in user, shown in the sidebar footer with a Sign out button. */
@@ -92,42 +98,102 @@ function Brand(props: { home: string }) {
   )
 }
 
-/** A sidebar item. On a phone, picking it also closes the menu so the new page shows. */
+/** The sea green bar at the left edge of the current page's row. */
+const CURRENT_MARKER =
+  "before:absolute before:inset-y-2 before:left-0 before:z-10 before:w-1 before:rounded-full before:bg-sidebar-primary"
+
+/** The page the user is on, or the listed page that owns it. */
+type Current = { owner?: NavPage; exact: boolean }
+
+/** A sidebar link's target. On a phone, picking it also closes the menu so the new page shows. */
 function NavLink(props: {
-  item: NavItem
-  active: boolean
-  ariaCurrent: "page" | "true" | undefined
+  page: NavPage
+  current: Current
+  icon?: LucideIcon
+  // The menu button that wraps the link passes its look and behavior on as props
+  className?: string
+  /** The full name on hover, for a name long enough to be cut off. */
+  title?: string
 }) {
+  const { page, current, icon: Icon, ...button } = props
   const { setOpenMobile } = useSidebar()
   return (
-    <SidebarMenuItem>
-      <SidebarMenuButton asChild isActive={props.active}>
-        {/* Exact, or the router marks a section's link as the current page on every page the
-            section owns, overriding `aria-current` */}
-        <Link
-          to={props.item.href}
-          activeOptions={{ exact: true }}
-          aria-current={props.ariaCurrent}
-          onClick={() => setOpenMobile(false)}
-        >
-          <props.item.icon />
-          <span>{props.item.title}</span>
-        </Link>
+    // Exact, or the router marks a section's link as the current page on every page the section
+    // owns, overriding `aria-current`
+    <Link
+      {...button}
+      to={page.href}
+      activeOptions={{ exact: true }}
+      aria-current={
+        page !== current.owner ? undefined : current.exact ? "page" : "true"
+      }
+      onClick={() => setOpenMobile(false)}
+    >
+      {Icon && <Icon />}
+      <span>{page.title}</span>
+    </Link>
+  )
+}
+
+/** A page of the open item. Its indent shows its depth. */
+function SubItem(props: { page: NavPage; current: Current; top?: boolean }) {
+  const active = props.page === props.current.owner
+  return (
+    <SidebarMenuSubItem className={cn(active && CURRENT_MARKER)}>
+      <SidebarMenuSubButton
+        asChild
+        isActive={active}
+        className={cn(
+          "translate-x-0 not-data-active:hover:bg-muted not-data-active:hover:text-foreground data-active:font-medium data-active:text-sidebar-primary data-active:hover:text-sidebar-primary",
+          props.top ? "pl-11 text-foreground" : "pl-14 text-muted-foreground"
+        )}
+      >
+        <NavLink
+          page={props.page}
+          current={props.current}
+          title={props.top ? props.page.title : undefined}
+        />
+      </SidebarMenuSubButton>
+    </SidebarMenuSubItem>
+  )
+}
+
+function MainItem({ item, current }: { item: NavItem; current: Current }) {
+  const active = item === current.owner
+  return (
+    <SidebarMenuItem className={cn(active && CURRENT_MARKER)}>
+      <SidebarMenuButton
+        asChild
+        isActive={active}
+        className={cn(item.open && !active && "text-foreground")}
+      >
+        <NavLink page={item} current={current} icon={item.icon} />
       </SidebarMenuButton>
+      {item.open && (
+        <SidebarMenuSub className="mx-0 translate-x-0 gap-0.5 border-l-0 px-0">
+          <SubItem page={item.open} current={current} top />
+          {item.open.pages.map((page) => (
+            <SubItem key={page.href} page={page} current={current} />
+          ))}
+        </SidebarMenuSub>
+      )}
     </SidebarMenuItem>
   )
 }
 
 /**
- * The sidebar item that owns the page at `href`: the item at that address, or else the item whose
+ * The sidebar page that owns the page at `href`: the one at that address, or else the one whose
  * address is the longest start of it, ending at a `/`.
  */
 function ownerOf(nav: NavItem[], href: string) {
   return nav
-    .filter((item) => href === item.href || href.startsWith(`${item.href}/`))
-    .reduce<NavItem | undefined>(
-      (longest, item) =>
-        longest && longest.href.length >= item.href.length ? longest : item,
+    .flatMap((item): NavPage[] =>
+      item.open ? [item, item.open, ...item.open.pages] : [item]
+    )
+    .filter((page) => href === page.href || href.startsWith(`${page.href}/`))
+    .reduce<NavPage | undefined>(
+      (longest, page) =>
+        longest && longest.href.length >= page.href.length ? longest : page,
       undefined
     )
 }
@@ -138,7 +204,8 @@ function ownerOf(nav: NavItem[], href: string) {
  * pixels wide, so every page shares one width and pages never set their own. Below 768 pixels
  * the sidebar hides; a top bar shows the logo and a menu button that slides the sidebar in over
  * the page.
- * The sidebar marks the item that owns the page at `currentHref` (UX rules, Navigation). The
+ * The sidebar marks the item that owns the page at `currentHref`, and lists the pages of the item
+ * the user has open, such as an instance, under its main item (UX rules, Navigation). The
  * Recyclarr logo, in the sidebar and in the top bar, links to `home`. With
  * `back`, a link back to the page the user came from sits above the page title. The frame also
  * shows the pop-up messages that pages send with `toast()`. With `user`, the sidebar footer shows
@@ -154,11 +221,7 @@ export function AppFrame(props: {
   children: ReactNode
 }) {
   const owner = ownerOf(props.nav, props.currentHref)
-  // The page itself, or the section that owns it
-  const ariaCurrent = (item: NavItem) => {
-    if (item !== owner) return undefined
-    return item.href === props.currentHref ? "page" : "true"
-  }
+  const current = { owner, exact: owner?.href === props.currentHref }
   return (
     <TooltipProvider>
       <SidebarProvider>
@@ -171,12 +234,7 @@ export function AppFrame(props: {
               <SidebarGroupContent>
                 <SidebarMenu>
                   {props.nav.map((item) => (
-                    <NavLink
-                      key={item.href}
-                      item={item}
-                      active={item === owner}
-                      ariaCurrent={ariaCurrent(item)}
-                    />
+                    <MainItem key={item.href} item={item} current={current} />
                   ))}
                 </SidebarMenu>
               </SidebarGroupContent>

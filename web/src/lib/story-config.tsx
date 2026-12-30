@@ -4,24 +4,43 @@
 import type { ComponentType } from "react"
 
 import { AppFrame } from "@/components/app-frame"
-import type { ConfigData } from "@/components/config-page"
+import type { ConfigData, ConfigInstance } from "@/components/config-page"
 import type { SaveProblem } from "@/hooks/use-config-form"
-import { HOME, NAV } from "@/navigation"
+import {
+  HOME,
+  instanceHref,
+  navWithInstance,
+  type InstancePagePath,
+} from "@/navigation"
 
 import { withStoryRouter } from "./story-router"
 
-/** Story decorators that show a page as the app does, opened from the page titled `from`. */
-export const inApp = (from: string) => [
-  (Story: ComponentType) => (
-    <AppFrame
-      nav={NAV}
-      home={HOME}
-      currentHref="/instances/radarr-4k"
-      back={{ title: from, href: "/instances", onBack: () => {} }}
-    >
-      <Story />
-    </AppFrame>
-  ),
+/**
+ * Story decorators that show one of the instance's configuration pages as the app does. `below`
+ * is the address part of a page that the sidebar does not list, such as one profile's page; it
+ * gets a link back to the listed page titled `backTo`.
+ */
+export const inApp = (
+  page: InstancePagePath,
+  below?: { path: string; backTo: string }
+) => [
+  (
+    Story: ComponentType,
+    { args }: { args: { instance?: Pick<ConfigInstance, "name"> } }
+  ) => {
+    const instance = args.instance?.name ?? "radarr-4k"
+    const href = instanceHref(instance, page)
+    return (
+      <AppFrame
+        nav={navWithInstance(instance)}
+        home={HOME}
+        currentHref={below ? `${href}/${below.path}` : href}
+        back={below && { title: below.backTo, href, onBack: () => {} }}
+      >
+        <Story />
+      </AppFrame>
+    )
+  },
   withStoryRouter,
 ]
 

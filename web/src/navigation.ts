@@ -15,3 +15,35 @@ export const NAV: NavItem[] = [
   { title: "Sync history", href: "/syncs", icon: History },
   { title: "Settings", href: "/settings", icon: Settings },
 ]
+
+/** The pages of one instance, in display order. `path` is the last part of the page's address. */
+const INSTANCE_PAGES = [
+  { title: "General", path: "general" },
+  { title: "Quality Profiles", path: "quality-profiles" },
+  { title: "Custom Formats", path: "custom-formats" },
+  { title: "Quality Sizes", path: "quality-sizes" },
+  { title: "Media Management", path: "media-management" },
+] as const
+
+export type InstancePagePath = (typeof INSTANCE_PAGES)[number]["path"]
+
+/** The address of an instance's own page, or of one of the pages below it. */
+export function instanceHref(instance: string, page?: InstancePagePath) {
+  const href = `/instances/${encodeURIComponent(instance)}`
+  return page ? `${href}/${page}` : href
+}
+
+/** The sidebar while an instance is open: its pages are listed under Instances. */
+export function navWithInstance(instance: string): NavItem[] {
+  const open = {
+    title: instance,
+    href: instanceHref(instance),
+    pages: INSTANCE_PAGES.map(({ title, path }) => ({
+      title,
+      href: instanceHref(instance, path),
+    })),
+  }
+  return NAV.map((item) =>
+    item.href === "/instances" ? { ...item, open } : item
+  )
+}
