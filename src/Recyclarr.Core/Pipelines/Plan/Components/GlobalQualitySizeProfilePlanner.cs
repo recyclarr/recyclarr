@@ -1,24 +1,23 @@
 namespace Recyclarr.Pipelines.Plan.Components;
 
 /// <summary>
-/// Used where quality sizes are global (Sonarr v4, Radarr), so profiles receive no sizes. A
-/// profile's YAML <c>quality_definition</c> is reported as ignored; guide references are ignored
-/// silently because users cannot change guide data (PDR-008).
+/// Used where quality sizes are global (Sonarr v4, Radarr), so profiles receive no sizes. Only
+/// reports the sizes a profile asks for that syncs do not use.
 /// </summary>
-internal class GlobalQualitySizeProfilePlanner : IQualityProfileSizePlanner
+internal class GlobalQualitySizeProfilePlanner(GlobalQualitySizeSelector selector)
+    : IQualityProfileSizePlanner
 {
     public IReadOnlyCollection<PlannedQualityProfile> Plan(
         IReadOnlyCollection<PlannedQualityProfile> profiles,
         PlanningContext context
     )
     {
-        foreach (
-            var profile in profiles.Where(x =>
-                x.IsManaged && x.Config.QualityDefinition is not null
-            )
-        )
+        foreach (var profile in profiles.Where(x => x.IsManaged))
         {
-            context.Add(new ProfileQualityDefinitionIgnoredOutcome(profile));
+            if (selector.Select(profile).Problem is { } problem)
+            {
+                context.Add(problem);
+            }
         }
 
         return profiles;

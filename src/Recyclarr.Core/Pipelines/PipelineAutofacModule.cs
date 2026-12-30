@@ -112,6 +112,9 @@ public class PipelineAutofacModule : Module
 
     private static void RegisterQualityProfileSupport(ContainerBuilder builder)
     {
+        builder.RegisterType<QualityProfileResolver>();
+        builder.RegisterType<GlobalQualitySizeSelector>();
+        builder.RegisterType<PerProfileQualitySizeSelector>();
         builder
             .RegisterServiceGateway<IQualityProfileServiceFields>()
             .For<SonarrV3QualityProfileFields>(ServiceApiTarget.SonarrV3)

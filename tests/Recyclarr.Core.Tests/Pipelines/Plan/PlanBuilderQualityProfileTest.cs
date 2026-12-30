@@ -487,18 +487,19 @@ internal sealed class PlanBuilderQualityProfileTest : PlanBuilderTestBase
     }
 
     [Test]
-    public void Duplicate_profile_names_reports_error_and_skips_both()
+    public void Duplicate_profile_names_reports_one_error_and_skips_all()
     {
         SetupQualityProfileGuideData("qp-trash-1", "Guide QP One", ("HDTV-1080p", true, null));
         SetupQualityProfileGuideData("qp-trash-2", "Guide QP Two", ("Bluray-1080p", true, null));
 
-        // Two different trash_ids but same explicit name
+        // An odd count matters: none may survive because the entries before it cancelled out
         var config = NewConfig.Radarr() with
         {
             QualityProfiles =
             [
                 new QualityProfileConfig { TrashId = "qp-trash-1", Name = "Same Name" },
                 new QualityProfileConfig { TrashId = "qp-trash-2", Name = "Same Name" },
+                new QualityProfileConfig { Name = "Same Name" },
             ],
         };
 

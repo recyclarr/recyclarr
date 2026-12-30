@@ -520,7 +520,7 @@ internal class QualityProfileSyncOperation(
             Identity = CreateIdentity(profile.ProfileConfig),
             Name = PlannedValue.Created(desired.Name),
             UpgradeAllowed = QualityProfileField.Of(
-                profile.ManagedUpgradeAllowed is not null,
+                profile.ProfileConfig.ManagedUpgradeAllowed is not null,
                 PlannedValue.Created(desired.UpgradeAllowed)
             ),
             UpgradeUntilQuality = QualityProfileField.Of(
@@ -528,15 +528,15 @@ internal class QualityProfileSyncOperation(
                 PlannedValue.Created(desired.Items.FindCutoff(desired.Cutoff))
             ),
             UpgradeUntilScore = QualityProfileField.Of(
-                profile.ManagedCutoffFormatScore is not null,
+                profile.ProfileConfig.ManagedCutoffFormatScore is not null,
                 PlannedValue.Created(desired.CutoffFormatScore)
             ),
             MinimumFormatScore = QualityProfileField.Of(
-                profile.ManagedMinFormatScore is not null,
+                profile.ProfileConfig.ManagedMinFormatScore is not null,
                 PlannedValue.Created(desired.MinFormatScore)
             ),
             MinimumUpgradeFormatScore = QualityProfileField.Of(
-                profile.ManagedMinUpgradeFormatScore is not null,
+                profile.ProfileConfig.ManagedMinUpgradeFormatScore is not null,
                 PlannedValue.Created(desired.MinUpgradeFormatScore)
             ),
             Qualities = QualityProfileField.Of(
@@ -564,7 +564,7 @@ internal class QualityProfileSyncOperation(
             Identity = CreateIdentity(profile.ProfileConfig),
             Name = PlannedValue.Compared(current.Name, desired.Name),
             UpgradeAllowed = QualityProfileField.Of(
-                profile.ManagedUpgradeAllowed is not null,
+                profile.ProfileConfig.ManagedUpgradeAllowed is not null,
                 PlannedValue.Compared(current.UpgradeAllowed, desired.UpgradeAllowed)
             ),
             UpgradeUntilQuality = QualityProfileField.Of(
@@ -575,15 +575,15 @@ internal class QualityProfileSyncOperation(
                 )
             ),
             UpgradeUntilScore = QualityProfileField.Of(
-                profile.ManagedCutoffFormatScore is not null,
+                profile.ProfileConfig.ManagedCutoffFormatScore is not null,
                 PlannedValue.Compared(current.CutoffFormatScore, desired.CutoffFormatScore)
             ),
             MinimumFormatScore = QualityProfileField.Of(
-                profile.ManagedMinFormatScore is not null,
+                profile.ProfileConfig.ManagedMinFormatScore is not null,
                 PlannedValue.Compared(current.MinFormatScore, desired.MinFormatScore)
             ),
             MinimumUpgradeFormatScore = QualityProfileField.Of(
-                profile.ManagedMinUpgradeFormatScore is not null,
+                profile.ProfileConfig.ManagedMinUpgradeFormatScore is not null,
                 PlannedValue.Compared(current.MinUpgradeFormatScore, desired.MinUpgradeFormatScore)
             ),
             Qualities = QualityProfileField.Of(

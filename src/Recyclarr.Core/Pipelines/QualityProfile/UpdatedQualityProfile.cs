@@ -53,28 +53,17 @@ public record UpdatedQualityProfile
         }
     }
 
-    public bool? EffectiveUpgradeAllowed => ManagedUpgradeAllowed ?? Profile.UpgradeAllowed;
-    public int? EffectiveMinFormatScore => ManagedMinFormatScore ?? Profile.MinFormatScore;
+    public bool? EffectiveUpgradeAllowed =>
+        ProfileConfig.ManagedUpgradeAllowed ?? Profile.UpgradeAllowed;
+
+    public int? EffectiveMinFormatScore =>
+        ProfileConfig.ManagedMinFormatScore ?? Profile.MinFormatScore;
 
     public int? EffectiveMinUpgradeFormatScore =>
-        ManagedMinUpgradeFormatScore ?? Profile.MinUpgradeFormatScore;
+        ProfileConfig.ManagedMinUpgradeFormatScore ?? Profile.MinUpgradeFormatScore;
 
-    public int? EffectiveCutoffFormatScore => ManagedCutoffFormatScore ?? Profile.CutoffFormatScore;
-
-    // Managed values: what configuration or guide data decides, null when neither does and the
-    // service value stays.
-    internal bool? ManagedUpgradeAllowed =>
-        ProfileConfig.Config.UpgradeAllowed ?? ProfileConfig.GuideResource?.UpgradeAllowed;
-
-    internal int? ManagedMinFormatScore =>
-        ProfileConfig.Config.MinFormatScore ?? ProfileConfig.GuideResource?.MinFormatScore;
-
-    internal int? ManagedMinUpgradeFormatScore =>
-        ProfileConfig.Config.MinUpgradeFormatScore
-        ?? ProfileConfig.GuideResource?.MinUpgradeFormatScore;
-
-    internal int? ManagedCutoffFormatScore =>
-        ProfileConfig.Config.UpgradeUntilScore ?? ProfileConfig.GuideResource?.CutoffFormatScore;
+    public int? EffectiveCutoffFormatScore =>
+        ProfileConfig.ManagedCutoffFormatScore ?? Profile.CutoffFormatScore;
 
     /// <summary>
     /// Configured qualities manage the layout. Without them, Recyclarr still manages it when it
@@ -88,10 +77,8 @@ public record UpdatedQualityProfile
     /// The service requires a cutoff, so Recyclarr also manages it when nothing configures one and
     /// the profile has none; it then picks the first allowed quality.
     /// </summary>
-    internal bool CutoffManaged => ManagedCutoffName is not null || Profile.Cutoff is null;
-
-    private string? ManagedCutoffName =>
-        ProfileConfig.Config.UpgradeUntilQuality ?? ProfileConfig.GuideResource?.Cutoff;
+    internal bool CutoffManaged =>
+        ProfileConfig.ManagedCutoffName is not null || Profile.Cutoff is null;
 
     public QualityProfileData BuildMergedProfile()
     {
@@ -129,7 +116,8 @@ public record UpdatedQualityProfile
         {
             merged = merged with
             {
-                Cutoff = merged.Items.FindCutoff(ManagedCutoffName) ?? merged.Items.FirstCutoffId(),
+                Cutoff = merged.Items.FindCutoff(ProfileConfig.ManagedCutoffName)
+                    ?? merged.Items.FirstCutoffId(),
             };
         }
 

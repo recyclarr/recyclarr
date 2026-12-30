@@ -42,6 +42,20 @@ internal abstract record PlannedQualityProfile
     public QualityProfileResource? GuideResource =>
         this is GuideBacked guideBacked ? guideBacked.Resource : null;
 
+    // Managed values: what configuration or guide data decides, null when neither does and the
+    // service value stays.
+    public bool? ManagedUpgradeAllowed => Config.UpgradeAllowed ?? GuideResource?.UpgradeAllowed;
+
+    public int? ManagedMinFormatScore => Config.MinFormatScore ?? GuideResource?.MinFormatScore;
+
+    public int? ManagedMinUpgradeFormatScore =>
+        Config.MinUpgradeFormatScore ?? GuideResource?.MinUpgradeFormatScore;
+
+    public int? ManagedCutoffFormatScore =>
+        Config.UpgradeUntilScore ?? GuideResource?.CutoffFormatScore;
+
+    public string? ManagedCutoffName => Config.UpgradeUntilQuality ?? GuideResource?.Cutoff;
+
     internal sealed record GuideBacked : PlannedQualityProfile
     {
         public required QualityProfileResource Resource { get; init; }

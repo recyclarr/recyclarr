@@ -1,10 +1,10 @@
 using Recyclarr.Config.Models;
-using Recyclarr.ResourceProviders.Domain;
+using Recyclarr.Sync;
 
 namespace Recyclarr.Pipelines.Plan.Components;
 
 internal class QualityProfilePlanner(
-    QualityProfileResourceQuery guide,
+    QualityProfileResolver resolver,
     IQualityProfileSizePlanner sizePlanner,
     IQualityProfileLanguagePlanner languagePlanner,
     IServiceConfiguration config,
@@ -30,11 +30,6 @@ internal class QualityProfilePlanner(
             );
         }
 
-        // Load guide resources and build lookup by TrashId
-        var guideResources = guide
-            .Get(config.ServiceType)
-            .ToDictionary(r => r.TrashId, StringComparer.OrdinalIgnoreCase);
-
         // Build profile-CF pairs from the CF plan (which includes both config CFs and QP formatItems)
         var profileAndCfs = context
             .Require<PlannedCustomFormats>()
@@ -42,9 +37,8 @@ internal class QualityProfilePlanner(
                 cf.AssignScoresTo.Select(scoreConfig => (Profile: scoreConfig, Cf: cf))
             );
 
-        // Start with explicitly defined quality profiles.
-        // Multiple profiles can share a trash_id as long as they have distinct names.
-        var allProfiles = BuildExplicitProfiles(config.QualityProfiles, guideResources, context);
+        // Start with explicitly defined quality profiles
+        var allProfiles = BuildExplicitProfiles(context);
         languagePlanner.Plan(allProfiles.Values, context);
 
         foreach (var (scoreConfig, cf) in profileAndCfs)
@@ -66,43 +60,25 @@ internal class QualityProfilePlanner(
         return new PlannedQualityProfiles(sizePlanner.Plan(allProfiles.Values, context));
     }
 
-    private static Dictionary<string, PlannedQualityProfile> BuildExplicitProfiles(
-        IReadOnlyCollection<QualityProfileConfig> profiles,
-        Dictionary<string, QualityProfileResource> guideResources,
-        PlanningContext context
-    )
+    private Dictionary<string, PlannedQualityProfile> BuildExplicitProfiles(PlanningContext context)
     {
-        var result = new Dictionary<string, PlannedQualityProfile>(
-            StringComparer.InvariantCultureIgnoreCase
-        );
+        var resolved = resolver.Resolve();
 
-        // Track names that have duplicates so all instances are skipped
-        var duplicateNames = new HashSet<string>(StringComparer.InvariantCultureIgnoreCase);
-
-        foreach (var config in profiles)
+        // Profiles skipped for the same reason, such as a shared name, share one outcome object.
+        var skips = resolved
+            .Select(x => x.Skip)
+            .OfType<SyncOutcome>()
+            .Distinct<SyncOutcome>(ReferenceEqualityComparer.Instance);
+        foreach (var skip in skips)
         {
-            var planned = CreatePlannedProfile(config, guideResources, context);
-            if (planned is null)
-            {
-                continue;
-            }
-
-            if (result.ContainsKey(planned.Name))
-            {
-                if (duplicateNames.Add(planned.Name))
-                {
-                    // First time seeing this duplicate; report error and remove the earlier entry
-                    context.Add(new DuplicateQualityProfileNameOutcome(planned.Name));
-                    result.Remove(planned.Name);
-                }
-
-                continue;
-            }
-
-            result[planned.Name] = planned;
+            context.Add(skip);
         }
 
-        return result;
+        return resolved
+            .Where(x => x.Skip is null)
+            .Select(x => x.Profile)
+            .OfType<PlannedQualityProfile>()
+            .ToDictionary(x => x.Name, StringComparer.InvariantCultureIgnoreCase);
     }
 
     // The custom format planner keeps one assignment per profile name, so each custom format
@@ -113,113 +89,10 @@ internal class QualityProfilePlanner(
         PlannedCustomFormat cf
     )
     {
-        var scoreToUse = DetermineScore(profile.Config, scoreConfig, cf);
-        if (scoreToUse is null)
+        if (CustomFormatScore.Resolve(scoreConfig, profile.Config, cf.Resource) is { } score)
         {
-            return;
+            profile.CfScores.Add(new PlannedCfScore(cf, score));
         }
-
-        profile.CfScores.Add(new PlannedCfScore(cf, scoreToUse.Value));
-    }
-
-    private static int? DetermineScore(
-        QualityProfileConfig profile,
-        AssignScoresToConfig scoreConfig,
-        PlannedCustomFormat cf
-    )
-    {
-        // Explicit score from config takes priority
-        if (scoreConfig.Score is not null)
-        {
-            return scoreConfig.Score;
-        }
-
-        // Try score set lookup
-        if (profile.ScoreSet is not null)
-        {
-            if (cf.Resource.TrashScores.TryGetValue(profile.ScoreSet, out var scoreFromSet))
-            {
-                return scoreFromSet;
-            }
-        }
-
-        // Fall back to default score
-        return cf.Resource.DefaultScore;
-    }
-
-    private static PlannedQualityProfile? CreatePlannedProfile(
-        QualityProfileConfig config,
-        Dictionary<string, QualityProfileResource> guideResources,
-        PlanningContext diagnostics
-    )
-    {
-        QualityProfileResource? resource = null;
-
-        if (config.TrashId is not null)
-        {
-            if (!guideResources.TryGetValue(config.TrashId, out resource))
-            {
-                diagnostics.Add(new InvalidQualityProfileTrashIdOutcome(config.TrashId));
-                return null;
-            }
-        }
-
-        // Use guide name if available and config name is empty, otherwise use config name
-        var name =
-            string.IsNullOrEmpty(config.Name) && resource is not null ? resource.Name : config.Name;
-
-        // Build effective config: inherit qualities and score_set from resource if not specified
-        var effectiveConfig = BuildEffectiveConfig(config, resource);
-
-        return resource is not null
-            ? new PlannedQualityProfile.GuideBacked
-            {
-                Name = name,
-                Config = effectiveConfig,
-                Resource = resource,
-            }
-            : new PlannedQualityProfile.UserDefined { Name = name, Config = effectiveConfig };
-    }
-
-    private static QualityProfileConfig BuildEffectiveConfig(
-        QualityProfileConfig config,
-        QualityProfileResource? resource
-    )
-    {
-        var result = config;
-
-        // Inherit score_set from resource if not specified in config
-        if (config.ScoreSet is null && !string.IsNullOrEmpty(resource?.TrashScoreSet))
-        {
-            result = result with { ScoreSet = resource.TrashScoreSet };
-        }
-
-        // If config already has qualities, return now
-        if (config.Qualities.Count > 0)
-        {
-            return result;
-        }
-
-        // If no resource or resource has no items, return unchanged
-        if (resource?.Items.Count is null or 0)
-        {
-            return result;
-        }
-
-        // Convert resource items to config qualities format
-        var convertedQualities = resource
-            .Items.Select(item => new QualityProfileQualityConfig
-            {
-                Name = item.Name,
-                Enabled = item.Allowed,
-                Qualities = item.Items,
-            })
-            .ToList();
-
-        return result with
-        {
-            Qualities = convertedQualities,
-        };
     }
 }
 

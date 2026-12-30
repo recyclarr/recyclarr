@@ -47,10 +47,10 @@ which DI resolves per detected API target ([ADR-028][adr-028]):
 - Sonarr v4 (`SonarrV3QualityProfileFields`, v3 API): no service-owned fields. Sonarr guide JSON
   that contains a `language` is ignored silently.
 - Sonarr v5 (`SonarrV5QualityProfileFields`): per-profile quality sizes, stored on
-  `SonarrV5QualityProfileData` keyed by quality name. The planner chooses each profile's size source
-  ([PDR-008][pdr-008]); this component converts the planned sizes to service values and writes them
-  to qualities the profile contains. Other qualities keep their sizes. A size difference alone makes
-  the profile changed.
+  `SonarrV5QualityProfileData` keyed by quality name. `PerProfileQualitySizeSelector` chooses each
+  profile's size source ([PDR-008][pdr-008]); this component converts the planned sizes to service
+  values and writes them to qualities the profile contains. Other qualities keep their sizes. A size
+  difference alone makes the profile changed.
 
 Where each service-owned check runs:
 
