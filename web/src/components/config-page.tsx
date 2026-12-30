@@ -3,7 +3,7 @@ import type { ReactNode } from "react"
 import { cn } from "cn"
 
 import type { SupportedServices } from "@/api/generated/recyclarr"
-import { SERVICE_NAMES } from "@/lib/instance-display"
+import { SERVICE_NAMES, serviceLabel } from "@/lib/instance-display"
 
 import { YAML_LABEL } from "./label-tag"
 import { ROW_SURFACE } from "./list-row"
@@ -24,21 +24,22 @@ export type ConfigInstance = {
 
 type Retry = { reason: string; onRetry: () => void; retrying?: boolean }
 
+/** Data that a page asks the server for. */
+export type PageData<T> =
+  | { state: "loading" }
+  | ({ state: "failed" } & Retry)
+  | { state: "ready"; value: T }
+
 /**
  * A configuration page's data. `neverConnected` locks the page: which settings it shows depends on
  * the service's version, which Recyclarr has not read yet.
  */
-export type ConfigData<T> =
-  | { state: "loading" }
-  | ({ state: "failed" } & Retry)
-  | ({ state: "neverConnected" } & Retry)
-  | { state: "ready"; value: T }
+export type ConfigData<T> = PageData<T> | ({ state: "neverConnected" } & Retry)
 
 function instanceFacts(instance: ConfigInstance): PageFact[] {
-  const service = SERVICE_NAMES[instance.service]
   return [
     { text: instance.name },
-    { text: instance.version ? `${service} v${instance.version}` : service },
+    { text: serviceLabel(instance.service, instance.version) },
     ...(instance.file ? [{ text: instance.file }] : []),
   ]
 }
@@ -57,6 +58,29 @@ function Loading() {
         </div>
       ))}
     </div>
+  )
+}
+
+/**
+ * What shows under a page's header for its data: placeholders while it loads, the reason nothing
+ * shows with Try again, or `children`, which gets the loaded value. `subject` names the data in
+ * "Cannot load Custom Formats".
+ */
+export function PageContent<T>(props: {
+  subject: string
+  data: PageData<T>
+  children: (value: T) => ReactNode
+}) {
+  const { data } = props
+  if (data.state === "loading") return <Loading />
+  if (data.state === "ready") return props.children(data.value)
+  return (
+    <MessageAlert
+      title={`Cannot load ${props.subject}`}
+      messages={[data.reason]}
+      onRetry={data.onRetry}
+      retrying={data.retrying}
+    />
   )
 }
 
@@ -85,16 +109,7 @@ export function ConfigPage<T>(props: {
         facts={instanceFacts(instance)}
         actions={data.state === "ready" && props.actions}
       />
-      {data.state === "loading" && <Loading />}
-      {data.state === "failed" && (
-        <MessageAlert
-          title={`Cannot load ${props.title}`}
-          messages={[data.reason]}
-          onRetry={data.onRetry}
-          retrying={data.retrying}
-        />
-      )}
-      {data.state === "neverConnected" && (
+      {data.state === "neverConnected" ? (
         <MessageAlert
           title={`Cannot connect to ${instance.name}`}
           messages={[
@@ -104,8 +119,11 @@ export function ConfigPage<T>(props: {
           onRetry={data.onRetry}
           retrying={data.retrying}
         />
+      ) : (
+        <PageContent subject={props.title} data={data}>
+          {props.children}
+        </PageContent>
       )}
-      {data.state === "ready" && props.children(data.value)}
     </div>
   )
 }

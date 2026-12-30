@@ -33,15 +33,19 @@ export function instanceHref(instance: string, page?: InstancePagePath) {
   return page ? `${href}/${page}` : href
 }
 
+/** An instance's configuration pages with their addresses, in display order. */
+export const instancePages = (instance: string) =>
+  INSTANCE_PAGES.map((page) => ({
+    ...page,
+    href: instanceHref(instance, page.path),
+  }))
+
 /** The sidebar while an instance is open: its pages are listed under Instances. */
 export function navWithInstance(instance: string): NavItem[] {
   const open = {
     title: instance,
     href: instanceHref(instance),
-    pages: INSTANCE_PAGES.map(({ title, path }) => ({
-      title,
-      href: instanceHref(instance, path),
-    })),
+    pages: instancePages(instance),
   }
   return NAV.map((item) =>
     item.href === "/instances" ? { ...item, open } : item

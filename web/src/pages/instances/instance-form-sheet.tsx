@@ -38,11 +38,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 
-import {
-  errorMessage,
-  problemEffect,
-  SERVICE_NAMES,
-} from "@/lib/instance-display"
+import { errorMessage, SERVICE_NAMES } from "@/lib/instance-display"
+import { instanceProblemAlert, problemLine } from "@/lib/instance-problem-alert"
 
 /**
  * What the panel shows: a form for a new instance, a form for an API instance, or the read-only
@@ -161,31 +158,12 @@ function sortErrors(errors: ProblemResponse[]): ServerErrors {
   return sorted
 }
 
-/** A problem as an alert line, keyed by position since two can share the same text. */
-function problemLine(problem: ProblemResponse, index: number): AlertLine {
-  return {
-    id: `problem-${index}`,
-    message: problem.detail,
-    docs: problem.links,
-  }
-}
-
 /** A failed save's errors: Problem Details problems by field, or one plain reason. */
 function saveErrors(error: unknown): ServerErrors {
   const problems =
     error instanceof ApiError ? error.problem?.problems : undefined
   if (!problems?.length) return { fields: {}, general: [errorMessage(error)] }
   return sortErrors(problems)
-}
-
-/** Why the server does not use the instance's latest settings, and what syncs do meanwhile. */
-function ProblemAlert(props: {
-  instance: InstanceResponse
-  errors: (string | AlertLine)[]
-}) {
-  const effect = problemEffect(props.instance)
-  if (!effect) return null
-  return <MessageAlert title={effect} messages={props.errors} />
 }
 
 function FieldError(props: { field: CheckedField; error?: string }) {
@@ -320,7 +298,7 @@ function InstanceForm({ instance, takenNames, onSaved }: InstanceFormProps) {
     <form noValidate onSubmit={save} className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4">
         {instance && (
-          <ProblemAlert instance={instance} errors={stored.general} />
+          <MessageAlert {...instanceProblemAlert(instance, stored.general)} />
         )}
         <div className="flex flex-col gap-2">
           <Label htmlFor={FIELD_IDS.name}>Name</Label>
@@ -477,10 +455,7 @@ function InstanceDetails({ instance }: { instance: InstanceResponse }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4">
-        <ProblemAlert
-          instance={instance}
-          errors={instance.errors.map(problemLine)}
-        />
+        <MessageAlert {...instanceProblemAlert(instance)} />
         <dl className="flex flex-col divide-y text-sm">
           {rows.map(([label, value]) => (
             <div key={label} className="flex justify-between gap-4 py-2">

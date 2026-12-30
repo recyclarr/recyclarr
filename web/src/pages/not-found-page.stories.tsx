@@ -31,3 +31,16 @@ export const Default = meta.story({
     ).toHaveAttribute("href", "/overview")
   },
 })
+
+/** An address of an instance the server does not have, such as an old link to a renamed one. */
+export const UnknownInstance = meta.story({
+  args: { instance: "radarr-old" },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText('No instance named "radarr-old" is configured.')
+    ).toBeVisible()
+    await expect(
+      canvas.getByRole("link", { name: "Go to Instances" })
+    ).toHaveAttribute("href", "/instances")
+  },
+})

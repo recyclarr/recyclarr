@@ -4,7 +4,7 @@
 import type { ComponentType } from "react"
 
 import { AppFrame } from "@/components/app-frame"
-import type { ConfigData, ConfigInstance } from "@/components/config-page"
+import type { ConfigInstance, PageData } from "@/components/config-page"
 import type { SaveProblem } from "@/hooks/use-config-form"
 import {
   HOME,
@@ -16,19 +16,21 @@ import {
 import { withStoryRouter } from "./story-router"
 
 /**
- * Story decorators that show one of the instance's configuration pages as the app does. `below`
- * is the address part of a page that the sidebar does not list, such as one profile's page; it
- * gets a link back to the listed page titled `backTo`.
+ * Story decorators that show an instance's own page, or one of its configuration pages, as the
+ * app does. `below` is the address part of a page that the sidebar does not list, such as one
+ * profile's page; it gets a link back to the listed page titled `backTo`.
  */
 export const inApp = (
-  page: InstancePagePath,
+  page?: InstancePagePath,
   below?: { path: string; backTo: string }
 ) => [
   (
     Story: ComponentType,
-    { args }: { args: { instance?: Pick<ConfigInstance, "name"> } }
+    {
+      args,
+    }: { args: { instance?: Pick<ConfigInstance, "name">; name?: string } }
   ) => {
-    const instance = args.instance?.name ?? "radarr-4k"
+    const instance = args.instance?.name ?? args.name ?? "radarr-4k"
     const href = instanceHref(instance, page)
     return (
       <AppFrame
@@ -50,7 +52,7 @@ export const PAGE_PARAMETERS = {
   docs: { story: { inline: false, height: "720px" } },
 } as const
 
-export const ready = <T,>(value: T): ConfigData<T> => ({
+export const ready = <T,>(value: T): PageData<T> => ({
   state: "ready",
   value,
 })

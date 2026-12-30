@@ -44,7 +44,7 @@ import {
   instanceStatus,
   isNotSyncing,
   isSkippedBySyncAll,
-  SERVICE_NAMES,
+  serviceLabel,
 } from "@/lib/instance-display"
 import { providerDataAlert } from "@/lib/provider-data-alert"
 
@@ -66,8 +66,6 @@ function InstanceCard(props: {
   onDelete: () => void
 }) {
   const { instance, syncing } = props
-  const service = SERVICE_NAMES[instance.service]
-  const version = instance.lastSync?.serviceVersion
   const fromYaml = instance.source === "yaml"
   const deleteLabel = `Delete ${instance.name}`
   const status = instanceStatus(instance, syncing)
@@ -79,7 +77,7 @@ function InstanceCard(props: {
           {instance.name}
         </CardTitle>
         <CardDescription>
-          {version ? `${service} v${version}` : service}
+          {serviceLabel(instance.service, instance.lastSync?.serviceVersion)}
         </CardDescription>
         {/* gap-1 keeps two badges within the name and service lines, so cards keep one height */}
         <CardAction className="flex flex-col items-end gap-1">

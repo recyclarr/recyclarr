@@ -309,7 +309,7 @@ const notFoundRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "$",
   staticData: { title: "Page not found" },
-  component: NotFoundPage,
+  component: () => <NotFoundPage />,
 })
 
 const routeTree = rootRoute.addChildren([

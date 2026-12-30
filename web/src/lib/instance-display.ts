@@ -13,6 +13,13 @@ export const SERVICE_NAMES: Record<SupportedServices, string> = {
   radarr: "Radarr",
 }
 
+/** The service and, once known, its version: "Radarr v6.0.4". */
+export const serviceLabel = (
+  service: SupportedServices,
+  version?: string | null
+) =>
+  version ? `${SERVICE_NAMES[service]} v${version}` : SERVICE_NAMES[service]
+
 /** A sentence for each way a call to Sonarr or Radarr can fail. */
 export const FAILURE_REASONS: Record<InstanceFailureCategory, string> = {
   serviceUnavailable: "The server could not be reached.",
