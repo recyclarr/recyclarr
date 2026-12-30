@@ -1,13 +1,18 @@
 import type { StoryContext } from "@storybook/react-vite"
 import { createMemoryHistory } from "@tanstack/react-router"
 import { http, HttpResponse } from "msw"
-import { expect, userEvent, waitFor, within } from "storybook/test"
+import { expect, spyOn, userEvent, waitFor, within } from "storybook/test"
 
 import type {
   CreateInstanceRequest,
   InstanceResponse,
   UpdateInstanceRequest,
 } from "@/api/generated/recyclarr"
+import {
+  SERIES_SIZES_RESPONSE,
+  SONARR_CONFIGURATION,
+  SONARR_CONFIGURATION_OFFLINE,
+} from "@/lib/sample-configuration"
 import { LAST_JOB_ID, RADARR_4K, SONARR_MAIN } from "@/lib/sample-instances"
 import {
   finishedJob,
@@ -19,11 +24,13 @@ import {
 } from "@/lib/sample-syncs"
 import {
   answering,
+  CONFIGURATION,
   DIAGNOSTICS,
   INSTANCE,
   INSTANCES,
   never,
   problem,
+  QUALITY_SIZES,
   SESSION,
   SIGN_IN_OPTIONS,
   SINGLE_SIGN_ON_START,
@@ -425,6 +432,150 @@ export const UnknownInstance = meta.story({
   play: async ({ canvas }) => {
     await expect(await canvas.findByRole("alert")).toHaveTextContent(
       "No instance has this name."
+    )
+  },
+})
+
+/**
+ * sonarr-main with its configuration. Sonarr does not answer until the story calls `connected`,
+ * so the server cannot tell its version or which sizes its profile uses.
+ */
+let connected: () => void
+function sonarrWithConfiguration(context: StoryContext) {
+  let online = false
+  connected = () => (online = true)
+  answering(
+    http.get(INSTANCES, () => HttpResponse.json({ instances: [SONARR_MAIN] })),
+    http.get(INSTANCE, () =>
+      HttpResponse.json({
+        ...SONARR_MAIN,
+        ...(online
+          ? { serviceVersion: "5.0.1" }
+          : { serviceFailure: "serviceUnavailable" }),
+      })
+    ),
+    http.get(CONFIGURATION, () =>
+      HttpResponse.json(
+        online ? SONARR_CONFIGURATION : SONARR_CONFIGURATION_OFFLINE
+      )
+    ),
+    http.get(QUALITY_SIZES, () =>
+      HttpResponse.json({ items: [SERIES_SIZES_RESPONSE] })
+    )
+  )(context)
+}
+
+const PROFILE_PATH =
+  "/instances/sonarr-main/quality-profiles/WEB-1080p%20Kids?part=sizes"
+
+/** Every page of an instance opens from its sidebar while Sonarr is down. */
+export const ConfigurationPages = meta.story({
+  parameters: { path: "/instances/sonarr-main" },
+  beforeEach: sonarrWithConfiguration,
+  play: async ({ canvas }) => {
+    const page = async (title: string) => {
+      await userEvent.click(await canvas.findByRole("link", { name: title }))
+      await canvas.findByRole("heading", { level: 1, name: title })
+    }
+    await expect(await canvas.findByText("1 profile")).toBeVisible()
+    await page("Quality Sizes")
+    await expect(await canvas.findByLabelText("Instance default")).toHaveValue(
+      "series"
+    )
+    await expect(canvas.getByText("Default: 15")).toBeVisible()
+    await page("Media Management")
+    await expect(await canvas.findByLabelText("Rename episodes")).toHaveValue(
+      "Yes"
+    )
+    await expect(canvas.getByLabelText("Season folder format")).toHaveValue(
+      "Not managed"
+    )
+    await expect(canvas.getByLabelText("Propers and repacks")).toHaveValue(
+      "Do not prefer"
+    )
+    await page("Custom Formats")
+    await expect(await canvas.findByText("gone-from-guide")).toBeVisible()
+    await expect(canvas.getByText("Not in the guide")).toBeVisible()
+  },
+})
+
+/**
+ * A profile's page: values that differ from the guide's name the guide's. The sidebar marks Quality
+ * Profiles, which owns the page, and the back link leads there.
+ */
+export const ProfileFromList = meta.story({
+  parameters: { path: "/instances/sonarr-main/quality-profiles" },
+  beforeEach: sonarrWithConfiguration,
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole("link", { name: /WEB-1080p Kids/ })
+    )
+    await canvas.findByRole("heading", { level: 1, name: "WEB-1080p Kids" })
+    await expect(canvas.getByText("Default: WEB-1080p")).toBeVisible()
+    await expect(
+      canvas.getByRole("link", { name: "Quality Profiles" })
+    ).toHaveAttribute("aria-current")
+    await expect(
+      canvas.getByRole("link", { name: "Back to Quality Profiles" })
+    ).toBeVisible()
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Custom Formats" })
+    )
+    await expect(await canvas.findByLabelText("BR-DISK score")).toHaveValue(
+      "-500"
+    )
+    await expect(
+      canvas.getByRole("checkbox", { name: "Extras" })
+    ).not.toBeChecked()
+    await expect(canvas.getByText("Not in the guide")).toBeVisible()
+  },
+})
+
+/** Try again asks Sonarr again, and shows the sizes and the version once it answers. */
+export const ConnectedOnTryAgain = meta.story({
+  parameters: { path: PROFILE_PATH },
+  beforeEach: sonarrWithConfiguration,
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "Cannot connect"
+    )
+    connected()
+    await userEvent.click(canvas.getByRole("button", { name: "Try again" }))
+    await expect(await canvas.findByLabelText("Sizes")).toHaveValue("series")
+    await expect(await canvas.findByText("Sonarr v5.0.1")).toBeVisible()
+  },
+})
+
+/** An open page that shows "Cannot connect" asks again by itself. */
+export const ConnectedByItself = meta.story({
+  parameters: { path: PROFILE_PATH },
+  beforeEach: [
+    sonarrWithConfiguration,
+    () => {
+      const real = window.setInterval.bind(window)
+      const spy = spyOn(window, "setInterval").mockImplementation(((
+        run: () => void,
+        ms?: number
+      ) => real(run, ms === 30_000 ? 100 : ms)) as typeof setInterval)
+      return () => spy.mockRestore()
+    },
+  ],
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "Cannot connect"
+    )
+    connected()
+    await expect(await canvas.findByLabelText("Sizes")).toHaveValue("series")
+  },
+})
+
+/** An address whose profile is gone says so. */
+export const UnknownProfile = meta.story({
+  parameters: { path: "/instances/sonarr-main/quality-profiles/gone" },
+  beforeEach: sonarrWithConfiguration,
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "This instance has no quality profile with this name."
     )
   },
 })

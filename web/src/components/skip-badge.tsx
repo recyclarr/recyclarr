@@ -10,6 +10,11 @@ const REASONS: Partial<Record<string, string>> = {
   qualityProfileQualitiesRequired: "No qualities",
   qualityProfileQualityDefinitionIgnored: "Needs Sonarr v5",
   qualitySizeDefinitionReferenceMismatch: "Not in the guide",
+  qualitySizeGuideReferenceMismatch: "Not in the guide",
+  // Short, so the sizes table still fits a phone
+  qualitySizeMinimumGreaterThanPreferred: "Min too high",
+  qualitySizeUnlimitedPreferredGreaterThanMaximum: "Max too low",
+  qualitySizePreferredGreaterThanMaximum: "Max too low",
   mediaNamingReferenceMismatch: "Not in the guide",
 }
 

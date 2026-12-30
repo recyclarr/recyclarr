@@ -1,3 +1,8 @@
+import type {
+  InstanceQualitySizesResponse,
+  QualitySizesReferenceResponse,
+  SizeValueResponse,
+} from "@/api/generated/recyclarr"
 import type { SaveProblem } from "@/hooks/use-config-form"
 
 export const SIZE_COLUMNS = ["min", "preferred", "max"] as const
@@ -23,13 +28,45 @@ type SizeInUse = { value: number | null; guideValue: number | null }
 /**
  * Quality sizes as a sync uses them. `name` is the guide's, such as "movie", also when the user
  * changed some values. Sizes that the guide does not have hold no qualities, and `skipReason` says
- * why syncs skip them, as a `SkipBadge` takes it.
+ * why syncs skip them, as a `SkipBadge` takes it. So does the one of a single quality.
  */
 export type SizesInUse = {
   name: string
   preferredRatio?: number
   skipReason?: string
-  qualities: ({ name: string } & Record<SizeColumn, SizeInUse>)[]
+  qualities: ({ name: string; skipReason?: string } & Record<
+    SizeColumn,
+    SizeInUse
+  >)[]
+}
+
+const sizeInUse = (size: SizeValueResponse): SizeInUse => ({
+  value: size.value ?? null,
+  guideValue: size.guideValue ?? null,
+})
+
+/**
+ * The sizes that a part of the configuration refers to. The server's list of sizes is a request of
+ * its own, so it can lack a set that a change has just added; only the name shows until it reloads.
+ */
+export function sizesInUse(
+  { id, name }: QualitySizesReferenceResponse,
+  list: InstanceQualitySizesResponse[]
+): SizesInUse {
+  const found = list.find((sizes) => sizes.id === id)
+  if (!found) return { name, qualities: [] }
+  return {
+    name: found.name,
+    preferredRatio: found.preferredRatio ?? undefined,
+    skipReason: found.skipReason ?? undefined,
+    qualities: found.qualities.map((quality) => ({
+      name: quality.name,
+      skipReason: quality.skipReason ?? undefined,
+      min: sizeInUse(quality.min),
+      preferred: sizeInUse(quality.preferred),
+      max: sizeInUse(quality.max),
+    })),
+  }
 }
 
 /** One set of guide sizes, such as "movie". */

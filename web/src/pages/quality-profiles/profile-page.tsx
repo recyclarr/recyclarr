@@ -43,7 +43,7 @@ function qualitiesLine({ view, form, readOnly }: ProfileEditor) {
       ? "Your list. Guide updates no longer change it."
       : undefined
   }
-  return view.guide ? undefined : NOT_MANAGED
+  return view.guide?.qualities.length ? undefined : NOT_MANAGED
 }
 
 function partItems(

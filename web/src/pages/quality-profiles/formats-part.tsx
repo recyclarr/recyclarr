@@ -7,6 +7,7 @@ import { DeleteDialog } from "@/components/delete-dialog"
 import { PickerSheet } from "@/components/picker-sheet"
 import { RemoveButton } from "@/components/remove-button"
 import { DefaultValue, ResetToDefault } from "@/components/reset-to-default"
+import { SkipBadge } from "@/components/skip-badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -319,6 +320,7 @@ function SingleRow(
       <TableCell className={CELL}>
         <span className={NAME}>
           <span className="leading-snug wrap-anywhere">{format.name}</span>
+          <SkipBadge reason={format.skipReason} />
           {changedFrom && (
             <DefaultValue value={changedFrom} className="sm:hidden" />
           )}
@@ -380,6 +382,7 @@ function MemberRow(
             >
               {member.name}
             </Label>
+            <SkipBadge reason={member.skipReason} />
             {member.required && (
               <span id={`${id}-note`} className="text-xs text-muted-foreground">
                 Required

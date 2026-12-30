@@ -7,6 +7,7 @@ import {
 
 import { ReadOnlyField } from "./read-only-field"
 import { DefaultValue } from "./reset-to-default"
+import { SkipBadge } from "./skip-badge"
 import {
   Table,
   TableBody,
@@ -19,7 +20,8 @@ import {
 /**
  * The values of quality sizes that the user only reads, such as those of a YAML instance. A size
  * that differs from the guide's shows the guide's under it, except a preferred size that the ratio
- * above the table places. The page names the sizes and says where they come from.
+ * above the table places. A quality whose sizes syncs skip says why. The page names the sizes and
+ * says where they come from.
  */
 export function QualitySizesTable(props: { sizes: SizesInUse }) {
   const { preferredRatio, qualities } = props.sizes
@@ -44,7 +46,10 @@ export function QualitySizesTable(props: { sizes: SizesInUse }) {
             {qualities.map((quality) => (
               <TableRow key={quality.name}>
                 <TableCell className="align-top whitespace-normal">
-                  {quality.name}
+                  <div className="flex flex-col items-start gap-1">
+                    {quality.name}
+                    <SkipBadge reason={quality.skipReason} />
+                  </div>
                 </TableCell>
                 {SIZE_COLUMNS.map((c) => {
                   const { value, guideValue } = quality[c]

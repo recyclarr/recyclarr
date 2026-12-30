@@ -8,7 +8,8 @@ import { queryData } from "@/lib/query-data"
 
 /**
  * One instance with the version its service reports. Reading the version can take the server 10
- * seconds, so it is not polled; `listed`, the polled instance list, keeps the status current.
+ * seconds, so it is not polled, and the page does not wait for it when `listed`, the polled
+ * instance list, already has the instance. The list also keeps the status current.
  */
 export function useLiveInstance(
   name: string,
@@ -17,13 +18,12 @@ export function useLiveInstance(
   // A variable of its own, because nested calls lose the response's type
   const query = useInstancesGet(name)
   const data = queryData(query)
-  if (data.state !== "ready") return data
-  const { serviceVersion, ...instance } = data.value
+  const instance =
+    listed.find((i) => i.name.toLowerCase() === name.toLowerCase()) ??
+    query.data
+  if (!instance) return data.state === "ready" ? { state: "loading" } : data
   return {
     state: "ready",
-    value: {
-      instance: listed.find((i) => i.name === instance.name) ?? instance,
-      version: serviceVersion ?? undefined,
-    },
+    value: { instance, version: query.data?.serviceVersion ?? undefined },
   }
 }

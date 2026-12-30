@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { expect, screen, userEvent, waitFor, within } from "storybook/test"
 
@@ -15,9 +16,11 @@ import { Label } from "./ui/label"
 function Example(props: {
   onSave: (value: { name: string }) => Promise<SaveProblem[]>
   links?: number
+  /** The saved value, which can change while the form is open. */
+  saved?: string
 }) {
   const form = useConfigForm({
-    saved: { name: "Kids 720p" },
+    saved: { name: props.saved ?? "Kids 720p" },
     validate: ({ name }) =>
       name ? [] : [{ field: "name", message: "Enter a name" }],
     onSave: props.onSave,
@@ -82,6 +85,31 @@ export const Edited = meta.story({
     await userEvent.click(button("Save"))
     await waitFor(() => expect(button("Save")).toBeDisabled())
     await expect(name).toHaveValue("Kids 720p HD")
+  },
+})
+
+/** Shows a value that another program saves, and keeps the user's changes when there are some. */
+export const SavedElsewhere = meta.story({
+  tags: ["behavior"],
+  render: function Render(args) {
+    const [saved, setSaved] = useState("Kids 720p")
+    return (
+      <>
+        <button type="button" onClick={() => setSaved((name) => `${name}!`)}>
+          Save elsewhere
+        </button>
+        <Example {...args} saved={saved} />
+      </>
+    )
+  },
+  play: async () => {
+    const name = await field()
+    await userEvent.click(button("Save elsewhere"))
+    await waitFor(() => expect(name).toHaveValue("Kids 720p!"))
+    await fill(name, "Mine")
+    await userEvent.click(button("Save elsewhere"))
+    await expect(name).toHaveValue("Mine")
+    await expect(button("Save")).toBeEnabled()
   },
 })
 

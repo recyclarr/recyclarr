@@ -41,13 +41,16 @@ export type ProfileConfig = Partial<Record<NumberKey, string>> & {
 /** A group this profile uses. `included` holds the members that are on, without the required ones. */
 export type GroupChoice = { id: string; included: string[] }
 
-/** The values of the guide profile this one is based on. */
-export type GuideProfile = Record<NumberKey, number> & {
+/**
+ * The values of the guide profile this one is based on. One that the guide does not have has its ID
+ * as its name, and no values.
+ */
+export type GuideProfile = Partial<Record<NumberKey, number>> & {
   name: string
   language?: string
   qualities: SortableEntry[]
-  upgrades: boolean
-  untilQuality: string
+  upgrades?: boolean
+  untilQuality?: string
   scoreSet?: string
 }
 
@@ -56,6 +59,8 @@ export type ProfileFormat = {
   id: string
   name: string
   scores: Record<string, number>
+  /** Why syncs skip it, as a `SkipBadge` takes it. */
+  skipReason?: string
 }
 
 /** Whether another profile uses the item, or it is in the instance unused. */
@@ -76,19 +81,17 @@ export type ProfileGroup = InInstance & {
 /** A guide custom format that can be added individually. */
 export type SingleFormat = ProfileFormat & InInstance & { category?: string }
 
-/** What sets a profile's quality sizes: itself, its guide profile, or the instance's default. */
-export type SizesSource = "profile" | "guideProfile" | "default"
-
 /**
- * The quality sizes of a profile and what sets them. `skipReason` says why syncs do not use the
- * sizes set in the profile itself, as a `SkipBadge` takes it. `unknown`: only a connection to the
- * service tells which sizes apply, and there is none.
+ * The quality sizes of a profile and what sets them: `profile` itself, its `guideProfile`, or the
+ * instance's `default`. `skipReason` says why syncs do not use the sizes that the profile asks for,
+ * as a `SkipBadge` takes it; `inUse` is then absent when the profile has no others. `unknown`: only
+ * a connection to the service tells which sizes apply, and there is none.
  */
 export type ProfileSizes =
   | {
       state: "known"
-      source: SizesSource
-      inUse: SizesInUse
+      source?: string
+      inUse?: SizesInUse
       skipReason?: string
     }
   | ({ state: "unknown" } & Retry)

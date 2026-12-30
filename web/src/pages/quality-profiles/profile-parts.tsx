@@ -17,7 +17,6 @@ import {
   UNTIL_QUALITY_FIELD,
   upgradeTargets,
   withQualities,
-  type SizesSource,
 } from "./profile-model"
 import {
   ChoiceSetting,
@@ -207,7 +206,7 @@ export function UpgradesPart({ editor }: PartProps) {
   )
 }
 
-const SIZES_SOURCES: Record<SizesSource, string> = {
+const SIZES_SOURCES: Partial<Record<string, string>> = {
   profile: "Set by this profile.",
   guideProfile: "Set by the guide profile.",
   default: "Instance default.",
@@ -229,13 +228,14 @@ export function SizesPart(props: PartProps & { instanceSizesHref: string }) {
       />
     )
   }
+  const { inUse, source } = sizes ?? {}
   return (
     <div className="flex flex-col gap-4">
       <ReadOnlyField
         label="Sizes"
-        value={sizes?.inUse.name ?? NOT_MANAGED}
-        skipReason={sizes?.inUse.skipReason}
-        hint={sizes && SIZES_SOURCES[sizes.source]}
+        value={inUse?.name ?? NOT_MANAGED}
+        skipReason={inUse?.skipReason}
+        hint={source && SIZES_SOURCES[source]}
       />
       {sizes?.skipReason && (
         <ReadOnlyField
@@ -244,12 +244,12 @@ export function SizesPart(props: PartProps & { instanceSizesHref: string }) {
           skipReason={sizes.skipReason}
         />
       )}
-      {(!sizes || sizes.source === "default") && (
+      {(!inUse || source === "default") && (
         <TextLink to={props.instanceSizesHref} className="self-start">
           Quality Sizes of this instance
         </TextLink>
       )}
-      {sizes && <QualitySizesTable sizes={sizes.inUse} />}
+      {inUse && <QualitySizesTable sizes={inUse} />}
     </div>
   )
 }

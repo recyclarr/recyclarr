@@ -23,6 +23,9 @@ export type SaveProblem = {
  * about a field clears when the user changes that field. `onFailed` gets the problems of a save
  * that stored nothing, whether `validate` or the server found them. `savedProblems` are those the
  * server already reports about the saved value; each shows until the user changes its field.
+ *
+ * `saved` can change while the page is open, such as after an edit to a YAML file. The form follows
+ * it until the user changes something, and never replaces unsaved changes.
  */
 export function useConfigForm<T>(options: {
   saved: T
@@ -39,6 +42,16 @@ export function useConfigForm<T>(options: {
   const [serverProblems, setServerProblems] = useState(savedProblems)
   const [saving, setSaving] = useState(false)
   const [failures, setFailures] = useState(0)
+  const [seen, setSeen] = useState(options.saved)
+  const dirty = !deepEqual(value, base)
+
+  if (!deepEqual(options.saved, seen)) {
+    setSeen(options.saved)
+    if (!dirty) {
+      setBase(options.saved)
+      setValue(options.saved)
+    }
+  }
 
   const problems = [
     ...(checking && validate ? validate(value) : []),
@@ -93,7 +106,7 @@ export function useConfigForm<T>(options: {
     saving,
     /** How many saves failed so far, so the form can react to each one. */
     failures,
-    dirty: !deepEqual(value, base),
+    dirty,
     /** Problems without a field. */
     general: problems.filter((p) => !p.field),
     /** The error text of a setting. */

@@ -111,7 +111,7 @@ export function NumberSetting(props: {
   const { editor, setting } = props
   const { view, form, readOnly } = editor
   const field = NUMBER_FIELDS[setting]
-  const guide = view.guide && String(view.guide[setting])
+  const guide = view.guide?.[setting]?.toString()
   const own = form.value[setting]
   const change = (text?: string) =>
     update(editor, { [setting]: text === guide ? undefined : text }, field)

@@ -32,6 +32,27 @@ export const Changed = meta.story({
   },
 })
 
+/** Syncs leave a quality alone when a YAML file sets limits that contradict each other. */
+export const QualitySkipped = meta.story({
+  args: {
+    sizes: {
+      ...MOVIE_SIZES_CHANGED,
+      qualities: MOVIE_SIZES_CHANGED.qualities.map((quality) =>
+        quality.name === "Bluray-1080p"
+          ? {
+              ...quality,
+              max: { value: 300, guideValue: 2000 },
+              skipReason: "qualitySizePreferredGreaterThanMaximum",
+            }
+          : quality
+      ),
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("Max too low")).toBeVisible()
+  },
+})
+
 /** The ratio explains every preferred size, so none of them shows the guide's. */
 export const PreferredRatio = meta.story({
   args: { sizes: MOVIE_SIZES_RATIO },

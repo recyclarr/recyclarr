@@ -3,7 +3,7 @@ import { expect, screen } from "storybook/test"
 import { fromYaml, RADARR, readOnly, SONARR_V5 } from "@/lib/sample-config"
 import { inApp, PAGE_PARAMETERS, ready } from "@/lib/story-config"
 
-import preview from "../../.storybook/preview"
+import preview from "../../../.storybook/preview"
 import {
   MediaManagementPage,
   type MediaManagementView,

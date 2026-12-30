@@ -21,6 +21,13 @@ import { AppFrame } from "@/components/app-frame"
 import type { BackLinkProps } from "@/components/back-link"
 import { pathOf, withOrigins } from "@/lib/origin-history"
 import {
+  CustomFormatsRoute,
+  MediaManagementRoute,
+  ProfileRoute,
+  QualityProfilesRoute,
+  QualitySizesRoute,
+} from "@/instance-config-routes"
+import {
   AddInstanceRoute,
   InstanceGeneralRoute,
   InstanceRoute,
@@ -29,6 +36,7 @@ import { HOME, sidebarAt } from "@/navigation"
 import { InstancesPage } from "@/pages/instances/instances-page"
 import { NotFoundPage } from "@/pages/not-found-page"
 import { OverviewPage } from "@/pages/overview-page"
+import { PARTS, type PartKey } from "@/pages/quality-profiles/profile-model"
 import { SettingsPage } from "@/pages/settings-page"
 import { CheckingSignIn, SignInPage } from "@/pages/sign-in-page"
 import { SyncHistoryPage } from "@/pages/sync-history/sync-history-page"
@@ -287,6 +295,45 @@ const instanceGeneralRoute = createRoute({
   component: InstanceGeneralRoute,
 })
 
+const qualityProfilesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "instances/$name/quality-profiles",
+  staticData: { title: "Quality Profiles" },
+  component: QualityProfilesRoute,
+})
+
+const profileRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "instances/$name/quality-profiles/$profile",
+  staticData: { title: ({ profile }) => profile },
+  validateSearch: (search: Record<string, unknown>): { part?: PartKey } => {
+    const part = PARTS.find((p) => p.key === search.part)
+    return part ? { part: part.key } : {}
+  },
+  component: ProfileRoute,
+})
+
+const customFormatsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "instances/$name/custom-formats",
+  staticData: { title: "Custom Formats" },
+  component: CustomFormatsRoute,
+})
+
+const qualitySizesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "instances/$name/quality-sizes",
+  staticData: { title: "Quality Sizes" },
+  component: QualitySizesRoute,
+})
+
+const mediaManagementRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "instances/$name/media-management",
+  staticData: { title: "Media Management" },
+  component: MediaManagementRoute,
+})
+
 const syncHistoryRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "syncs",
@@ -346,6 +393,11 @@ const routeTree = rootRoute.addChildren([
     instancesRoute,
     instanceRoute,
     instanceGeneralRoute,
+    qualityProfilesRoute,
+    profileRoute,
+    customFormatsRoute,
+    qualitySizesRoute,
+    mediaManagementRoute,
     syncHistoryRoute,
     syncResultsRoute,
     settingsRoute,

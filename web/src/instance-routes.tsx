@@ -1,14 +1,23 @@
 import { getRouteApi } from "@tanstack/react-router"
 import { toast } from "sonner"
 
-import type { InstanceResponse } from "@/api/generated/recyclarr"
+import type {
+  InstanceConfigurationResponse,
+  InstanceResponse,
+} from "@/api/generated/recyclarr"
 import { useInstanceList } from "@/api/use-instance-list"
 import { useRefreshInstances } from "@/api/use-refresh-instances"
+import type { ConfigData } from "@/components/config-page"
+import { useInstanceConfig } from "@/hooks/use-instance-config"
 import { useLiveInstance } from "@/hooks/use-live-instance"
 import { useSyncReports } from "@/hooks/use-sync-reports"
 import { AddInstancePage } from "@/pages/instance-general/add-instance-page"
 import { InstanceGeneralPage } from "@/pages/instance-general/instance-general-page"
-import { InstancePage } from "@/pages/instance-page"
+import {
+  InstancePage,
+  type ConfigSummary,
+  type InstanceView,
+} from "@/pages/instance-page"
 
 const instancesApi = getRouteApi("/app/instances")
 const instanceApi = getRouteApi("/app/instances/$name")
@@ -42,12 +51,37 @@ export function InstanceRoute() {
   return <OpenInstance key={name} name={name} />
 }
 
+/** The rows show at once; the lines about the configuration follow when it has loaded. */
+function summaryOf({
+  defaultQualitySizes,
+  mediaManagement,
+  ...configuration
+}: InstanceConfigurationResponse): ConfigSummary {
+  return {
+    qualityProfiles: configuration.qualityProfiles.length,
+    customFormats: configuration.customFormats.length,
+    qualitySizes: defaultQualitySizes?.name,
+    naming: mediaManagement.naming.some((n) => typeof n.value === "string"),
+    propersAndRepacks: Boolean(mediaManagement.propersAndRepacks),
+  }
+}
+
 function OpenInstance({ name }: { name: string }) {
   const navigate = instanceApi.useNavigate()
   const refresh = useRefreshInstances()
   const sync = useSyncReports()
-  const data = useLiveInstance(name, sync.list.data?.instances)
-  const instance = data.state === "ready" ? data.value.instance : undefined
+  const { live, config } = useInstanceConfig(name)
+  const instance = live.state === "ready" ? live.value.instance : undefined
+  const data: ConfigData<InstanceView> =
+    live.state === "ready" && config.state === "ready"
+      ? {
+          state: "ready",
+          value: {
+            ...live.value,
+            summary: summaryOf(config.value.configuration),
+          },
+        }
+      : live
   return (
     <InstancePage
       name={instance?.name ?? name}

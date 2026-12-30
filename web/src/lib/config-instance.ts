@@ -1,6 +1,8 @@
 import type { InstanceResponse } from "@/api/generated/recyclarr"
 import type { ConfigInstance } from "@/components/config-page"
 
+import { instanceProblemAlert } from "./instance-problem-alert"
+
 /** An instance and the version Recyclarr read from Sonarr or Radarr, absent when it could not. */
 export type LiveInstance = { instance: InstanceResponse; version?: string }
 
@@ -17,4 +19,5 @@ export const configInstance = ({
   version,
   file: instance.file ?? undefined,
   readOnly: true,
+  problem: instanceProblemAlert(instance),
 })
