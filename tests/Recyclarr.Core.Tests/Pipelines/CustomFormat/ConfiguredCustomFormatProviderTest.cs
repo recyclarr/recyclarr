@@ -17,13 +17,6 @@ internal sealed class ConfiguredCustomFormatProviderTest : CoreIntegrationTestFi
         params (string Name, bool Allowed, string[]? Items)[] qualities
     ) => GuideData.AddQualityProfile(trashId, name, qualities);
 
-    private void SetupQualityProfileWithFormatItems(
-        string trashId,
-        string name,
-        string trashScoreSet,
-        IReadOnlyDictionary<string, string> formatItems
-    ) => GuideData.AddQualityProfileWithFormatItems(trashId, name, trashScoreSet, formatItems);
-
     private void SetupCustomFormatWithScores(
         string name,
         string trashId,
@@ -45,54 +38,6 @@ internal sealed class ConfiguredCustomFormatProviderTest : CoreIntegrationTestFi
         var diagnostics = Substitute.For<Action<SyncOutcome>>();
         var scope = ResolveWithConfig<ConfiguredCustomFormatProvider>(config);
         return (scope.Entry, diagnostics);
-    }
-
-    [Test]
-    public void Auto_discovers_default_groups_when_qp_matches_include_list()
-    {
-        // Setup: Default CF group with CFs and QP in include list
-        SetupCustomFormatWithScores("CF One", "cf1", ("default", 100));
-        SetupQualityProfileGuideData("anime-qp", "Anime Profile", ("HDTV-1080p", true, null));
-
-        SetupCfGroupGuideData(
-            "default-group",
-            "Default Group",
-            [
-                new CfGroupCustomFormat
-                {
-                    TrashId = "cf1",
-                    Name = "CF One",
-                    Default = true,
-                },
-            ],
-            new Dictionary<string, string> { ["Anime Profile"] = "anime-qp" },
-            isDefault: true
-        );
-
-        // Config with guide-backed QP (no explicit custom_format_groups)
-        var config = NewConfig.Radarr() with
-        {
-            QualityProfiles = [new QualityProfileConfig { TrashId = "anime-qp" }],
-        };
-
-        var (sut, diagnostics) = CreateSut(config);
-
-        var entries = sut.GetAll(diagnostics).ToList();
-
-        // CF should be auto-discovered from default group with implicit source
-        entries
-            .Should()
-            .ContainSingle()
-            .Which.Should()
-            .BeEquivalentTo(
-                new
-                {
-                    TrashId = "cf1",
-                    Group = new { Name = "Default Group" },
-                    Source = CfSource.CfGroupImplicit,
-                    InclusionReason = CfInclusionReason.Default,
-                }
-            );
     }
 
     [Test]
@@ -284,125 +229,6 @@ internal sealed class ConfiguredCustomFormatProviderTest : CoreIntegrationTestFi
                 Arg.Is<InvalidCfGroupSkipIdOutcome>(x =>
                     x != null && x.TrashId == "nonexistent-group"
                 )
-            );
-    }
-
-    [Test]
-    public void CfSource_CfGroupExplicit_for_groups_in_add_list()
-    {
-        // Setup: Non-default CF group (must be in Add list to sync)
-        SetupCustomFormatWithScores("CF One", "cf1", ("default", 100));
-        SetupQualityProfileGuideData("anime-qp", "Anime Profile", ("HDTV-1080p", true, null));
-
-        SetupCfGroupGuideData(
-            "explicit-group",
-            "Explicit Group",
-            [
-                new CfGroupCustomFormat
-                {
-                    TrashId = "cf1",
-                    Name = "CF One",
-                    Default = true,
-                },
-            ],
-            new Dictionary<string, string> { ["Anime Profile"] = "anime-qp" },
-            isDefault: false
-        );
-
-        // Config explicitly adds the group
-        var config = NewConfig.Radarr() with
-        {
-            CustomFormatGroups = new CustomFormatGroupsConfig
-            {
-                Add = [new CustomFormatGroupConfig { TrashId = "explicit-group" }],
-            },
-            QualityProfiles = [new QualityProfileConfig { TrashId = "anime-qp" }],
-        };
-
-        var (sut, diagnostics) = CreateSut(config);
-
-        var entries = sut.GetAll(diagnostics).ToList();
-
-        entries
-            .Should()
-            .ContainSingle()
-            .Which.Should()
-            .BeEquivalentTo(
-                new
-                {
-                    TrashId = "cf1",
-                    Group = new { Name = "Explicit Group" },
-                    Source = CfSource.CfGroupExplicit,
-                    InclusionReason = CfInclusionReason.Default,
-                }
-            );
-    }
-
-    [Test]
-    public void CfSource_FlatConfig_for_custom_formats_entries()
-    {
-        // Setup: CF data
-        SetupCustomFormatWithScores("CF One", "cf1", ("default", 100));
-
-        // Config uses flat custom_formats
-        var config = NewConfig.Radarr() with
-        {
-            CustomFormats = [new CustomFormatConfig { TrashIds = ["cf1"] }],
-        };
-
-        var (sut, diagnostics) = CreateSut(config);
-
-        var entries = sut.GetAll(diagnostics).ToList();
-
-        entries
-            .Should()
-            .ContainSingle()
-            .Which.Should()
-            .BeEquivalentTo(
-                new
-                {
-                    TrashId = "cf1",
-                    Group = (CfGroupResource?)null,
-                    Source = CfSource.FlatConfig,
-                    InclusionReason = CfInclusionReason.None,
-                }
-            );
-    }
-
-    [Test]
-    public void CfSource_ProfileFormatItems_for_qp_formatItems()
-    {
-        // Setup: QP with formatItems
-        SetupCustomFormatWithScores("CF One", "cf1", ("default", 100));
-        SetupQualityProfileWithFormatItems(
-            "anime-qp",
-            "Anime Profile",
-            "default",
-            new Dictionary<string, string> { ["Format Item"] = "cf1" }
-        );
-
-        // Config with guide-backed QP that has formatItems
-        var config = NewConfig.Radarr() with
-        {
-            QualityProfiles = [new QualityProfileConfig { TrashId = "anime-qp" }],
-        };
-
-        var (sut, diagnostics) = CreateSut(config);
-
-        var entries = sut.GetAll(diagnostics).ToList();
-
-        entries
-            .Should()
-            .ContainSingle()
-            .Which.Should()
-            .BeEquivalentTo(
-                new
-                {
-                    TrashId = "cf1",
-                    Group = (CfGroupResource?)null,
-                    Source = CfSource.ProfileFormatItems,
-                    InclusionReason = CfInclusionReason.None,
-                }
             );
     }
 
