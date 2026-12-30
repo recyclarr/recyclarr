@@ -38,6 +38,14 @@ GET {{baseUrl}}/api/v1/instances/{{instance}}
 
 ###
 
+# @name listInstanceQualitySizes
+GET {{baseUrl}}/api/v1/instances/{{instance}}/configuration/quality-sizes
+
+?? status == 200
+?? body items isArray
+
+###
+
 # Tests the saved instance's connection with its stored base URL and API key
 # @name testInstance
 POST {{baseUrl}}/api/v1/instances/{{instance}}/test

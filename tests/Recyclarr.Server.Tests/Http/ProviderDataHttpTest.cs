@@ -1,3 +1,4 @@
+using System.IO.Abstractions;
 using System.Net;
 using System.Text.Json;
 using Autofac;
@@ -23,6 +24,7 @@ internal sealed class ProviderDataHttpTest : ServerHttpFixture
         "/api/v1/guide/radarr/qualities",
         "/api/v1/config-templates",
         "/api/v1/instances",
+        "/api/v1/instances/shows/configuration/quality-sizes",
     ];
 
     private readonly FakeGitRemote _remote;
@@ -44,6 +46,20 @@ internal sealed class ProviderDataHttpTest : ServerHttpFixture
         builder.RegisterInstance(_remote).As<IRepoUpdater>().AsSelf();
         builder.RegisterType<FakeGitRemote.Repository>().As<IGitRepository>();
     }
+
+    [Before(Test)]
+    public void AddInstance() =>
+        Fs.AddFile(
+            Paths.ConfigDirectory.File("recyclarr.yml"),
+            new MockFileData(
+                """
+                sonarr:
+                  shows:
+                    base_url: http://shows:8989
+                    api_key: asdf
+                """
+            )
+        );
 
     [Test]
     public async Task Requests_are_refused_while_loading_and_served_afterwards()

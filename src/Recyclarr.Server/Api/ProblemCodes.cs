@@ -232,7 +232,7 @@ internal static class ProblemCodes
 
     public static readonly ProblemCode<InstanceProblemData> InstanceLeftOut = new(
         "instanceLeftOut",
-        "The sync names an instance that is left out of syncs until its errors are fixed."
+        "The request names an instance that is left out of syncs until its errors are fixed."
     );
 
     public static readonly ProblemCode SyncJobNotFound = new(

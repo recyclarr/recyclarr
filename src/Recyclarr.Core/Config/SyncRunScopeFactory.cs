@@ -4,7 +4,8 @@ using Recyclarr.ResourceProviders.Infrastructure;
 namespace Recyclarr.Config;
 
 /// <summary>
-/// Opens a lifetime scope for one sync run so run-scoped services and resources have one owner.
+/// Opens a lifetime scope for one sync run, or for one read of what a sync would use, so run-scoped
+/// services and resources have one owner.
 /// </summary>
 /// <remarks>
 /// Registered as a singleton so runs are children of the root container. A run outlives whatever

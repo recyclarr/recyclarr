@@ -13,6 +13,7 @@ using Recyclarr.Server.Api.Auth;
 using Recyclarr.Server.Api.Auth.Oidc;
 using Recyclarr.Server.Diagnostics;
 using Recyclarr.Server.Features.Instances;
+using Recyclarr.Server.Features.Instances.Configuration;
 using Recyclarr.Server.Hosting;
 using Recyclarr.Server.Instances;
 using Recyclarr.Server.Logging;
@@ -115,6 +116,7 @@ internal static class CompositionRoot
         builder.RegisterType<ApiInstanceCandidates>();
         builder.RegisterType<InstanceServiceCaller>();
         builder.RegisterType<LiveVersionReader>();
+        builder.RegisterType<InstanceConfigurationSource>();
 
         builder.RegisterInstance(TimeProvider.System);
         builder.RegisterType<DatabaseSyncJobStore>().As<ISyncJobStore>().SingleInstance();

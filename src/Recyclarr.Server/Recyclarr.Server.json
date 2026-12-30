@@ -1389,6 +1389,87 @@
         ]
       }
     },
+    "/api/v1/instances/{name}/configuration/quality-sizes": {
+      "get": {
+        "tags": [
+          "Instances"
+        ],
+        "summary": "List an instance's quality sizes",
+        "description": "Lists the values of every set of quality sizes that the instance's configuration uses: the instance's own, and the ones its profiles set or take from the guide. Which of them a profile gets can depend on the Sonarr version; the instance configuration tells.",
+        "operationId": "InstancesConfigurationQualitySizesList",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "description": "The instance name; matching ignores case.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The sets of quality sizes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListInstanceQualitySizesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request has no valid server API key in its Authorization header and no active browser session cookie.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No instance has this name.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The instance is left out of syncs because no version of its configuration has passed its checks.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server has no guides and templates yet. While it is still loading them (`providerDataLoading`), `Retry-After` says how many seconds to wait.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          },
+          {
+            "Session": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/instances/{name}/custom-formats": {
       "get": {
         "tags": [
@@ -3401,6 +3482,79 @@
           "notRun": "The job stopped before this instance started."
         }
       },
+      "InstanceQualitySizeResponse": {
+        "required": [
+          "name",
+          "min",
+          "preferred",
+          "max"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The quality, such as `Bluray-1080p`."
+          },
+          "min": {
+            "$ref": "#/components/schemas/SizeValueResponse"
+          },
+          "preferred": {
+            "$ref": "#/components/schemas/SizeValueResponse"
+          },
+          "max": {
+            "$ref": "#/components/schemas/SizeValueResponse"
+          },
+          "skipReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why syncs leave this quality's sizes alone, with the outcome code that sync results give;\nabsent when they set them. More codes may be added."
+          }
+        },
+        "description": "The sizes of one quality, in megabytes per minute."
+      },
+      "InstanceQualitySizesResponse": {
+        "required": [
+          "id",
+          "name",
+          "qualities"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifies the set; the instance configuration refers to it. It stays the same while the\nset's settings do, and carries no other meaning."
+          },
+          "name": {
+            "type": "string",
+            "description": "The type of the guide sizes it is based on, such as `movie`. Not unique: a set whose values\nthe configuration changes keeps the guide's name."
+          },
+          "preferredRatio": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Where the preferred size of every quality lies between its minimum and maximum, from 0 to 1.\nAbsent when each quality keeps its own preferred size.",
+            "format": "double"
+          },
+          "skipReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why syncs use none of these sizes, with the outcome code that sync results give; absent when\nthey use them. More codes may be added."
+          },
+          "qualities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstanceQualitySizeResponse"
+            },
+            "description": "Empty when the guide has no sizes of this type."
+          }
+        },
+        "description": "One set of quality sizes that the instance or one of its profiles uses."
+      },
       "InstanceResponse": {
         "required": [
           "name",
@@ -3714,6 +3868,20 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/InstanceCustomFormatSummaryResponse"
+            }
+          }
+        }
+      },
+      "ListInstanceQualitySizesResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstanceQualitySizesResponse"
             }
           }
         }
@@ -4332,7 +4500,7 @@
           },
           "code": {
             "type": "string",
-            "description": "Identifies the problem, for example `syncJobNotFound`.\n\nKnown codes:\n\n- `invalidRequest`: The request is not valid in a way that no other code describes.\n- `malformedBody`: The request body is not valid JSON.\n- `invalidValue`: A request value is not valid in a way that no other code describes.\n- `valueNotAllowed`: A request value is not one of the values the input accepts.\n- `valueRequired`: A required request value is missing or empty.\n- `valueTooLong`: A request value is longer than the input allows.\n- `invalidUrl`: A base URL is not an absolute http or https URL.\n- `apiKeyRequired`: The request has no valid server API key.\n- `crossSiteRequest`: A browser sent a request that changes data from a page other than the Recyclarr web UI.\n- `noBrowserSession`: The request used the server API key, or the server needs no sign-in, so it has no browser session to read or end.\n- `signInNotConfigured`: The sign-in method the request uses is not configured on the server.\n- `tooManySignIns`: Too many sign-ins failed, or too many single sign-ons are in progress; the `Retry-After` header says when to try again.\n- `identityProviderUnavailable`: The server cannot reach the identity provider, or the provider's discovery document is not valid.\n- `wrongCredentials`: The username or password is wrong.\n- `providerDataLoading`: The server is still loading the provider data that the request needs; the `Retry-After` header says when to try again.\n- `providerDataUnavailable`: The server has no saved data of at least one resource provider and could not download it. It keeps trying.\n- `configTemplateNotFound`: No config template has the requested ID.\n- `instanceNotFound`: No instance has the requested name.\n- `customFormatNotFound`: The instance has no custom format with the requested ID.\n- `invalidInstanceName`: An instance name contains /, \\, ?, #, or control characters.\n- `instanceNameTaken`: Another instance already has this name.\n- `instanceFromYaml`: The instance comes from a YAML file, so the API cannot change or delete it.\n- `invalidInstanceConfig`: An instance's configuration is not valid in a way that no other code describes.\n- `configFileUnreadable`: The YAML file that defines the instance could not be read.\n- `duplicateInstanceName`: More than one place defines an instance with this name, and none of them is the definition in use.\n- `instanceRemoved`: A valid instance is no longer defined anywhere.\n- `baseUrlShared`: The instance has the same base URL as other instances.\n- `instanceWouldBreak`: The change would make another valid instance fail its checks, so it was not applied.\n- `serviceRequestFailed`: A call to the Sonarr or Radarr instance failed.\n- `noInstancesConfigured`: The server configuration has no instances.\n- `noInstancesSelected`: The request's service and instance filters match no configured instance, or no enabled instance when the request names none.\n- `unknownInstance`: The request names an instance that the configuration does not have.\n- `instanceLeftOut`: The sync names an instance that is left out of syncs until its errors are fixed.\n- `syncJobNotFound`: No sync job has the requested ID.\n- `syncJobNotFinished`: The sync job has not finished, so it has no results yet.\n- `syncJobSkipped`: The sync job was skipped, so it has no results.\n- `syncResultsUnavailable`: The server could not read the sync job's results."
+            "description": "Identifies the problem, for example `syncJobNotFound`.\n\nKnown codes:\n\n- `invalidRequest`: The request is not valid in a way that no other code describes.\n- `malformedBody`: The request body is not valid JSON.\n- `invalidValue`: A request value is not valid in a way that no other code describes.\n- `valueNotAllowed`: A request value is not one of the values the input accepts.\n- `valueRequired`: A required request value is missing or empty.\n- `valueTooLong`: A request value is longer than the input allows.\n- `invalidUrl`: A base URL is not an absolute http or https URL.\n- `apiKeyRequired`: The request has no valid server API key.\n- `crossSiteRequest`: A browser sent a request that changes data from a page other than the Recyclarr web UI.\n- `noBrowserSession`: The request used the server API key, or the server needs no sign-in, so it has no browser session to read or end.\n- `signInNotConfigured`: The sign-in method the request uses is not configured on the server.\n- `tooManySignIns`: Too many sign-ins failed, or too many single sign-ons are in progress; the `Retry-After` header says when to try again.\n- `identityProviderUnavailable`: The server cannot reach the identity provider, or the provider's discovery document is not valid.\n- `wrongCredentials`: The username or password is wrong.\n- `providerDataLoading`: The server is still loading the provider data that the request needs; the `Retry-After` header says when to try again.\n- `providerDataUnavailable`: The server has no saved data of at least one resource provider and could not download it. It keeps trying.\n- `configTemplateNotFound`: No config template has the requested ID.\n- `instanceNotFound`: No instance has the requested name.\n- `customFormatNotFound`: The instance has no custom format with the requested ID.\n- `invalidInstanceName`: An instance name contains /, \\, ?, #, or control characters.\n- `instanceNameTaken`: Another instance already has this name.\n- `instanceFromYaml`: The instance comes from a YAML file, so the API cannot change or delete it.\n- `invalidInstanceConfig`: An instance's configuration is not valid in a way that no other code describes.\n- `configFileUnreadable`: The YAML file that defines the instance could not be read.\n- `duplicateInstanceName`: More than one place defines an instance with this name, and none of them is the definition in use.\n- `instanceRemoved`: A valid instance is no longer defined anywhere.\n- `baseUrlShared`: The instance has the same base URL as other instances.\n- `instanceWouldBreak`: The change would make another valid instance fail its checks, so it was not applied.\n- `serviceRequestFailed`: A call to the Sonarr or Radarr instance failed.\n- `noInstancesConfigured`: The server configuration has no instances.\n- `noInstancesSelected`: The request's service and instance filters match no configured instance, or no enabled instance when the request names none.\n- `unknownInstance`: The request names an instance that the configuration does not have.\n- `instanceLeftOut`: The request names an instance that is left out of syncs until its errors are fixed.\n- `syncJobNotFound`: No sync job has the requested ID.\n- `syncJobNotFinished`: The sync job has not finished, so it has no results yet.\n- `syncJobSkipped`: The sync job was skipped, so it has no results.\n- `syncResultsUnavailable`: The server could not read the sync job's results."
           },
           "detail": {
             "type": "string",
@@ -5313,6 +5481,28 @@
             "description": "When true, the sign-in page should start single sign-on as it opens, without waiting for a\nclick. Only ever true when `oidc` is the only method. A page that just showed a sign-in\nfailure or a sign-out should not follow it, or the user could never stop at the page."
           }
         }
+      },
+      "SizeValueResponse": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Absent when unlimited.",
+            "format": "double"
+          },
+          "guideValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The guide's size; absent when unlimited.",
+            "format": "double"
+          }
+        },
+        "description": "A size that syncs set, beside the guide's."
       },
       "SkippedBecauseResponse": {
         "required": [
