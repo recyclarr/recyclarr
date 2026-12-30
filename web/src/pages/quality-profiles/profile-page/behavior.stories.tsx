@@ -1,6 +1,6 @@
 import { expect, screen, userEvent, waitFor, within } from "storybook/test"
 
-import { SONARR_V5, UNWANTED } from "@/lib/sample-config"
+import { UNWANTED } from "@/lib/sample-config"
 import { ready, refuses } from "@/lib/story-config"
 import { pickInSplit, SELECT_OPEN, shown } from "@/lib/story-queries"
 
@@ -12,7 +12,7 @@ import {
   scoreField,
 } from "../profile-model"
 import { ProfilePage } from "../profile-page"
-import { FREELEECH, HD_VIEW, OWN_VIEW, WEB_VIEW } from "../sample-profiles"
+import { FREELEECH, HD_VIEW, OWN_VIEW } from "../sample-profiles"
 import {
   button,
   changed,
@@ -273,17 +273,6 @@ export const ScoreSetReset = meta.story({
     await userEvent.click(await button("Reset score set to Standard"))
     await expect(await select("Score set")).toHaveTextContent("Standard")
     await expect(await button("Save")).toBeDisabled()
-  },
-})
-
-/** The profile's own sizes start from the ones in effect. */
-export const OwnSizesStart = meta.story({
-  args: { instance: SONARR_V5, data: ready(WEB_VIEW), part: "sizes" },
-  play: async () => {
-    await pick("Sizes from", "This profile")
-    await expect(await field("Bluray-1080p Min")).toHaveValue("50.4")
-    await replace("Bluray-1080p Min", "60")
-    await expect(await button("Save")).toBeEnabled()
   },
 })
 

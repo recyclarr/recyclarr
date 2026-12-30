@@ -12,3 +12,12 @@ export const Default = meta.story({})
 export const NotManaged = meta.story({
   args: { label: "Propers and repacks", value: "Not managed" },
 })
+
+/** Syncs skip the value, such as a name that the guide does not have. */
+export const Skipped = meta.story({
+  args: {
+    label: "Sizes",
+    value: "movies",
+    skipReason: "qualitySizeDefinitionReferenceMismatch",
+  },
+})

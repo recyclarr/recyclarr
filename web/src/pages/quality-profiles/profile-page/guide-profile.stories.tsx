@@ -48,7 +48,7 @@ export const CustomFormats = meta.story({
 export const QualitySizes = meta.story({
   args: { instance: SONARR_V5, data: ready(WEB_VIEW), part: "sizes" },
   play: async () => {
-    await expect(await select("Sizes from")).toHaveTextContent("The guide")
+    await expect(await screen.findByText("The guide profile")).toBeVisible()
     await expect(
       screen.getByRole("cell", { name: "Bluray-1080p" })
     ).toBeVisible()

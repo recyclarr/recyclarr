@@ -11,6 +11,27 @@ export type GuideSize = {
   max: number | null
 }
 
+export const SIZE_COLUMN_NAMES: Record<SizeColumn, string> = {
+  min: "Min",
+  preferred: "Preferred",
+  max: "Max",
+}
+
+/** One size a sync sets and the guide's, in MB per minute; `null` is unlimited. */
+type SizeInUse = { value: number | null; guideValue: number | null }
+
+/**
+ * Quality sizes as a sync uses them. `name` is the guide's, such as "movie", also when the user
+ * changed some values. Sizes that the guide does not have hold no qualities, and `skipReason` says
+ * why syncs skip them, as a `SkipBadge` takes it.
+ */
+export type SizesInUse = {
+  name: string
+  preferredRatio?: number
+  skipReason?: string
+  qualities: ({ name: string } & Record<SizeColumn, SizeInUse>)[]
+}
+
 /** One set of guide sizes, such as "movie". */
 export type SizeType = { type: string; sizes: GuideSize[] }
 
@@ -47,7 +68,7 @@ function parseRatio(text: string) {
   return ratio >= 0 && ratio <= 1 ? ratio : NaN
 }
 
-const sizeText = (size: number | null) =>
+export const sizeText = (size: number | null) =>
   size === null || size === Infinity ? UNLIMITED : String(size)
 
 export const sizeTypeOf = (types: SizeType[], config: SizesConfig) =>

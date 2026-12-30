@@ -1,13 +1,13 @@
 import { useId } from "react"
 
 import { MessageAlert } from "@/components/message-alert"
-import { QualitySizesEditor } from "@/components/quality-sizes-editor"
+import { QualitySizesTable } from "@/components/quality-sizes-table"
+import { SettingText } from "@/components/setting-text"
 import { TextLink } from "@/components/text-link"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { SortableGroupList } from "@/components/ui/sortable-group-list"
-import { NO_SIZES } from "@/lib/quality-sizes"
 
 import {
   missingQualities,
@@ -17,7 +17,7 @@ import {
   UNTIL_QUALITY_FIELD,
   upgradeTargets,
   withQualities,
-  type ProfileSizes,
+  type SizesSource,
 } from "./profile-model"
 import {
   ChoiceSetting,
@@ -214,84 +214,53 @@ export function UpgradesPart({ editor }: PartProps) {
   )
 }
 
-type OwnSizes = Extract<ProfileSizes, { kind: "perProfile" }>
-
-function InstanceSizesLink(props: { href: string }) {
-  return (
-    <TextLink to={props.href} className="self-start">
-      Quality Sizes of this instance
-    </TextLink>
-  )
-}
-
-const OWN = "own"
-
-/** The sizes of one profile, where the service keeps sizes for each profile. */
-function PerProfileSizes(
-  props: PartProps & { sizes: OwnSizes; instanceSizesHref: string }
-) {
-  const { editor, sizes } = props
-  const { form, readOnly } = editor
-  const own = form.value.sizes
-  const { types, preferredLimit, guideType, instanceSizes } = sizes
-  const inherited = guideType ? { ...NO_SIZES, type: guideType } : instanceSizes
-  // Starting from the sizes in effect, so that switching alone changes nothing
-  const start = { ...inherited, type: inherited.type ?? types[0].type }
-  return (
-    <div className="flex flex-col gap-6">
-      {sizes.notice && (
-        <MessageAlert
-          severity="info"
-          title="Sizes changed"
-          messages={[sizes.notice]}
-        />
-      )}
-      <ChoiceSetting
-        editor={editor}
-        field="sizes:source"
-        label="Sizes from"
-        unset={guideType ? "The guide" : "This instance"}
-        choices={[{ value: OWN, name: "This profile" }]}
-        own={own && OWN}
-        onChange={(source) =>
-          update(editor, { sizes: source === OWN ? start : undefined })
-        }
-      />
-      {!own && !guideType && (
-        <InstanceSizesLink href={props.instanceSizesHref} />
-      )}
-      <QualitySizesEditor
-        types={types}
-        preferredLimit={preferredLimit}
-        value={own ?? inherited}
-        errorOf={form.errorOf}
-        onChange={
-          own && !readOnly
-            ? (next, ...fields) =>
-                form.change({ ...form.value, sizes: next }, ...fields)
-            : undefined
-        }
-      />
-    </div>
-  )
+const SIZES_SOURCES: Record<SizesSource, string> = {
+  profile: "This profile",
+  guideProfile: "The guide profile",
+  default: "Instance default",
 }
 
 /**
- * The profile's quality sizes. Where every profile shares the instance's sizes, it only leads to
- * them; the page's data decides which of the two it is.
+ * The profile's quality sizes by name, what sets them, and their values. Only the page's data says
+ * which sizes apply, so the part is the same for every service and version.
  */
 export function SizesPart(props: PartProps & { instanceSizesHref: string }) {
   const { sizes } = props.editor.view
-  if (sizes.kind === "perProfile") {
-    return <PerProfileSizes {...props} sizes={sizes} />
+  if (sizes?.state === "unknown") {
+    return (
+      <MessageAlert
+        title="Cannot connect"
+        messages={[sizes.reason]}
+        onRetry={sizes.onRetry}
+        retrying={sizes.retrying}
+      />
+    )
   }
   return (
-    <div className="flex flex-col gap-4 text-sm">
-      <p>
-        All profiles in this instance share its sizes:{" "}
-        {sizes.instanceType ?? NOT_MANAGED.toLowerCase()}.
-      </p>
-      <InstanceSizesLink href={props.instanceSizesHref} />
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
+        <SettingText
+          label="Sizes"
+          value={sizes?.inUse.name ?? NOT_MANAGED}
+          skipReason={sizes?.inUse.skipReason}
+        />
+        {sizes && (
+          <SettingText label="Set by" value={SIZES_SOURCES[sizes.source]} />
+        )}
+        {sizes?.skipReason && (
+          <SettingText
+            label="Sizes in this profile"
+            value="Not used"
+            skipReason={sizes.skipReason}
+          />
+        )}
+      </div>
+      {(!sizes || sizes.source === "default") && (
+        <TextLink to={props.instanceSizesHref} className="self-start">
+          Quality Sizes of this instance
+        </TextLink>
+      )}
+      {sizes && <QualitySizesTable sizes={sizes.inUse} />}
     </div>
   )
 }

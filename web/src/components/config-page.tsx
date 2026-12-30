@@ -28,7 +28,8 @@ export type ConfigInstance = {
   problem?: ComponentProps<typeof MessageAlert>
 }
 
-type Retry = { reason: string; onRetry: () => void; retrying?: boolean }
+/** Why something cannot show, and how to ask again. */
+export type Retry = { reason: string; onRetry: () => void; retrying?: boolean }
 
 /**
  * The data of an instance's page. `providerDataLoading` and `providerDataUnavailable`: the server

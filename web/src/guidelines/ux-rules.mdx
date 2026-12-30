@@ -227,8 +227,10 @@ Pages that edit an instance's configuration also follow these rules:
 - A field shows the value in effect, from the guide or the user. A value the user never changed
   keeps following the guide and has no mark.
 - A value the user changed shows beside it the guide's value as text, "Default: -10000"
-  (`DefaultValue`), and a reset icon (`ResetToDefault`). "Default" always means the guide's value. A
-  value too long to show, such as a list, has only the icon, after the text above it.
+  (`DefaultValue`), and a reset icon (`ResetToDefault`) where the user can edit it. "Default" alone
+  always means the guide's value; the sizes that profiles use unless something else sets them are
+  the "Instance default". A value too long to show, such as a list, has only the icon, after the
+  text above it.
 - A single checkbox has no reset icon. In a list that resets as a whole, a checkbox that differs
   says "Default: on" or "Default: off". That reset also brings back every other value the list
   shows, such as scores.

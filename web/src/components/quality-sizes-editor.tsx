@@ -6,6 +6,7 @@ import {
   effectiveSizes,
   RATIO_FIELD,
   ratioApplies,
+  SIZE_COLUMN_NAMES,
   SIZE_COLUMNS,
   sizeField,
   sizeTypeOf,
@@ -28,20 +29,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./ui/select"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "./ui/table"
-
-const COLUMN_NAMES: Record<SizeColumn, string> = {
-  min: "Min",
-  preferred: "Preferred",
-  max: "Max",
-}
 
 const NOT_MANAGED = "Not managed"
 // Radix reserves the empty string for "nothing picked"
@@ -75,11 +62,9 @@ type EditorProps = {
   /** Whether the user can pick "Not managed", which leaves the sizes alone. */
   optional?: boolean
   errorOf: (field: string) => string | undefined
-  /** Gets the new value and the fields that changed; without it, the sizes are text. */
-  onChange?: (value: SizesConfig, ...fields: string[]) => void
+  /** Gets the new value and the fields that changed. */
+  onChange: (value: SizesConfig, ...fields: string[]) => void
 }
-
-type Change = NonNullable<EditorProps["onChange"]>
 
 function Field(props: {
   id: string
@@ -100,7 +85,7 @@ function Field(props: {
   )
 }
 
-function Options(props: EditorProps & { onChange: Change }) {
+function Options(props: EditorProps) {
   const { value, types, onChange } = props
   const id = useId()
   const ratioError = props.errorOf(RATIO_FIELD)
@@ -166,7 +151,7 @@ function SizeInput(props: {
     <div className="flex min-w-0 flex-col gap-1 @xl:w-24">
       <Label htmlFor={id} className="text-xs text-muted-foreground @xl:sr-only">
         <span className="sr-only">{guide.quality} </span>
-        {COLUMN_NAMES[column]}
+        {SIZE_COLUMN_NAMES[column]}
       </Label>
       <NumberInput
         id={id}
@@ -200,7 +185,7 @@ function SizeRow(props: {
   config: SizesConfig
   preferredLimit: number
   errorOf: EditorProps["errorOf"]
-  onChange: Change
+  onChange: EditorProps["onChange"]
 }) {
   const { guide, config, onChange } = props
   const { quality } = guide
@@ -235,7 +220,7 @@ function SizeRow(props: {
               className="flex flex-col gap-1 text-sm text-muted-foreground @xl:w-24"
             >
               <span className="text-xs leading-none @xl:sr-only">
-                {COLUMN_NAMES[column]}
+                {SIZE_COLUMN_NAMES[column]}
               </span>
               <span className="px-2.5 text-right leading-(--control-sm) tabular-nums">
                 {texts[column]}
@@ -269,9 +254,7 @@ function SizeRow(props: {
   )
 }
 
-function EditableSizes(
-  props: EditorProps & { onChange: Change; sizes: GuideSize[] }
-) {
+function EditableSizes(props: EditorProps & { sizes: GuideSize[] }) {
   const { value, sizes, onChange } = props
   const changedAny = Object.keys(value.changes).length > 0
   return (
@@ -295,7 +278,7 @@ function EditableSizes(
         <span className="flex-1">Quality</span>
         {SIZE_COLUMNS.map((c) => (
           <span key={c} className="w-24 px-2.5 text-right">
-            {COLUMN_NAMES[c]}
+            {SIZE_COLUMN_NAMES[c]}
           </span>
         ))}
         <span className="w-(--control-sm)" />
@@ -316,75 +299,18 @@ function EditableSizes(
   )
 }
 
-/** Sizes as a plain table, for a YAML instance or for sizes set somewhere else. */
-export function SizesTable(
-  props: Pick<EditorProps, "types" | "value" | "preferredLimit">
-) {
-  const { value } = props
-  const type = sizeTypeOf(props.types, value)
-  return (
-    <div className="flex flex-col gap-4">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:w-80">
-        <dt className="text-muted-foreground">Type</dt>
-        <dd>{value.type ?? NOT_MANAGED}</dd>
-        {value.ratio && (
-          <>
-            <dt className="text-muted-foreground">Preferred ratio</dt>
-            <dd>{value.ratio}</dd>
-          </>
-        )}
-      </dl>
-      {type && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>MB per minute</TableHead>
-              {SIZE_COLUMNS.map((c) => (
-                <TableHead key={c} className="text-right">
-                  {COLUMN_NAMES[c]}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {type.sizes.map((guide) => {
-              const texts = effectiveSizes(guide, value, props.preferredLimit)
-              return (
-                <TableRow key={guide.quality}>
-                  <TableCell className="whitespace-normal">
-                    {guide.quality}
-                  </TableCell>
-                  {SIZE_COLUMNS.map((c) => (
-                    <TableCell key={c} className="text-right tabular-nums">
-                      {texts[c]}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      )}
-    </div>
-  )
-}
-
 /**
  * Edits one set of quality sizes: the guide type to start from, an optional ratio that places
  * every preferred size between its minimum and maximum, and each quality's own sizes. Values the
- * user changed have a sea green border and a reset. The same editor serves an instance's sizes
- * and a profile's own; the page decides which one it holds. Without `onChange`, it is a table.
+ * user changed have a sea green border and a reset. Sizes that the user only reads show in a
+ * `QualitySizesTable`.
  */
 export function QualitySizesEditor(props: EditorProps) {
-  const { onChange } = props
-  if (!onChange) return <SizesTable {...props} />
   const type = sizeTypeOf(props.types, props.value)
   return (
     <div className="flex flex-col gap-6">
-      <Options {...props} onChange={onChange} />
-      {type && (
-        <EditableSizes {...props} onChange={onChange} sizes={type.sizes} />
-      )}
+      <Options {...props} />
+      {type && <EditableSizes {...props} sizes={type.sizes} />}
     </div>
   )
 }

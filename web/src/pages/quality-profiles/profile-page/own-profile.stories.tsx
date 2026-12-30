@@ -58,10 +58,13 @@ export const CustomFormats = meta.story({
   },
 })
 
-/** On Sonarr v5, the profile uses the instance's sizes until the user sets its own. */
+/** Without sizes of its own or from a guide profile, it uses the instance's default. */
 export const QualitySizes = meta.story({
   args: { instance: SONARR_V5, data: ready(OWN_SONARR_VIEW), part: "sizes" },
   play: async () => {
-    await expect(await select("Sizes from")).toHaveTextContent("This instance")
+    await expect(await screen.findByText("Instance default")).toBeVisible()
+    await expect(
+      screen.getByRole("link", { name: "Quality Sizes of this instance" })
+    ).toHaveAttribute("href", "/instances/radarr-4k/quality-sizes")
   },
 })

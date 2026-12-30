@@ -1,7 +1,8 @@
 import { expect, screen, within } from "storybook/test"
 
-import { NO_SIZES } from "@/lib/quality-sizes"
 import { fromYaml, RADARR, SONARR_V5, UNWANTED } from "@/lib/sample-config"
+import { ANIME_SIZES_CHANGED } from "@/lib/sample-sizes"
+import { ready } from "@/lib/story-config"
 
 import preview from "../../../../.storybook/preview"
 import { ProfilePage } from "../profile-page"
@@ -48,14 +49,18 @@ export const CustomFormats = meta.story({
   },
 })
 
+/** Sizes that the file sets in the profile; a changed one shows the guide's too. */
 export const QualitySizes = meta.story({
   args: {
     instance: fromYaml(SONARR_V5),
     part: "sizes",
-    data: changed(WEB_VIEW, { sizes: { ...NO_SIZES, type: "anime" } }),
+    data: ready({
+      ...WEB_VIEW,
+      sizes: { state: "known", source: "profile", inUse: ANIME_SIZES_CHANGED },
+    }),
   },
   play: async () => {
     await expect(await screen.findByText("This profile")).toBeVisible()
-    await expect(screen.queryByRole("combobox")).toBeNull()
+    await expect(screen.getByText("Default: 5")).toBeVisible()
   },
 })

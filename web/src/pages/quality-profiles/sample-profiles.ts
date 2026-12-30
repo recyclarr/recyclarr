@@ -3,7 +3,6 @@
 
 import type { SortableEntry } from "@/components/ui/sortable-group-list"
 import type { GuideGroup } from "@/lib/guide-config"
-import { NO_SIZES } from "@/lib/quality-sizes"
 import {
   ANIME,
   ANIME_STREAMING,
@@ -17,14 +16,13 @@ import {
   UHD,
   UNWANTED,
 } from "@/lib/sample-config"
-import { SONARR_LIMIT, SONARR_SIZES } from "@/lib/sample-sizes"
+import { MOVIE_SIZES, SERIES_SIZES } from "@/lib/sample-sizes"
 
 import {
   EMPTY_PROFILE,
   guideChoice,
   type ProfileFormat,
   type ProfileGroup,
-  type ProfileSizes,
   type ProfileView,
   type SingleFormat,
 } from "./profile-model"
@@ -218,7 +216,7 @@ export const HD_VIEW: ProfileView = {
   groups: groupsFor(HD.id),
   formats: SINGLE_FORMATS,
   guideFormats: guideFormats(HD.id),
-  sizes: { kind: "shared", instanceType: "movie" },
+  sizes: { state: "known", source: "default", inUse: MOVIE_SIZES },
 }
 
 /** The groups of `HD_VIEW` with the user's own choices: without Extras, and with Scene. */
@@ -266,13 +264,6 @@ const SONARR_WEB: SortableEntry[] = [
   quality("SDTV"),
 ]
 
-export const SIZES_PER_PROFILE = {
-  kind: "perProfile",
-  types: SONARR_SIZES,
-  preferredLimit: SONARR_LIMIT,
-  instanceSizes: { ...NO_SIZES, type: "series" },
-} satisfies ProfileSizes
-
 /** A Sonarr v5 profile from the guide, which brings its own quality sizes. */
 export const WEB_VIEW: ProfileView = {
   ...HD_VIEW,
@@ -289,14 +280,14 @@ export const WEB_VIEW: ProfileView = {
   serviceQualities: SONARR_QUALITIES,
   languages: undefined,
   scoreSets: ["default", "anime-sonarr", "french-multi-vf", "german"],
-  sizes: { ...SIZES_PER_PROFILE, guideType: "series" },
+  sizes: { state: "known", source: "guideProfile", inUse: SERIES_SIZES },
 }
 
-/** A Sonarr v5 profile of the user's own, which uses the instance's sizes. */
+/** A Sonarr v5 profile of the user's own, which uses the instance's default sizes. */
 export const OWN_SONARR_VIEW: ProfileView = {
   ...WEB_VIEW,
   config: OWN_VIEW.config,
   guide: undefined,
   guideFormats: [],
-  sizes: SIZES_PER_PROFILE,
+  sizes: { state: "known", source: "default", inUse: SERIES_SIZES },
 }

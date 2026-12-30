@@ -1,6 +1,15 @@
 // The guide's quality sizes for stories (TRaSH Guides 246d7a82c)
 
-import type { GuideSize, SizeType } from "./quality-sizes"
+import {
+  effectiveSizes,
+  NO_SIZES,
+  SIZE_COLUMNS,
+  UNLIMITED,
+  type GuideSize,
+  type SizesConfig,
+  type SizesInUse,
+  type SizeType,
+} from "./quality-sizes"
 
 /** The largest preferred size each service takes. */
 export const RADARR_LIMIT = 1999
@@ -126,3 +135,47 @@ export const SONARR_SIZES: SizeType[] = [
     ),
   },
 ]
+
+/** Guide sizes with the user's changes, as the server reports what a sync uses. */
+function inUse(
+  { type, sizes: guideSizes }: SizeType,
+  limit: number,
+  changes: Partial<SizesConfig> = {}
+): SizesInUse {
+  const config = { ...NO_SIZES, type, ...changes }
+  return {
+    name: type,
+    preferredRatio: config.ratio ? Number(config.ratio) : undefined,
+    qualities: guideSizes.map((guide) => {
+      const texts = effectiveSizes(guide, config, limit)
+      const [min, preferred, max] = SIZE_COLUMNS.map((c) => ({
+        value: texts[c] === UNLIMITED ? null : Number(texts[c]),
+        guideValue: guide[c],
+      }))
+      return { name: guide.quality, min, preferred, max }
+    }),
+  }
+}
+
+const [MOVIE] = RADARR_SIZES
+export const MOVIE_SIZES = inUse(MOVIE, RADARR_LIMIT)
+export const MOVIE_SIZES_CHANGED = inUse(MOVIE, RADARR_LIMIT, {
+  changes: {
+    "WEBDL-1080p": { min: "20" },
+    "Bluray-1080p": { preferred: "400", max: "500" },
+  },
+})
+export const MOVIE_SIZES_RATIO = inUse(MOVIE, RADARR_LIMIT, { ratio: "0.5" })
+
+const [SERIES, ANIME] = SONARR_SIZES
+export const SERIES_SIZES = inUse(SERIES, SONARR_LIMIT)
+export const ANIME_SIZES_CHANGED = inUse(ANIME, SONARR_LIMIT, {
+  changes: { "Bluray-1080p": { min: "15" } },
+})
+
+/** Sizes whose name is not one of the guide's. */
+export const UNKNOWN_SIZES: SizesInUse = {
+  name: "movies",
+  skipReason: "qualitySizeDefinitionReferenceMismatch",
+  qualities: [],
+}

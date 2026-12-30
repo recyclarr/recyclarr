@@ -1,7 +1,8 @@
-import { expect, screen, userEvent, within } from "storybook/test"
+import { expect, fn, screen, userEvent, within } from "storybook/test"
 
-import { NO_SIZES } from "@/lib/quality-sizes"
-import { SONARR_V5, UNWANTED } from "@/lib/sample-config"
+import { FAILURE_REASONS } from "@/lib/instance-display"
+import { fromYaml, SONARR_V4, SONARR_V5, UNWANTED } from "@/lib/sample-config"
+import { SERIES_SIZES } from "@/lib/sample-sizes"
 import { ready, refuses } from "@/lib/story-config"
 import { fill, shown } from "@/lib/story-queries"
 
@@ -12,7 +13,6 @@ import {
   CUSTOMIZED_GROUPS,
   FREELEECH,
   HD_VIEW,
-  SIZES_PER_PROFILE,
   WEB_VIEW,
 } from "../sample-profiles"
 import {
@@ -149,55 +149,65 @@ export const AddGroups = meta.story({
   },
 })
 
-/** Radarr and Sonarr v4 share one set of sizes, so the profile only leads to it. */
-export const SizesShared = meta.story({
-  args: { part: "sizes" },
+/** Neither the profile, its guide profile, nor the instance sets any sizes. */
+export const SizesNotManaged = meta.story({
+  args: { part: "sizes", data: ready({ ...HD_VIEW, sizes: undefined }) },
   play: async () => {
-    await expect(
-      await screen.findByRole("link", {
-        name: "Quality Sizes of this instance",
-      })
-    ).toHaveAttribute("href", "/instances/radarr-4k/quality-sizes")
+    await expect(await screen.findByText("Not managed")).toBeVisible()
+    await expect(screen.queryByRole("table")).toBeNull()
   },
 })
 
-export const SizesCustom = meta.story({
+/** Sonarr v4 has one set of sizes for all profiles, so the ones in this profile have no effect. */
+export const SizesNotUsed = meta.story({
   args: {
-    instance: SONARR_V5,
-    part: "sizes",
-    data: changed(WEB_VIEW, {
-      sizes: {
-        ...NO_SIZES,
-        type: "series",
-        changes: { "Bluray-1080p": { min: "60" } },
-      },
-    }),
-  },
-  play: async () => {
-    await expect(await select("Sizes from")).toHaveTextContent("This profile")
-    await expect(await field("Bluray-1080p Min")).toHaveValue("60")
-  },
-})
-
-/** After an upgrade to Sonarr v5, the profile says which sizes changed. */
-export const SizesAfterUpgrade = meta.story({
-  args: {
-    instance: SONARR_V5,
+    instance: fromYaml(SONARR_V4),
     part: "sizes",
     data: ready({
       ...WEB_VIEW,
       sizes: {
-        ...SIZES_PER_PROFILE,
-        guideType: "series",
-        notice:
-          "Instance sizes no longer apply on Sonarr v5. This profile uses the guide's.",
+        state: "known",
+        source: "default",
+        inUse: SERIES_SIZES,
+        skipReason: "qualityProfileQualityDefinitionIgnored",
       },
     }),
   },
   play: async () => {
+    await expect(await screen.findByText("Needs Sonarr v5")).toBeVisible()
+  },
+})
+
+const CANNOT_CONNECT = {
+  state: "unknown",
+  reason: FAILURE_REASONS.serviceUnavailable,
+  onRetry: fn(),
+} as const
+
+/** Which sizes apply depends on Sonarr's version, which only Sonarr tells. */
+export const SizesCannotConnect = meta.story({
+  args: {
+    instance: { ...SONARR_V5, version: undefined },
+    part: "sizes",
+    data: ready({ ...WEB_VIEW, sizes: CANNOT_CONNECT }),
+  },
+  play: async () => {
     await expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Instance sizes no longer apply on Sonarr v5."
+      "Cannot connect"
     )
+    await userEvent.click(await button("Try again"))
+    await expect(CANNOT_CONNECT.onRetry).toHaveBeenCalled()
+  },
+})
+
+export const SizesTryingAgain = meta.story({
+  args: {
+    instance: { ...SONARR_V5, version: undefined },
+    part: "sizes",
+    data: ready({ ...WEB_VIEW, sizes: { ...CANNOT_CONNECT, retrying: true } }),
+  },
+  play: async () => {
+    await expect(await button("Try again")).toBeDisabled()
   },
 })
 

@@ -8,6 +8,7 @@ const REASONS: Partial<Record<string, string>> = {
   qualityProfileReferenceMismatch: "Not in the guide",
   qualityProfileDuplicateName: "Name used twice",
   qualityProfileQualitiesRequired: "No qualities",
+  qualityProfileQualityDefinitionIgnored: "Needs Sonarr v5",
   qualitySizeDefinitionReferenceMismatch: "Not in the guide",
   mediaNamingReferenceMismatch: "Not in the guide",
 }

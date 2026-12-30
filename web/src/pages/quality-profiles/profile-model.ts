@@ -1,13 +1,10 @@
+import type { Retry } from "@/components/config-page"
 import type {
   SortableEntry,
   SortableMember,
 } from "@/components/ui/sortable-group-list"
 import type { SaveProblem } from "@/hooks/use-config-form"
-import {
-  sizeProblems,
-  type SizesConfig,
-  type SizeType,
-} from "@/lib/quality-sizes"
+import type { SizesInUse } from "@/lib/quality-sizes"
 
 /** The numbers a profile sets, held as typed. */
 export type NumberKey = "untilScore" | "minUpgradeScore" | "minScore"
@@ -39,8 +36,6 @@ export type ProfileConfig = Partial<Record<NumberKey, string>> & {
    * that is off in its group has no effect; it stays for when the user turns it on again.
    */
   scores: Record<string, string>
-  /** The profile's own sizes, which replace the guide's and the instance's. */
-  sizes?: SizesConfig
 }
 
 /** A group this profile uses. `included` holds the members that are on, without the required ones. */
@@ -81,21 +76,22 @@ export type ProfileGroup = InInstance & {
 /** A guide custom format that can be added individually. */
 export type SingleFormat = ProfileFormat & InInstance & { category?: string }
 
+/** What sets a profile's quality sizes: itself, its guide profile, or the instance's default. */
+export type SizesSource = "profile" | "guideProfile" | "default"
+
 /**
- * Where a profile's quality sizes come from. `shared`: every profile uses the instance's.
- * `perProfile`: a profile can have its own; `guideType` is the type its guide profile brings, and
- * without one it uses the instance's sizes. `notice` says what a new service version changed.
+ * The quality sizes of a profile and what sets them. `skipReason` says why syncs do not use the
+ * sizes set in the profile itself, as a `SkipBadge` takes it. `unknown`: only a connection to the
+ * service tells which sizes apply, and there is none.
  */
 export type ProfileSizes =
-  | { kind: "shared"; instanceType?: string }
   | {
-      kind: "perProfile"
-      types: SizeType[]
-      preferredLimit: number
-      guideType?: string
-      instanceSizes: SizesConfig
-      notice?: string
+      state: "known"
+      source: SizesSource
+      inUse: SizesInUse
+      skipReason?: string
     }
+  | ({ state: "unknown" } & Retry)
 
 /** Everything the page shows; only `config` is what the page saves. */
 export type ProfileView = {
@@ -113,7 +109,8 @@ export type ProfileView = {
   formats: SingleFormat[]
   /** What the guide profile brings. */
   guideFormats: ProfileFormat[]
-  sizes: ProfileSizes
+  /** Absent when Recyclarr leaves the profile's sizes alone. */
+  sizes?: ProfileSizes
 }
 
 export const DEFAULT_SCORE_SET = "default"
@@ -409,8 +406,5 @@ export function profileProblems(
           : undefined
       )
     ),
-    ...(view.sizes.kind === "perProfile" && config.sizes
-      ? sizeProblems(view.sizes.types, config.sizes, view.sizes.preferredLimit)
-      : []),
   ]
 }

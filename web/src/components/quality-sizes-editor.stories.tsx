@@ -36,7 +36,7 @@ const meta = preview.meta({
         {...args}
         value={value}
         errorOf={(field) => problems.find((p) => p.field === field)?.message}
-        onChange={args.onChange && setValue}
+        onChange={setValue}
       />
     )
   },
@@ -157,16 +157,5 @@ export const NotManaged = meta.story({
       canvas.getByRole("combobox", { name: "Type" })
     ).toHaveTextContent("Not managed")
     await expect(canvas.queryByRole("textbox")).toBeNull()
-  },
-})
-
-/** For a YAML instance: a table. */
-export const ReadOnly = meta.story({
-  args: { onChange: undefined },
-  play: async ({ canvas }) => {
-    await expect(canvas.queryByRole("textbox")).toBeNull()
-    await expect(
-      canvas.getByRole("cell", { name: "Bluray-1080p" })
-    ).toBeVisible()
   },
 })
