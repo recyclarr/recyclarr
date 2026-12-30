@@ -26,6 +26,7 @@ import {
   RESOURCE_TYPES,
   type ResourceTypeKey,
 } from "@/lib/resource-types"
+import { SETTING_NAMES } from "@/lib/setting-names"
 
 import { groupOutcomes, type OutcomePlace } from "./outcome-groups"
 
@@ -224,19 +225,6 @@ function profileDetail(item: ProfileItem) {
     ...(sizes > 0 ? [counted(sizes, "size", "sizes")] : []),
   ]
   return parts.length > 0 ? parts.join(", ") : undefined
-}
-
-const SETTING_NAMES: Record<string, string> = {
-  renameMovies: "Rename movies",
-  standardMovieFormat: "Standard movie format",
-  movieFolderFormat: "Movie folder format",
-  renameEpisodes: "Rename episodes",
-  seriesFolderFormat: "Series folder format",
-  seasonFolderFormat: "Season folder format",
-  standardEpisodeFormat: "Standard episode format",
-  dailyEpisodeFormat: "Daily episode format",
-  animeEpisodeFormat: "Anime episode format",
-  propersAndRepacks: "Propers and repacks",
 }
 
 /** Each managed setting is one item: updated when its value changes. */
