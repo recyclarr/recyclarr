@@ -10,6 +10,7 @@ import addonDocs from "@storybook/addon-docs"
 import { DocsContainer } from "@storybook/addon-docs/blocks"
 import { definePreview } from "@storybook/react-vite"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { http, HttpResponse } from "msw"
 import { setupWorker, type SetupWorker } from "msw/browser"
 import addonMsw from "msw-storybook-addon"
 import { GLOBALS_UPDATED } from "storybook/internal/core-events"
@@ -85,9 +86,15 @@ let worker: Promise<SetupWorker> | undefined
  */
 function startMockApi() {
   worker ??= (async () => {
-    const started = setupWorker()
-    // Requests no handler answers pass through: assets load, and an unmocked API call fails
-    // through the dev server's proxy, where test runs report it
+    // An unmocked API call fails here. Passed on, it would reach a running Recyclarr server through
+    // the dev server's proxy, and its "not signed in" answer sends the story to the sign-in page.
+    const started = setupWorker(
+      http.all("/api/*", ({ request }) => {
+        console.error(`No mock for ${request.method} ${request.url}`)
+        return new HttpResponse(null, { status: 500 })
+      })
+    )
+    // Other requests no handler answers, such as assets, pass through
     await started.start({ quiet: true, onUnhandledFrame: "bypass" })
     return started
   })()
