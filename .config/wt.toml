@@ -1,5 +1,6 @@
 [pre-start]
 dotnet = "dotnet tool restore && dotnet restore"
+web = "cd web && bun install --frozen-lockfile"
 
 # Dev servers (mise run dev) outlive the worktree; the shared compose services stay running.
 # mise daemons stop fails in a checkout that never started them, which ls lists as available.
