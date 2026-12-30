@@ -23,7 +23,6 @@ export const PROFILE_PAGE = {
     data: ready(HD_VIEW),
     part: "general" as const,
     onPartChange: fn(),
-    links: { qualitySizes: "/instances/radarr-4k/quality-sizes" },
     onSave: saves,
     onDelete: fn(async () => {}),
     onDeleted: fn(),

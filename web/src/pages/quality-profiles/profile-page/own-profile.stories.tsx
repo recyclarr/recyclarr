@@ -66,8 +66,5 @@ export const QualitySizes = meta.story({
   args: { instance: SONARR_V5, data: ready(OWN_SONARR_VIEW), part: "sizes" },
   play: async () => {
     await expect(await screen.findByText("Instance default.")).toBeVisible()
-    await expect(
-      screen.getByRole("link", { name: "Quality Sizes of this instance" })
-    ).toHaveAttribute("href", "/instances/radarr-4k/quality-sizes")
   },
 })

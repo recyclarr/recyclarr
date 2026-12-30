@@ -14,7 +14,6 @@ import {
 } from "@/hooks/use-instance-config"
 import { configInstance } from "@/lib/config-instance"
 import { sizesInUse } from "@/lib/quality-sizes"
-import { instanceHref } from "@/navigation"
 import { customFormatsView } from "@/pages/custom-formats/custom-formats-from-api"
 import { CustomFormatsPage } from "@/pages/custom-formats/custom-formats-page"
 import { mediaManagementView } from "@/pages/media-management/media-management-from-api"
@@ -162,7 +161,6 @@ function OpenProfile(props: {
       onPartChange={(next) =>
         void navigate({ search: { part: next }, replace: true })
       }
-      links={{ qualitySizes: instanceHref(instance.name, "quality-sizes") }}
       onSave={notStored}
       onDeleted={nothing}
     />

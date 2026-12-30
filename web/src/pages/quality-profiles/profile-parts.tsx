@@ -3,7 +3,6 @@ import { useId } from "react"
 import { MessageAlert } from "@/components/message-alert"
 import { QualitySizesTable } from "@/components/quality-sizes-table"
 import { ReadOnlyField } from "@/components/read-only-field"
-import { TextLink } from "@/components/text-link"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -216,8 +215,8 @@ const SIZES_SOURCES: Partial<Record<string, string>> = {
  * The profile's quality sizes by name, what sets them, and their values. Only the page's data says
  * which sizes apply, so the part is the same for every service and version.
  */
-export function SizesPart(props: PartProps & { instanceSizesHref: string }) {
-  const { sizes } = props.editor.view
+export function SizesPart({ editor }: PartProps) {
+  const { sizes } = editor.view
   if (sizes?.state === "unknown") {
     return (
       <MessageAlert
@@ -243,11 +242,6 @@ export function SizesPart(props: PartProps & { instanceSizesHref: string }) {
           value="Not used"
           skipReason={sizes.skipReason}
         />
-      )}
-      {(!inUse || source === "default") && (
-        <TextLink to={props.instanceSizesHref} className="self-start">
-          Quality Sizes of this instance
-        </TextLink>
       )}
       {inUse && <QualitySizesTable sizes={inUse} />}
     </div>

@@ -261,7 +261,8 @@ component brings with it.
 Pages that show or edit an instance's configuration also follow these rules:
 
 - Each page is a `ConfigPage` that owns one kind of setting. Another page may show that setting's
-  result, with a link to the page that owns it, but never edits it.
+  result but never edits it. It links to the page that owns the setting only when the user can see
+  or do more there.
 - A change affects only the item it is made on. A group added to one profile never changes another
   profile.
 - A field shows the value in effect, from the guide or the user. A value the user never changed

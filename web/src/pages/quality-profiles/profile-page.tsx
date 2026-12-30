@@ -33,9 +33,6 @@ import {
 } from "./profile-parts"
 import { NOT_MANAGED, update, type ProfileEditor } from "./setting-fields"
 
-/** Addresses of the instance's other pages, which some parts lead to. */
-type Links = { qualitySizes: string }
-
 /** Who decides the quality list, when that is not the guide. */
 function qualitiesLine({ view, form, readOnly }: ProfileEditor) {
   if (form.value.qualities) {
@@ -48,7 +45,6 @@ function qualitiesLine({ view, form, readOnly }: ProfileEditor) {
 
 function partItems(
   editor: ProfileEditor,
-  links: Links,
   onAdd: (adding: Adding) => void
 ): Record<PartKey, Pick<ListDetailItem, "line" | "content">> {
   const { view, form, readOnly } = editor
@@ -76,11 +72,7 @@ function partItems(
     formats: {
       content: <FormatsPart editor={editor} onAdd={onAdd} />,
     },
-    sizes: {
-      content: (
-        <SizesPart editor={editor} instanceSizesHref={links.qualitySizes} />
-      ),
-    },
+    sizes: { content: <SizesPart editor={editor} /> },
   }
 }
 
@@ -93,7 +85,6 @@ function Editor(
   props: PartChoice & {
     instance: ConfigInstance
     view: ProfileView
-    links: Links
     onSave: (config: ProfileConfig) => Promise<SaveProblem[]>
   }
 ) {
@@ -122,7 +113,7 @@ function Editor(
     service: SERVICE_NAMES[instance.service],
   }
   const [adding, setAdding] = useState<Adding>()
-  const items = partItems(editor, props.links, setAdding)
+  const items = partItems(editor, setAdding)
   const parts: ReactNode = (
     <ListDetail
       label="Profile settings"
@@ -183,7 +174,6 @@ export function ProfilePage(
   props: PartChoice & {
     instance: ConfigInstance
     data: ConfigData<ProfileView>
-    links: Links
     onSave: (config: ProfileConfig) => Promise<SaveProblem[]>
     /**
      * Deletes the saved profile at once; absent for a new profile. Throws an `Error` with a plain
