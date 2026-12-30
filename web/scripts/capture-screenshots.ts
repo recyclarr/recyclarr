@@ -41,18 +41,15 @@ const SHOTS: Shot[] = [
   },
   {
     name: "instance-form-desktop",
-    storyId: "pages-instances-instances-page--default",
+    storyId: "pages-instance-general-add-instance-page--default",
     viewport: DESKTOP,
     deviceScaleFactor: 2,
     prepare: async (page) => {
-      await page.getByRole("button", { name: "View sonarr-main" }).waitFor()
-      await page.getByRole("button", { name: "Add instance" }).click()
-      const panel = page.getByRole("dialog")
-      await panel.getByLabel("Name", { exact: true }).fill("sonarr-anime")
-      await panel.getByLabel("Service").click()
+      await page.getByLabel("Name", { exact: true }).fill("sonarr-anime")
+      await page.getByLabel("Service").click()
       await page.getByRole("option", { name: "Sonarr" }).click()
-      await panel.getByLabel("Base URL").fill("http://sonarr-anime:8989")
-      const apiKey = panel.getByLabel("API key", { exact: true })
+      await page.getByLabel("Base URL").fill("http://sonarr-anime:8989")
+      const apiKey = page.getByLabel("API key", { exact: true })
       await apiKey.fill("2f9c4e7a1b8d4c3e9f6a5b0d7c1e8f42")
       await apiKey.blur()
     },
