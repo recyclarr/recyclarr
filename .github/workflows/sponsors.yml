@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   update-sponsors:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     steps:
       - name: Generate App Token
         id: app-token

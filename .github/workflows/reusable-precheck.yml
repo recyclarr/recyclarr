@@ -24,7 +24,7 @@ permissions:
 jobs:
   precheck:
     name: Duplicate Runs
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     outputs:
       should_run: ${{ steps.check.outputs.should_run }}
       full_build: ${{ steps.check.outputs.full_build }}

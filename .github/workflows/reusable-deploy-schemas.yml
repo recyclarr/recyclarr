@@ -9,7 +9,7 @@ on:
 jobs:
   deploy:
     name: Deploy Schemas
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     # `queue: max` keeps a waiting release deploy from being replaced by a later push deploy.
     concurrency:
       group: deploy-schemas

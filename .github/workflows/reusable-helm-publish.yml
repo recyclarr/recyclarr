@@ -19,7 +19,7 @@ on:
 jobs:
   helm:
     name: Push Helm Chart
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     steps:
       - name: Checkout
         if: inputs.target == 'dev'

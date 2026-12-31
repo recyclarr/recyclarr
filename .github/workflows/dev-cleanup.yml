@@ -14,7 +14,7 @@ permissions: {}
 jobs:
   prune:
     name: Prune Untagged Dev Versions
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     permissions:
       packages: write
     steps:

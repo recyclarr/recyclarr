@@ -69,8 +69,9 @@ jobs:
       matrix:
         platform: >-
           ${{ fromJSON(needs.pre-check.outputs.full_build == 'true'
-          && '["ubuntu-latest", "windows-latest", "macos-latest"]'
-          || '["ubuntu-latest"]') }}
+          && '["blacksmith-4vcpu-ubuntu-2604", "blacksmith-4vcpu-windows-2025",
+          "blacksmith-6vcpu-macos-latest"]'
+          || '["blacksmith-4vcpu-ubuntu-2604"]') }}
     runs-on: ${{ matrix.platform }}
     steps:
       - name: Checkout Source Code
@@ -91,7 +92,7 @@ jobs:
     name: Build Web UI
     needs: pre-check
     if: needs.pre-check.outputs.should_run == 'true'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -130,7 +131,7 @@ jobs:
       matrix:
         runtime: [win-x64, win-arm64]
     with:
-      platform: windows-latest
+      platform: blacksmith-4vcpu-windows-2025
       runtime: ${{ matrix.runtime }}
 
   #############################################
@@ -147,7 +148,7 @@ jobs:
           && '["linux-x64", "linux-arm64", "linux-arm"]'
           || '["linux-x64"]') }}
     with:
-      platform: ubuntu-latest
+      platform: blacksmith-4vcpu-ubuntu-2604
       runtime: ${{ matrix.runtime }}
 
   #############################################
@@ -161,7 +162,7 @@ jobs:
       matrix:
         runtime: [osx-x64, osx-arm64]
     with:
-      platform: macos-latest
+      platform: blacksmith-6vcpu-macos-latest
       runtime: ${{ matrix.runtime }}
 
   #############################################
@@ -176,7 +177,7 @@ jobs:
       matrix:
         runtime: [linux-musl-x64, linux-musl-arm, linux-musl-arm64]
     with:
-      platform: ubuntu-latest
+      platform: blacksmith-4vcpu-ubuntu-2604
       runtime: ${{ matrix.runtime }}
       publish-args: --no-single-file
       skip-smoke: true
@@ -184,7 +185,7 @@ jobs:
   #############################################
   codesign:
     name: Apple Signing
-    runs-on: macos-latest
+    runs-on: blacksmith-6vcpu-macos-latest
     needs: [build-osx]
     strategy:
       matrix:
@@ -308,6 +309,8 @@ jobs:
   #############################################
   release:
     name: Release
+    # Must stay GitHub-hosted: attestations record the runner type, and
+    # `gh attestation verify --deny-self-hosted-runners` rejects those made on Blacksmith.
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     needs:
@@ -412,7 +415,7 @@ jobs:
       - helm-dev
       - helm-release
       - release
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     steps:
       - name: Check if all jobs succeeded
         uses: $/.github/actions/check-needs

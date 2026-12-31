@@ -27,7 +27,7 @@ jobs:
   update-homebrew:
     name: Update Homebrew Tap
     if: github.event_name == 'release'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     steps:
       - name: Generate Homebrew Tap Token
         id: app-token
@@ -53,7 +53,7 @@ jobs:
     needs: deploy-schemas
     # Patch releases leave the wiki's next branch alone; it documents unreleased features.
     if: github.event_name == 'release' && endsWith(github.event.release.tag_name, '.0')
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     steps:
       - name: Generate Wiki Token
         id: app-token
@@ -71,7 +71,7 @@ jobs:
 
   release-comments:
     name: Release Comments
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -102,7 +102,7 @@ jobs:
       always() &&
       needs.deploy-schemas.result == 'success' &&
       contains(fromJSON('["success", "skipped"]'), needs.update-homebrew.result)
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

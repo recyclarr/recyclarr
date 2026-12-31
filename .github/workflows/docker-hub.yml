@@ -15,7 +15,7 @@ permissions:
 jobs:
   readme:
     name: Update Repo Metadata
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
 
     steps:
       - name: Checkout

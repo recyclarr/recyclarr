@@ -13,7 +13,7 @@ permissions:
 jobs:
   recover:
     name: Recover Release
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2604
     steps:
       - name: Require master
         env:
