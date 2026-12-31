@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-action.json
+name: Smoke Test
+description: >-
+  Check that published binaries start. Tests only the runtime the runner executes natively and does
+  nothing for others, which would run emulated or not at all.
+author: Recyclarr
+
+inputs:
+  runtime:
+    description: Runtime identifier the binaries were published for
+    required: true
+  publish-dir:
+    description: Directory with the published binaries
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Runtime suffixes (x64, arm64, ...) match runner.arch, and endsWith ignores case.
+    - name: Setup uv
+      if: endsWith(inputs.runtime, format('-{0}', runner.arch))
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: 0.14.0
+
+    - name: Smoke
+      if: endsWith(inputs.runtime, format('-{0}', runner.arch))
+      shell: bash
+      env:
+        PUBLISH_DIR: ${{ inputs.publish-dir }}
+      run: uv run "$GITHUB_ACTION_PATH/smoke-test.py" "$PUBLISH_DIR"

@@ -12,7 +12,8 @@ on:
         required: true
       publish-args:
         type: string
-      # For runtimes the runner cannot execute (e.g. musl on a glibc runner)
+      # For runtimes the runner cannot execute (e.g. musl on a glibc runner) or that a later job
+      # smoke tests
       skip-smoke:
         type: boolean
 
@@ -47,20 +48,12 @@ jobs:
           read -ra publish_args <<<"$PUBLISH_ARGS"
           ci/publish.sh "$RUNTIME" "${publish_args[@]}"
 
-      # Smoke only the runtime the runner executes natively; others would run emulated or not at
-      # all. RID suffixes (x64, arm64, ...) match runner.arch, and endsWith ignores case.
-      - name: Setup uv
-        if: endsWith(inputs.runtime, format('-{0}', runner.arch)) && !inputs.skip-smoke
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Smoke Test
+        if: ${{ !inputs.skip-smoke }}
+        uses: $/.github/actions/smoke-test
         with:
-          version: 0.14.0
-
-      - name: Smoke
-        if: endsWith(inputs.runtime, format('-{0}', runner.arch)) && !inputs.skip-smoke
-        shell: bash
-        env:
-          RUNTIME: ${{ inputs.runtime }}
-        run: uv run ci/smoke-test.py "publish/$RUNTIME"
+          runtime: ${{ inputs.runtime }}
+          publish-dir: publish/${{ inputs.runtime }}
 
       - name: Upload Artifact
         uses: $/.github/actions/upload-tar

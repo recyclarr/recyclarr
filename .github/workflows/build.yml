@@ -125,7 +125,6 @@ jobs:
     name: Build Windows
     needs: [pre-check, build-web]
     if: needs.pre-check.outputs.full_build == 'true'
-    secrets: inherit
     uses: $/.github/workflows/reusable-build.yml
     strategy:
       matrix:
@@ -139,7 +138,6 @@ jobs:
     name: Build Linux
     needs: [pre-check, build-web]
     if: needs.pre-check.outputs.should_run == 'true'
-    secrets: inherit
     uses: $/.github/workflows/reusable-build.yml
     strategy:
       matrix:
@@ -148,7 +146,10 @@ jobs:
           && '["linux-x64", "linux-arm64", "linux-arm"]'
           || '["linux-x64"]') }}
     with:
-      platform: blacksmith-4vcpu-ubuntu-2604
+      # Builds on ARM64 so the smoke test can run the binaries
+      platform: >-
+        ${{ matrix.runtime == 'linux-arm64' && 'blacksmith-4vcpu-ubuntu-2604-arm'
+        || 'blacksmith-4vcpu-ubuntu-2604' }}
       runtime: ${{ matrix.runtime }}
 
   #############################################
@@ -156,7 +157,6 @@ jobs:
     name: Build Mac OS
     needs: [pre-check, build-web]
     if: needs.pre-check.outputs.full_build == 'true'
-    secrets: inherit
     uses: $/.github/workflows/reusable-build.yml
     strategy:
       matrix:
@@ -164,6 +164,7 @@ jobs:
     with:
       platform: blacksmith-6vcpu-macos-latest
       runtime: ${{ matrix.runtime }}
+      skip-smoke: true # codesign tests the signed binaries
 
   #############################################
   # Release archives and the Docker image both ship these binaries.
@@ -171,7 +172,6 @@ jobs:
     name: Build MUSL
     needs: [pre-check, build-web]
     if: needs.pre-check.outputs.should_run == 'true'
-    secrets: inherit
     uses: $/.github/workflows/reusable-build.yml
     strategy:
       matrix:
@@ -223,6 +223,14 @@ jobs:
               --sign "$CODESIGN_IDENTITY" \
               "$binary"
           done
+
+      # Runs after signing because the hardened runtime and its entitlements can stop a binary that
+      # started unsigned.
+      - name: Smoke Test
+        uses: $/.github/actions/smoke-test
+        with:
+          runtime: ${{ matrix.runtime }}
+          publish-dir: publish
 
       # Bare binaries cannot be stapled; Gatekeeper fetches their notarization ticket online.
       - name: Notarize
