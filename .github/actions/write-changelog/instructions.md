@@ -50,7 +50,11 @@ One entry per feature, improvement, or fix that a user would notice.
 
 ## Wording
 
-- Leave out how it works, timings, limits, fallbacks, and edge cases; the docs cover those.
+- Say only what readers need to tell whether a change affects them and what to look up. Leave out
+  how it works, timings, limits, fallbacks, and edge cases; the docs and the API reference cover
+  those.
+- For the API, name the endpoint and what it now lets clients do. Name a field or error code only
+  when it is the whole change, or when an existing one changes or disappears.
 - Use the user's terms. Restate anything that needs the source code to understand: library, type, or
   method names, internal architecture, HTTP status codes, exception types, and source paths.
 - The length limits are maximums, not targets. These two show the intended size:
