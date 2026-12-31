@@ -43,7 +43,7 @@ jobs:
       - name: Setup Bun
         uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
-          version: 2026.12.22
+          version: 2026.12.23
           install_args: bun
 
       - name: Cache pre-commit hooks
