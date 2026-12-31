@@ -73,7 +73,8 @@ public class CoreAutofacModule : Module
                 typeof(FlattenNestedStateMigrationStep),
                 typeof(RemoveClonedSymlinksStep),
                 typeof(MoveCacheToStateMigrationStep),
-                typeof(NormalizeStateMappingsPropertyStep)
+                typeof(NormalizeStateMappingsPropertyStep),
+                typeof(RemovePerRunServerLogsStep)
             )
             .As<IMigrationStep>()
             .OrderByRegistration();

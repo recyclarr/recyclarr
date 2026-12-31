@@ -182,7 +182,7 @@ internal sealed class ServerProcessTest
 
         var debugLog = ConfigDirectory
             .SubDirectory("logs", "server")
-            .GetFiles("*.debug.log")
+            .GetFiles("recyclarr-debug-*.log")
             .Should()
             .ContainSingle()
             .Which;
@@ -318,6 +318,42 @@ internal sealed class ServerProcessTest
         refusedBy.StatusCode.Should().Be(HttpStatusCode.NotFound);
         server.StandardInput.Close();
         await WaitForExitAsync(server);
+    }
+
+    /// <summary>
+    /// Orchestrators probe every few seconds for months, each time on a new connection, so even
+    /// one line per probe fills the data volume.
+    /// </summary>
+    [Test]
+    public async Task Probes_and_scrapes_do_not_grow_the_log_files()
+    {
+        // More than the lines a start and stop write, so one route logging one line per request
+        // is enough to exceed it.
+        const int rounds = 200;
+        string[] paths = ["/livez", "/readyz", "/metrics"];
+        using var server = Start($"--parent-pid={Environment.ProcessId}");
+        await WaitForListeningAsync(server);
+        using var http = new HttpClient();
+        http.DefaultRequestHeaders.ConnectionClose = true;
+
+        for (var i = 0; i < rounds; i++)
+        {
+            foreach (var path in paths)
+            {
+                using var response = await http.GetAsync(LocalUri(_managementPort, path));
+                response.StatusCode.Should().Be(HttpStatusCode.OK);
+            }
+        }
+
+        server.StandardInput.Close();
+        await WaitForExitAsync(server);
+
+        ConfigDirectory
+            .SubDirectory("logs", "server")
+            .GetFiles()
+            .Sum(file => file.ReadAllLines().Length)
+            .Should()
+            .BeLessThan(rounds);
     }
 
     [Test]

@@ -26,7 +26,7 @@
           "minimum": 0,
           "default": 20,
           "title": "The maximum number of log files to keep",
-          "description": "If there are more log files than the max allowed here, Log Janitor will remove the oldest log files."
+          "description": "The server deletes the oldest log files beyond this number. The debug and verbose logs each keep up to half of it, and at least one file. Each log starts a new file every day and whenever a file reaches about 10 MB."
         }
       }
     },

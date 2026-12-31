@@ -5,6 +5,7 @@ using Recyclarr.Platform;
 using Recyclarr.Server.Hosting;
 using Recyclarr.Server.Observability;
 using Recyclarr.Settings.Models;
+using Serilog.Configuration;
 using Serilog.Core;
 using Serilog.Events;
 using Serilog.Templates;
@@ -29,12 +30,14 @@ internal sealed class ServerLogger(
     LoggingLevelSwitch levelSwitch,
     ServerMode mode,
     IOptions<ServerSettings> settings,
+    IOptions<LogJanitorSettings> janitorSettings,
     IConfiguration configuration
 ) : ILogger, IDisposable
 {
-    private volatile Logger _inner = ErrorsToStderr(LogSetup.BaseConfiguration()).CreateLogger();
+    // Small enough to attach to a bug report.
+    private const long MaxLogFileBytes = 10 * 1024 * 1024;
 
-    public IReadOnlyCollection<IFileInfo> ActiveLogFiles { get; private set; } = [];
+    private volatile Logger _inner = ErrorsToStderr(LogSetup.BaseConfiguration()).CreateLogger();
 
     public void Write(LogEvent logEvent)
     {
@@ -74,8 +77,8 @@ internal sealed class ServerLogger(
         }
 
         // The sink reads the standard OTEL_EXPORTER_OTLP_* variables itself; they override the
-        // resource attributes given here. It follows the console level: below it, framework
-        // events fire for every request, including each health probe.
+        // resource attributes given here. It follows the console level: below it are HTTP bodies
+        // and debug detail, too much to send to a log service by default.
         if (ServerTelemetry.ExportsOtlp(configuration))
         {
             config.WriteTo.Logger(c =>
@@ -102,21 +105,36 @@ internal sealed class ServerLogger(
 
     private void AddLogFiles(LoggerConfiguration config)
     {
-        var prefix = $"recyclarr-server_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}";
-        var logDirectory = paths.Value.ServerLogDirectory;
-        var debugLogFile = logDirectory.File($"{prefix}.debug.log");
-        var verboseLogFile = logDirectory.File($"{prefix}.verbose.log");
-        ActiveLogFiles = [debugLogFile, verboseLogFile];
-        var template = new ExpressionTemplate(LogSetup.FileTemplate);
-
         config
-            .WriteTo.Logger(c =>
-                c.MinimumLevel.Debug().WriteTo.File(template, debugLogFile.FullName)
+            .WriteTo.Conditional(
+                e => e.Level >= LogEventLevel.Debug,
+                sink => WriteToRollingFile(sink, "debug")
             )
-            .WriteTo.Logger(c =>
-                c.Filter.ByIncludingOnly(e => e.Level == LogEventLevel.Verbose)
-                    .WriteTo.File(template, verboseLogFile.FullName)
+            .WriteTo.Conditional(
+                e => e.Level == LogEventLevel.Verbose,
+                sink => WriteToRollingFile(sink, "verbose")
             );
+    }
+
+    /// <summary>
+    /// Writes to one file per day (<c>recyclarr-debug-20261230.log</c>), which every server run of
+    /// that day continues. A full file continues in a numbered one
+    /// (<c>recyclarr-debug-20261230_001.log</c>).
+    /// </summary>
+    /// <remarks>
+    /// The sink deletes the oldest files each time it opens one. It counts the debug and verbose
+    /// logs separately, so each gets half of <c>log_janitor.max_files</c>.
+    /// </remarks>
+    private void WriteToRollingFile(LoggerSinkConfiguration sink, string kind)
+    {
+        sink.File(
+            new ExpressionTemplate(LogSetup.FileTemplate),
+            paths.Value.ServerLogDirectory.File($"recyclarr-{kind}-.log").FullName,
+            fileSizeLimitBytes: MaxLogFileBytes,
+            rollingInterval: RollingInterval.Day,
+            rollOnFileSizeLimit: true,
+            retainedFileCountLimit: Math.Max(1, janitorSettings.Value.MaxFiles / 2)
+        );
     }
 
     /// <summary>

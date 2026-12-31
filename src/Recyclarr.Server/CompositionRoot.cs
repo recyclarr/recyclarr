@@ -203,6 +203,5 @@ internal static class CompositionRoot
     {
         builder.Register(_ => new LoggingLevelSwitch(logLevel)).SingleInstance();
         builder.RegisterType<ServerLogger>().SingleInstance();
-        builder.RegisterType<ServerLogJanitor>();
     }
 }

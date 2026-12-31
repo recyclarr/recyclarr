@@ -18,14 +18,19 @@ Only the HTTP server writes log files (ADR-022). The CLI logs to the console, an
 - `files`: on by default in every mode and platform, so every installation keeps a log; `false`
   turns them off where stdout is collected instead (for example, Kubernetes).
 
-Each run that writes files writes a `debug` log (Debug and above) and a `verbose` log (Verbose
-events only) to `<data>/logs/server`. The debug log starts with the server's version, operating
-system, and .NET runtime identifier (such as `linux-musl-x64`), so a bug report shows what ran. The
-CLI logs each server request at Debug and request and response bodies at Verbose; it never logs
-headers.
+The server writes a `debug` log (Debug and above) and a `verbose` log (Verbose events only) to
+`<data>/logs/server`. Each run first logs the server's version, operating system, and .NET runtime
+identifier (such as `linux-musl-x64`) to the debug log, so a bug report shows what ran. The CLI logs
+each server request at Debug and request and response bodies at Verbose; it never logs headers.
 
-`log_janitor.max_files` counts server log files. The server cleans its logs during startup and never
-deletes the files of the current run.
+Framework events that describe every connection and request are kept only at Information and above,
+so health probes and metrics scrapes add nothing to the logs.
+
+Each log has one file per day (`recyclarr-debug-20261230.log`), which every run of that day
+continues, so short ephemeral runs do not push out older logs. A file that reaches about 10 MB
+continues in a numbered one (`recyclarr-debug-20261230_001.log`). Serilog's file sink rolls the
+files and deletes the oldest ones whenever it opens a file. The debug and verbose logs each keep up
+to half of `log_janitor.max_files`, and at least one.
 
 Until startup has validated `settings.yml`, the server writes only errors to stderr, because the
 configured outputs are not known to be valid yet. A startup failure before that point (invalid

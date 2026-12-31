@@ -27,7 +27,6 @@ namespace Recyclarr.Server.Hosting;
 /// </remarks>
 internal sealed class ServerBootstrapService(
     IMigrationExecutor migrations,
-    ServerLogJanitor logJanitor,
     ServerLogger logger,
     IDbContextFactory<ServerDbContext> serverDb,
     ISyncJobStore jobs,
@@ -128,11 +127,6 @@ internal sealed class ServerBootstrapService(
 
         access.LogStartupWarnings();
         diagnostics.Replace(DiagnosticSource, startupDiagnostics);
-
-        if (logger.ActiveLogFiles.Count > 0)
-        {
-            logJanitor.DeleteOldestLogFiles(logger.ActiveLogFiles);
-        }
 
         migrations.RunAll();
 

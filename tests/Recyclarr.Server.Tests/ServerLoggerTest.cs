@@ -41,14 +41,14 @@ internal sealed class ServerLoggerTest
         var files = paths.ServerLogDirectory.GetFiles();
         files
             .Should()
-            .ContainSingle(f => f.Name.EndsWith(".verbose.log", StringComparison.Ordinal))
+            .ContainSingle(f => IsVerboseLog(f))
             .Which.ReadAllText()
             .Should()
             .Contain("verbose event")
             .And.NotContain("debug event");
         files
             .Should()
-            .ContainSingle(f => f.Name.EndsWith(".debug.log", StringComparison.Ordinal))
+            .ContainSingle(f => IsDebugLog(f))
             .Which.ReadAllText()
             .Should()
             .Contain("debug event")
@@ -67,7 +67,7 @@ internal sealed class ServerLoggerTest
         });
 
         paths
-            .ServerLogDirectory.GetFiles("*.debug.log")
+            .ServerLogDirectory.GetFiles("recyclarr-debug-*.log")
             .Should()
             .ContainSingle()
             .Which.ReadAllLines()
@@ -84,7 +84,7 @@ internal sealed class ServerLoggerTest
 
         WriteLogs(paths, log => log.Information("event"), mode, new ServerLoggingSettings());
 
-        paths.ServerLogDirectory.GetFiles().Should().HaveCount(2);
+        paths.ServerLogDirectory.GetFiles().Should().NotBeEmpty();
     }
 
     [Test]
@@ -101,6 +101,64 @@ internal sealed class ServerLoggerTest
         paths.ServerLogDirectory.GetFiles().Should().BeEmpty();
     }
 
+    [Test]
+    public void A_long_run_keeps_only_its_newest_log_files()
+    {
+        var paths = CreatePaths();
+        var megabyte = new string('x', 1024 * 1024);
+
+        WriteLogs(
+            paths,
+            log =>
+            {
+                log.Verbose("verbose event");
+                for (var i = 1; i <= 35; i++)
+                {
+                    log.Debug("event {Number} {Padding}", i, megabyte);
+                }
+            },
+            maxFiles: 4
+        );
+
+        var files = paths.ServerLogDirectory.GetFiles();
+        files.Should().ContainSingle(f => IsVerboseLog(f));
+        files
+            .Where(IsDebugLog)
+            .Should()
+            .HaveCount(2)
+            .And.OnlyContain(f => f.Length < 12 * 1024 * 1024)
+            .And.Contain(f => f.ReadAllText().Contains("event 35 "));
+    }
+
+    [Test]
+    public void A_restart_continues_the_log_and_deletes_the_oldest_days()
+    {
+        var paths = CreatePaths();
+        string[] oldDays = ["20260101", "20260102", "20260103"];
+        foreach (var day in oldDays)
+        {
+            paths.ServerLogDirectory.File($"recyclarr-debug-{day}.log").WriteAllText("old");
+        }
+
+        WriteLogs(paths, log => log.Debug("first run"), maxFiles: 4);
+        WriteLogs(paths, log => log.Debug("second run"), maxFiles: 4);
+
+        var files = paths.ServerLogDirectory.GetFiles();
+        files.Should().HaveCount(2).And.Contain(f => f.Name == "recyclarr-debug-20260103.log");
+        files
+            .MaxBy(f => f.Name, StringComparer.Ordinal)!
+            .ReadAllText()
+            .Should()
+            .Contain("first run")
+            .And.Contain("second run");
+    }
+
+    private static bool IsDebugLog(IFileInfo file) =>
+        file.Name.StartsWith("recyclarr-debug-", StringComparison.Ordinal);
+
+    private static bool IsVerboseLog(IFileInfo file) =>
+        file.Name.StartsWith("recyclarr-verbose-", StringComparison.Ordinal);
+
     private AppPaths CreatePaths()
     {
         var paths = new AppPaths(
@@ -116,7 +174,8 @@ internal sealed class ServerLoggerTest
         IAppPaths paths,
         Action<ILogger> write,
         ServerMode mode = ServerMode.Persistent,
-        ServerLoggingSettings? logging = null
+        ServerLoggingSettings? logging = null,
+        int maxFiles = 20
     )
     {
         var settings = Options.Create(new ServerSettings { Logging = logging ?? new() });
@@ -126,6 +185,7 @@ internal sealed class ServerLoggerTest
             new LoggingLevelSwitch(LogEventLevel.Fatal),
             mode,
             settings,
+            Options.Create(new LogJanitorSettings { MaxFiles = maxFiles }),
             new ConfigurationBuilder().Build()
         );
 

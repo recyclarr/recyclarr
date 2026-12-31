@@ -100,7 +100,8 @@ body:
       placeholder: Drag & Drop your Recyclarr log file(s) here.
       description: >
         Attach the server's debug log from when the problem happened. Its name looks like
-        `recyclarr-server_2026-12-01_09-19-05.debug.log`. Look in `/config/logs/server` in Docker,
+        `recyclarr-debug-20261201.log`, with a number such as `_001` added when that day has more
+        than one file. Look in `/config/logs/server` in Docker,
         `/data/logs/server` with Helm, or the
         [log folder for your system](https://recyclarr.dev/guide/troubleshooting/help/#obtaining-debug-logs).
         If there is no log file, such as after a failed startup or a finished Kubernetes CronJob

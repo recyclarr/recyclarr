@@ -30,6 +30,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Logs: Log files no longer grow without limit or fill up with health probes. They are now named by
+  day, such as `recyclarr-debug-20261230.log`, and the old ones are deleted on upgrade
 - Server: Slow guide updates no longer block syncs, and failed ones no longer delete the saved
   guides
 - Config: `select_all` and `exclude` on a custom format group are no longer ignored when an include

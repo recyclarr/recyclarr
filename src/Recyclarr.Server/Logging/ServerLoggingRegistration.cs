@@ -32,6 +32,24 @@ internal static class ServerLoggingRegistration
                             "Microsoft.AspNetCore.Http.Result",
                             LogEventLevel.Warning
                         )
+                        // Below info, these describe every connection and request, including each
+                        // health probe and metrics scrape. The request log covers API requests.
+                        .MinimumLevel.Override(
+                            "Microsoft.AspNetCore.HostFiltering",
+                            LogEventLevel.Information
+                        )
+                        .MinimumLevel.Override(
+                            "Microsoft.AspNetCore.Routing",
+                            LogEventLevel.Information
+                        )
+                        .MinimumLevel.Override(
+                            "Microsoft.AspNetCore.Server.Kestrel",
+                            LogEventLevel.Information
+                        )
+                        .MinimumLevel.Override(
+                            "Microsoft.Extensions.Diagnostics.HealthChecks",
+                            LogEventLevel.Information
+                        )
                         .Filter.ByExcluding(IsHostListenAddress)
                         .WriteTo.Logger(sp.GetRequiredService<ServerLogger>())
             );
