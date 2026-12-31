@@ -7,42 +7,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Added
-
-- Web UI: Each instance has pages that show what a sync will use, with includes and guide defaults
-  applied: quality profiles, custom formats, quality sizes, and media management
-- API: Endpoints that return the configuration and quality sizes a sync will use for an instance
-- API: Requesting one instance also returns the Sonarr or Radarr version it runs
-- API: Endpoint that reports whether guides and templates have loaded, for scripts that call the
-  server right after it starts
-
-### Changed
-
-- Server: The server and web UI start right away instead of waiting for guide downloads, so a slow
-  or failed download no longer keeps them offline
-- Web UI: Clicking an instance opens its own page instead of a side panel. Its connection settings
-  are on the General page below it, and Delete is on the instance's page instead of its card
-
-### Deprecated
-
-- Helm: `controller.podManagementPolicy` is deprecated; keep the default, `Parallel`, instead of
-  `OrderedReady` (#1165)
-
-### Fixed
-
-- Logs: Log files no longer grow without limit or fill up with health probes. They are now named by
-  day, such as `recyclarr-debug-20261230.log`, and the old ones are deleted on upgrade
-- Server: Slow guide updates no longer block syncs, and failed ones no longer delete the saved
-  guides
-- Config: `select_all` and `exclude` on a custom format group are no longer ignored when an include
-  adds the same group
-- Config: A custom format score set in an include no longer overrides the instance's score when one
-  names the quality profile by `trash_id` and the other by `name`
-- Config: Listing a custom format group under `skip` now works when an include adds that group
-- Sync: When three quality profiles had the same name, the third still synced; now all of them are
-  skipped, as with two
-- API: Requests for an instance whose name contains a slash no longer report it as missing
-
 ## [9.3.0] - 2026-12-27
 
 ### Added
