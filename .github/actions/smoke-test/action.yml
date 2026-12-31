@@ -1,8 +1,8 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-action.json
 name: Smoke Test
 description: >-
-  Check that published binaries start. Tests only the runtime the runner executes natively and does
-  nothing for others, which would run emulated or not at all.
+  Check that published binaries start. Tests the runtime the runner executes natively, plus osx-x64
+  through Rosetta, and does nothing for others.
 author: Recyclarr
 
 inputs:
@@ -16,15 +16,17 @@ inputs:
 runs:
   using: composite
   steps:
-    # Runtime suffixes (x64, arm64, ...) match runner.arch, and endsWith ignores case.
+    # Runtime suffixes (x64, arm64, ...) match runner.arch, and endsWith ignores case. ARM64 Macs run
+    # osx-x64 through Rosetta, which the macOS runner images preinstall. macOS 28 drops Rosetta for
+    # most apps, so osx-x64 needs an Intel runner or no smoke test once the runners move to it.
     - name: Setup uv
-      if: endsWith(inputs.runtime, format('-{0}', runner.arch))
+      if: endsWith(inputs.runtime, format('-{0}', runner.arch)) || inputs.runtime == 'osx-x64'
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       with:
         version: 0.14.0
 
     - name: Smoke
-      if: endsWith(inputs.runtime, format('-{0}', runner.arch))
+      if: endsWith(inputs.runtime, format('-{0}', runner.arch)) || inputs.runtime == 'osx-x64'
       shell: bash
       env:
         PUBLISH_DIR: ${{ inputs.publish-dir }}
