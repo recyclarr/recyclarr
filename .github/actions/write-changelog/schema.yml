@@ -1,0 +1,159 @@
+# The structured output Claude returns. Claude Code validates it and has Claude correct violations
+# before the action finishes. The descriptions are part of Claude's instructions.
+type: object
+additionalProperties: false
+required:
+  [
+    breaking,
+    added,
+    changed,
+    deprecated,
+    removed,
+    fixed,
+    security,
+    checks,
+    omitted,
+  ]
+properties:
+  breaking:
+    description: >-
+      Changes whose commit is marked breaking (`!` after the type, or a `BREAKING CHANGE` footer).
+      One entry covers everything that follows from the change. Do not repeat it in another section.
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [section, text, issue]
+      properties:
+        section:
+          enum: [changed, removed]
+        text:
+          description: >-
+            What changed, and nothing else. The upgrade guide covers migration steps, replacements,
+            and reasons.
+          type: string
+          maxLength: 400
+        issue: { $ref: "#/$defs/issue" }
+  added:
+    description: Capabilities that the previous release lacked.
+    $ref: "#/$defs/entries"
+  changed:
+    description: The old behavior worked as intended, and now works differently.
+    $ref: "#/$defs/entries"
+  deprecated:
+    description: >-
+      Things that still work but will be removed. Say what is deprecated and what to use instead, and
+      nothing else.
+    $ref: "#/$defs/entries"
+  removed:
+    description: >-
+      Things that are no longer available. When an earlier release deprecated it, write "The
+      deprecated `X` has been removed." Otherwise also say what to use instead.
+    $ref: "#/$defs/entries"
+  fixed:
+    description: >-
+      The old behavior was wrong, and is now correct. It was wrong when a user would have reported it
+      as a bug, or when it contradicted docs, decision records, or tests. Describe the problem users
+      had, and do not start with "Fixed". When the fix stops something users relied on, say what to
+      use instead.
+    $ref: "#/$defs/entries"
+  security:
+    description: >-
+      Vulnerabilities that users were exposed to, including those in a dependency that Recyclarr
+      ships. Every update that fixes one gets an entry.
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [area, text, advisory]
+      properties:
+        area: { $ref: "#/$defs/area" }
+        text:
+          description: What an attacker could do, and what users must do differently, if anything.
+          type: string
+          maxLength: 300
+        advisory:
+          description: The GitHub advisory ID that a commit names, or null.
+          type: [string, "null"]
+          pattern: ^GHSA-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}$
+  checks:
+    description: >-
+      What the maintainer should verify before merging: a claim you could not confirm in the code, a
+      section or area that could reasonably be another, or a change that looks breaking but is not
+      marked so. Most important first. Empty when you are sure of everything.
+    type: array
+    maxItems: 3
+    items:
+      description: One short, plain sentence that names the entry and the doubt.
+      type: string
+      maxLength: 120
+  omitted:
+    description: >-
+      Changes without an entry that the maintainer might want to add: ones a user could notice, where
+      leaving them out was a judgment call. Most debatable first. Leave out the obvious cases, such as
+      tests, tooling, documentation, code that users cannot reach yet, and details of a change that
+      has an entry.
+    type: array
+    maxItems: 8
+    items:
+      type: object
+      additionalProperties: false
+      required: [change, reason, commit]
+      properties:
+        change:
+          description: The change in a few plain words, without a period.
+          type: string
+          maxLength: 80
+        reason:
+          description: Why it has no entry, in a few plain words, without a period.
+          type: string
+          maxLength: 80
+        commit:
+          description: The hash of its main commit, as in `commits.txt`.
+          type: string
+          pattern: ^[0-9a-f]{7,40}$
+
+$defs:
+  entries:
+    description: Entries that matter to the most users come first.
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [area, text, issue]
+      properties:
+        area: { $ref: "#/$defs/area" }
+        text:
+          description: >-
+            What changed and, when it is not obvious, the one effect the reader will notice. Plain
+            Markdown without the area or the issue number.
+          type: string
+          maxLength: 180
+        issue: { $ref: "#/$defs/issue" }
+  issue:
+    description: >-
+      The GitHub issue number that a commit names, or null. Linear keys such as `REC-123` are not
+      GitHub issues.
+    type: [integer, "null"]
+  area:
+    description: >-
+      Where users notice the change, not the code that changed. Use the narrowest area that covers
+      everyone who notices. Sync: what a sync changes in Sonarr or Radarr and the problems it
+      reports, however it started. Config: instance configuration, in YAML or in the web UI.
+      Settings: `settings.yml`. Server: startup, command-line options, environment variables, access
+      control for every client, scheduled syncs, guide updates, and server diagnostics. API:
+      endpoints, request and response shapes, error codes, and the API reference page. Web UI:
+      browser screens, interactions, and sign-in. CLI: `recyclarr` commands, their options, and their
+      output. Notifications, Logs, Docker, Helm: those outputs and deployment artifacts.
+    enum:
+      - Sync
+      - Config
+      - Settings
+      - Server
+      - API
+      - Web UI
+      - CLI
+      - Notifications
+      - Logs
+      - Docker
+      - Helm

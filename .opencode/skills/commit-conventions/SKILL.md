@@ -22,8 +22,7 @@ defaults)?" If yes: `feat`. If neither: skip to Tier 2.
 - Append `!` for breaking changes regardless of type (MAJOR bump)
 
 Multi-commit features: use `refactor` for infrastructure commits, `feat` only for the commit that
-enables the user-visible capability. Commit type does not decide changelog entries; the `changelog`
-skill does.
+enables the user-visible capability.
 
 ## Tier 2: Path-Based
 
@@ -34,7 +33,7 @@ If Tier 1 doesn't apply, match file paths:
 - `build:` -> `*.props`, `*.csproj`, `*.slnx`, `.config/dotnet-tools.json`, `web/package.json`,
   `web/bun.lock`
 - `chore(agents):` -> `AGENTS.md` files, `.opencode/**`
-- `docs:` -> `docs/**`, other `*.md` (including `CHANGELOG.md` if committed alone)
+- `docs:` -> `docs/**`, other `*.md`
 
 ## Tier 3: Catch-All
 

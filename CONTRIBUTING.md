@@ -127,14 +127,22 @@ executable according to [Conventional Commits][commits] rules.
 ### Making a Release
 
 1. Run the `Prepare Release` workflow from the GitHub Actions page using the `master` branch.
-1. Review and merge the generated release pull request.
+1. Review the changelog in the generated release pull request, correct it on that branch, and merge.
 
-The workflow updates the changelog according to [Keep a Changelog][changelog] rules. Merging the
-pull request creates the GitVersion release tag and starts the release pipeline.
+Claude writes the changelog in that workflow from every commit since the last release, following
+[these instructions](.github/actions/write-changelog/instructions.md) and the
+[Keep a Changelog][changelog] format. Do not edit `CHANGELOG.md` in other changes; describe what
+users will notice in the commit message instead. The pull request also lists what to check and the
+debatable changes Claude left out. Merging it creates the GitVersion release tag and starts the
+release pipeline.
+
+The workflow needs the `CLAUDE_CODE_OAUTH_TOKEN` secret, created with `claude setup-token`. The
+token expires after one year.
 
 If the tagged build needs an infrastructure or CI fix, push the fix to `master` and run the
 `Recover Release` workflow. Recovery is only available for the newest tag when it has no GitHub
-release and Unreleased remains empty.
+release and Unreleased remains empty. It keeps the changelog as merged, and the next release starts
+from the moved tag, so add anything users will notice in the fix to that version's section by hand.
 
 ### Automated Release Process
 

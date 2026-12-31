@@ -191,7 +191,7 @@ Build success does not cover all IDE inspections. Before completing C# changes, 
     rely on, MUST create a Linear issue for its removal as a sub-issue of that version's tracker
     (e.g. REC-239 for v10). Create the tracker first when that version has none.
 - **EXCEPTION**: Backward compatibility *NOT REQUIRED* if modifying unreleased functionality (use
-  git logs since latest tag to determine; also check `[Unreleased]` section of `CHANGELOG.md`)
+  git logs since latest tag to determine)
 
 ## Delivery
 
@@ -368,10 +368,9 @@ These rules override the global audit triggers.
 
 Load the `commit-conventions` skill before choosing a commit type or scope.
 
-MUST NEVER read the entire `CHANGELOG.md`; the file is massive. MUST read only from the top with a
-limited line range (e.g. 50 lines) to capture the `[Unreleased]` section. The file follows Keep a
-Changelog, so the newest entries are always at the top.
+MUST NOT edit `CHANGELOG.md` or mention it in plans, except to correct a release pull request or add
+to a recovered release. The Prepare Release workflow writes each release's entries from its commits,
+by the rules in `.github/actions/write-changelog/instructions.md`. When a commit changes something
+users notice, its message MUST say what they will notice, whatever the commit type.
 
-Leave `CHANGELOG.md` out of plans and workstreams. After the last workstream and before the
-acceptance audit, load the `changelog` skill and decide whether the work as a whole needs an entry;
-many changes need none. MUST NOT list the changelog as a remaining step before deciding.
+MUST NOT read the whole `CHANGELOG.md`; the file is massive. The newest release is at the top.

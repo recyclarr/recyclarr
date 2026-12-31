@@ -21,8 +21,8 @@ version.
   it, and set `deprecated: true` in its `@schema` block.
 - Warn in `templates/NOTES.txt` when a release uses the deprecated setting, with a link to the
   migration steps. Cover the warning in `tests/notes_test.yaml`.
-- Flux and Argo CD users generally do not see `NOTES.txt`, so the changelog and wiki MUST carry the
-  deprecation too.
+- Flux and Argo CD users generally do not see `NOTES.txt`, so the wiki and the commit message, which
+  the changelog is written from, MUST state the deprecation and its replacement too.
 
 ## Removing a value
 

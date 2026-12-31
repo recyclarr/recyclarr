@@ -38,10 +38,9 @@ reviews:
           (each governs its own directory tree) and every .opencode/skills/*/SKILL.md file plus
           the files it references; a skill applies when its description matches the change.
           Fail if any change violates a rule in an applicable instruction, including required
-          companion changes such as CHANGELOG.md entries or JSON schema updates in schemas/. For
-          each failure, name the instruction file and the violated rule. Ignore rules about
-          agent workflow that leaves no trace in the diff, such as which tools to run or when to
-          ask the user. Pass otherwise.
+          companion changes such as JSON schema updates in schemas/. For each failure, name the
+          instruction file and the violated rule. Ignore rules about agent workflow that leaves no
+          trace in the diff, such as which tools to run or when to ask the user. Pass otherwise.
 knowledge_base:
   code_guidelines:
     filePatterns:

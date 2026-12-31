@@ -43,7 +43,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: ./ci/prepare-release.py --check-workflows
 
-      - name: Update changelog
+      - name: Write changelog
+        id: write
+        uses: $/.github/actions/write-changelog
+        with:
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github-token: ${{ github.token }}
+
+      - name: Version changelog
         id: release
         run: |
           version="$(./ci/prepare-release.py --update-changelog)"
@@ -80,10 +87,15 @@ jobs:
 
             ${{ steps.changelog.outputs.release_notes }}
 
+            ${{ fromJSON(steps.write.outputs.report) }}
+
             ## Publishing
 
+            To correct the notes, edit `CHANGELOG.md` on this branch. Running Prepare Release again
+            overwrites those edits.
+
             Merging this pull request creates tag `v${{ steps.release.outputs.version }}`. The tag
-            build publishes the artifacts and creates the GitHub release using the notes above.
+            build publishes the artifacts and creates the GitHub release from `CHANGELOG.md`.
 
             [Preparation workflow](${{ steps.release.outputs.run-url }})
 

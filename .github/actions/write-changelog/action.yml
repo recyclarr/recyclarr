@@ -1,0 +1,84 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-action.json
+name: Write Changelog
+description: >-
+  Write the Unreleased section of CHANGELOG.md with Claude, from the commits since the last release
+  tag. Needs uv, a full checkout with tags, and an empty Unreleased section.
+
+inputs:
+  claude-code-oauth-token:
+    description: Token from `claude setup-token`
+    required: true
+  github-token:
+    description: Token with read access; without one, the Claude action requires its GitHub App
+    required: true
+
+outputs:
+  report:
+    description: Markdown notes for the reviewer of the release, as a JSON string
+    value: ${{ steps.report.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - name: Collect history
+      shell: bash
+      env:
+        HISTORY_DIR: ${{ runner.temp }}/release-history
+      run: '"$GITHUB_ACTION_PATH/collect-history.sh" "$HISTORY_DIR"'
+
+    # On one line, with apostrophes escaped, because it becomes a single-quoted argument below
+    - name: Load output schema
+      id: schema
+      shell: bash
+      run: >-
+        yq -o json "$GITHUB_ACTION_PATH/schema.yml"
+        | jq -r '"json=" + (tojson | gsub("\u0027"; "\\u0027"))' >> "$GITHUB_OUTPUT"
+
+    # Claude only reads: its entries come back as structured output, which Claude Code validates
+    # against the schema. Reads need no allow rule inside the checkout and the added directory;
+    # everything else is denied. Safe mode keeps AGENTS.md out: its rules are for agents that
+    # develop Recyclarr.
+    - name: Write entries
+      id: claude
+      uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+      with:
+        claude_code_oauth_token: ${{ inputs.claude-code-oauth-token }}
+        github_token: ${{ inputs.github-token }}
+        prompt: >-
+          Write the changelog for the release whose history is in
+          ${{ runner.temp }}/release-history, following your system instructions.
+        claude_args: >-
+          --model claude-opus-5-6
+          --effort high
+          --safe-mode
+          --permission-mode dontAsk
+          --tools "Read,Grep,Glob"
+          --disallowedTools "Read(/CHANGELOG.md)"
+          --add-dir ${{ runner.temp }}/release-history
+          --append-system-prompt-file ${{ github.action_path }}/instructions.md
+          --json-schema '${{ steps.schema.outputs.json }}'
+
+    - name: Add entries to changelog
+      shell: bash
+      env:
+        RESULT: ${{ steps.claude.outputs.structured_output }}
+      run: ./ci/prepare-release.py --add-entries <<< "$RESULT"
+
+    - name: Setup rumdl
+      uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
+      with:
+        version: 2026.12.23
+        install_args: rumdl
+
+    # Line length and the other rules come from .markdownlint-cli2.yaml
+    - name: Wrap lines
+      shell: bash
+      run: >-
+        rumdl fmt --config 'MD013.reflow=true' --config 'MD013.reflow-mode="normalize"' CHANGELOG.md
+
+    - name: Report to reviewer
+      id: report
+      shell: bash
+      env:
+        RESULT: ${{ steps.claude.outputs.structured_output }}
+      run: jq -rf "$GITHUB_ACTION_PATH/report.jq" <<< "$RESULT" >> "$GITHUB_OUTPUT"

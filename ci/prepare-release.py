@@ -185,6 +185,61 @@ def check_workflows() -> None:
         fail(f"latest workflow runs on {MAINLINE} have failures:\n" + "\n".join(failed))
 
 
+def render_entry(label: str, text: str, reference: str | None) -> str:
+    suffix = f" ({reference})" if reference else ""
+    return f"- {label}: {' '.join(text.split()).removesuffix('.')}{suffix}"
+
+
+def render_entries(output: dict, major: str) -> list[str]:
+    """Render the write-changelog action's structured output as the lines of a release section."""
+
+    def issue(entry: dict) -> str | None:
+        return f"#{entry['issue']}" if entry["issue"] else None
+
+    lines: list[str] = []
+    if output["breaking"]:
+        lines += [
+            f"This release contains **BREAKING CHANGES**. See the [v{major}.0 Upgrade Guide]"
+            f"[breaking{major}] for required changes you may need to make.",
+            "",
+            f"[breaking{major}]: https://recyclarr.dev/guide/upgrade-guide/v{major}.0/",
+            "",
+        ]
+
+    for section in ("added", "changed", "deprecated", "removed", "fixed", "security"):
+        entries = [
+            render_entry("**BREAKING**", e["text"], issue(e))
+            for e in output["breaking"]
+            if e["section"] == section
+        ]
+        entries += [
+            render_entry(
+                e["area"],
+                e["text"],
+                e["advisory"] if section == "security" else issue(e),
+            )
+            for e in output[section]
+        ]
+        if entries:
+            lines += [f"### {section.capitalize()}", "", *entries, ""]
+    return lines
+
+
+def add_entries() -> None:
+    """Fill the empty Unreleased section from the write-changelog action's output on stdin."""
+    output = json.load(sys.stdin)
+    lines = CHANGELOG_PATH.read_text().splitlines()
+    unreleased_idx, next_heading_idx, _ = parse_changelog(lines)
+
+    if unreleased_has_content(lines, unreleased_idx, next_heading_idx):
+        fail("## [Unreleased] must be empty before entries are written")
+
+    major = resolve_version().split(".")[0]
+    section = ["", *render_entries(output, major)]
+    new_lines = lines[: unreleased_idx + 1] + section + lines[next_heading_idx:]
+    CHANGELOG_PATH.write_text("\n".join(new_lines) + "\n")
+
+
 def update_changelog() -> None:
     """Move the Unreleased entries under the version GitVersion resolves, then print it."""
     version = resolve_version()
@@ -300,6 +355,11 @@ def main() -> None:
         help="wait for mainline workflow runs, then fail if the latest run of any failed",
     )
     modes.add_argument(
+        "--add-entries",
+        action="store_true",
+        help="fill the empty Unreleased section from the write-changelog JSON on stdin",
+    )
+    modes.add_argument(
         "--update-changelog",
         action="store_true",
         help="move Unreleased entries under the next version; print the version",
@@ -319,6 +379,8 @@ def main() -> None:
 
     if args.check_workflows:
         check_workflows()
+    elif args.add_entries:
+        add_entries()
     elif args.update_changelog:
         update_changelog()
     elif args.verify_release_pr:
