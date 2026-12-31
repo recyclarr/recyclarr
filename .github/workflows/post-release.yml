@@ -47,6 +47,28 @@ jobs:
             --repo recyclarr/homebrew-recyclarr \
             -f version="$version"
 
+  publish-docs:
+    name: Publish Docs
+    # The published docs load the schemas and API spec of the latest release.
+    needs: deploy-schemas
+    # Patch releases leave the wiki's next branch alone; it documents unreleased features.
+    if: github.event_name == 'release' && endsWith(github.event.release.tag_name, '.0')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate Wiki Token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RECYCLARR_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RECYCLARR_PRIVATE_KEY }}
+          repositories: wiki
+          permission-actions: write
+
+      - name: Publish Docs
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: gh workflow run publish-next.yml --repo recyclarr/wiki
+
   release-comments:
     name: Release Comments
     runs-on: ubuntu-latest
