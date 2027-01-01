@@ -2,7 +2,7 @@ exclude: \.idea/
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v6.0.0
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
     hooks:
       - id: trailing-whitespace
       - id: end-of-file-fixer
@@ -35,7 +35,7 @@ repos:
         description: CSharpier is an opinionated C# formatter inspired by Prettier.
 
   - repo: https://github.com/JoC0de/pre-commit-prettier
-    rev: v3.10.3
+    rev: a7cb27ee050ce50cce7ae6e472c180815604e19d # frozen: v3.10.3
     hooks:
       - id: prettier
         language_version: system
@@ -92,12 +92,12 @@ repos:
         pass_filenames: false
 
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: v0.11.0.1
+    rev: 745eface02aef23e168a8afb6b5737818efbea95 # frozen: v0.11.0.1
     hooks:
       - id: shellcheck
 
   - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.12
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca # frozen: v1.7.12
     hooks:
       - id: actionlint
         # Disable actionlint's built-in shellcheck integration for run: blocks.
@@ -106,12 +106,12 @@ repos:
         args: [-shellcheck=]
 
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: v1.33.1
+    rev: a8821fe59d8acea05adef9c37bbe982230518200 # frozen: v1.34.0
     hooks:
       - id: zizmor
 
   - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: v0.25.0
+    rev: f9ea9a3fc0aa417e7aa0eef0d2477acbc75278c3 # frozen: v0.25.0
     hooks:
       - id: markdownlint-cli2
         language_version: system
