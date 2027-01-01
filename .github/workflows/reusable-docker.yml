@@ -6,8 +6,8 @@ on:
     inputs:
       target:
         description: >-
-          dev publishes ghcr.io/<owner>/recyclarr-dev:<branch key>; release publishes version
-          tags to Docker Hub and GHCR
+          dev publishes ghcr.io/<owner>/recyclarr-dev:<branch key>, plus a prerelease version tag
+          on master; release publishes version tags to Docker Hub and GHCR
         type: string
         required: true
       publish:
@@ -18,6 +18,12 @@ on:
       digest:
         description: Digest of the pushed image's manifest list
         value: ${{ jobs.docker.outputs.digest }}
+      dev-image-tag:
+        description: Tag of the dev image for the dev chart to use; empty for release
+        value: ${{ jobs.docker.outputs.dev-image-tag }}
+      dev-chart-version:
+        description: Version of the dev chart that matches the dev image; empty for release
+        value: ${{ jobs.docker.outputs.dev-chart-version }}
 
 jobs:
   docker:
@@ -25,10 +31,13 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       digest: ${{ steps.build.outputs.digest }}
+      dev-image-tag: ${{ steps.dev-version.outputs.image-tag }}
+      dev-chart-version: ${{ steps.dev-version.outputs.chart-version }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # avoid shallow clone for GitVersion
           persist-credentials: false
 
       - name: Download Binaries
@@ -61,12 +70,10 @@ jobs:
         with:
           image: recyclarr:test
 
-      - name: Branch Key
+      - name: Dev Version
         if: inputs.target == 'dev'
-        id: branch
-        env:
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: echo "key=$(ci/branch-key.sh "$BRANCH")" >> "$GITHUB_OUTPUT"
+        id: dev-version
+        uses: $/.github/actions/dev-version
 
       - name: Set Dev Docker Tags
         if: inputs.target == 'dev'
@@ -75,7 +82,10 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository_owner }}/recyclarr-dev
           flavor: latest=false
-          tags: type=raw,value=${{ steps.branch.outputs.key }}
+          # Equal except on master; the action drops duplicates.
+          tags: |
+            type=raw,value=${{ steps.dev-version.outputs.branch-key }}
+            type=raw,value=${{ steps.dev-version.outputs.image-tag }}
 
       # The release target runs only on release tag builds; semver tags come from the git tag.
       - name: Set Release Docker Tags

@@ -290,6 +290,8 @@ jobs:
     uses: $/.github/workflows/reusable-helm-publish.yml
     with:
       target: dev
+      dev-chart-version: ${{ needs.docker.outputs.dev-chart-version }}
+      dev-image-tag: ${{ needs.docker.outputs.dev-image-tag }}
       image-digest: ${{ needs.docker.outputs.digest }}
 
   #############################################

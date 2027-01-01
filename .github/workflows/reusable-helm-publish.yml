@@ -6,11 +6,20 @@ on:
     inputs:
       target:
         description: >-
-          dev packages the chart as oci://ghcr.io/<owner>/charts-dev/recyclarr:0.0.0-<branch key>,
-          defaulting to the dev image of the same key pinned to image-digest; release pushes the
-          validated helm-chart artifact to oci://ghcr.io/<owner>/charts
+          dev packages the chart as
+          oci://ghcr.io/<owner>/charts-dev/recyclarr:<dev-chart-version>, defaulting to the dev
+          image dev-image-tag pinned to image-digest; release pushes the validated helm-chart
+          artifact to oci://ghcr.io/<owner>/charts
         type: string
         required: true
+      dev-chart-version:
+        description: Version of the dev chart; required for dev
+        type: string
+        default: ""
+      dev-image-tag:
+        description: Tag of the dev image the dev chart runs; required for dev
+        type: string
+        default: ""
       image-digest:
         description: Digest of the dev image the dev chart runs; required for dev
         type: string
@@ -42,14 +51,14 @@ jobs:
       - name: Package Dev Chart
         if: inputs.target == 'dev'
         env:
-          BRANCH: ${{ github.head_ref || github.ref_name }}
+          VERSION: ${{ inputs.dev-chart-version }}
           IMAGE: ghcr.io/${{ github.repository_owner }}/recyclarr-dev
+          IMAGE_TAG: ${{ inputs.dev-image-tag }}
           DIGEST: ${{ inputs.image-digest }}
         run: |
-          KEY=$(ci/branch-key.sh "$BRANCH")
-          TAG="$KEY@${DIGEST:?image-digest is required for dev}" yq -i \
+          TAG="${IMAGE_TAG:?}@${DIGEST:?}" yq -i \
             '.image.repository = strenv(IMAGE) | .image.tag = strenv(TAG)' charts/recyclarr/values.yaml
-          helm package charts/recyclarr --version "0.0.0-$KEY" --app-version "$KEY"
+          helm package charts/recyclarr --version "${VERSION:?}" --app-version "$IMAGE_TAG"
 
       - name: Login to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0

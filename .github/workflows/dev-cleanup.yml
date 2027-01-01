@@ -1,9 +1,11 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 name: Dev Package Cleanup
 
-# Each push moves a branch's dev tags, leaving the previous image and chart untagged. Untagged
-# versions are deleted 30 days after their build, so digest pins keep working for a while.
-# Tags of deleted branches are not cleaned up; delete them by hand if they pile up.
+# Dev images and charts are deleted 30 days after their build, so digest pins keep working for a
+# while. The image tagged master and at least the 10 newest master versions are always kept, so a
+# quiet month does not remove the build a cluster runs.
+#
+# The release packages need no cleanup: release tags are never rebuilt, so nothing is left untagged.
 on:
   schedule:
     - cron: "0 5 * * *"
@@ -13,14 +15,26 @@ permissions: {}
 
 jobs:
   prune:
-    name: Prune Untagged Dev Versions
+    name: Prune Old Dev Versions
     runs-on: ubuntu-latest
     permissions:
       packages: write
     steps:
-      - name: Delete Old Untagged Versions
+      - name: Delete Old Branch Builds
         uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
         with:
           packages: recyclarr-dev,charts-dev/recyclarr
+          exclude-tags: master,*-master.*
+          keep-n-tagged: 0
           delete-untagged: true
+          older-than: 30 days
+
+      # Separate because keep-n-tagged would otherwise count branch builds among the 10.
+      - name: Delete Old Master Versions
+        uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+        with:
+          packages: recyclarr-dev,charts-dev/recyclarr
+          delete-tags: "*-master.*"
+          exclude-tags: master
+          keep-n-tagged: 10
           older-than: 30 days

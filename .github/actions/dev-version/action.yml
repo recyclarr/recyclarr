@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-action.json
+name: Dev Version
+description: >-
+  Name the dev image and dev chart of the current build. Needs full Git history for GitVersion.
+author: Recyclarr
+
+outputs:
+  branch-key:
+    description: Image tag that moves to each new build of the branch
+    value: ${{ steps.version.outputs.branch-key }}
+  image-tag:
+    description: >-
+      Tag the dev chart uses for its image: the prerelease version on master, otherwise the branch
+      key
+    value: ${{ steps.version.outputs.image-tag }}
+  chart-version:
+    description: The prerelease version on master, otherwise 0.0.0-<branch key>
+    value: ${{ steps.version.outputs.chart-version }}
+
+runs:
+  using: composite
+  steps:
+    - name: Setup GitVersion
+      if: github.ref == 'refs/heads/master'
+      id: gitversion
+      uses: $/.github/actions/setup-gitversion
+
+    - name: Name Dev Artifacts
+      id: version
+      shell: bash
+      env:
+        BRANCH: ${{ github.head_ref || github.ref_name }}
+        VERSION: ${{ steps.gitversion.outputs.semVer }}
+      run: $GITHUB_ACTION_PATH/dev-version.sh
