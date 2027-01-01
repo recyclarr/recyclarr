@@ -25,8 +25,9 @@ Every page and component works on phones, tablets, and desktops, from 360 pixels
 - A page starts with `PageHeader`. A gray label beside its title marks a mode that changes how to
   read the whole page, such as "Preview", never a status.
 - The header has buttons only for actions on the whole page, such as "Add instance", or on the item
-  the page is about, such as "Delete". The main action comes last and a destructive one first. An
-  action on one section or item sits beside that section or item.
+  the page is about, such as "Delete", and the one that switches to another item (Navigation). The
+  main action comes last and a destructive one first. An action on one section or item sits beside
+  that section or item.
 - What the user checks on every visit, such as counts, the next sync, or a sync's result, goes in
   the header's facts line ("4 instances · next sync 5:00 PM"). Leave out a fact that cannot load; an
   alert on the page says what did not load.
@@ -210,6 +211,10 @@ Every dialog and side panel:
 - A page outside the sidebar gets a back link to the page the user came from, which may not be the
   owner. `AppFrame` shows it from the route titles; pages never add it. A page the sidebar lists,
   such as an instance's Custom Formats, has none.
+- The page of one configured item that the sidebar does not list, such as a quality profile, has a
+  button in its header that switches to the instance's other items of that kind (`SwitchButton`).
+  The page opens at the same part, and Back still leads to the page the user came from. The title is
+  never the control. Without other items, there is no button.
 - A redirect, and a form that leads to another page after saving, replaces its history entry, so it
   never becomes the page a back link names.
 - Use tabs only to switch between views of the same kind of data on one page.

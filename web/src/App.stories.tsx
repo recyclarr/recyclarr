@@ -531,6 +531,53 @@ export const ProfileFromList = meta.story({
   },
 })
 
+/**
+ * Switching to another profile keeps the open part, and the back link still leads to the list.
+ * Profiles that share a name are in the menu once, because they share a page.
+ */
+export const ProfileSwitched = meta.story({
+  parameters: { path: "/instances/sonarr-main/quality-profiles" },
+  beforeEach: [
+    sonarrWithConfiguration,
+    answering(
+      http.get(CONFIGURATION, () => {
+        const [kids] = SONARR_CONFIGURATION.qualityProfiles
+        const uhd = { ...kids, name: "WEB-2160p" }
+        return HttpResponse.json({
+          ...SONARR_CONFIGURATION,
+          qualityProfiles: [kids, uhd, uhd],
+        })
+      })
+    ),
+  ],
+  play: async ({ canvas, canvasElement }) => {
+    await userEvent.click(
+      await canvas.findByRole("link", { name: /WEB-1080p Kids/ })
+    )
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Upgrades" })
+    )
+    await expectAddress(
+      "/instances/sonarr-main/quality-profiles/WEB-1080p%20Kids?part=upgrades"
+    )
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Switch profile" })
+    )
+    const menu = within(await shown(body(canvasElement).findByRole("menu")))
+    await expect(menu.getAllByRole("menuitem")).toHaveLength(2)
+    await userEvent.click(menu.getByRole("menuitem", { name: "WEB-2160p" }))
+    await expectAddress(
+      "/instances/sonarr-main/quality-profiles/WEB-2160p?part=upgrades"
+    )
+    await canvas.findByRole("heading", { level: 1, name: "WEB-2160p" })
+    await userEvent.click(
+      canvas.getByRole("link", { name: "Back to Quality Profiles" })
+    )
+    await expectAddress("/instances/sonarr-main/quality-profiles")
+    await expect(router.history.canGoBack()).toBe(false)
+  },
+})
+
 /** Try again asks Sonarr again, and shows the sizes and the version once it answers. */
 export const ConnectedOnTryAgain = meta.story({
   parameters: { path: PROFILE_PATH },

@@ -27,6 +27,34 @@ import {
 
 const meta = preview.meta({ component: ProfilePage, ...PROFILE_PAGE })
 
+/** The header's button lists the instance's profiles, with the one on the page marked. */
+export const SwitchProfile = meta.story({
+  play: async () => {
+    await userEvent.click(await button("Switch profile"))
+    const menu = within(await shown(screen.findByRole("menu")))
+    await expect(menu.getAllByRole("menuitem")).toHaveLength(4)
+    await expect(
+      menu.getByRole("menuitem", { name: "HD Bluray + WEB" })
+    ).toHaveAttribute("aria-current", "page")
+    await expect(
+      menu.getByRole("menuitem", { name: "UHD Bluray + WEB" })
+    ).not.toHaveAttribute("aria-current")
+  },
+})
+
+/** An instance's only profile has nothing to switch to, so the button is gone. */
+export const OnlyProfile = meta.story({
+  args: { data: ready({ ...HD_VIEW, takenNames: [] }) },
+  play: async () => {
+    await expect(
+      await screen.findByRole("heading", { level: 1, name: "HD Bluray + WEB" })
+    ).toBeVisible()
+    await expect(
+      screen.queryByRole("button", { name: "Switch profile" })
+    ).toBeNull()
+  },
+})
+
 /** The dialog says what goes with the profile. */
 export const DeleteConfirmation = meta.story({
   args: { data: changed(HD_VIEW, { scores: { scene: "-200", lq: "-600" } }) },

@@ -122,7 +122,9 @@ export function PageHeader(props: {
           </div>
         </div>
         {props.actions && (
-          <div className="flex flex-wrap gap-2">{props.actions}</div>
+          <div className="flex flex-wrap gap-2 empty:hidden">
+            {props.actions}
+          </div>
         )}
       </div>
     </header>

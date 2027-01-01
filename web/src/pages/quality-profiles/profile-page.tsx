@@ -9,6 +9,7 @@ import {
 import { DeleteButton } from "@/components/delete-button"
 import { ListDetail, type ListDetailItem } from "@/components/list-detail"
 import { ResetToDefault } from "@/components/reset-to-default"
+import { SwitchButton, type SwitchItem } from "@/components/switch-button"
 import { useConfigForm, type SaveProblem } from "@/hooks/use-config-form"
 import { configChangedToast } from "@/lib/config-toast"
 import { counted } from "@/lib/guide-config"
@@ -174,6 +175,8 @@ export function ProfilePage(
   props: PartChoice & {
     instance: ConfigInstance
     data: ConfigData<ProfileView>
+    /** The instance's profiles, this one included; absent for a new profile. */
+    profiles?: SwitchItem[]
     onSave: (config: ProfileConfig) => Promise<SaveProblem[]>
     /**
      * Deletes the saved profile at once; absent for a new profile. Throws an `Error` with a plain
@@ -183,7 +186,7 @@ export function ProfilePage(
     onDeleted: () => void
   }
 ) {
-  const { data, instance, onDelete, onDeleted, ...editor } = props
+  const { data, instance, profiles, onDelete, onDeleted, ...editor } = props
   const view = data.state === "ready" ? data.value : undefined
   return (
     <ConfigPage
@@ -192,16 +195,25 @@ export function ProfilePage(
       instance={instance}
       data={data}
       actions={
-        view &&
-        onDelete &&
-        !instance.readOnly && (
-          <DeleteButton
-            kind="quality profile"
-            name={profileName(view)}
-            result={deleteResult(view, SERVICE_NAMES[instance.service])}
-            remove={onDelete}
-            onDeleted={onDeleted}
-          />
+        view && (
+          <>
+            {onDelete && !instance.readOnly && (
+              <DeleteButton
+                kind="quality profile"
+                name={profileName(view)}
+                result={deleteResult(view, SERVICE_NAMES[instance.service])}
+                remove={onDelete}
+                onDeleted={onDeleted}
+              />
+            )}
+            {profiles && (
+              <SwitchButton
+                kind="profile"
+                current={profileName(view)}
+                items={profiles}
+              />
+            )}
+          </>
         )
       }
     >

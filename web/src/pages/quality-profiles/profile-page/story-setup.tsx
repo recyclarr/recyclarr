@@ -4,10 +4,16 @@
 import { useState, type ComponentProps } from "react"
 import { fn, screen, userEvent } from "storybook/test"
 
+import type { ConfigData } from "@/components/config-page"
 import { RADARR } from "@/lib/sample-config"
 import { inApp, PAGE_PARAMETERS, ready, saves } from "@/lib/story-config"
+import { profileHref } from "@/navigation"
 
-import type { ProfileConfig, ProfileView } from "../profile-model"
+import {
+  profileName,
+  type ProfileConfig,
+  type ProfileView,
+} from "../profile-model"
 import { ProfilePage } from "../profile-page"
 import { HD_VIEW } from "../sample-profiles"
 
@@ -30,8 +36,25 @@ export const PROFILE_PAGE = {
   // The app keeps the open part in the address; here it is state
   render: function Render(args: ComponentProps<typeof ProfilePage>) {
     const [part, setPart] = useState(args.part)
-    return <ProfilePage {...args} part={part} onPartChange={setPart} />
+    return (
+      <ProfilePage
+        profiles={profilesWith(args.data)}
+        {...args}
+        part={part}
+        onPartChange={setPart}
+      />
+    )
   },
+}
+
+/** The saved profile that `data` holds and the others of its instance; none for a new profile. */
+function profilesWith(data: ConfigData<ProfileView>) {
+  const name = data.state === "ready" && profileName(data.value)
+  if (!name) return undefined
+  return [name, ...data.value.takenNames].map((n) => ({
+    name: n,
+    href: profileHref(RADARR.name, n),
+  }))
 }
 
 /** `view` with some of its saved settings replaced. */

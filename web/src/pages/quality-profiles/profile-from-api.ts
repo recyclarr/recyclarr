@@ -9,6 +9,7 @@ import type {
   ProfileQualitySizesResponse,
 } from "@/api/generated/recyclarr"
 import type { Retry } from "@/components/config-page"
+import type { SwitchItem } from "@/components/switch-button"
 import type { SortableEntry } from "@/components/ui/sortable-group-list"
 import { FAILURE_REASONS } from "@/lib/instance-display"
 import { sizesInUse } from "@/lib/quality-sizes"
@@ -17,6 +18,7 @@ import { profileHref } from "@/navigation"
 import {
   DEFAULT_SCORE_SET,
   type GuideProfile,
+  type PartKey,
   type ProfileConfig,
   type ProfileFormat,
   type ProfileGroup,
@@ -44,6 +46,23 @@ export function profilesView(
     })),
     guide: [],
   }
+}
+
+/**
+ * The pages that a profile's page switches between, each opened at `part`. Profiles that share a
+ * name share a page, so it is there once.
+ */
+export function profilePages(
+  instance: string,
+  { qualityProfiles }: InstanceConfigurationResponse,
+  part?: PartKey
+): SwitchItem[] {
+  const names = new Set(qualityProfiles.map((profile) => profile.name))
+  const search = part ? `?part=${part}` : ""
+  return [...names].map((name) => ({
+    name,
+    href: profileHref(instance, name) + search,
+  }))
 }
 
 type Setting<T> = { value?: T | null; guideValue?: T | null }

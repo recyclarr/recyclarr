@@ -19,6 +19,7 @@ import { CustomFormatsPage } from "@/pages/custom-formats/custom-formats-page"
 import { mediaManagementView } from "@/pages/media-management/media-management-from-api"
 import { MediaManagementPage } from "@/pages/media-management/media-management-page"
 import {
+  profilePages,
   profilesView,
   profileView,
 } from "@/pages/quality-profiles/profile-from-api"
@@ -157,6 +158,9 @@ function OpenProfile(props: {
     <ProfilePage
       instance={instance}
       data={data()}
+      profiles={
+        loaded && profilePages(instance.name, loaded.configuration, part)
+      }
       part={part}
       onPartChange={(next) =>
         void navigate({ search: { part: next }, replace: true })
