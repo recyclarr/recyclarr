@@ -38,5 +38,11 @@
       matchPackageNames: ["Microsoft.CodeAnalysis.CSharp"],
       enabled: false,
     },
+    {
+      description: "Four-part versions; the pre-commit manager's semver-coerced finds no updates",
+      matchManagers: ["pre-commit"],
+      matchPackageNames: ["shellcheck-py/shellcheck-py"],
+      versioning: "loose",
+    },
   ],
 }
