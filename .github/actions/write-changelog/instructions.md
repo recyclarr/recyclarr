@@ -53,6 +53,9 @@ One entry per feature, improvement, or fix that a user would notice.
 - Say only what readers need to tell whether a change affects them and what to look up. Leave out
   how it works, timings, limits, fallbacks, and edge cases; the docs and the API reference cover
   those.
+- In `added`, `changed`, and `fixed` entries, also state what upgrading alone does to users when it
+  loses data, breaks something that worked, or requires action, and the rest of the entry does not
+  suggest it. State the effect; add advice only when the right action is not obvious from it.
 - For the API, name the endpoint and what it now lets clients do. Name a field or error code only
   when it is the whole change, or when an existing one changes or disappears.
 - Use the user's terms. Restate anything that needs the source code to understand: library, type, or
