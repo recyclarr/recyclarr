@@ -40,7 +40,7 @@ public sealed class GitRepository(ILogger log, IGitPath gitPath, IDirectoryInfo 
         }
         catch (OperationCanceledException)
         {
-            TryRemoveLeftovers();
+            await TryRemoveLeftovers();
             throw;
         }
 
@@ -56,11 +56,11 @@ public sealed class GitRepository(ILogger log, IGitPath gitPath, IDirectoryInfo 
     }
 
     // A cancellation must reach the caller as one, even when the cleanup fails.
-    private void TryRemoveLeftovers()
+    private async Task TryRemoveLeftovers()
     {
         try
         {
-            RemoveLeftovers();
+            await GitCleanup.DeleteWhenReleased(RemoveLeftovers, CancellationToken.None);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

@@ -145,7 +145,7 @@ public class RepoUpdater(ILogger log, Func<IDirectoryInfo, IGitRepository> repoF
         log.Debug("Initializing new repository at {RepoPath}", source.CopyPath.FullName);
 
         // An earlier attempt may have left a partial copy.
-        source.CopyPath.DeleteReadOnlyDirectory();
+        await GitCleanup.DeleteWhenReleased(source.CopyPath.DeleteReadOnlyDirectory, token);
         using var repo = repoFactory(source.CopyPath);
         await repo.Init(token);
 
