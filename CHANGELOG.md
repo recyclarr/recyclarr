@@ -7,6 +7,44 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [9.4.0] - 2027-01-01
+
+### Added
+
+- Web UI: Each instance has its own pages that show everything syncs use, with includes and guide
+  defaults applied. Editing and deleting an instance moved there
+- API: `GET /api/v1/instances/{name}/configuration` and its `/quality-sizes` return what syncs use
+  for an instance, with includes and guide defaults applied
+- API: `GET /api/v1/instances/{name}` also returns the version that Sonarr or Radarr runs now, so it
+  waits for the service to answer
+
+### Changed
+
+- Server: The server and web UI start right away instead of waiting for guide downloads, so a slow
+  or failed download no longer keeps them offline
+- API: Guide, instance, and sync requests right after a start fail until guides have loaded, even
+  when health checks pass. `GET /api/v1/provider-data` tells when they are ready
+
+### Deprecated
+
+- Helm: `controller.podManagementPolicy` is deprecated. Remove it to use the default, `Parallel`
+  (#1165)
+
+### Fixed
+
+- Logs: Log files of a long-running server grew without limit and could fill the disk. The first
+  start deletes the server log files of earlier versions
+- Server: A stalled guide or template download blocked new syncs, guide requests, and configuration
+  edits until it ended
+- Config: An included custom format score won over the instance's own when one named the quality
+  profile by `trash_id` and the other by `name`
+- Config: A custom format group added by an include still synced when the instance listed it under
+  `skip`
+- Config: `select_all` and `exclude` of a custom format group had no effect when an include added
+  the same group
+- API: Requests and `recyclarr delete custom-formats` did not find an instance with a `/` in its
+  name, such as `movies/4k`
+
 ## [9.3.0] - 2026-12-27
 
 ### Added
@@ -1634,7 +1672,8 @@ See the Python Migration Guide for details on how to update your YAML configurat
 - Nearly all command line options removed in favor of YAML equivalents.
 - Completely removed old python project & source code
 
-[Unreleased]: https://github.com/recyclarr/recyclarr/compare/v9.3.0...HEAD
+[Unreleased]: https://github.com/recyclarr/recyclarr/compare/v9.4.0...HEAD
+[9.4.0]: https://github.com/recyclarr/recyclarr/compare/v9.3.0...v9.4.0
 [9.3.0]: https://github.com/recyclarr/recyclarr/compare/v9.2.0...v9.3.0
 [9.2.0]: https://github.com/recyclarr/recyclarr/compare/v9.1.0...v9.2.0
 [9.1.0]: https://github.com/recyclarr/recyclarr/compare/v9.0.0...v9.1.0
