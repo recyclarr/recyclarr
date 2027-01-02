@@ -63,6 +63,11 @@ for the details to include with your question.
 > Please do not use GitHub Issues for general support questions or configuration help. Report
 > security vulnerabilities privately as described in the [Security Policy](.github/SECURITY.md).
 
+## AI Use
+
+Recyclarr is developed with AI assistance. Contributors may use AI tools too. The same
+[contribution rules](CONTRIBUTING.md#contribution-rules) apply to everyone.
+
 ## Contributing
 
 Contributions are welcome. Non-trivial changes need an approved design in an issue before a pull

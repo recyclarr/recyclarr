@@ -1,17 +1,16 @@
 ## Related issue
 
-<!-- Link the issue where design was discussed and approved. -->
-<!-- For trivial fixes (typos, broken links), write "N/A" and skip the design approval checkbox. -->
+<!-- New features, behavior changes, configuration or schema changes, and architectural changes need
+     an issue with an approved design before you open a PR. Link it here. -->
+<!-- For bug fixes, small enhancements, and documentation fixes without an issue, write "N/A". -->
 
 Closes #
 
 ## What this does
 
-<!-- Brief description of the change and how to verify it. -->
+<!-- Briefly describe the change and why it is needed. -->
 
-## Checklist
+## How did you test this?
 
-- [ ] Design was discussed and approved in the linked issue before this PR was written
-- [ ] I can explain every change in this PR and will engage with review questions
-- [ ] All tests pass (`dotnet test -v q`)
-- [ ] Pre-commit checks pass (`git add <files> && pre-commit run`)
+<!-- List what you ran and what you saw, including anything you tried against a real Sonarr or
+     Radarr. Say what you did not test. -->

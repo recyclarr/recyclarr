@@ -19,16 +19,43 @@ description.
 Maintainers will ask questions about design choices and implementation details during review.
 Contributors are expected to engage substantively with these questions.
 
-## AI-assisted contributions
+### Issues describe problems, not solutions
 
-AI-assisted development tooling is welcome. Recyclarr itself is developed with AI assistance, so
-there's no stigma around using these tools.
+Use an issue to report a problem or ask for something you want. Do not suggest a fix, code change,
+or architecture, and do not let your AI agent add one. Maintainers decide how to solve it. Evidence
+of the cause, such as a log entry or the line of code that fails, is welcome.
 
-The standard is **comprehension and accountability**: every contributor must understand and be able
-to explain every change they submit, regardless of how it was produced. The project doesn't police
-what tools people use. It holds all contributions to the same quality and comprehension bar. A
-contributor who used AI to draft code they fully understand and can defend is treated no differently
-from one who typed every character by hand.
+If you want to do the work yourself, say so in the issue. Wait for a maintainer to agree to the
+request before you propose a design there.
+
+### Templates
+
+Fill in the pull request template or the matching issue form. The `gh` CLI and the GitHub API can
+skip them, so if you or your AI agent use either one, include the same fields in the text.
+
+## Contribution rules
+
+These rules apply to everyone's pull requests, issues, and comments, including the maintainer's,
+whether or not AI helped write them:
+
+- **Review before you post.** Read, check, and edit everything first. Do not let an AI agent post
+  anything you have not read.
+- **Respect the reader's time.** Keep it short, specific, and plain.
+- **Know your change.** Be ready to say what it does, why it is needed, and how you tested it.
+- **Verify your claims.** Check a suspected cause against logs, code, or a reproduction. If you
+  could not check it, say so.
+
+Maintainers may close padded, generic, or unchecked submissions without a full review.
+
+## AI use
+
+You may use AI tools to contribute, and you do not need to disclose it. Recyclarr itself is
+developed with AI assistance.
+
+AI drafts tend to be long and generic, so edit them before you post. The [humanizer] skill can help
+your AI agent write more plainly.
+
+[humanizer]: https://github.com/blader/humanizer
 
 ### AI instructions
 

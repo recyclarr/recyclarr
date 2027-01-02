@@ -18,7 +18,8 @@ body:
       label: Describe the Bug
       description: >
         What happened, and how can we reproduce it? Include what you were doing, what went wrong,
-        and the steps or commands to trigger the issue.
+        and the steps or commands to trigger the issue. If you suspect a cause, say how you checked
+        it, or that it is a guess. Do not suggest a fix or code change.
       placeholder: |
         When I run `recyclarr sync`, it fails with...
 

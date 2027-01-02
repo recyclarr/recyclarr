@@ -13,9 +13,20 @@ body:
         - label: I have searched the existing issues
           required: true
   - type: textarea
+    id: problem
+    attributes:
+      label: What Problem Do You Have?
+      description: >
+        What are you trying to do, and what stops you or makes it harder than it should be? If
+        something fails or shows an error, file a bug report instead.
+    validations:
+      required: true
+  - type: textarea
     id: feature-description
     attributes:
       label: Feature Description
-      description: A concise description of what feature or improvement you want.
+      description: >
+        A concise description of what feature or improvement you want. Describe what it would do for
+        you, not how to build it.
     validations:
       required: true

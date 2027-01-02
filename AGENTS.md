@@ -40,6 +40,16 @@ Scope separation:
 
 - Renovate PRs come from the `renova-chan[bot]` app (`gh` shows `app/renova-chan`; filter with
   `--author app/renova-chan`). Older PRs came from `renovate[bot]`.
+- Before opening a pull request or GitHub issue, MUST read `CONTRIBUTING.md`.
+
+Text for pull requests, issues, and comments:
+
+- MUST show the user the exact text and get approval before publishing it. Without a person to
+  approve it, stop.
+- Lead with the point, in plain words. Include only what the reader needs to decide or act; cut
+  repeated context and closing summaries.
+- State as fact only what you verified in code, logs, or a reproduction; mark anything else as
+  unverified.
 
 ## Agents
 
