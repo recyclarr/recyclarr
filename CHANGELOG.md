@@ -7,6 +7,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [9.5.0] - 2027-01-02
+
+### Added
+
+- Web UI: Switch to another quality profile directly from a profile's page, without going back to
+  the list
+
+### Fixed
+
+- Web UI: Single sign-on failed with Microsoft Entra ID and other identity providers that send long
+  authorization codes (#1185)
+
 ## [9.4.0] - 2027-01-01
 
 ### Added
@@ -1672,7 +1684,8 @@ See the Python Migration Guide for details on how to update your YAML configurat
 - Nearly all command line options removed in favor of YAML equivalents.
 - Completely removed old python project & source code
 
-[Unreleased]: https://github.com/recyclarr/recyclarr/compare/v9.4.0...HEAD
+[Unreleased]: https://github.com/recyclarr/recyclarr/compare/v9.5.0...HEAD
+[9.5.0]: https://github.com/recyclarr/recyclarr/compare/v9.4.0...v9.5.0
 [9.4.0]: https://github.com/recyclarr/recyclarr/compare/v9.3.0...v9.4.0
 [9.3.0]: https://github.com/recyclarr/recyclarr/compare/v9.2.0...v9.3.0
 [9.2.0]: https://github.com/recyclarr/recyclarr/compare/v9.1.0...v9.2.0
