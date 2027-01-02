@@ -362,9 +362,9 @@ jobs:
           attest: link
           upload: false
 
-      - name: Extract Changelog
+      - name: Read Release Notes
         id: changelog
-        uses: ffurrer2/extract-release-notes@273da39a24fb7db106a35526c8162815faffd31d # v3.1.0
+        uses: $/.github/actions/release-notes
 
       - name: Generate App Token
         id: app-token
@@ -383,7 +383,7 @@ jobs:
             archive/**/recyclarr-*.zip
             archive/**/recyclarr-*.tar.xz
             ${{ steps.packslip.outputs.bundle }}
-          body: ${{ steps.changelog.outputs.release_notes }}
+          body: ${{ fromJSON(steps.changelog.outputs.notes) }}
           draft: true
 
       - name: Publish Release

@@ -23,6 +23,12 @@ VERSION_HEADING_RE = re.compile(r"^## \[(\d+\.\d+\.\d+)]")
 UNRELEASED_LINK_RE = re.compile(r"^\[Unreleased]:\s+(.+)/compare/v.+\.\.\.HEAD$")
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 
+# A word that reads as an ordered list marker at the start of a line, such as the end of "Sonarr
+# version 4." The first alternative consumes code spans, where a backslash would be visible.
+CODE_OR_LIST_MARKER_RE = re.compile(
+    r"(`+).+?\1|(?<!\S)(?P<number>\d{1,9})(?P<end>[.)])(?= )"
+)
+
 
 def fail(msg: str) -> NoReturn:
     print(f"error: {msg}", file=sys.stderr)
@@ -185,9 +191,20 @@ def check_workflows() -> None:
         fail(f"latest workflow runs on {MAINLINE} have failures:\n" + "\n".join(failed))
 
 
+def escape_list_markers(text: str) -> str:
+    """Escape numbers that rumdl would take for a list item if wrapping put them at a line start.
+
+    The release-notes action could not join such a line to the one before it.
+    """
+    return CODE_OR_LIST_MARKER_RE.sub(
+        lambda m: rf"{m['number']}\{m['end']}" if m["number"] else m[0], text
+    )
+
+
 def render_entry(label: str, text: str, reference: str | None) -> str:
     suffix = f" ({reference})" if reference else ""
-    return f"- {label}: {' '.join(text.split()).removesuffix('.')}{suffix}"
+    body = f"{' '.join(text.split()).removesuffix('.')}{suffix}"
+    return f"- {label}: {escape_list_markers(body)}"
 
 
 def render_entries(output: dict, major: str) -> list[str]:

@@ -41,6 +41,8 @@ BLOCK_START_RE = re.compile(r"^(#{1,6} |[-*+] |\d+\. |\[[^\]]+\]:)")
 LINK_DEFINITION_RE = re.compile(r"^\[(?P<label>[^\]]+)\]:\s*(?P<url>\S+)\s*$")
 REFERENCE_LINK_RE = re.compile(r"\[(?P<text>[^\]]+)\]\[(?P<label>[^\]]+)\]")
 ISSUE_REF_RE = re.compile(r"(?<![\w/\[])#(?P<number>\d+)\b")
+# prepare-release.py escapes numbers that could start a list, which joined lines no longer need.
+ESCAPED_LIST_MARKER_RE = re.compile(r"(?<= )(\d{1,9})\\([.)])(?= )")
 
 
 def fetch_release(repo: str, tag: str) -> dict[str, Any]:
@@ -58,8 +60,8 @@ def fetch_release(repo: str, tag: str) -> dict[str, Any]:
 def unwrap_lines(lines: list[str]) -> list[str]:
     """Join hard-wrapped continuation lines onto the line they continue.
 
-    The changelog wraps at 100 characters, but Discord shows every line break, so a wrapped list
-    item would display as two lines.
+    Releases up to v9.4.0 have notes wrapped at 100 characters, and a manual run can announce one
+    again. Discord shows every line break, so a wrapped list item would display as two lines.
     """
     unwrapped: list[str] = []
     for line in lines:
@@ -92,6 +94,7 @@ def to_discord_markdown(notes: str, repo: str) -> str:
     # Discord already starts each line as its own paragraph and spaces out headings, so a blank
     # line only adds a gap on top of that.
     text = "\n".join(line for line in unwrap_lines(lines) if line)
+    text = ESCAPED_LIST_MARKER_RE.sub(r"\1\2", text)
 
     def inline_reference(match: re.Match[str]) -> str:
         url = definitions.get(match["label"].lower())

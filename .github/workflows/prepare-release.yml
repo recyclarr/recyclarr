@@ -58,9 +58,9 @@ jobs:
           echo "run-url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
             >> "$GITHUB_OUTPUT"
 
-      - name: Extract release notes
+      - name: Read release notes
         id: changelog
-        uses: ffurrer2/extract-release-notes@273da39a24fb7db106a35526c8162815faffd31d
+        uses: $/.github/actions/release-notes
 
       - name: Generate app token
         id: app-token
@@ -82,20 +82,19 @@ jobs:
           sign-commits: true
           commit-message: "release: v${{ steps.release.outputs.version }}"
           title: "release: v${{ steps.release.outputs.version }}"
+          # GitHub shows every line break in the body, so keep each paragraph on one line
           body: |
             ## Release notes
 
-            ${{ steps.changelog.outputs.release_notes }}
+            ${{ fromJSON(steps.changelog.outputs.notes) }}
 
             ${{ fromJSON(steps.write.outputs.report) }}
 
             ## Publishing
 
-            To correct the notes, edit `CHANGELOG.md` on this branch. Running Prepare Release again
-            overwrites those edits.
+            To correct the notes, edit `CHANGELOG.md` on this branch. Running Prepare Release again overwrites those edits.
 
-            Merging this pull request creates tag `v${{ steps.release.outputs.version }}`. The tag
-            build publishes the artifacts and creates the GitHub release from `CHANGELOG.md`.
+            Merging this pull request creates tag `v${{ steps.release.outputs.version }}`. The tag build publishes the artifacts and creates the GitHub release from `CHANGELOG.md`.
 
             [Preparation workflow](${{ steps.release.outputs.run-url }})
 

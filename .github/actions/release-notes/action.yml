@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-action.json
+name: Release Notes
+description: >-
+  Read the newest release's notes from CHANGELOG.md, with each paragraph and list item on one line.
+  GitHub shows every line break in release and pull request descriptions, but not in Markdown files,
+  so the changelog's wrapped lines would display as broken ones. Needs a checkout.
+
+outputs:
+  notes:
+    description: Markdown release notes, as a JSON string
+    value: ${{ steps.unwrap.outputs.notes }}
+
+runs:
+  using: composite
+  steps:
+    - name: Extract notes
+      id: extract
+      uses: ffurrer2/extract-release-notes@273da39a24fb7db106a35526c8162815faffd31d # v3.1.0
+
+    # No cache: the release job runs this, and a cache shared with other runs could poison it
+    - name: Setup rumdl
+      uses: jdx/mise-action@bc30249b41c81d3b2b854c6d75811b645312ae9f # v5.9.1
+      with:
+        version: 2026.12.23
+        install_args: rumdl
+        cache: false
+
+    # Without a line length, reflow joins each paragraph's lines. In a list item, it leaves a line
+    # that starts with a number and a period alone, so prepare-release.py escapes those (`4\.`).
+    - name: Unwrap lines
+      id: unwrap
+      shell: bash
+      env:
+        NOTES: ${{ steps.extract.outputs.release_notes }}
+      run: >-
+        rumdl fmt --silent --enable MD013 --config 'MD013.line-length=0'
+        --config 'MD013.reflow=true' --config 'MD013.reflow-mode="normalize"' - <<< "$NOTES"
+        | jq -Rrs '"notes=" + tojson' >> "$GITHUB_OUTPUT"
