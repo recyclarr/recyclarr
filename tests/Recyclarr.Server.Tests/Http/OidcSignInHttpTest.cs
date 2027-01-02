@@ -186,6 +186,23 @@ internal sealed class OidcSignInHttpTest : ServerHttpFixture
         read.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    // OAuth sets no maximum code length; Microsoft Entra ID sends codes longer than 2048 characters.
+    [Test]
+    public async Task Callback_with_a_long_code_signs_the_browser_in()
+    {
+        using var client = Anonymous(CreateClient());
+        var attempt = await Start(client, returnTo: null);
+        var code = new string('c', 6000);
+
+        var callback = await Callback(client, attempt, $"code={code}");
+
+        Location(callback).Should().Be("/sign-in");
+        Cookie(callback, SessionCookie).Should().NotBeNullOrEmpty();
+        await _provider
+            .Received()
+            .CompleteSignInAsync(code, Arg.Any<OidcAttemptSecrets>(), Arg.Any<CancellationToken>());
+    }
+
     [Test]
     public async Task Deprecated_callback_address_still_signs_the_browser_in()
     {

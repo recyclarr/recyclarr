@@ -31,8 +31,9 @@ internal abstract class OidcCallbackEndpoint(
     private const string NotAllowed = "notAllowed";
     private const string Failed = "failed";
 
-    // Real values are far shorter; longer ones are refused before any lookup or exchange.
-    private const int MaximumParameterLength = 2048;
+    // The server creates the state itself, and far shorter; longer ones are refused before lookup.
+    // The code has no limit here: providers choose its length, and Kestrel caps the request line.
+    private const int MaximumStateLength = 2048;
 
     // The session's display name comes from the provider; long names are cut, not refused.
     private const int MaximumNameLength = SignInSettings.MaximumUsernameLength;
@@ -80,7 +81,7 @@ internal abstract class OidcCallbackEndpoint(
 
         var browserToken = OidcAttemptCookie.Read(HttpContext.Request);
         var attempt =
-            state is null || browserToken is null || state.Length > MaximumParameterLength
+            state is null || browserToken is null || state.Length > MaximumStateLength
                 ? null
                 : pending.TryTake(state, browserToken);
         if (attempt is null)
@@ -103,9 +104,9 @@ internal abstract class OidcCallbackEndpoint(
             return;
         }
 
-        if (code is null || code.Length > MaximumParameterLength)
+        if (code is null)
         {
-            log.Warning("Single sign-on failed: the identity provider sent no usable code");
+            log.Warning("Single sign-on failed: the identity provider sent no code");
             await Finish(oidc, attempt.ReturnTo, Failed);
             return;
         }
